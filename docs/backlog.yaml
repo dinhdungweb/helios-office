@@ -777,7 +777,7 @@ modules:
         api: ["POST /contracts/:id/render", "POST /contract-templates/:id/document"]
         status: done
         ui: "/apps/personnel-contract-contract, /apps/personnel-contract-contract/view?ID=…"
-        note: "Xuất từ menu chuột phải, thanh chọn một hợp đồng và chi tiết. Lọc mẫu theo loại và phạm vi áp dụng, tìm không dấu. Kiểm tra quyền đọc từng hợp đồng và che cả chi tiết lương, phụ cấp trong Word, PDF và xem trước. Quản lý có thể lưu Word vào Đính kèm theo quyền lương."
+        note: "Xuất từ menu chuột phải, thanh chọn và chi tiết. Xuất được mẫu ký số theo quyền hiện có, không kích hoạt ký. Chọn nhiều hợp đồng tải ZIP hoặc xem PDF gộp. Lọc mẫu theo loại và phạm vi áp dụng, tìm không dấu. Kiểm tra quyền đọc từng hợp đồng và che cả chi tiết lương, phụ cấp trong Word, PDF và xem trước. Quản lý có thể lưu Word vào Đính kèm theo quyền lương."
         depends: [CT-10]
       - id: CT-12
         title: Upload bản scan hợp đồng đã ký

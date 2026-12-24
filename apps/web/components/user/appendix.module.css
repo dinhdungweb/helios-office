@@ -525,26 +525,32 @@
 }
 .templateRoot[data-contract-export="nested"] > button > svg:last-child { margin-left:auto }
 .templateRoot[data-contract-export] > .templates {
+  scrollbar-width:auto; scrollbar-color:auto;
   box-sizing:border-box;
   background:white;
   padding:12px;
   max-height:min(60dvh,calc(100dvh - 8px));
   font-size:14px;
   line-height:18px;
-  border-radius:6px;
+  border-radius:8px;
+  box-shadow:0 5px 10px rgb(0 0 0 / 6%), 0 5px 30px -2px rgb(0 0 0 / 16%);
 }
 .templateRoot[data-contract-export] > .templates.formats {max-height:calc(100dvh - 8px)}
 .templateRoot[data-contract-export="nested"] > .templates:not(.formats) {width:min(240px,calc(100vw - 8px))}
 .templateRoot[data-contract-export] .templates input.searchTemplate {
   display:block; box-sizing:border-box; width:calc(100% - 20px);
-  margin:10px; height:48px; padding:0 10px; border-color:#ccc;
+  margin:10px 12px 10px 8px; height:48px; padding:0 11px; border-color:#ccc;
+  color:inherit; line-height:20px;
 }
 .templateRoot[data-contract-export] .templates input.searchTemplate:focus {
-  border:2px solid var(--color-primary); padding:0 9px; outline:none;
+  border:2px solid #fb6900; padding:0 10px; outline:none;
 }
 .templateRoot[data-contract-export] .templates.templates button:not(.attachForm) {
-  padding:0 8px; width:100%; margin:0; border-radius:6px; font:inherit;
+  padding:0 12px 0 8px; width:100%; margin:0; border-radius:8px; font:inherit;
 }
 .templateRoot[data-contract-export] .templates.templates button:is(:hover,:focus-visible,[aria-expanded="true"]) {
-  background:#f8f8f8; color:inherit;
+  background:rgb(0 0 0 / 3%); color:inherit;
 }
+
+.templateRoot[data-contract-export] > .templates::-webkit-scrollbar { width:6px; }
+.templateRoot[data-contract-export] > .templates::-webkit-scrollbar-thumb { background:rgb(0 0 0 / 22%); border-radius:6px; }

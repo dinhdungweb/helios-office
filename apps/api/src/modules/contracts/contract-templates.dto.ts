@@ -1,5 +1,5 @@
 import { Transform } from "class-transformer";
-import { IsIn, IsOptional, IsString, Matches, MaxLength } from "class-validator";
+import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsOptional, IsString, Matches, MaxLength } from "class-validator";
 
 const trim = ({ value }: { value: unknown }) => (typeof value === "string" ? value.trim() : value);
 
@@ -74,6 +74,15 @@ export class RenderContractDto {
 }
 
 export class DocumentDto {
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(49)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  @Matches(/^[\w-]+$/, { each: true })
+  additionalIds?: string[];
+
   @IsString() @Matches(/^[\w-]+$/) @MaxLength(80) contractId!: string;
   @IsIn(["word", "pdf", "preview"]) format!: "word" | "pdf" | "preview";
 }

@@ -470,10 +470,16 @@ export function PersonnelContractDirectoryBoard({
     event.preventDefault();
     openContractDetail(id);
   };
-  const formMenu = (row: PersonnelContractRecord, nested: boolean) => (
-    <AppendixTemplates key={row.id} item={row} isContract nested={nested} alignStart={!nested}
-      templates={applicableForms(templateOptions, row.extra.contractType.id)} templateError={templateError} />
-  );
+  const formMenu = (rows: PersonnelContractRecord[], nested: boolean) => {
+    const [row, ...rest] = rows;
+    if (!row) return null;
+    const typeId = row.extra.contractType.id;
+    const sameType = rest.every(r => r.extra.contractType.id === typeId);
+    return (
+    <AppendixTemplates key={rows.map(r => r.id).join(",")} item={row} additionalIds={rest.map(r=>r.id)} isContract nested={nested} alignStart={!nested}
+      templates={applicableForms(templateOptions, sameType ? typeId : null)} templateError={templateError} />
+    );
+  };
   const rowActions: Record<string, ReactNode> = menu
     ? {
         quick: (
@@ -488,7 +494,7 @@ export function PersonnelContractDirectoryBoard({
           </button>
         ),
         detail: <a href={contractDetailHref(menu.row.id)}>Chi tiết</a>,
-        template: formMenu(menu.row, true),
+        template: formMenu([menu.row], true),
         ...(menu.row.canManage
           ? {
               sign: (
@@ -562,7 +568,7 @@ export function PersonnelContractDirectoryBoard({
               <a href={contractDetailHref(selectedContracts[0].id) + "&action=terminate"}>Thanh lý</a>
             </>
           )}
-          {selectedContracts.length === 1 && formMenu(selectedContracts[0], false)}
+          {formMenu(selectedContracts, false)}
           <button type="button" onClick={() => setSelectedContractIds(new Set())}>
             Bỏ chọn
           </button>

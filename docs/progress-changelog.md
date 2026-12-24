@@ -1,5 +1,7 @@
 ## 24/12/2026 · CT-11 · Xuất biểu mẫu hợp đồng
 
+Chọn hai hợp đồng QA trên Trial nhận ZIP với hai Word, mỗi tên bắt đầu bằng ID hợp đồng trong ngoặc vuông. Helios cho tải ZIP Word hoặc PDF, xem trước bằng PDF gộp nội bộ, tối đa 50 hợp đồng mỗi lần. Kiểm tra quyền từng dòng, không trả tệp khi có dòng ngoài phạm vi. Cho xuất mẫu ký số trên hợp đồng, giữ nguyên quyền và chưa kết nối dịch vụ ký.
+
 Chrome HELIOSOFFICIAL, 1Office Trial. Đã thử menu chuột phải trên dòng, thanh chọn một dòng và trang chi tiết. Menu ở dòng rộng 240 px, thanh tác vụ và chi tiết rộng 468 px, ô tìm kiếm 48 px, hàng chọn mẫu 40 px, lệnh xuất 38 px. Thử tìm không dấu, di chuột mở menu con, Xuất file, Xem online hoặc in và Xuất file pdf. Trial chỉ báo đang xử lý ở lệnh PDF trực tiếp. Đã đọc Word tải trực tiếp và hai PDF tải qua Word Online với mẫu QA-CT11-2412 (1057), hợp đồng 7336. Nhóm chỉ xem 1431 thử ở phiên riêng. Đã đưa tài khoản về nhóm 1117, xác minh trong danh sách khóa, dọn mẫu và hợp đồng, kiểm tra lại lương chính.
 
 Lương 1,276,543 và phụ cấp tháng 120,000 cho tổng 1,396,543. Trial che ba trường bằng sáu dấu sao nhưng vẫn in tiền trong dòng chi tiết phụ cấp của người xem hạn chế. Helios che cả các trường lặp. Trial bỏ trống dòng salaryexport trong mẫu thử. Helios giữ số liệu có nguồn khi có quyền. Xem trước và in bằng PDF nội bộ. Giữ thao tác đính kèm trên chi tiết qua nút kẹp giấy. Chưa kết nối dịch vụ ký số.

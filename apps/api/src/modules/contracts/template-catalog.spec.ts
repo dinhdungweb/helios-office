@@ -136,6 +136,53 @@ describe("CT-10 and CT-11", () => {
     expect(restricted).toContain("****** ****** ******");
     expect(restricted).not.toMatch(/120,000|1,276,543|1,396,543|QA Lunch|QA Salary/);
   });
+  it("CT-11 exports signing templates to Word by scope and never starts signing", async () => {
+    const source = word(p("{salary} {allowance.money}"));
+    const row = {
+      signing: true,
+      status: "active",
+      target: "contract",
+      fields: await validateContractTemplate(source),
+      file: { status: "ready", fileName: "Test.docx" },
+    };
+    const create = jest.fn();
+    const db = { contractTemplate: { findUnique: async () => row }, auditLog: { create } };
+    const detail = async (_user: unknown, id: string) => {
+      if (id === "other") throw new Error("outside");
+      return {
+        id,
+        code: id,
+        employee: {},
+        contractType: {},
+        permissions: { canViewSalary: id === "pay" },
+        salary: { basicSalary: 1276543, allowances: [] },
+      };
+    };
+    const svc = new ContractTemplatesService(
+      db as never,
+      { detail } as never,
+      null as never,
+      { get: async () => source } as never,
+      { contextFields: () => ({}) } as never,
+    );
+    const generate = (...additionalIds: string[]) =>
+      svc.document(user, "tpl", { contractId: "pay", additionalIds, format: "word" });
+    await expect(generate("pay")).rejects.toThrow();
+    await expect(generate("other")).rejects.toThrow("outside");
+    expect(create).not.toHaveBeenCalled();
+    const result = await generate("viewer");
+    expect(result.type).toBe("application/zip");
+    const zip = new PizZip(result.body);
+    expect(Object.keys(zip.files)).toEqual(["[pay]Test.docx", "[viewer]Test.docx"]);
+    expect(xml(zip.file("[pay]Test.docx")!.asNodeBuffer())).toContain("1,276,543");
+    const masked = xml(zip.file("[viewer]Test.docx")!.asNodeBuffer());
+    expect(masked).toContain("****** ******");
+    expect(masked).not.toContain("1,276,543");
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(canApply({ signing: true, audience: ["@user:other"] }, "contract", ["@user:qa"])).toBe(false);
+    expect(canApply({ signing: true, target: "appendix" }, "contract", [])).toBe(false);
+    expect(canApply({ signing: true, target: "both" }, "appendix", [])).toBe(false);
+  });
   it("blocks the catalogue and uses scoped contract details for non-persistent downloads", async () => {
     const source = word(p("{salary} {contract.insuranceSalary}"));
     const row = {

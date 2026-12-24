@@ -1489,7 +1489,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                     style={{ left: menu.x + 564 > window.innerWidth && menu.x >= 310 ? -300 : "100%" }}
                   >
                     <button onClick={() => show("preview")}>Xem biểu mẫu gốc</button>
-                    {!row.signing && row.target !== "appendix" && row.status === "active" && (
+                    {row.target !== "appendix" && row.status === "active" && (
                       <>
                         <input
                           type="search"
@@ -1632,7 +1632,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                 ? "Bạn có chắc chắn muốn xóa biểu mẫu “" + row.name + "” không?"
                 : (row.signing
                     ? "Biểu mẫu thuộc nhóm ký số. "
-                    : "Chuyển mẫu này sang nhóm ký số sẽ ẩn mẫu khỏi menu xuất thông thường. ") +
+                    : "Mẫu ký số vẫn cho phép xuất Word và PDF từ hợp đồng theo quyền hiện có. ") +
                   "Chưa kết nối nhà cung cấp ký số."}
               {error && <div role="alert">{error}</div>}
             </section>

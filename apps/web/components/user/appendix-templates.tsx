@@ -35,6 +35,7 @@ export function AppendixTemplates({
   canPay = false,
   nested = false,
   alignStart = false,
+  additionalIds = [],
 }: Pick<AppendixProps, "templates" | "templateError"> & {
   item: Pick<ContractAppendix, "id" | "code">;
   isContract?: boolean;
@@ -42,6 +43,7 @@ export function AppendixTemplates({
   canPay?: boolean;
   nested?: boolean;
   alignStart?: boolean;
+  additionalIds?: string[];
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
@@ -106,6 +108,8 @@ export function AppendixTemplates({
   }, [position, nested, alignStart, contract]);
   async function download(templateId: string, format: string) {
     if (busy) return;
+    if (additionalIds.length >= 50) return fail("Vui lòng chọn tối đa 50 hợp đồng mỗi lần xuất.");
+    const zip = additionalIds.length > 0 && format !== "preview";
     const preview = format === "preview" ? window.open("about:blank", "_blank") : null;
     if (format === "preview" && !preview) return fail("Hãy cho phép mở cửa sổ xem trước.");
     if (preview) {
@@ -129,24 +133,30 @@ export function AppendixTemplates({
           method: "POST",
           cache: "no-store",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(contract ? { contractId: item.id, format } : { templateId, format }),
+          body: JSON.stringify(
+            contract ? { contractId: item.id, additionalIds, format } : { templateId, format },
+          ),
         },
       );
       if (
         !r.ok ||
         !(r.headers.get("content-type") ?? "").startsWith(
-          format === "word"
-            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            : "application/pdf",
+          zip
+            ? "application/zip"
+            : format === "word"
+              ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              : "application/pdf",
         )
       ) {
         preview?.close();
         return fail(
-          r.status === 403
-            ? "Bạn không có quyền xuất biểu mẫu."
-            : r.status === 503
-              ? "Không thể chuyển PDF. Hãy thử lại hoặc tải Word."
-              : "Không xuất được biểu mẫu. Hãy tải lại trang và thử lại.",
+          r.status === 413
+            ? "Tệp quá lớn. Hãy chọn ít hợp đồng hơn."
+            : r.status === 403
+              ? "Bạn không có quyền xuất biểu mẫu."
+              : r.status === 503
+                ? "Không thể chuyển PDF. Hãy thử lại hoặc tải Word."
+                : "Không xuất được biểu mẫu. Hãy tải lại trang và thử lại.",
         );
       }
       const url = URL.createObjectURL(await r.blob());
@@ -157,7 +167,7 @@ export function AppendixTemplates({
         a.href = url;
         a.download =
           (contract && active ? active.name : item.code).replace(/[/\\]/g, "-") +
-          (format === "word" ? ".docx" : ".pdf");
+          (zip ? ".zip" : format === "word" ? ".docx" : ".pdf");
         document.body.append(a);
         a.click();
         a.remove();
@@ -230,7 +240,7 @@ export function AppendixTemplates({
               select(null);
             }}
           />
-          {!forms.length && !templateError && <p>Chưa có mẫu phù hợp.</p>}
+          {!forms.length && !templateError && (!contract || !templates.length) && <p>Chưa có mẫu phù hợp.</p>}
           {templateError && (
             <div role="alert" className={ui.error}>
               {templateError}

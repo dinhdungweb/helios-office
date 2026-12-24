@@ -34,7 +34,7 @@ export function canApply(
   keys: string[],
 ) {
   return (
-    !row.signing &&
+    (!row.signing || target === "contract") &&
     (!row.target || row.target === "both" || row.target === target) &&
     (!row.audience?.length || row.audience.some((k) => keys.includes(k)))
   );

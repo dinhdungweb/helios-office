@@ -1,3 +1,4 @@
+import PizZip from "pizzip";
 import { templateDescriptionHtml, audienceOptions, canApply, configure, keywords, principals, workbook } from "./template-catalog";
 import type { DocumentDto } from "./contract-templates.dto";
 import { appendixSummary, appendixPdf } from "./appendix-document";
@@ -10,6 +11,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  PayloadTooLargeException,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { randomUUID } from "node:crypto";
@@ -74,7 +76,7 @@ export class ContractTemplatesService {
 
     if (!hasContractCatalogPermission(user) || (includeArchived && !canManage)) throw new ForbiddenException();
     const rows = await this.prisma.contractTemplate.findMany({
-      where: { ...(includeArchived ? {} : { status: "active", signing: false }), file: { status: "ready" } },
+      where: { ...(includeArchived ? {} : { status: "active" }), file: { status: "ready" } },
       orderBy: includeArchived ? [{ updatedAt: "desc" }, { id: "asc" }] : [{ name: "asc" }],
       select: templateSelect,
     });
@@ -347,6 +349,7 @@ export class ContractTemplatesService {
     const [contract, template] = await Promise.all([this.contracts.detail(user, id), this.load(templateId)]);
     if (
       !canApply(template, "contract", template.audience?.length ? await principals(this.prisma, user) : []) ||
+      (persist && template.signing) ||
       template.status !== "active" ||
       (template.contractType && template.contractType.id !== contract.contractType.id)
     ) {
@@ -398,22 +401,42 @@ export class ContractTemplatesService {
   }
   async document(user: AuthenticatedUser, templateId: string, dto: DocumentDto) {
     if (!hasContractCatalogPermission(user)) throw new ForbiddenException();
-    const { result, contract } = await this.merge(user, dto.contractId, templateId, false);
+    const ids = [dto.contractId, ...(dto.additionalIds ?? [])];
+    if (new Set(ids).size !== ids.length || ids.length > 50)
+      throw new BadRequestException("Chọn tối đa 50 hợp đồng khác nhau.");
+    const batch = ids.length > 1;
     const word = dto.format === "word";
-    const body = word ? result.body : await appendixPdf(result.body);
-    await this.writeAudit(
-      this.prisma,
-      user,
-      "contract.document",
-      dto.contractId,
-      {
-        templateId,
-        format: dto.format,
-        masked: !contract.permissions.canViewSalary && includesSalary(result.fields),
-      },
-      "Contract",
-    );
-    return { body, type: word ? DOCX_MIME : "application/pdf" };
+    const files: Buffer[] = [];
+    let sourceName = "";
+    const audit: { id: string; masked: boolean }[] = [];
+    let bytes = 0;
+    for (const id of ids) {
+      // Each detail has its own scope and pay visibility, even in the same selection.
+      const { result, contract, template } = await this.merge(user, id, templateId, false);
+      if (batch) sourceName = template.file.fileName || template.name || "Hop-dong";
+      if ((bytes += result.body.length) > 40 * 1024 * 1024) throw new PayloadTooLargeException();
+      files.push(result.body);
+      audit.push({ id, masked: !contract.permissions.canViewSalary && includesSalary(result.fields) });
+    }
+    let body: Buffer;
+    let type = word ? DOCX_MIME : "application/pdf";
+    if (!batch) body = word ? files[0] : await appendixPdf(files[0]);
+    else if (dto.format === "preview") body = await appendixPdf(files);
+    else {
+      const zip = new PizZip();
+      const name = sourceName.replace(/\.docx$/i, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0,100);
+      let size = 0;
+      for (const [i, file] of files.entries()) {
+        const data = word ? file : await appendixPdf(file);
+        if ((size += data.length) > 40 * 1024 * 1024) throw new PayloadTooLargeException();
+        zip.file("[" + ids[i].replace(/[^a-zA-Z0-9_-]/g, "_") + "]" + name + (word ? ".docx" : ".pdf"), data);
+      }
+      body = zip.generate({ type: "nodebuffer" });
+      type = "application/zip";
+    }
+    for (const {id, masked} of audit)
+      await this.writeAudit(this.prisma,user,"contract.document",id,{templateId,format:dto.format,masked},"Contract");
+    return { body, type };
   }
 
   async renderAppendix(user: AuthenticatedUser, id: string, dto: RenderAppendixDto) {

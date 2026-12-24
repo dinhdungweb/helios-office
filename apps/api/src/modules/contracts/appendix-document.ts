@@ -17,9 +17,17 @@ export function appendixSummary(data?: AppendixLayout) {
   return zip.generate({ type: "nodebuffer" });
 }
 
-export async function appendixPdf(docx: Buffer) {
+export async function appendixPdf(docx: Buffer | Buffer[]) {
   const form = new FormData();
-  form.append("files", new Blob([new Uint8Array(docx)]), "appendix.docx");
+  if (Array.isArray(docx)) {
+    // LibreOffice orders inputs by filename. Keep the order of the selected rows.
+    form.append("merge", "true");
+    docx.forEach((file, i) =>
+      form.append("files", new Blob([new Uint8Array(file)]), String(i + 1).padStart(3, "0") + ".docx")
+    );
+  } else {
+    form.append("files", new Blob([new Uint8Array(docx)]), "appendix.docx");
+  }
   try {
     const host = process.env.APPENDIX_PDF_ORIGIN || "http://helios-appendix-pdf:3000";
     const response = await fetch(host + "/forms/libreoffice/convert", {

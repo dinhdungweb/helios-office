@@ -895,3 +895,10 @@
 }
 .resumeDraft { display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:12px 16px; background:#fff7ef; }
 .resumeDraft button { color:var(--primary,#fa5c1c); cursor:pointer; background:none; border:0; font:inherit; }
+
+.directory .menu[aria-label="Tác vụ hợp đồng"] {
+  width:min(240px, calc(100vw - 8px));
+  border-radius:8px;
+  background:white;
+  box-shadow:0 5px 10px rgb(0 0 0 / 6%), 0 5px 30px -2px rgb(0 0 0 / 16%);
+}
