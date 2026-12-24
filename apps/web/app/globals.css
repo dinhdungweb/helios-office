@@ -22168,11 +22168,6 @@ small {
   padding: var(--space-6) var(--space-8);
 }
 
-.employee-termination-panel {
-  margin: var(--space-8) var(--space-8) 0;
-}
-
-.account-dialog.employee-termination-dialog,
 .account-dialog.my-profile-update-dialog {
   width: min(520px, calc(100vw - 32px));
 }
@@ -22324,35 +22319,6 @@ small {
   min-height: 28px;
   padding: 0 var(--space-3);
   font-size: var(--font-size-sm);
-}
-
-.employee-termination-content,
-.employee-termination-form {
-  padding: var(--space-8);
-}
-
-.employee-termination-summary {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-  margin: 0 0 var(--space-8);
-}
-
-.employee-termination-summary dd {
-  margin: var(--space-3) 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.employee-termination-form {
-  display: grid;
-  gap: var(--space-7);
-  max-width: 560px;
-}
-
-.employee-termination-form label {
-  display: grid;
-  gap: var(--space-3);
 }
 
 .employee-profile-panel-header {

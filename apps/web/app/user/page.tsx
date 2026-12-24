@@ -9,7 +9,6 @@ import {
   ThumbsUp
 } from "@/lib/icons";
 import {AttendancePersonalPage} from "@/components/attendance/attendance-personal-page";
-import { EmployeeTerminationPanel } from "@/components/user/employee-termination-panel";
 import { notFound, redirect } from "next/navigation";
 import { MyProfile } from "@/components/user/my-profile";
 import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
@@ -31,7 +30,6 @@ import { announcements } from "@/lib/mock-data";
 import { getEmployeeDirectoryData, getEmployeeJobLevels, getEmployeeProfileById } from "@/lib/employee-directory-api";
 import { employeeRankLabel } from "@/lib/employee-profile-display";
 import { getEmployeeAudit } from "@/lib/employee-audit-api";
-import { getEmployeeTermination } from "@/lib/employee-lifecycle-api";
 import { getEmployeeRecords } from "@/lib/employee-records-api";
 import { getEmployeeRewards } from "@/lib/employee-rewards-api";
 import { getEmployeeDisciplines } from "@/lib/employee-disciplines-api";
@@ -341,8 +339,7 @@ async function UserProfile({
     redirect(`/user?${params}`);
   }
   const isOverview = activeTab === "overview" || (isAdminView && activeTab === "furlough");
-  const [terminationResult, rewards, disciplines, welfare] = await Promise.all([
-    employee && canManageTermination && activeTab === "overview" ? getEmployeeTermination(employee.id) : null,
+  const [rewards, disciplines, welfare] = await Promise.all([
     employee && isOverview ? getEmployeeRewards(employee.id) : undefined,
     employee && isOverview ? getEmployeeDisciplines(employee.id) : undefined,
     employee && activeTab === "benefit" ? getEmployeeWelfare(employee.id) : undefined
@@ -388,16 +385,9 @@ async function UserProfile({
         employee={employee}
         rankLabel={employeeRankLabel(employee, jobLevels, directory?.jobTitles)}
         isAdminView={isAdminView}
-        overviewActions={employee && terminationResult && (terminationResult.ok ? (
-          terminationResult.termination || employee.status !== "resigned" ? (
-            <EmployeeTerminationPanel
-              key={employee.id}
-              employeeId={employee.id}
-              canLock={isAdminView || permissionKeys.includes("system.accounts.manage")}
-              termination={terminationResult.termination}
-            />
-          ) : null
-        ) : <p className="account-api-banner" role="alert">{terminationResult.error}</p>)}
+        employmentAccess={employee && canManageTermination ? {
+          canLock: isAdminView || permissionKeys.includes("system.accounts.manage")
+        } : undefined}
         records={recordsResult?.ok ? recordsResult.data : null}
         recordsError={recordsResult && !recordsResult.ok ? recordsResult.error : undefined}
         rewards={rewards}

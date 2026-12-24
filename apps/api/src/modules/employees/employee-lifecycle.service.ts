@@ -1,3 +1,4 @@
+import { terminationEventId } from "./employee-employment-timeline";
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import type { EmployeeStatus, EmployeeTermination, Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -124,13 +125,13 @@ export class EmployeeLifecycleService {
     });
   }
 
-  async cancelIn(tx: Prisma.TransactionClient, employeeId: string, reason: string, actor: Actor, requestId?: string) {
+  async cancelIn(tx: Prisma.TransactionClient, employeeId: string, reason: string, actor: Actor, requestId?: string, expectedEventId?: string) {
     await this.lockEmployee(tx, employeeId);
     const record = await tx.employeeTermination.findFirst({
       where: { employeeId, requestId: requestId ?? null, cancelledAt: null },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }]
     });
-    if (!record) return false;
+    if (!record || (expectedEventId && expectedEventId !== terminationEventId(record.id))) return false;
     if (record.completedAt || record.accountLockedAt || record.lastWorkingDate < companyDay()) {
       throw new ConflictException("Lịch nghỉ việc đã có hiệu lực hoặc tài khoản đã khóa. Không thể hủy lịch.");
     }
@@ -159,7 +160,16 @@ export class EmployeeLifecycleService {
       if (restored.count !== 1) throw new ConflictException("Hồ sơ lương đã thay đổi sau khi lên lịch nghỉ việc.");
     }
     await tx.employeeWorkHistory.deleteMany({ where: { employeeId, kind: "termination", sourceId: record.id } });
-    await tx.employeeTermination.update({ where: { id: record.id }, data: { cancelledAt: new Date() } });
+    const cancelledAt = new Date();
+    await tx.employeeTermination.update({ where: { id: record.id }, data: { cancelledAt } });
+    // Legacy schedules and approved requests have only a synthetic timeline entry.
+    const linked = await tx.employeeEmploymentEvent.updateMany({
+      where: { id: terminationEventId(record.id), employeeId, cancelledAt: null },
+      data: { cancelledAt, cancelledById: actor.accountId, cancellationReason: reason }
+    });
+    if (linked.count) {
+      await tx.employeeEmploymentState.update({ where: { employeeId }, data: { version: { increment: 1 } } });
+    }
     await this.writeAudit(tx, "employee.termination_cancelled", record, actor, { reason });
     return true;
   }
@@ -178,6 +188,20 @@ export class EmployeeLifecycleService {
     return this.view(record);
   }
 
+  // Call only with the employee locked, for an effective, non-cancelled schedule.
+  async completeIn(tx: Prisma.TransactionClient, pending: EmployeeTermination, now: Date) {
+    const result = await tx.employee.updateMany({
+      where: { id: pending.employeeId, status: "offboarding", endDate: pending.lastWorkingDate },
+      data: { status: "resigned" }
+    });
+    if (result.count !== 1) throw new ConflictException("Lịch nghỉ việc không còn khớp hồ sơ.");
+    const locked = await this.lockAccount(tx, pending, {}, now);
+    await this.removePendingApprovals(tx, pending.employeeId, now);
+    await tx.employeeTermination.update({ where: { id: pending.id }, data: { completedAt: now } });
+    await this.writeAudit(tx, "employee.termination_completed", pending, {});
+    return locked;
+  }
+
   async processDue(now = new Date()) {
     const due = await this.prisma.employeeTermination.findMany({
       where: { ...pendingTermination, lastWorkingDate: { lt: companyDay(now) } },
@@ -190,15 +214,7 @@ export class EmployeeLifecycleService {
           await this.lockEmployee(tx, record.employeeId);
           const pending = await tx.employeeTermination.findFirst({ where: { id: record.id, ...pendingTermination } });
           if (!pending) return false;
-          const result = await tx.employee.updateMany({
-            where: { id: pending.employeeId, status: "offboarding", endDate: pending.lastWorkingDate },
-            data: { status: "resigned" }
-          });
-          if (result.count !== 1) throw new ConflictException("Lịch nghỉ việc không còn khớp hồ sơ.");
-          await this.lockAccount(tx, pending, {}, now);
-          await this.removePendingApprovals(tx, pending.employeeId, now);
-          await tx.employeeTermination.update({ where: { id: pending.id }, data: { completedAt: now } });
-          await this.writeAudit(tx, "employee.termination_completed", pending, {});
+          await this.completeIn(tx, pending, now);
           return true;
         });
         if (done) completed += 1;
@@ -263,7 +279,7 @@ export class EmployeeLifecycleService {
     });
   }
 
-  private async syncKeycloak(record: EmployeeTermination) {
+  async syncKeycloak(record: EmployeeTermination) {
     if (!record.lockedAccountId || !record.accountLockedAt || record.keycloakSyncedAt) return;
     try {
       const account = await this.prisma.userAccount.findUnique({

@@ -30,3 +30,13 @@
 .emptyDateField:focus-within :global(input::placeholder){color:var(--color-text-secondary)}
 
 .statusSelect :global([role="option"]:nth-child(n+4):nth-child(-n+8)){padding-inline-start:28px}
+.notice,.note{font-size:var(--font-size-sm,12px);line-height:1.5;color:var(--color-text-tertiary)}
+.note summary{cursor:pointer;display:flex;align-items:center;gap:var(--space-3);list-style:none}
+.note summary::-webkit-details-marker{display:none}
+.note[open] summary svg{transform:rotate(90deg)}
+.note textarea{width:100%;margin-top:var(--space-5)}
+.controls{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-5)}
+.controls label,.controls textarea{display:block;width:100%}
+.summary{display:grid;gap:var(--space-6);margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.summary dd{margin:var(--space-2) 0 0}
+.summary dt{color:var(--color-text-secondary);font-size:var(--font-size-sm,12px)}

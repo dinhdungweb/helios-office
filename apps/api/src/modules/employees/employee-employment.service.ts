@@ -1,3 +1,5 @@
+import {EmployeeLifecycleService} from "./employee-lifecycle.service";
+import {terminationEventId} from "./employee-employment-timeline";
 import {BadRequestException,ConflictException,ForbiddenException,Injectable,Logger,NotFoundException} from "@nestjs/common";
 import {Prisma} from "@prisma/client";
 import {AuditService} from "../../common/audit/audit.service";
@@ -10,7 +12,7 @@ import {EMPLOYEE_DIRECTORY_KEYS,EMPLOYEE_MANAGE_KEYS} from "./employee-permissio
 import {type EmployeeEmploymentStatus,employmentStatusFromDb,EMPLOYMENT_STATUS_LABELS,TEMPORARY_EMPLOYMENT_STATUSES,employmentDate,legacyEmploymentStatus,resolveEmploymentTimeline} from "./employee-employment-timeline";
 import {employmentReasonHistoryWhere,employmentReasonChangedFields,type ReasonHistoryQuery} from "./employment-reason-history";
 import {cleanTemplateNote} from "../attendance/attendance-template-note";
-export type EmploymentWrite={version:number;status:EmployeeEmploymentStatus;startsOn:string;endsOn?:string|null;reasonId?:string|null;handoverStatus?:string|null;blockAccount?:boolean};
+export type EmploymentWrite={version:number;status:EmployeeEmploymentStatus;startsOn:string;endsOn?:string|null;reasonId?:string|null;handoverStatus?:string|null;reasonText?:string|null;handoverNote?:string|null;blockAccount?:boolean};
 export type EmploymentReasonWrite={id?:string;version?:number;name:string;active?:boolean;description?:string;departmentIds?:string[];positionIds?:string[];accountIds?:string[]};
 const isoDay=(value:string)=>new Date(value+"T00:00:00.000Z");
 const validDay=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&value>="1900-01-01"&&value<="2199-12-31"&&Number.isFinite(isoDay(value).getTime())&&employmentDate(isoDay(value))===value;
@@ -18,7 +20,7 @@ const timelineInclude={employmentEvents:{orderBy:[{startsOn:"desc"},{createdAt:"
 @Injectable()
 export class EmployeeEmploymentService{
  private readonly logger=new Logger(EmployeeEmploymentService.name);
- constructor(private readonly prisma:PrismaService,private readonly scopes:DataScopeService,private readonly audit:AuditService,private readonly keycloak:KeycloakAdminService){}
+ constructor(private readonly prisma:PrismaService,private readonly scopes:DataScopeService,private readonly audit:AuditService,private readonly keycloak:KeycloakAdminService,private readonly lifecycle:EmployeeLifecycleService){}
  private async access(user:AuthenticatedUser,id:string,write=false){
   const person=await this.prisma.employee.findUnique({where:{id},select:{id:true,departmentId:true}});if(!person)throw new NotFoundException("Không tìm thấy hồ sơ nhân sự.");
   if(!write&&user.account?.employeeId===id)return;
@@ -36,22 +38,56 @@ export class EmployeeEmploymentService{
   await this.access(user,id,true);
   if(!validDay(dto.startsOn)||dto.endsOn&&(!validDay(dto.endsOn)||dto.endsOn<dto.startsOn))throw new BadRequestException("Khoảng ngày trạng thái không hợp lệ.");
   if(dto.endsOn&&!TEMPORARY_EMPLOYMENT_STATUSES.has(dto.status))throw new BadRequestException("Chỉ nghỉ tạm thời có ngày kết thúc.");
-  if(dto.status!=="STOP_WORKING"&&(dto.reasonId||dto.handoverStatus))throw new BadRequestException("Chỉ trạng thái nghỉ việc có lý do và bàn giao.");
+  if(dto.status!=="STOP_WORKING"&&(dto.reasonId||dto.handoverStatus||dto.reasonText||dto.handoverNote))throw new BadRequestException("Chỉ trạng thái nghỉ việc có lý do và bàn giao.");
   if(dto.blockAccount&&(dto.status==="WORKING"||dto.status==="WAITTING"))throw new BadRequestException("Trạng thái này không đóng tài khoản.");
   const result=await this.prisma.$transaction(async tx=>{
    await this.lock(tx,id);const person=await tx.employee.findUniqueOrThrow({where:{id},include:{employmentState:true,userAccount:{select:{id:true,adminRole:true}}}});
    if(dto.startsOn<employmentDate(person.startDate))throw new BadRequestException("Ngày trạng thái không được trước ngày vào làm.");
    if((person.employmentState?.version??0)!==dto.version)throw new ConflictException("Trạng thái đã thay đổi. Tải lại trước khi cập nhật.");
-   if(dto.blockAccount&&person.userAccount&&(person.userAccount.adminRole==="system_admin"||person.userAccount.id===user.account?.id))throw new ConflictException("Không thể đóng tài khoản quản trị hệ thống hoặc tài khoản của chính bạn.");
+   if((dto.blockAccount||dto.status==="STOP_WORKING")&&person.userAccount&&(person.userAccount.adminRole==="system_admin"||person.userAccount.id===user.account?.id))throw new ConflictException("Không thể đóng tài khoản quản trị hệ thống hoặc tài khoản của chính bạn.");
    if(dto.reasonId)await tx.$queryRaw`SELECT "id" FROM "EmployeeEmploymentReason" WHERE "id"=${dto.reasonId} FOR SHARE`;
-   if(dto.reasonId&&!await tx.employeeEmploymentReason.findFirst({where:{id:dto.reasonId,active:true}}))throw new BadRequestException("Lý do nghỉ không tồn tại hoặc đã ngừng sử dụng.");
-   const row=await tx.employeeEmploymentEvent.create({data:{employeeId:id,status:dto.status,startsOn:isoDay(dto.startsOn),endsOn:dto.endsOn?isoDay(dto.endsOn):null,reasonId:dto.reasonId??null,handoverStatus:dto.handoverStatus??null,blockAccount:dto.blockAccount??false,createdById:user.account!.id}});
+   const reason = dto.reasonId ? await tx.employeeEmploymentReason.findFirst({where:{id:dto.reasonId,active:true}}) : null;
+   if(dto.reasonId&&!reason)throw new BadRequestException("Lý do nghỉ không tồn tại hoặc đã ngừng sử dụng.");
+   const stop = dto.status === "STOP_WORKING";
+   const actor = {accountId:user.account!.id,employeeId:user.account!.employeeId};
+   const now = new Date();
+   let termination;
+   if (stop) {
+    const reasonName = reason?.name ?? dto.reasonText?.trim();
+    if (!reasonName) throw new BadRequestException("Hãy chọn hoặc nhập lý do nghỉ việc.");
+    if (!reason && await tx.employeeEmploymentReason.findFirst({where:{active:true}})) {
+     throw new BadRequestException("Hãy chọn lý do nghỉ việc trong danh mục.");
+    }
+    if (await tx.employeeEmploymentEvent.findFirst({where:{employeeId:id,cancelledAt:null,startsOn:{gte:isoDay(dto.startsOn)}}})) {
+     throw new ConflictException("Đã có lịch trạng thái từ ngày nghỉ này. Hãy kiểm tra lịch trước khi cho nghỉ việc.");
+    }
+    // startsOn is the first day out, not the final day on payroll.
+    const lastWorkingDate = employmentDate(new Date(isoDay(dto.startsOn).getTime()-86400000));
+    const label = dto.handoverStatus==="1"?"Đã bàn giao":dto.handoverStatus==="2"?"Đang bàn giao":dto.handoverStatus==="NO"?"Chưa bàn giao":null;
+    termination = await this.lifecycle.scheduleIn(tx,id,{
+     lastWorkingDate,reason:reasonName,handover:[label,dto.handoverNote?.trim()].filter(Boolean).join("\n")
+    },actor);
+   } else if (person.status==="offboarding") {
+    throw new ConflictException("Hãy xử lý lịch nghỉ việc hiện tại trước khi đổi trạng thái.");
+   }
+   const row=await tx.employeeEmploymentEvent.create({data:{
+    ...(termination?{id:terminationEventId(termination.id)}:{}),
+    employeeId:id,status:dto.status,startsOn:isoDay(dto.startsOn),endsOn:dto.endsOn?isoDay(dto.endsOn):null,
+    reasonId:dto.reasonId??null,handoverStatus:dto.handoverStatus??null,blockAccount:stop||Boolean(dto.blockAccount),createdById:user.account!.id
+   }});
    const state=await tx.employeeEmploymentState.upsert({where:{employeeId:id},create:{employeeId:id,baseStatus:person.status},update:{version:{increment:1}}});
-   await tx.employeeWorkHistory.create({data:{employeeId:id,kind:"manual",effectiveDate:row.startsOn,title:EMPLOYMENT_STATUS_LABELS[employmentStatusFromDb(row.status)],sourceType:"profile",sourceId:row.id,createdById:user.account!.id,after:{employmentEventId:row.id,status:row.status,startsOn:dto.startsOn,endsOn:dto.endsOn??null,reasonId:row.reasonId,handoverStatus:row.handoverStatus}}});
-   await this.log(tx,user,"create",id,{eventId:row.id,status:row.status,startsOn:dto.startsOn,endsOn:dto.endsOn??null,reasonId:row.reasonId,blockAccount:row.blockAccount,version:state.version});
-   await this.applyLocked(tx,id);return {id:row.id,version:state.version};
+   if (!termination) {
+    await tx.employeeWorkHistory.create({data:{employeeId:id,kind:"manual",effectiveDate:row.startsOn,title:EMPLOYMENT_STATUS_LABELS[employmentStatusFromDb(row.status)],sourceType:"profile",sourceId:row.id,createdById:user.account!.id,after:{employmentEventId:row.id,status:row.status,startsOn:dto.startsOn,endsOn:dto.endsOn??null,reasonId:row.reasonId,handoverStatus:row.handoverStatus}}});
+   }
+   await this.log(tx,user,"create",id,{eventId:row.id,status:row.status,startsOn:dto.startsOn,endsOn:dto.endsOn??null,reasonId:row.reasonId,blockAccount:row.blockAccount,terminationId:termination?.id??null,version:state.version});
+   const completed = termination && termination.lastWorkingDate < companyDay(now)
+    ? await this.lifecycle.completeIn(tx,termination,now) : null;
+   if(!termination) await this.applyLocked(tx,id);
+   return {id:row.id,version:state.version,completed};
   });
-  await this.syncLocks(id);return result;
+  if(result.completed) await this.lifecycle.syncKeycloak(result.completed);
+  if(dto.status!=="STOP_WORKING") await this.syncLocks(id);
+  return {id:result.id,version:result.version};
  }
  async cancel(user:AuthenticatedUser,id:string,eventId:string,dto:{version:number;reason:string}){
   await this.access(user,id,true);if(!dto.reason.trim())throw new BadRequestException("Nhập lý do hủy cập nhật trạng thái.");
@@ -59,6 +95,15 @@ export class EmployeeEmploymentService{
    await this.lock(tx,id);const state=await tx.employeeEmploymentState.findUnique({where:{employeeId:id}}),row=await tx.employeeEmploymentEvent.findFirst({where:{id:eventId,employeeId:id,cancelledAt:null}});
    if(!row)throw new NotFoundException("Không tìm thấy cập nhật trạng thái.");
    if(state?.version!==dto.version)throw new ConflictException("Trạng thái đã thay đổi. Tải lại trước khi hủy.");
+   if (eventId.startsWith("termination:")) {
+    const cancelled = await this.lifecycle.cancelIn(tx,id,dto.reason.trim(),{
+     accountId:user.account!.id,employeeId:user.account!.employeeId
+    },undefined,eventId);
+    if (!cancelled) throw new ConflictException("Lịch nghỉ việc không còn khớp hồ sơ.");
+    await this.applyLocked(tx,id);
+    await this.log(tx,user,"cancel",id,{eventId,version:state.version+1});
+    return {version:state.version+1,cancelled:true};
+   }
    await tx.employeeEmploymentEvent.update({where:{id:eventId},data:{cancelledAt:new Date(),cancelledById:user.account!.id,cancellationReason:dto.reason.trim()}});
    const after=await tx.employeeEmploymentState.update({where:{employeeId:id},data:{version:{increment:1}}});
    await this.applyLocked(tx,id);await this.log(tx,user,"cancel",id,{eventId,version:after.version});return {version:after.version,cancelled:true};
@@ -68,9 +113,11 @@ export class EmployeeEmploymentService{
  private async applyLocked(tx:Prisma.TransactionClient,id:string,now=new Date()){
   const person=await tx.employee.findUniqueOrThrow({where:{id},include:timelineInclude}),today=employmentDate(companyDay(now));
   const current=resolveEmploymentTimeline({...person,baseStatus:person.employmentState?.baseStatus,events:person.employmentEvents},today);
-  const pending=person.terminations.some(row=>!row.completedAt&&employmentDate(row.lastWorkingDate)>=today),legacy=pending?"offboarding":legacyEmploymentStatus(current.status);
+  const pending=person.terminations.some(row=>!row.completedAt),legacy=pending?"offboarding":legacyEmploymentStatus(current.status);
   if(person.status!==legacy){await tx.employee.update({where:{id},data:{status:legacy}});await this.log(tx,undefined,"effective",id,{status:current.status,effectiveDate:today});}
   const event=person.employmentEvents.find(row=>row.id===current.eventId),account=person.userAccount;
+  // Only the lifecycle worker may close an account for a linked departure.
+  if(event?.id.startsWith("termination:")) return;
   if(event?.blockAccount&&!event.accountLockedAt&&account&&account.adminRole!=="system_admin"){
    if(account.accountStatus!=="closed"){
     const closed=await tx.userAccount.updateMany({where:{id:account.id,accountStatus:account.accountStatus,adminRole:{not:"system_admin"}},data:{accountStatus:"closed",closedAt:now,sessionsRevokedAt:now}});

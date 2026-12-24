@@ -5,20 +5,19 @@ import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 
 type TerminationAction =
-  | { kind: "schedule"; lastWorkingDate: string; reason: string; handover: string }
-  | { kind: "cancel"; reason: string }
+  | { kind: "cancel"; reason: string; linkedEvent?:string; version:number }
   | { kind: "lock" };
 
 export async function changeEmployeeTermination(employeeId: string, action: TerminationAction): Promise<{ ok: true } | { ok: false; error: string }> {
   const token = await getSessionAccessToken();
   if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." };
-  const path = action.kind === "schedule" ? "terminate" : action.kind === "cancel" ? "termination" : "lock-account";
-  const body = action.kind === "schedule"
-    ? { lastWorkingDate: action.lastWorkingDate, reason: action.reason, handover: action.handover || undefined }
-    : action.kind === "cancel" ? { reason: action.reason } : undefined;
+  const linked = action.kind === "cancel" && action.linkedEvent;
+  const path = linked ? `employment-statuses/${encodeURIComponent(linked)}/cancel`
+    : action.kind === "cancel" ? "termination" : "lock-account";
+  const body = action.kind === "cancel" ? { reason: action.reason, version: linked ? action.version : undefined } : undefined;
   try {
     const response = await fetch(`${getApiBaseUrl()}/employees/${encodeURIComponent(employeeId)}/${path}`, {
-      method: action.kind === "cancel" ? "DELETE" : "POST",
+      method: action.kind === "cancel" && !linked ? "DELETE" : "POST",
       headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store"

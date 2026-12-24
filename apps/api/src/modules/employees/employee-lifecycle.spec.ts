@@ -34,6 +34,8 @@ function setup() {
       update: jest.fn(),
       updateMany: jest.fn().mockResolvedValue({ count: 1 })
     },
+    employeeEmploymentEvent: {updateMany:jest.fn().mockResolvedValue({count:0})},
+    employeeEmploymentState: {update:jest.fn()},
     employeeTermination: {
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue(record),
@@ -128,4 +130,18 @@ describe("EmployeeLifecycleService", () => {
     expect(keycloak.setUserEnabled).toHaveBeenCalledWith("identity", false);
     expect(keycloak.logoutUser).toHaveBeenCalledWith("identity");
   });
+});
+
+it("cancels only the selected departure, including its status event, and advances the revision", async () => {
+  const {service,tx}=setup();
+  tx.employeeTermination.findFirst.mockResolvedValue(record);
+  tx.employeeEmploymentEvent.updateMany.mockResolvedValue({count:1});
+  expect(await service.cancelIn(tx as never,"employee","Changed",{},undefined,"termination:stale")).toBe(false);
+  expect(tx.employee.updateMany).not.toHaveBeenCalled();
+  await service.cancel("employee","Changed",{accountId:"hr"});
+  expect(tx.employeeEmploymentEvent.updateMany).toHaveBeenCalledWith({
+    where:{employeeId:"employee",id:"termination:termination",cancelledAt:null},
+    data:{cancelledAt:expect.any(Date),cancelledById:"hr",cancellationReason:"Changed"}
+  });
+  expect(tx.employeeEmploymentState.update).toHaveBeenCalledWith({where:{employeeId:"employee"},data:{version:{increment:1}}});
 });

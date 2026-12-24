@@ -12,6 +12,8 @@ export type EmploymentTimelineEvent={id:string;status:EmployeeEmploymentStatus;s
 export type EmploymentTimelinePerson={startDate:Date|string;status:EmployeeStatus;baseStatus?:EmployeeStatus;events:(Omit<EmploymentTimelineEvent,"status">&{status:string})[];terminations?:{id:string;lastWorkingDate:Date|string;createdAt:Date|string;cancelledAt?:Date|string|null}[]};
 export const employmentDate=(value:Date|string)=>value instanceof Date?value.toISOString().slice(0,10):value.slice(0,10);
 const nextDay=(date:string)=>new Date(Date.parse(date+"T00:00:00Z")+86400000).toISOString().slice(0,10);
+// The lifecycle and employment timelines share one stable identity per departure.
+export const terminationEventId = (id: string) => "termination:" + id;
 export function legacyEmploymentStatus(status:EmployeeEmploymentStatus):EmployeeStatus{return status==="STOP_WORKING"?"resigned":status==="WAITTING"?"onboarding":"active";}
 
 // Civil dates; temporary leave's final day is inclusive. Returning tomorrow
@@ -19,7 +21,7 @@ export function legacyEmploymentStatus(status:EmployeeEmploymentStatus):Employee
 // previously scheduled automatic return. Account reopening is never inferred.
 export function resolveEmploymentTimeline(person:EmploymentTimelinePerson,today:string){
  const events:EmploymentTimelineEvent[]=person.events.filter(row=>!row.cancelledAt).map(row=>({...row,status:employmentStatusFromDb(row.status),startsOn:employmentDate(row.startsOn),endsOn:row.endsOn?employmentDate(row.endsOn):null,virtual:false}));
- for(const row of person.terminations??[])if(!row.cancelledAt)events.push({id:"termination:"+row.id,status:"STOP_WORKING",startsOn:nextDay(employmentDate(row.lastWorkingDate)),createdAt:row.createdAt,virtual:false});
+ for(const row of person.terminations??[])if(!row.cancelledAt && !events.some(event=>event.id===terminationEventId(row.id)))events.push({id:terminationEventId(row.id),status:"STOP_WORKING",startsOn:nextDay(employmentDate(row.lastWorkingDate)),createdAt:row.createdAt,virtual:false});
  const explicit=[...events];
  for(const row of explicit){
   if(!TEMPORARY_EMPLOYMENT_STATUSES.has(row.status)||!row.endsOn)continue;

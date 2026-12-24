@@ -10,6 +10,8 @@ class EmploymentWriteDto{
  @IsIn(Object.keys(EMPLOYMENT_STATUS_LABELS)) status!:EmployeeEmploymentStatus;
  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) startsOn!:string;
  @IsOptional() @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) endsOn?:string|null;
+ @IsOptional() @IsString() @MaxLength(2000) reasonText?:string|null;
+ @IsOptional() @IsString() @MaxLength(1900) handoverNote?:string|null;
  @IsOptional() @IsUUID("4") reasonId?:string|null;
  @IsOptional() @IsIn(["NO","2","1"]) handoverStatus?:string|null;
  @IsOptional() @IsBoolean() blockAccount?:boolean;

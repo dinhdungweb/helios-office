@@ -905,6 +905,7 @@ function ProfileTabs({
   records,
   activeTab,
   canViewAudit,
+  employmentAccess,
   employee,
   isAdminView,
   selfService
@@ -912,6 +913,7 @@ function ProfileTabs({
   records?: EmployeeRecords | null;
   activeTab: ProfileTabKey | "audit";
   canViewAudit?: boolean;
+  employmentAccess?: {canLock:boolean};
   employee?: EmployeeDirectoryRecord;
   isAdminView?: boolean;
   selfService?: ReactNode;
@@ -949,16 +951,16 @@ function ProfileTabs({
         })}
       </div>
 
-      {activeTab === "audit" ? null : isAdminView || (!selfService && (records?.permissions.canManage || records?.permissions.canManageSensitive)) ? (
+      {activeTab === "audit" ? null : employmentAccess || isAdminView || (!selfService && (records?.permissions.canManage || records?.permissions.canManageSensitive)) ? (
         <div className="employee-profile-actions employee-profile-actions--admin">
-          {isAdminView && employee?.id?<EmployeeEmploymentStatusButton employeeId={employee.id}/>:null}
+          {employmentAccess && employee?.id ? <EmployeeEmploymentStatusButton key={employee.id} employeeId={employee.id} canLock={employmentAccess.canLock}/> : null}
           {!isAdminView ? null : employee?.id ? <ProfileSalaryMenu employeeId={employee.id} /> : (
             <button type="button">
               <CurrencyDollar size={15} weight="duotone" aria-hidden="true" />
               Lương
             </button>
           )}
-          {employee && <ResumeActions key={employee.id} employeeId={employee.id} permissions={records?.permissions}
+          {employee && (isAdminView || records?.permissions.canManage || records?.permissions.canManageSensitive) && <ResumeActions key={employee.id} employeeId={employee.id} permissions={records?.permissions}
             canViewAudit={canViewAudit} canEdit={employee.profileData != null}
             department={employee.department} position={employeePositionLabel(employee)} />}
         </div>
@@ -1810,7 +1812,7 @@ export function ProfileBoard({
   canViewAudit,
   employee,
   isAdminView,
-  overviewActions,
+  employmentAccess,
   records,
   recordsError,
   rewards,
@@ -1828,7 +1830,7 @@ export function ProfileBoard({
   canViewAudit?: boolean;
   employee?: EmployeeDirectoryRecord;
   isAdminView?: boolean;
-  overviewActions?: ReactNode;
+  employmentAccess?: {canLock:boolean};
   records?: EmployeeRecords | null;
   recordsError?: string;
   rewards?: EmployeeRewardsResult;
@@ -1844,7 +1846,7 @@ export function ProfileBoard({
 
   return (
     <main className="employee-profile-page" aria-label="Hồ sơ cá nhân">
-      <ProfileTabs records={records} activeTab={resolvedActiveTab} canViewAudit={canViewAudit} employee={employee} isAdminView={isAdminView} selfService={selfService} />
+      <ProfileTabs employmentAccess={employmentAccess} records={records} activeTab={resolvedActiveTab} canViewAudit={canViewAudit} employee={employee} isAdminView={isAdminView} selfService={selfService} />
       {resolvedActiveTab === "audit" && employee && auditResult ? (
         <div className="employee-audit-panel">
           <ProfilePanel title="Lịch sử thay đổi hồ sơ" id="employee-audit-heading">
@@ -1852,7 +1854,6 @@ export function ProfileBoard({
           </ProfilePanel>
         </div>
       ) : null}
-      {resolvedActiveTab === "overview" ? overviewActions : null}
       {resolvedActiveTab === "resume" ? <ProfileResumeContent employee={employee} records={records} recordsError={recordsError} /> : null}
       {resolvedActiveTab === "work" ? <ProfileWorkContent employee={employee} rankLabel={rankLabel} salary={salary} workHistory={workHistory} ownContracts={ownContracts} ownContractsError={ownContractsError} /> : null}
       {resolvedActiveTab === "benefit" ? <ProfileBenefitContent employee={employee} welfare={welfare} /> : null}

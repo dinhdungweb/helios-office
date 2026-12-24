@@ -5,7 +5,7 @@ function reasonFixture(){
  const before={id:"reason",name:"Old",active:true,version:2,description:"<p>Kept</p>",departmentIds:["dept"],positionIds:["position"],accountIds:["account"]};
  const tx={$queryRaw:jest.fn().mockResolvedValue([{id:"reference"}]),employeeEmploymentReason:{findUnique:jest.fn().mockResolvedValue(null),findFirst:jest.fn().mockResolvedValue(null),create:jest.fn().mockImplementation(({data})=>({id:"new",version:1,...data})),delete:jest.fn().mockResolvedValue({id:"reason"}),update:jest.fn().mockImplementation(({data})=>({...before,...data,version:3}))},employeeEmploymentEvent:{count:jest.fn().mockResolvedValue(0)},auditLog:{create:jest.fn()}};
  const prisma={$transaction:jest.fn(fn=>fn(tx)),employeeEmploymentReason:{findMany:jest.fn()},department:{findMany:jest.fn()},jobPosition:{findMany:jest.fn()},userAccount:{findMany:jest.fn()}};
- const service=new EmployeeEmploymentService(prisma as never,{grantsFor:jest.fn().mockResolvedValue([{scope:"department"}])} as never,{contextFields:()=>({})} as never,{} as never);
+ const service=new EmployeeEmploymentService(prisma as never,{grantsFor:jest.fn().mockResolvedValue([{scope:"department"}])} as never,{contextFields:()=>({})} as never,{} as never,{} as never);
  return {service,prisma,tx,before};
 }
 it("protects the detailed reason catalog and writes before reading reference or account metadata",async()=>{

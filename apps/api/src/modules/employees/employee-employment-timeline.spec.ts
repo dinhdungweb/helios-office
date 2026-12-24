@@ -40,3 +40,12 @@ it("uses declaration order for departure reasons and clears the reason on a late
  const future={...event("future","STOP_WORKING","2026-12-20"),reasonId:"future",createdAt:"2026-12-12T04:00:00Z"};
  expect(resolveEmploymentTimeline({...person,events:[current,backdated,returned,future]},"2026-12-12")).toMatchObject({status:"WORKING",reasonId:"future"});
 });
+
+it("uses the linked departure once and retains the selected reason when the schedule was created in the same transaction",()=>{
+ const linked={...event("termination:abc","STOP_WORKING","2027-01-01"),reasonId:"requested"};
+ const schedule={id:"abc",createdAt:"2026-12-02",lastWorkingDate:"2026-12-31"};
+ const input={...person,events:[linked],terminations:[schedule]};
+ expect(resolveEmploymentTimeline(input,"2026-12-31")).toMatchObject({status:"WORKING",plannedDepartureOn:"2027-01-01",reasonId:"requested"});
+ expect(resolveEmploymentTimeline(input,"2027-01-01")).toMatchObject({status:"STOP_WORKING",reasonId:"requested"});
+ expect(resolveEmploymentTimeline({...input,events:[]},"2027-01-01")).toMatchObject({status:"STOP_WORKING",reasonId:null});
+});

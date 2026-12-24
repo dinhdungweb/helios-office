@@ -1,3 +1,11 @@
+## 24/12/2026 · HR-17 và HR-39 · Nghỉ việc trong Trạng thái
+
+Trên Chrome, hồ sơ đang làm việc của 1Office Trial có Trạng thái → Nghỉ việc, Từ ngày, Đến ngày bị vô hiệu hóa, Lý do nghỉ và Trạng thái bàn giao. Không có khối Cho nghỉ việc riêng. Đã hủy biểu mẫu, không lưu dữ liệu Trial.
+
+HOFF dùng một lối vào và giữ quyền quản lý theo phòng ban. Lịch mới liên kết với sự kiện trạng thái trong cùng giao dịch, dùng chung quy trình hợp đồng, lương, khóa tài khoản, đơn chờ duyệt và lịch sử của HR-17. Từ ngày là ngày nghỉ đầu tiên. Với lịch chưa hoàn tất, mở lại Trạng thái để xem đơn, hủy hoặc khóa sớm theo quyền. HOFF giữ lý do bắt buộc, cho nhập tay khi danh mục trống, có ghi chú bàn giao, cảnh báo ngày chốt và khóa tài khoản tự động. Các nghiệp vụ này không được xác minh bằng việc lưu trên Trial. Không chuyển đổi ngược sự kiện cũ thành quyết định nghỉ việc. Không cần migration.
+
+Đã thử trên cùng Chrome với Next.js cục bộ, hồ sơ giả và dịch vụ nhân sự thật trên PostgreSQL tách riêng qua máy chủ QA mô phỏng đăng nhập và các API phụ. Đã lưu, mở lại, hủy hai lịch, kiểm tra xác nhận khóa sớm rồi đóng, mở nghỉ ốm và hủy nháp. Kiểm tra dữ liệu khôi phục hợp đồng, lương, lịch sử, lý do và trạng thái. Thử riêng ở tầng dịch vụ với phạm vi phòng ban giả lập, cả hai cách hủy, nghỉ có hiệu lực ngay, quay lại làm việc, thứ tự hai tác vụ nền. Không gọi Keycloak thật. 2.609 ca API (281 bộ) và 213 ca UI policy đạt. TypeScript API, web và audit tính năng chế độ strict đạt.
+
 ## 24/12/2026 · CT-07 · Phân quyền thanh lý và xuất phụ lục
 
 - Chrome HELIOSOFFICIAL, Trial 7332 và 7333. Thử quản trị và BASIC nhóm 1431. Chỉ xem được xuất mẫu, không được thanh lý, sửa hoặc tải lên. Lương 1,276,543 và phụ cấp 120,000 / Ngày đổi thành `*****` và `****` trên màn hình. Sau “Từ ngày” có cột không tiêu đề. Đã trả nhóm 1117, khóa lại tài khoản, xóa hai bản ghi thử và xác minh lịch sử lương chính trống.

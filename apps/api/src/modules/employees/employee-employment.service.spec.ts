@@ -1,7 +1,7 @@
 import {EmployeeEmploymentService} from "./employee-employment.service";
 const admin={account:{id:"admin",adminRole:"system_admin"}} as never;
 function fixture(extra:Record<string,unknown>={}){
- const tx={$queryRaw:jest.fn().mockResolvedValue([{id:"e"}]),employee:{findUnique:jest.fn().mockResolvedValue({id:"e",departmentId:"d"}),findUniqueOrThrow:jest.fn().mockResolvedValue({id:"e",status:"active",startDate:new Date("2026-01-01"),employmentState:null,userAccount:null,...extra})},employeeEmploymentEvent:{create:jest.fn()},employeeEmploymentReason:{findFirst:jest.fn()},auditLog:{create:jest.fn()}},prisma={employee:tx.employee,$transaction:jest.fn(fn=>fn(tx))},scopes={grantsFor:jest.fn().mockResolvedValue([]),resolve:jest.fn().mockResolvedValue({level:"company",employeeIds:[],departmentIds:[]})},service=new EmployeeEmploymentService(prisma as never,scopes as never,{contextFields:()=>({})} as never,{} as never);
+ const tx={$queryRaw:jest.fn().mockResolvedValue([{id:"e"}]),employee:{findUnique:jest.fn().mockResolvedValue({id:"e",departmentId:"d"}),findUniqueOrThrow:jest.fn().mockResolvedValue({id:"e",status:"active",startDate:new Date("2026-01-01"),employmentState:null,userAccount:null,...extra})},employeeEmploymentEvent:{create:jest.fn()},employeeEmploymentReason:{findFirst:jest.fn()},auditLog:{create:jest.fn()}},prisma={employee:tx.employee,$transaction:jest.fn(fn=>fn(tx))},scopes={grantsFor:jest.fn().mockResolvedValue([]),resolve:jest.fn().mockResolvedValue({level:"company",employeeIds:[],departmentIds:[]})},service=new EmployeeEmploymentService(prisma as never,scopes as never,{contextFields:()=>({})} as never,{} as never,{} as never);
  return {service,tx,prisma,scopes};
 }
 it("does not turn self read access into permission to change employment status",async()=>{
@@ -32,4 +32,47 @@ it("keeps a system administrator safe when a previously scheduled close becomes 
  const {service,tx}=fixture({employmentState:{baseStatus:"active"},terminations:[],employmentEvents:[{id:"event",status:"LEAVE_SICK",startsOn:new Date("2026-12-12"),createdAt:new Date("2026-12-01"),blockAccount:true,accountLockedAt:null}],userAccount:{id:"target",adminRole:"system_admin",accountStatus:"active"}});
  const guarded={...tx,userAccount:{updateMany:jest.fn()},employeeEmploymentEvent:{update:jest.fn()}};
  await service["applyLocked"](guarded as never,"e",new Date("2026-12-12T02:00:00Z"));expect(guarded.userAccount.updateMany).not.toHaveBeenCalled();expect(guarded.employeeEmploymentEvent.update).not.toHaveBeenCalled();
+});
+
+function departureFixture(){
+ const {tx,scopes}=fixture({startDate:new Date("2018-01-01")});
+ const transaction={...tx,
+  employeeEmploymentEvent:{findFirst:jest.fn().mockResolvedValue(null),create:jest.fn().mockImplementation(({data})=>data)},
+  employeeEmploymentState:{upsert:jest.fn().mockResolvedValue({version:1})},
+  employeeWorkHistory:{create:jest.fn()}
+ };
+ const lifecycle={scheduleIn:jest.fn().mockImplementation(async (_tx,_id,input)=>({id:"t",lastWorkingDate:new Date(input.lastWorkingDate)})),
+  completeIn:jest.fn().mockResolvedValue({id:"t"}),syncKeycloak:jest.fn()};
+ const service=new EmployeeEmploymentService({employee:tx.employee,$transaction:(run:(client:typeof transaction)=>unknown)=>run(transaction)} as never,scopes as never,{contextFields:()=>({})} as never,{} as never,lifecycle as never);
+ return {service,transaction,lifecycle};
+}
+it("routes a planned departure through the lifecycle transaction without a second work history entry",async()=>{
+ const {service,transaction,lifecycle}=departureFixture();
+ transaction.employeeEmploymentReason.findFirst.mockResolvedValue({name:"Theo nguyện vọng"});
+ await service.create(admin,"e",{version:0,status:"STOP_WORKING",startsOn:"2096-03-01",reasonId:"reason",handoverStatus:"2",handoverNote:"QA"});
+ expect(lifecycle.scheduleIn).toHaveBeenCalledWith(transaction,"e",{lastWorkingDate:"2096-02-29",reason:"Theo nguyện vọng",handover:"Đang bàn giao\nQA"},expect.objectContaining({accountId:"admin"}));
+ expect(transaction.employeeEmploymentEvent.create).toHaveBeenCalledWith({data:expect.objectContaining({id:"termination:t",reasonId:"reason",blockAccount:true,handoverStatus:"2"})});
+ expect(transaction.employeeWorkHistory.create).not.toHaveBeenCalled();
+ expect(lifecycle.completeIn).not.toHaveBeenCalled();
+});
+it("finishes an effective departure on save and synchronizes the account only after the transaction",async()=>{
+ const {service,transaction,lifecycle}=departureFixture();
+ await service.create(admin,"e",{version:0,status:"STOP_WORKING",startsOn:"2019-01-02",reasonText:"Manual"});
+ expect(lifecycle.completeIn).toHaveBeenCalledWith(transaction,expect.objectContaining({id:"t"}),expect.any(Date));
+ expect(lifecycle.syncKeycloak).toHaveBeenCalledWith({id:"t"});
+});
+it("prevents an existing status from silently overriding a departure and preserves protected accounts",async()=>{
+ const {service,transaction,lifecycle}=departureFixture();
+ transaction.employeeEmploymentEvent.findFirst.mockResolvedValue({id:"other"});
+ await expect(service.create(admin,"e",{version:0,status:"STOP_WORKING",startsOn:"2099-01-01",reasonText:"Manual"})).rejects.toThrow("Đã có lịch");
+ expect(lifecycle.scheduleIn).not.toHaveBeenCalled();
+ const self=fixture({userAccount:{id:"admin",adminRole:"user"}});
+ await expect(self.service.create(admin,"e",{version:0,status:"STOP_WORKING",startsOn:"2099-01-01"})).rejects.toThrow("Không thể đóng");
+});
+
+it("does not allow a manual reason to bypass a configured catalog",async()=>{
+ const {service,transaction,lifecycle}=departureFixture();
+ transaction.employeeEmploymentReason.findFirst.mockResolvedValue({name:"Configured"});
+ await expect(service.create(admin,"e",{version:0,status:"STOP_WORKING",startsOn:"2099-01-01",reasonText:"Manual"})).rejects.toThrow("danh mục");
+ expect(lifecycle.scheduleIn).not.toHaveBeenCalled();
 });
