@@ -1,9 +1,9 @@
 import { ServiceUnavailableException } from "@nestjs/common";
 import PizZip from "pizzip";
-import { CONTRACT_TEMPLATE_FIELDS, type ContractTemplateField } from "./contract-docx";
+import { appendixLayout, type AppendixLayout } from "./appendix-layout";
 
-// A neutral summary when the company hasn't uploaded a form. No signatures or legal clauses.
-export function appendixSummary() {
+// A generic form without a sample company's identity, signatures or legal terms.
+export function appendixSummary(data?: AppendixLayout) {
   const zip = new PizZip();
   zip.file(
     "[Content_Types].xml",
@@ -13,38 +13,7 @@ export function appendixSummary() {
     "_rels/.rels",
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'
   );
-  const run = (value: string, bold = false, size = 24) =>
-    `<w:r><w:rPr><w:rFonts w:ascii="Liberation Serif" w:hAnsi="Liberation Serif"/>${bold ? "<w:b/>" : ""}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${value}</w:t></w:r>`;
-  const p = (content: string, center = false) =>
-    `<w:p><w:pPr><w:spacing w:after="145"/>${center ? '<w:jc w:val="center"/>' : ""}</w:pPr>${content}</w:p>`;
-  const fields: ContractTemplateField[] = [
-    "appendix.parentCode",
-    "employee.code",
-    "employee.fullName",
-    "contract.department",
-    "contract.position",
-    "contract.jobTitle",
-    "contract.workplace",
-    "contract.workMode",
-    "contract.workingHours",
-    "contract.startDate",
-    "contract.endDate",
-    "contract.basicSalary",
-    "contract.insuranceSalary",
-    "contract.allowances",
-    "contract.signedDate",
-    "contract.signer",
-    "appendix.terminatedAt",
-    "appendix.note"
-  ];
-  const content =
-    p(run("PHỤ LỤC HỢP ĐỒNG", true, 34), true) +
-    p(run("{{contract.code}}", true, 27), true) +
-    fields.map((key) => p(run(CONTRACT_TEMPLATE_FIELDS[key] + "   ", true) + run("{{" + key + "}}"))).join("");
-  zip.file(
-    "word/document.xml",
-    `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${content}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1300" w:right="1280" w:bottom="1300" w:left="1500"/></w:sectPr></w:body></w:document>`
-  );
+  zip.file("word/document.xml", appendixLayout(data));
   return zip.generate({ type: "nodebuffer" });
 }
 

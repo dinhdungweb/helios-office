@@ -161,7 +161,6 @@ export class ContractTemplatesService {
       (template.status !== "active" || (template.contractType && template.contractType.id !== parent.contractType.id))
     )
       throw new BadRequestException("Biểu mẫu không áp dụng cho phụ lục này.");
-    const source = template ? await this.storage.get(template.file.objectKey) : appendixSummary();
     const canPay = parent.permissions.canViewSalary;
     const today = companyDay().toISOString().slice(0, 10);
     const periods = canPay
@@ -179,7 +178,15 @@ export class ContractTemplatesService {
     const lines = period?.lines ?? [];
     const basic = lines.filter((line) => line.kind === "salary");
     const changes = item.changes;
-    const result = renderContractDocx(source, {
+    const amounts = new Intl.NumberFormat("en-US");
+    const money = (n: number | null | undefined) => !canPay ? "******" : n == null ? "" : amounts.format(n);
+    const salary = basic.length ? basic.reduce((a, b) => a + b.amount, 0) : null;
+    const allowances = lines.filter(l => l.kind === "allowance");
+    const modes: Record<string, string> = {
+      fulltime: "Toàn thời gian", parttime: "Bán thời gian", collaborator: "Cộng tác viên", expert: "Chuyên gia",
+      shift: "Theo ca", product: "Khoán sản phẩm", task: "Khoán công việc", remote: "Làm việc từ xa", hybrid: "Kết hợp"
+    };
+    const fields = {
       "appendix.parentCode": parent.code ?? "",
       "appendix.note": item.note ?? "",
       "appendix.terminatedAt": day(item.termination?.date ?? null),
@@ -196,19 +203,35 @@ export class ContractTemplatesService {
       "contract.position": changes.position?.name ?? "",
       "contract.jobTitle": changes.jobTitle?.name ?? "",
       "contract.workplace": changes.workplace?.name ?? "",
-      "contract.workMode": changes.workMode ?? "",
+      "contract.workMode": modes[changes.workMode ?? ""] ?? changes.workMode ?? "",
       "contract.workingHours": changes.workingHours ?? "",
-      "contract.basicSalary": canPay
-        ? formatAmount(basic.length ? basic.reduce((a, b) => a + b.amount, 0) : null)
-        : "*****",
-      "contract.insuranceSalary": canPay ? formatAmount(period?.insuranceSalary ?? null) : "*****",
-      "contract.allowances": canPay
-        ? lines
-            .filter((l) => l.kind === "allowance")
-            .map((l) => l.name + " — " + formatAmount(l.amount))
-            .join("\n")
-        : "*****"
-    });
+      "contract.basicSalary": money(salary),
+      "contract.insuranceSalary": money(period?.insuranceSalary),
+      "contract.allowances": canPay ? allowances.map(l => l.name + " — " + money(l.amount)).join("\n") : money(null)
+    };
+    let result: ReturnType<typeof renderContractDocx>;
+    if (template) {
+      result = renderContractDocx(await this.storage.get(template.file.objectKey), fields);
+    } else {
+      const employer = await this.prisma.employee.findUnique({
+        where: { id: parent.employee.id }, select: { legalEntity: true }
+      });
+      const [year, month, date] = today.split("-");
+      const units: Record<string, string> = { day: "Theo ngày", month: "Theo tháng", year: "Theo năm" };
+      const unit = (id: string) => parent.appendixAllowanceUnits?.[id] ?? "";
+      // Do not add daily, annual or unconfigured allowances to a monthly amount.
+      const total = canPay && salary !== null && allowances.every(l => unit(l.componentId) === "month")
+        ? money(allowances.reduce((sum, l) => sum + l.amount, salary)) : "";
+      result = {
+        fields: Object.keys(fields),
+        body: appendixSummary({
+          fields, employer: employer?.legalEntity?.trim() ?? "",
+          issued: "Ngày " + date + " tháng " + month + " năm " + year,
+          allowances: allowances.map(l => ({ name: l.name, amount: money(l.amount), unit: units[unit(l.componentId)] })),
+          total
+        })
+      };
+    }
     const word = dto.format === "word";
     const body = word ? result.body : await appendixPdf(result.body);
     await this.writeAudit(

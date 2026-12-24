@@ -1,6 +1,12 @@
+## 24/12/2026 · CT-07 · Mẫu PDF phụ lục
+
+Đã lấy bản PDF Trial cho quản trị và chỉ xem qua Word Online. Lệnh Xuất file pdf trên Trial vẫn báo chờ. Helios không cần migration. Xem chi tiết và khác biệt mẫu trong progress-changelog. Đã khóa lại QA 13155, nhóm 1117. Chỉ dọn bộ thử Trial mới 7335, 7334 và kỳ lương liên quan khi có xác nhận riêng.
+
 ## 24/12/2026 · CT-07 · Phân quyền thanh lý và xuất phụ lục
 
 Không cần migration. Danh mục không có đơn vị thì chỉ hiện số tiền. Giữ nguyên quyền và cách che tiền của Word, PDF, Excel. Trial chưa trả PDF để so bố cục. Xem docs/progress-changelog.md.
+
+Hậu kiểm production 33d51ea đạt. Đã sao lưu và dọn xong QA-CT07-E2412, phòng QA-CT07-D2412 và dòng Nghỉ việc theo xác nhận riêng. Đã đối chiếu nhật ký sau giao dịch. Không còn dữ liệu QA của đợt này cần xử lý.
 
 ## 23/12/2026 · CT-07 · Thanh lý, biểu mẫu và mô tả phụ lục
 

@@ -52,7 +52,7 @@ describe("CT-07 appendix content", () => {
     const parent = {
       code: "HD",
       contractType: { name: "Loại" },
-      employee: { code: "NV", fullName: "QA" },
+      employee: { id: "employee", code: "NV", fullName: "QA" },
       permissions: { canViewSalary: false },
       appendices: [{ id: "child", code: "PL", changes: {}, termination: { date: "2098-07-15" } }],
       salaryProfiles: [
@@ -68,7 +68,10 @@ describe("CT-07 appendix content", () => {
     };
     const detail = jest.fn().mockResolvedValue(parent);
     const svc = Object.assign(Object.create(ContractTemplatesService.prototype), {
-      prisma: { contractAppendix: { findUnique: async () => ({ contractId: "parent" }) } },
+      prisma: {
+        employee: { findUnique: async () => ({ legalEntity: "QA & Co" }) },
+        contractAppendix: { findUnique: async () => ({ contractId: "parent" }) }
+      },
       contracts: { detail },
       writeAudit: jest.fn()
     }) as ContractTemplatesService;
@@ -77,12 +80,15 @@ describe("CT-07 appendix content", () => {
         .file("word/document.xml")!
         .asText();
     const masked = await render();
-    expect(masked.match(/\*{5}/g)).toHaveLength(3);
-    expect(masked).not.toContain("123.456");
+    expect(masked.match(/\*+/g)).toEqual(["******", "******", "******"]);
+    expect(masked).toContain("QA &amp; CO");
+    expect(masked).toContain("NGƯỜI LAO ĐỘNG");
+    expect(masked).toContain("NGƯỜI SỬ DỤNG LAO ĐỘNG");
+    expect(masked).not.toContain("123,456");
     expect(detail).toHaveBeenCalledWith(user, "parent");
     parent.permissions.canViewSalary = true;
     const doc = await render();
-    expect(doc).toContain("123.456");
+    expect(doc).toContain("123,456");
     expect(doc).not.toMatch(/999.999|888.888|\*{5}/);
     detail.mockRejectedValue(new ForbiddenException());
     await expect(render()).rejects.toThrow(ForbiddenException);
