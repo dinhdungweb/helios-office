@@ -1,3 +1,11 @@
+## 24/12/2026 · CT-10 · Kiểm tra sửa và chi tiết trên bản ghi đã lưu
+
+Chrome HELIOSOFFICIAL. Production 1de6946 đã khớp vị trí bảng và độ rộng chín ô tiêu đề của hai thẻ trong 28 lần mở ở 14 kích thước. Tạo riêng một DOCX QA ngừng dùng, sửa tên và mô tả in đậm ở 390×844, tải lại trang, mở lại thấy định dạng được lưu, thử hủy thay đổi tiếp theo và xem lịch sử tạo, sửa. Không thay đổi mẫu trên Trial.
+
+Đối chiếu menu chuột phải, sửa, mô tả thu gọn và mở rộng, chi tiết, lịch sử và lọc trên 1Office Trial. Khung chi tiết cũ bị giới hạn 1.100 px, lệch 3 px theo chiều dọc và làm khuất nút ở chiều rộng 390 px. Thay bằng vùng co giãn, thanh lệnh cao 50 px, lịch sử dạng dòng thời gian và lọc ngày Việt Nam, tác vụ. Tái sử dụng trình soạn mô tả của Phụ lục với danh sách từ khóa của mẫu. Chỉ trả bản HTML đã lọc cho người có quyền quản lý. Không đổi quyền, cách lưu hay cấu trúc dữ liệu.
+
+Bản thử dùng 75 mẫu và nhật ký mô phỏng. Đo khung chi tiết, vị trí cụm lệnh và kích thước hộp sửa sau khi mở rộng tại 1920×1080, 1600×900, 1440×900, 1366×768, 1280×720, 1024×768, 820×720, 768×1024, 600×460, 390×844 và 640×360. Kiểm tra bôi đậm, phóng to, Escape, mở từ khóa, lọc theo tác vụ và mở lịch chọn ngày. Giữ PDF nội bộ trong vùng mà Trial hiển thị trống. Giữ lối quay lại, cài đặt trạng thái và giới hạn hộp lịch sử trong màn hình hẹp. Biểu tượng, định danh và danh sách tác vụ theo dữ liệu Helios. Nhận dạng giọng nói chỉ dùng được khi có gói tiếng Việt cục bộ.
+
 ## 24/12/2026 · CT-10 · Bố cục danh sách biểu mẫu theo kích thước
 
 Chrome HELIOSOFFICIAL, vào 1Office Trial và Helios production 3540704. Xác nhận lần phát hành trước lưu mô tả đậm sau một lần bấm Cập nhật, tải lại không mất, mở chi tiết không còn menu che PDF. Đã dọn riêng mẫu QA sau sao lưu và còn 5 sự kiện kiểm toán.

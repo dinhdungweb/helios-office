@@ -1,3 +1,7 @@
+## 24/12/2026 · CT-10 · Sửa và xem chi tiết biểu mẫu
+
+Chrome HELIOSOFFICIAL đã tạo một mẫu QA ngừng dùng trên production 1de6946. Đổi tên, in đậm, lưu, tải lại và hủy lần sửa tiếp theo giữ đúng dữ liệu. Có bản sao tệp đã đối chiếu với nguồn. Bản tiếp theo chỉnh khung chi tiết, mô tả và lịch sử, không migration. Khi hậu kiểm, thử lọc và tải lại trên mẫu QA-CT10-2412-R5 – Đã sửa trước khi dọn riêng mẫu này. Giữ nhật ký. Xem progress-changelog.
+
 ## 24/12/2026 · CT-10 · Biểu mẫu hợp đồng ở nhiều kích thước
 
 Đã xác nhận production 3540704 lưu mô tả in đậm ngay lần đầu và mở chi tiết không còn che PDF. Dọn mẫu đã tắt sau sao lưu, nguồn đã đánh dấu deleted, còn đủ 5 sự kiện kiểm toán. Đã xác nhận 31 mẫu thường trên Trial. Bản tiếp theo chỉnh giao diện và kéo vách chia theo kích thước, không có migration. Xem cách đo cả lúc mở và khi đổi kích thước trong progress-changelog.

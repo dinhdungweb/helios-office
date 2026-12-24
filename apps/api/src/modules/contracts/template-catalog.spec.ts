@@ -1,6 +1,6 @@
 import { Workbook } from "exceljs";
 import PizZip from "pizzip";
-import { canApply, configure, starter, workbook } from "./template-catalog";
+import { templateDescriptionHtml, canApply, configure, starter, workbook } from "./template-catalog";
 import {
   includesSalary,
   renderContractDocx,
@@ -148,5 +148,16 @@ describe("CT-10 and CT-11", () => {
       "B",
       "A",
     ]);
+  });
+});
+
+describe("CT-10 editor", () => {
+  it("preserves formatted descriptions and treats legacy text as literal", () => {
+    expect(templateDescriptionHtml("QA <b>text")).toBe("");
+    expect(templateDescriptionHtml("<p><strong>QA</strong></p>")).toBe("<p><strong>QA</strong></p>");
+    expect(templateDescriptionHtml('<b onclick="bad()">test</b><script>bad()</script><img src="bad">')).toBe("<b>test</b>");
+    expect(templateDescriptionHtml('<table><tr><td>QA</td></tr></table>')).toContain("<td>QA</td>");
+    expect(templateDescriptionHtml('<a href="javascript:bad()">link</a>')).not.toContain("javascript");
+    expect(templateDescriptionHtml('<p>'+ "a".repeat(5001)+'</p>')).toBe("");
   });
 });

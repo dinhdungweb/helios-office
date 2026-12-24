@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   columns,
+  activityKind,
+  matchesActivity,
   defaultLayout,
   readLayout,
   moveField,
@@ -64,4 +66,18 @@ test("CT-10 starts from each tab’s own intrinsic widths and caps the title min
       expectedMin,
     );
   }
+});
+
+test("CT-10 history dates are inclusive in Vietnam and actions distinguish files from metadata", () => {
+  const create = { action: "contract_template.create", at: "2026-12-23T17:00:00.000Z", file: true };
+  const update = { ...create, action: "contract_template.update", file: false };
+  const filter = { from: "2026-12-24", to: "2026-12-24", kind: "" };
+  assert.equal(activityKind(create), "Tạo mới");
+  assert.equal(activityKind(update), "Chỉnh sửa");
+  assert.equal(activityKind({ ...update, file: true }), "Upload file mới");
+  assert.equal(matchesActivity(create, filter), true);
+  assert.equal(matchesActivity({ ...create, at: "2026-12-23T16:59:59.999Z" }, filter), false);
+  assert.equal(matchesActivity({ ...update, at: "2026-12-24T17:00:00.000Z" }, filter), false);
+  assert.equal(matchesActivity(update, { ...filter, kind: "Tạo mới" }), false);
+  assert.equal(matchesActivity(update, { from: "", to: "", kind: "Chỉnh sửa" }), true);
 });

@@ -1,4 +1,4 @@
-import { audienceOptions, canApply, configure, keywords, principals, workbook } from "./template-catalog";
+import { templateDescriptionHtml, audienceOptions, canApply, configure, keywords, principals, workbook } from "./template-catalog";
 import type { DocumentDto } from "./contract-templates.dto";
 import { appendixSummary, appendixPdf } from "./appendix-document";
 import type { RenderAppendixDto } from "./contracts.dto";
@@ -118,6 +118,7 @@ export class ContractTemplatesService {
           createdAt: row.createdAt,
           audience: includeArchived ? row.audience : [],
           description: includeArchived ? row.description : "",
+          descriptionHtml: includeArchived && row.description ? templateDescriptionHtml(row.description) : "",
           createdBy: names.get(row.createdById ?? "") ?? "",
           updatedBy: names.get(row.updatedById ?? "") ?? "",
         })),

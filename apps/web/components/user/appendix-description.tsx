@@ -42,6 +42,25 @@ export function AppendixDescription({
   code: string;
   onChange: (value: string) => void;
 }) {
+  const keywords: Record<string, string> = {
+    "Mã HĐ": contract.code ?? "",
+    "Mã phụ lục": code,
+    "Mã NS": contract.employee.code,
+    "Nhân sự": contract.employee.fullName
+  };
+  return <ContractDescriptionEditor initialHtml={item?.noteHtml} initialText={item?.note} keywords={keywords} onChange={onChange} />;
+}
+
+export function ContractDescriptionEditor({
+  initialHtml, initialText, keywords, onChange, className = "", collapseOnEscape = false
+}: {
+  initialHtml?: string | null;
+  initialText?: string | null;
+  keywords: Record<string, string>;
+  onChange: (value: string) => void;
+  className?: string;
+  collapseOnEscape?: boolean;
+}) {
   const recognition = useRef<LocalSpeech | null>(null);
   const [dictation, setDictation] = useState<"off" | "ready" | "active" | "failed">("off");
   useEffect(() => {
@@ -98,17 +117,11 @@ export function AppendixDescription({
   const [active, mark] = useState<string[]>([]);
   const [link, setLink] = useState("");
   const saved = useRef<Range | null>(null);
-  const keywords: Record<string, string> = {
-    "Mã HĐ": contract.code ?? "",
-    "Mã phụ lục": code,
-    "Mã NS": contract.employee.code,
-    "Nhân sự": contract.employee.fullName
-  };
   useEffect(() => {
     const el = body.current!;
     // Only persisted API-sanitized markup may be restored. Old notes are literal text.
-    if (item?.noteHtml) el.innerHTML = item.noteHtml;
-    else el.textContent = item?.note ?? "";
+    if (initialHtml) el.innerHTML = initialHtml;
+    else el.textContent = initialText ?? "";
     function remember() {
       const sel = window.getSelection();
       if (sel?.rangeCount && el.contains(sel.anchorNode) && el.contains(sel.focusNode)) {
@@ -122,7 +135,7 @@ export function AppendixDescription({
     }
     document.addEventListener("selectionchange", remember);
     return () => document.removeEventListener("selectionchange", remember);
-  }, [item?.noteHtml, item?.note]);
+  }, [initialHtml, initialText]);
   function update() {
     const el = body.current!;
     onChange(el.innerText.trim() || el.querySelector("table") ? el.innerHTML : "");
@@ -215,7 +228,9 @@ export function AppendixDescription({
   }
   return (
     <div
-      className={[ui.description, expanded ? ui.expanded : "", full ? ui.full : ""].join(" ")}
+      data-expanded={expanded}
+      data-full={full}
+      className={[className, ui.description, expanded ? ui.expanded : "", full ? ui.full : ""].join(" ")}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
           show("");
@@ -226,7 +241,11 @@ export function AppendixDescription({
         }
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && (menu || full)) {
+        if (e.key === "Escape" && expanded && !menu && !full && collapseOnEscape) {
+          e.preventDefault();
+          e.stopPropagation();
+          body.current?.blur();
+        } else if (e.key === "Escape" && (menu || full)) {
           e.preventDefault();
           e.stopPropagation();
           show("");

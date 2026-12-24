@@ -20,7 +20,7 @@
   overflow: clip;
 }
 .root button,
-.dialog :is(section, footer, div) button:where(:not(:global(.mantine-RichTextEditor-control))),
+.dialog :is(section, footer, div) button:where(:not(.description *, .activityFilter *)),
 .plus {
   font: inherit;
   color: inherit;
@@ -927,67 +927,6 @@
 .dialog .editor > label:has(.clearObject) select {
   width: calc(100% - 20px);
 }
-.dialog .description {
-  position: relative;
-  min-height: 48px;
-  flex: none;
-}
-.dialog .description > span {
-  position: absolute;
-  z-index: 1;
-  left: 10px;
-  top: -9px;
-  background: white;
-  padding: 0 3px;
-  color: var(--gray);
-  font-size: 12px;
-}
-.dialog .description > button {
-  display: block;
-  text-align: left;
-  border: 1px solid #ccc;
-  box-sizing: border-box;
-  border-radius: 4px;
-  width: 100%;
-  height: 48px;
-  padding: 0 11px;
-  color: var(--gray);
-  text-overflow: ellipsis;
-  overflow: hidden;
-}
-.dialog .description:focus-within > span {
-  color: var(--accent);
-}
-.dialog .description > div {
-  background: #fff;
-  outline: 0;
-  border: 2px solid var(--accent);
-  min-height: 355px;
-}
-.dialog .description :global(.mantine-RichTextEditor-toolbar) {
-  padding: 18px 12px 8px;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.dialog .description :global(.mantine-RichTextEditor-control) {
-  width: 37px;
-  height: 31px;
-  justify-content: center;
-  color: #696969;
-  padding: 0;
-}
-.dialog .description :global(.mantine-RichTextEditor-content) {
-  margin: 0 11px;
-  border-top: 1px solid #ccc;
-}
-.dialog .description :global(.tiptap) {
-  min-height: 222px;
-  padding: 24px 0;
-}
-.dialog .description :global(.mantine-RichTextEditor-control[data-active]) {
-  color: var(--accent);
-  background: #fff3ee;
-}
 .dialog > header button svg {
   width: 22px;
   height: 22px;
@@ -1335,4 +1274,307 @@
   .side .tools strong {
     min-width: 0;
   }
+}
+
+/* CT-10 detail. Keep the entire action group in reach, including short mobile viewports. */
+.root > .detailBar {
+  height: 50px;
+  padding: 0 16px;
+  gap: 8px;
+  border-bottom: 0;
+}
+.root .detailBar button {
+  letter-spacing: normal;
+  height: 32px;
+  padding: 6px 8px;
+  gap: 6px;
+  line-height: 18px;
+  border-radius: 4px;
+}
+.detailBar button svg {
+  width: 15.61px;
+  height: 15.61px;
+}
+.root .detailBar button:hover {
+  background: var(--color-surface-raised);
+  color: var(--gray);
+}
+.root .detailBar a {
+  font-size: 0;
+  gap: 0;
+  justify-content: center;
+  width: 24px;
+  height: 32px;
+}
+.root .detailBody {
+  background: #edf1f8;
+}
+.detailBody iframe {
+  width: 100%;
+  background: white;
+  border-radius: 4px;
+  min-width: 0;
+}
+@media (max-width: 992px) {
+  .root .detailBody {
+    padding-right: 0;
+  }
+}
+@media (max-width: 380px) {
+  .root > .detailBar {
+    padding: 0 4px;
+    gap: 2px;
+  }
+}
+@media (max-width: 340px) {
+  .root .detailBar button {
+    padding-inline: 4px;
+    gap: 3px;
+  }
+}
+.dialog.editBox {
+  max-height: 98dvh;
+}
+.editBox .editor {
+  scrollbar-width: auto;
+  overscroll-behavior: contain;
+}
+.editBox .editor::-webkit-scrollbar {
+  width: 6px;
+}
+.editBox .editor::-webkit-scrollbar-thumb {
+  background: #cdd1d6;
+  border-radius: 6px;
+}
+.dialog .editor .description {
+  margin: 0;
+  min-width: 0;
+  border-color: #ccc;
+  --color-primary: var(--accent);
+}
+.dialog .editor .description[data-expanded="true"] {
+  border-color: var(--accent);
+}
+.description > [role="toolbar"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(40px, 100%), 1fr));
+  padding: 18px 0 7px;
+  margin-inline: 11px;
+  position: relative;
+}
+.description > [role="toolbar"] > div {
+  position: static;
+}
+.description > [role="toolbar"] > div > button {
+  min-height: 31px;
+  height: 31px;
+}
+.description > [role="toolbar"] > div > div {
+  inset: 100% auto auto 0;
+  max-width: 100%;
+  max-height: min(190px, 50dvh);
+}
+.description > [role="toolbar"] > div > div button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.description[data-full="true"] {
+  inset: 12px;
+}
+.description[data-full="true"] > [role="textbox"] {
+  height: auto;
+}
+.description > [role="textbox"] {
+  padding-inline: 11px;
+}
+.description[data-expanded="true"] > [role="textbox"] {
+  padding-top: 24px;
+}
+.dialog:has(.description[data-full="true"]) {
+  width: 100vw;
+  max-width: 100vw;
+  max-height: 100dvh;
+  height: 100dvh;
+}
+.dialog:has(.description[data-full="true"]) :is(footer, header, button.config) {
+  visibility: hidden;
+}
+.dialog.activity[open] {
+  margin: 0 auto;
+  width: min(450px, 100vw);
+  max-width: 100vw;
+  max-height: 100dvh;
+  border-radius: 4px;
+  overflow: visible;
+}
+.activity > header h2 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 80px);
+}
+.activityFilter {
+  position: absolute;
+  top: 8px;
+  right: 49px;
+  z-index: 2;
+}
+.activityFilter > button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  color: var(--gray);
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+}
+.activityFilter > button:is([aria-expanded="true"], [data-filtered="true"], :hover) {
+  color: var(--accent);
+  background: #fff3ec;
+}
+.dialog .activityFilter form {
+  position: absolute;
+  right: 7px;
+  top: 26px;
+  width: min(350px, calc(100vw - 64px));
+  background: white;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 3px 18px #0002;
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.days > * {
+  min-width: 0;
+}
+.activityFilter button[type="submit"] {
+  height: 28px;
+  align-self: end;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 8px;
+  margin-top: 10px;
+  background: var(--accent);
+  font-size: 12px;
+  color: white;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.dialog .timeline {
+  padding: 16px 16px 18px;
+  overscroll-behavior: contain;
+}
+.timeline article {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  color: var(--gray);
+}
+.timeline article:not(:last-child) {
+  padding-bottom: 16px;
+}
+.timeline article:before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  background: #eee;
+  width: 2px;
+  top: 24px;
+  bottom: 0;
+}
+.timeline article > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  color: white;
+  border-radius: 50%;
+  background: #328af1;
+}
+.timeline article > span[data-create="true"] {
+  background: #12c989;
+}
+.timeline article > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+  background: #f6f7f7;
+  padding: 10px 12px;
+}
+.timeline strong {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}
+.timeline time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  margin: 2px 0 8px;
+}
+.timeline article a {
+  display: block;
+  font-size: 12px;
+  line-height: 21px;
+  color: var(--gray);
+}
+@media (max-width: 415px) {
+  .dialog .activityFilter form {
+    right: -41px;
+    width: calc(100vw - 16px);
+  }
+}
+.dialog .activityFilter form :global(.form-control) {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0 11px;
+  border: 1px solid #ccc;
+  height: 48px;
+  color: var(--gray);
+  font-size: 14px;
+  background: #fff;
+  border-radius: 4px;
+  gap: 6px;
+}
+.activityFilter :global(.form-control) > span {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+}
+.activityFilter :global(.form-date-button) > svg:first-child {
+  order: 1;
+}
+.activityFilter :global(.form-date-button) > svg:last-child {
+  display: none;
+}
+.dialog .activityFilter form :global(.form-control)[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.dialog .activityFilter form button[role="option"] {
+  width: 100%;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  border-radius: 4px;
+  min-height: 36px;
+  text-align: left;
+}
+.activityFilter button[role="option"]:is(:hover, [aria-selected="true"]) {
+  background: #fff3ec;
+  color: var(--accent);
+}
+.activityFilter button[type="submit"] {
+  min-width: 68.66px;
 }

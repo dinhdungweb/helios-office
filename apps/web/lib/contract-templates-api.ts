@@ -11,6 +11,7 @@ export type ContractTemplate = {
   target: "contract" | "appendix" | "both";
   signing: boolean;
   description: string;
+  descriptionHtml?: string;
   audience: string[];
   createdAt: string;
   updatedBy: string;

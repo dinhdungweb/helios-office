@@ -4,8 +4,21 @@ import PizZip from "pizzip";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { PrismaService } from "../../common/prisma/prisma.service";
 import { sharedMembership } from "../attendance/attendance-template-relative-viewers";
+import { appendixDescription } from "./appendix-content";
 import { aliases, extraFields } from "./template-keywords";
 import { CONTRACT_TEMPLATE_FIELDS } from "./contract-docx";
+
+// Legacy notes may be plain text. Only the separate, allowlisted value is
+// safe to restore in the rich text control. Never interpret a plain note as markup.
+export function templateDescriptionHtml(value: string) {
+  if (!/^<(?:div|p|span|b|i|em|strong|strike|s|u|a|ol|ul|blockquote|table|font|h[123]|br)(?:\s|\/?>)/i.test(value)) return "";
+  try {
+    return appendixDescription(value).html;
+  } catch (error) {
+    if (error instanceof BadRequestException) return "";
+    throw error;
+  }
+}
 
 export const objectName = (key: string) =>
   key === "contract" ? "Hợp đồng lao động" : key === "appendix" ? "Phụ lục hợp đồng" : "Hợp đồng và phụ lục";

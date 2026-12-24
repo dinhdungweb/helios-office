@@ -115,3 +115,20 @@ export function templateColumnSizes(available: number, signing: boolean) {
     width: i === min.length - 1 ? undefined : Math.round((minWidth * 100) / total) + "%",
   }));
 }
+
+type Activity = { file: boolean; action: string; at: string };
+export function activityKind(item: Activity) {
+  return item.action.endsWith(".create") ? "Tạo mới" : item.file ? "Upload file mới" : "Chỉnh sửa";
+}
+const dayFormatter = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" });
+export function activityDate(instant: string) {
+  return dayFormatter.format(new Date(instant));
+}
+export function matchesActivity(item: Activity, filter: { from: string; to: string; kind: string }) {
+  const day = activityDate(item.at);
+  return (
+    (!filter.from || filter.from <= day) &&
+    (!filter.to || filter.to >= day) &&
+    (!filter.kind || filter.kind === activityKind(item))
+  );
+}

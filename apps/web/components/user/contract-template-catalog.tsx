@@ -8,6 +8,7 @@ import { saveContractTemplate, deleteContractTemplate } from "@/lib/contract-tem
 import type { ContractTemplate as Row, ContractTemplatesData as Catalog } from "@/lib/contract-templates-api";
 import type { ContractType } from "@/lib/contracts";
 import {
+  FunnelSimple,
   FileText,
   FileDownload,
   PencilSimple,
@@ -34,7 +35,8 @@ import {
 } from "@/lib/icons";
 import css from "./contract-catalog.module.css";
 
-import dynamic from "next/dynamic";
+import { ContractDescriptionEditor } from "./appendix-description";
+import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import {
   columns,
   objects,
@@ -44,11 +46,11 @@ import {
   sortable,
   sortTemplates,
   templateColumnSizes,
+  activityKind,
+  activityDate,
+  matchesActivity,
   type Layout,
 } from "@/lib/contract-template-list";
-const RichNoteEditor = dynamic(() => import("@/components/ui/rich-note-editor").then((m) => m.RichNoteEditor), {
-  ssr: false,
-});
 // Trial divides the width remaining after an 8px resize handle.
 const initialSplit = 43.4547;
 const endpoint = "/api/contract-templates/";
@@ -130,57 +132,24 @@ function descriptionText(value: string) {
     .trim();
 }
 
-function Description({ initial }: { initial: string }) {
-  const [value, change] = useState(initial);
-  const [editing, edit] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!editing) return;
-    const root = ref.current;
-    if (!root) return;
-    const focus = () => {
-      const box = root.querySelector<HTMLElement>('[role="textbox"]');
-      if (box) {
-        box.focus();
-        return true;
-      }
-      return false;
-    };
-    if (focus()) return;
-    const watcher = new MutationObserver(() => {
-      if (focus()) watcher.disconnect();
-    });
-    watcher.observe(root, { childList: true, subtree: true });
-    return () => watcher.disconnect();
-  }, [editing]);
-  const content =
-    value && !/^<(p|h[23]|blockquote|[ou]l|pre)( |>)/i.test(value)
-      ? "<p>" +
-        value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>") +
-        "</p>"
-      : value;
+function Description({ row, fields }: { row?: Row; fields: Catalog["fields"] }) {
+  const [value, change] = useState(row?.description ?? "");
+  const keywords = Object.fromEntries(
+    Object.entries(fields).map(([key, label]) => [label + " {" + key + "}", "{" + key + "}"]),
+  );
   return (
-    <div
-      className={css.description}
-      ref={ref}
-      onKeyDown={(e) => {
-        if (editing && e.key === "Escape") {
-          e.stopPropagation();
-          e.preventDefault();
-          edit(false);
-        }
-      }}
-    >
+    <>
       <input type="hidden" name="description" value={value} />
-      <span>Mô tả</span>
-      {editing ? (
-        <RichNoteEditor label="Nhập mô tả" maxLength={5000} value={content} onChange={change} />
-      ) : (
-        <button type="button" aria-label="Mô tả" aria-expanded={false} onClick={() => edit(true)}>
-          {descriptionText(value) || "Nhập mô tả"}
-        </button>
-      )}
-    </div>
+      <ContractDescriptionEditor
+        className={css.description}
+        collapseOnEscape
+        initialHtml={row?.descriptionHtml}
+        initialText={row?.description}
+        keywords={keywords}
+        onChange={(html) => change(html && !html.startsWith("<") ? "<div>" + html + "</div>" : html)}
+      />
+      {value.length > 5000 && <div role="alert">Mô tả tối đa 5.000 ký tự, bao gồm định dạng.</div>}
+    </>
   );
 }
 
@@ -224,7 +193,7 @@ function TemplateEditor({
     if (!pending) close();
   };
   return (
-    <Box title={row ? "Sửa biểu mẫu" : "Biểu mẫu"} close={cancel}>
+    <Box title={row ? "Sửa biểu mẫu" : "Biểu mẫu"} close={cancel} wide={css.editBox}>
       <form onSubmit={submit}>
         <section className={css.editor}>
           <label>
@@ -309,7 +278,7 @@ function TemplateEditor({
               </div>
             )}
           </div>
-          <Description initial={row?.description ?? ""} />
+          <Description row={row} fields={data.fields} />
           <div hidden={!advanced} className={css.advanced}>
             <label>
               Loại hợp đồng
@@ -586,38 +555,139 @@ async function request(path: string, payload?: Record<string, string>) {
     );
   return result;
 }
+type Activity = { id: string; actor: string; at: string; action: string; file: boolean };
+const noFilter = { from: "", to: "", kind: "" };
 function History({ row, close }: { row: Row; close: () => void }) {
-  const [items, set] = useState<{ id: string; actor: string; at: string; action: string; file: boolean }[]>([]),
+  const [items, set] = useState<Activity[] | null>(null),
     [error, fail] = useState("");
+  const [open, toggle] = useState(false),
+    [filter, apply] = useState(noFilter),
+    [draft, change] = useState(noFilter);
+  const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    let active = true;
     void request(row.id + "/history")
       .then((r) => r.json())
-      .then(set)
-      .catch((e) => fail(e.message));
+      .then((list) => {
+        if (active) set(list);
+      })
+      .catch((e) => {
+        if (active) fail(e.message);
+      });
+    return () => {
+      active = false;
+    };
   }, [row.id]);
+  const actions = Array.from(new Set(items?.map(activityKind)));
+  const results = items?.filter((i) => matchesActivity(i, filter));
   return (
-    <Box title="Lịch sử" close={close} wide={css.keys}>
-      <section className={css.text}>
-        <a href={base + "?ID=" + row.id}>{row.name}</a>
-        {error}
-        <table>
-          <thead>
-            <tr>
-              <th>Người thực hiện</th>
-              <th>Thời gian</th>
-              <th>Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.id}>
-                <td>{i.actor}</td>
-                <td>{new Date(i.at).toLocaleString("vi-VN")}</td>
-                <td>{i.action.endsWith(".create") ? "Tạo mới" : i.file ? "Upload file mới" : "Chỉnh sửa"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <Box title={row.name} close={close} wide={css.activity}>
+      <div
+        ref={menu}
+        className={css.activityFilter}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && open) {
+            e.stopPropagation();
+            e.preventDefault();
+            toggle(false);
+            menu.current?.querySelector("button")?.focus();
+          }
+        }}
+      >
+        <button
+          type="button"
+          title="Lọc lịch sử"
+          aria-label="Lọc lịch sử"
+          aria-expanded={open}
+          data-filtered={!!(filter.kind || filter.from || filter.to)}
+          onClick={() => {
+            change(filter);
+            toggle(!open);
+          }}
+        >
+          <FunnelSimple size={16} />
+        </button>
+        {open && (
+          <form
+            aria-label="Lọc lịch sử"
+            onSubmit={(e) => {
+              e.preventDefault();
+              apply(draft);
+              toggle(false);
+            }}
+          >
+            <div className={css.days}>
+              <FormDatePicker
+                ariaLabel="Từ ngày"
+                name="from"
+                placeholder="Từ ngày"
+                value={draft.from}
+                onValueChange={(from) => change({ ...draft, from })}
+                max={draft.to || undefined}
+                floating
+              />
+              <FormDatePicker
+                ariaLabel="Đến ngày"
+                name="to"
+                placeholder="Đến ngày"
+                value={draft.to}
+                onValueChange={(to) => change({ ...draft, to })}
+                min={draft.from || undefined}
+                floating
+              />
+            </div>
+            <FormSelect
+              ariaLabel="Tác vụ"
+              menuLabel="Tác vụ"
+              placeholder="Tác vụ"
+              name="kind"
+              value={draft.kind}
+              onValueChange={(kind) => change({ ...draft, kind })}
+              options={[
+                { value: "", label: "Tất cả", triggerLabel: "Tác vụ" },
+                ...actions.map((value) => ({ label: value, value })),
+              ]}
+              floating
+            />
+            <button type="submit">Áp dụng</button>
+          </form>
+        )}
+      </div>
+      <section className={css.timeline} onPointerDown={() => toggle(false)} aria-label="Lịch sử hoạt động">
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : !results ? (
+          <p>Đang tải...</p>
+        ) : results.length === 0 ? (
+          <p>Không có dữ liệu</p>
+        ) : (
+          results.map((i) => {
+            const kind = activityKind(i);
+            const [y, m, d] = activityDate(i.at).split("-");
+            return (
+              <article key={i.id}>
+                <span aria-hidden="true" data-create={kind === "Tạo mới"}>
+                  {kind === "Tạo mới" ? <Plus size={13} /> : <PencilSimple size={13} />}
+                </span>
+                <div>
+                  <strong>{i.actor}</strong> đã {kind.toLocaleLowerCase("vi")}
+                  <time dateTime={i.at}>
+                    <Clock size={12} />
+                    {new Date(i.at).toLocaleTimeString("en-GB", {
+                      timeZone: "Asia/Ho_Chi_Minh",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}{" "}
+                    ng {d}/{m}/{y}
+                  </time>
+                  <a href={base + "?ID=" + row.id}>
+                    ID: {row.id} - {row.name}
+                  </a>
+                </div>
+              </article>
+            );
+          })
+        )}
       </section>
     </Box>
   );
@@ -642,7 +712,11 @@ function Preview({ id, contractId }: { id: string; contractId?: string }) {
       if (src) URL.revokeObjectURL(src);
     };
   }, [id, contractId]);
-  return url ? <iframe title="Xem trước" src={url} /> : <p>{error || "Đang chuẩn bị biểu mẫu…"}</p>;
+  return url ? (
+    <iframe title="Xem trước" src={url + "#navpanes=0&view=FitH"} />
+  ) : (
+    <p>{error || "Đang chuẩn bị biểu mẫu…"}</p>
+  );
 }
 type Props = {
   data: Catalog;
@@ -983,8 +1057,8 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
       />
       {initialId ? (
         <>
-          <div className={css.tools}>
-            <a href={base}>
+          <div className={css.tools + " " + css.detailBar}>
+            <a href={base} aria-label="Danh sách biểu mẫu" title="Danh sách biểu mẫu">
               <CaretLeft size={16} />
               Danh sách biểu mẫu
             </a>
@@ -1006,7 +1080,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
               </>
             )}
           </div>
-          <div className={css.preview}>
+          <div className={css.preview + " " + css.detailBody}>
             {current ? <Preview id={current.id} key={current.fileId} /> : <p>Không tìm thấy biểu mẫu.</p>}
           </div>
         </>
