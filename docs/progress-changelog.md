@@ -1,3 +1,12 @@
+## 24/12/2026 · CT-10 · Đối chiếu trực tiếp sau đăng nhập
+
+Chrome HELIOSOFFICIAL trên production 10f6f06 và 1Office Trial. Kiểm tra hai thẻ, lọc, menu dấu cộng, menu dòng, các chế độ xem, sửa, thay tệp, lịch sử, xem PDF, từ khóa, thư viện, hủy xóa. Tạo QA-CT10-2412 ở trạng thái Ngừng dùng. Word tải về sau thay khớp từng byte với B. Excel có 8 cột và một dòng đúng tên, đối tượng. Audit có tạo, sửa và thay tệp. Đã đối chiếu từng byte và dọn 1055, 1056 trên Trial với xác nhận của người dùng.
+
+- Khắc phục việc bấm lưu lần đầu chỉ co ô mô tả, menu còn che PDF khi vào chi tiết và mô tả lệch một dòng trong danh sách hàm. Dùng trình soạn ghi chú của Helios và chỉ hiển thị chữ ở danh sách. Bổ sung bốn nhóm từ khóa liên kết từ dữ liệu API hiện có.
+- Thêm bảy trường sắp xếp, ngăn chọn cột 360 px, tìm, kéo đổi thứ tự, đổi bằng phím lên xuống, bật Mô tả, mặc định. Thứ tự áp dụng trước phân trang và gửi danh sách ID khi xuất. Cột người dùng sắp theo tên hiển thị của Helios. Kiểm tra cục bộ trên 75 bản ghi giả với thao tác lưu mô phỏng. So chiều rộng 1920 px, chín ô tiêu đề và hàng đầu khớp cả mặc định và chia đôi. Form 500 × 390, hai nút 74 × 36 và 85,375 × 36.
+- Giữ thanh điều hướng, quyền và tùy chọn loại hợp đồng, trạng thái của Helios. Xác nhận xóa luôn ghi rõ tên mẫu. Chỉ hiển thị hai mẫu nội bộ và các lệnh định dạng được hỗ trợ. Chưa có dịch vụ soạn Word trực tuyến và ký số. Không tự lưu tệp khi người dùng hủy tạo. Thiếu dữ liệu để so toàn bộ trường riêng và số lượt cài đặt của thư viện 1Office.
+- Kiểm tra kiểu, audit nghiêm ngặt, 2636 API, 163 e2e, 217 UI đạt, lint 85 cảnh báo có sẵn.
+
 ## 24/12/2026 · HR-45 · Công việc, lương, phép, bảo hiểm và hoạt động
 
 Đối chiếu trên Chrome với 1Office Trial ở hồ sơ quản trị, gồm hồ sơ 13161, 3307 và hồ sơ QA có kỳ phép tháng 7 đến tháng 6. Đã xem thứ tự tab, thẻ, menu, trường kiêm nhiệm, bộ lọc quá trình, lương thỏa thuận, bộ chọn năm, hộp thoại tháng, kỳ phép, phúc lợi và lịch sử hoạt động. Ba hồ sơ Trial không có hồ sơ bảo hiểm. Chưa so sánh đủ dữ liệu lương có phát sinh hoặc kết quả lưu ở các quyền khác.

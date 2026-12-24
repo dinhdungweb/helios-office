@@ -28,21 +28,27 @@ import {
   LinkSimple,
   SlidersHorizontal,
   Columns,
-  FunnelSimple,
+  ArrowSquareOut,
+  ListBullets,
+  Export,
 } from "@/lib/icons";
 import css from "./contract-catalog.module.css";
 
-const objects = { contract: "Hợp đồng lao động", appendix: "Phụ lục hợp đồng", both: "Hợp đồng và phụ lục" };
-const columns = [
-  "Loại",
-  "Tên biểu mẫu",
-  "Đối tượng",
-  "Áp dụng cho",
-  "Ngày sửa",
-  "Ngày tạo",
-  "Người sửa",
-  "Người tạo",
-];
+import dynamic from "next/dynamic";
+import {
+  columns,
+  objects,
+  defaultLayout,
+  readLayout,
+  moveField,
+  sortable,
+  sortTemplates,
+  type Layout,
+} from "@/lib/contract-template-list";
+const RichNoteEditor = dynamic(() => import("@/components/ui/rich-note-editor").then((m) => m.RichNoteEditor), {
+  ssr: false,
+});
+const signedSizes = [6, 25, 16, 11, 11, 11, 9, 0];
 const sizes = [6, 26, 15, 10, 11, 11, 9, 0];
 // Minimum column widths measured in Trial's split pane (before horizontal scrolling).
 const compact = [88.828125, 400, 242.0625, 163.375, 173.390625, 173.390625, 139.921875, 136.875];
@@ -51,7 +57,7 @@ const base = "/apps/personnel-contract-contract/templates";
 const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" });
 type Target = keyof typeof objects;
 type Popup = "edit" | "delete" | "history" | "library" | "keywords" | "columns" | "preview" | "signing";
-type Menu = "create" | "row" | "filter" | "pages" | "nav";
+type Menu = "create" | "row" | "filter" | "pages" | "nav" | "settings";
 type Editor = { row?: Row; file?: File; target: Target; signing: boolean };
 function Slot({ name, children }: { name: string; children: ReactNode }) {
   const [node, set] = useState<HTMLElement | null>(null);
@@ -113,6 +119,72 @@ function Footer({
     </footer>
   );
 }
+// Never inject stored HTML into the grid or the collapsed field.
+function descriptionText(value: string) {
+  return value
+    .replace(/<\/p>|<br\s*\/?>/gi, " ")
+    .replace(/<[^>]*>/g, "")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&")
+    .trim();
+}
+
+function Description({ initial }: { initial: string }) {
+  const [value, change] = useState(initial);
+  const [editing, edit] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!editing) return;
+    const root = ref.current;
+    if (!root) return;
+    const focus = () => {
+      const box = root.querySelector<HTMLElement>('[role="textbox"]');
+      if (box) {
+        box.focus();
+        return true;
+      }
+      return false;
+    };
+    if (focus()) return;
+    const watcher = new MutationObserver(() => {
+      if (focus()) watcher.disconnect();
+    });
+    watcher.observe(root, { childList: true, subtree: true });
+    return () => watcher.disconnect();
+  }, [editing]);
+  const content =
+    value && !/^<(p|h[23]|blockquote|[ou]l|pre)( |>)/i.test(value)
+      ? "<p>" +
+        value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\n", "<br>") +
+        "</p>"
+      : value;
+  return (
+    <div
+      className={css.description}
+      ref={ref}
+      onKeyDown={(e) => {
+        if (editing && e.key === "Escape") {
+          e.stopPropagation();
+          e.preventDefault();
+          edit(false);
+        }
+      }}
+    >
+      <input type="hidden" name="description" value={value} />
+      <span>Mô tả</span>
+      {editing ? (
+        <RichNoteEditor label="Nhập mô tả" maxLength={5000} value={content} onChange={change} />
+      ) : (
+        <button type="button" aria-label="Mô tả" aria-expanded={false} onClick={() => edit(true)}>
+          {descriptionText(value) || "Nhập mô tả"}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function TemplateEditor({
   draft,
   types,
@@ -128,6 +200,7 @@ function TemplateEditor({
 }) {
   const { row, file, target, signing } = draft;
   const [audience, set] = useState(row?.audience ?? []);
+  const [object, setObject] = useState<string>(target);
   const [advanced, toggle] = useState(false);
   const [open, show] = useState(false),
     [q, search] = useState("");
@@ -167,13 +240,26 @@ function TemplateEditor({
           </label>
           <label>
             <span>Đối tượng</span>
-            <select name="target" defaultValue={target}>
+            <select required name="target" value={object} onChange={(e) => setObject(e.target.value)}>
+              <option value="" disabled>
+                Chọn đối tượng
+              </option>
               {Object.entries(objects).map(([key, value]) => (
                 <option key={key} value={key}>
                   {value}
                 </option>
               ))}
             </select>
+            {object && (
+              <button
+                type="button"
+                className={css.clearObject}
+                aria-label="Bỏ chọn đối tượng"
+                onClick={() => setObject("")}
+              >
+                <X size={16} />
+              </button>
+            )}
           </label>
           <div
             className={css.audience}
@@ -188,7 +274,7 @@ function TemplateEditor({
                     <span key={key}>{data.options.find((o) => o.key === key)?.name ?? "Đã giới hạn"}</span>
                   ))
                 : "Áp dụng cho"}
-              <CaretDown size={14} />
+              <MagnifyingGlass size={19} />
             </button>
             {open && (
               <div className={css.picker}>
@@ -224,17 +310,7 @@ function TemplateEditor({
               </div>
             )}
           </div>
-          <label className={css.description}>
-            <span>Mô tả</span>
-            <textarea
-              rows={1}
-              placeholder="Nhập mô tả"
-              aria-label="Mô tả"
-              name="description"
-              maxLength={5000}
-              defaultValue={row?.description}
-            />
-          </label>
+          <Description initial={row?.description ?? ""} />
           <div hidden={!advanced} className={css.advanced}>
             <label>
               Loại hợp đồng
@@ -297,24 +373,136 @@ const functions =
     " ",
   );
 const desc =
-  "Ngày|Ngày hai chữ số|Tháng|Tháng hai chữ số|Năm|Năm|Viết hoa|Viết thường|Bỏ dấu|Tên phòng ban|Định dạng số|Số thập phân|Tổng|Hiệu|Tích|Thương|Làm tròn|Tên phòng ban rút gọn|Định dạng ngày|Khoảng cách ngày|Khoảng thời gian|Khoảng thời gian bằng chữ|Đọc số|Đọc tiền|Đọc tiền theo đơn vị|Thuộc tính".split(
+  "Ngày|Ngày hai chữ số|Tháng|Tháng hai chữ số|Năm|Năm|Viết hoa|Viết thường|Bỏ dấu|Định dạng số|Số thập phân|Tổng|Hiệu|Tích|Thương|Làm tròn|Tên phòng ban rút gọn|Định dạng ngày|Khoảng cách ngày|Khoảng thời gian|Khoảng thời gian bằng chữ|Đọc số|Đọc tiền|Đọc tiền theo đơn vị|Thuộc tính".split(
     "|",
   );
+function Fields({
+  layout,
+  configure,
+  close,
+}: {
+  layout: Layout;
+  configure: (next: Layout) => void;
+  close: () => void;
+}) {
+  const [query, search] = useState("");
+  const drag = useRef<number | null>(null);
+  const { hidden, order } = layout;
+  const visible = order.filter((i) => !hidden.includes(i));
+  const move = (from: number, to: number) => configure({ ...layout, order: moveField(order, from, to) });
+  return (
+    <Box title="Trường hiển thị" close={close} wide={css.fields}>
+      <section>
+        <label className={css.findField}>
+          <input
+            type="search"
+            aria-label="Tìm kiếm trường"
+            placeholder="Tìm kiếm trường"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <MagnifyingGlass size={17} />
+        </label>
+        {[false, true].map((off) => (
+          <div key={String(off)} className={css.group}>
+            <div>{off ? "Đang ẩn" : "Hiển thị"}</div>
+            {order
+              .filter(
+                (i) => hidden.includes(i) === off && columns[i].toLowerCase().includes(query.toLowerCase().trim()),
+              )
+              .map((i) => (
+                <div
+                  key={i}
+                  draggable={!off}
+                  onDragStart={(e) => {
+                    drag.current = i;
+                    e.dataTransfer.setData("text/plain", String(i));
+                  }}
+                  onDragEnd={() => (drag.current = null)}
+                  onDragOver={(e) => {
+                    if (!off && drag.current !== null) e.preventDefault();
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (!off && drag.current !== null) move(drag.current, i);
+                    drag.current = null;
+                  }}
+                >
+                  {!off && (
+                    <button
+                      title="Kéo để sắp xếp hoặc dùng phím ↑ ↓"
+                      aria-label={"Di chuyển " + columns[i]}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                          e.preventDefault();
+                          const next = visible[visible.indexOf(i) + (e.key === "ArrowUp" ? -1 : 1)];
+                          if (next !== undefined) move(i, next);
+                        }
+                      }}
+                    >
+                      ⠿
+                    </button>
+                  )}
+                  <label>
+                    {columns[i]}
+                    <input
+                      type="checkbox"
+                      checked={!off}
+                      disabled={!off && visible.length === 1}
+                      onChange={() =>
+                        configure({ ...layout, hidden: off ? hidden.filter((n) => n !== i) : [...hidden, i] })
+                      }
+                    />
+                  </label>
+                </div>
+              ))}
+          </div>
+        ))}
+      </section>
+      <button
+        className={css.defaults}
+        onClick={() => {
+          configure({ ...defaultLayout, sort: layout.sort });
+          search("");
+        }}
+      >
+        Mặc định
+      </button>
+    </Box>
+  );
+}
+
 function Keywords({ data, close }: { data: Catalog; close: () => void }) {
   const [tab, choose] = useState(0),
     [copied, set] = useState("");
+  const [related, group] = useState("");
+  const groups = [
+    ["profile", "Hồ sơ nhân sự"],
+    ["representative", "Người ký"],
+    ["parent", "Hợp đồng lao động"],
+    ["appendix", "Phụ lục hợp đồng"],
+  ];
   const list =
     tab === 3
       ? functions.map((fn, i) => [fn + "(" + (example[fn] ?? (i < 6 ? "date_start" : "salary")) + ")", desc[i]])
       : Object.entries(data.fields).filter(
-          ([k]) => (k.endsWith("_NOW") ? 2 : /^(allowance|salaryexport)\./.test(k) ? 1 : 0) === tab,
+          ([k]) =>
+            (!related || k.startsWith(related + ".")) &&
+            (k.endsWith("_NOW") ? 2 : /^(allowance|salaryexport)\./.test(k) ? 1 : 0) === tab,
         );
   return (
-    <Box title="Từ khóa" close={close} wide={css.keys}>
+    <Box title="Từ khóa" close={close} wide={css.keys + " " + css.keyList}>
       <div className={css.tabs}>
         {["Từ khóa của đối tượng", "Từ khóa danh sách", "Từ khóa mặc định", "Các hàm hỗ trợ", "Hướng dẫn"].map(
           (v, i) => (
-            <button key={v} aria-pressed={tab === i} onClick={() => choose(i)}>
+            <button
+              key={v}
+              aria-pressed={tab === i}
+              onClick={() => {
+                group("");
+                choose(i);
+              }}
+            >
               {v}
             </button>
           ),
@@ -330,6 +518,10 @@ function Keywords({ data, close }: { data: Catalog; close: () => void }) {
           </div>
         ) : (
           <table>
+            <colgroup>
+              <col style={{ width: "46%" }} />
+              <col />
+            </colgroup>
             <thead>
               <tr>
                 <th>Từ khóa</th>
@@ -337,6 +529,27 @@ function Keywords({ data, close }: { data: Catalog; close: () => void }) {
               </tr>
             </thead>
             <tbody>
+              {tab === 0 &&
+                groups
+                  .filter(([prefix]) => list.some(([key]) => key.startsWith(prefix + ".")))
+                  .map(([prefix, label]) => (
+                    <tr key={prefix} className={css.related}>
+                      <td>
+                        <button onClick={() => group(related ? "" : prefix)}>{"{" + prefix + ".tu_khoa}"}</button>
+                      </td>
+                      <td>
+                        <button onClick={() => group(related ? "" : prefix)}>
+                          {label}
+                          <small>
+                            {related
+                              ? "Quay lại danh sách từ khóa"
+                              : (prefix === "representative" ? "Hồ sơ nhân sự · " : "") +
+                                "Click để xem chi tiết từ khóa liên quan"}
+                          </small>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
               {list.map(([key, value]) => (
                 <tr key={key}>
                   <td>
@@ -451,8 +664,26 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
   const [viewMode, modeChoice] = useState(0);
   const [panelId, panel] = useState("");
   const pane = data.items.find((t) => t.id === panelId);
-  const [hidden, hide] = useState<number[]>([]),
-    [selection, check] = useState<string[]>([]);
+  const [layout, setLayout] = useState(defaultLayout);
+  const { order, hidden, sort } = layout;
+  const shown = order.filter((i) => !hidden.includes(i));
+  const standard = shown.length === 8 && shown.every((n, i) => i === n);
+  function configure(next: Layout) {
+    setLayout(next);
+    try {
+      localStorage.setItem("ct10-columns", JSON.stringify(next));
+    } catch {
+      /* Browser storage disabled */
+    }
+  }
+  function sortBy(column: number | null) {
+    configure({
+      ...layout,
+      sort: column === null ? null : { column, descending: sort?.column === column && !sort.descending },
+    });
+    reset();
+  }
+  const [selection, check] = useState<string[]>([]);
   const [menu, pop] = useState<{ x: number; y: number; kind: Menu } | null>(null);
   const [popup, dialog] = useState<Popup | null>(null),
     [sub, expand] = useState("");
@@ -472,7 +703,10 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
       (!target || r.target === "both" || r.target === target) &&
       r.name.toLowerCase().includes(q.trim().toLowerCase()),
   );
-  const rows = entries.filter((r) => r.signing === signing);
+  const rows = sortTemplates(
+    entries.filter((r) => r.signing === signing),
+    sort,
+  );
   const pages = Math.ceil(rows.length / 50),
     index = Math.min(page, Math.max(0, pages - 1)),
     offset = index * 50,
@@ -481,7 +715,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
   const all = !!visible.length && visible.every((r) => selection.includes(r.id));
   const names = new Map(data.options.map((o) => [o.key, o.name]));
   const detail = base + "?ID=" + row?.id;
-  const active = (i: number) => !hidden.includes(i);
+
   function reset() {
     panel("");
     jump(0);
@@ -511,19 +745,24 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
     pop({
       kind,
       x: Math.max(4, Math.min(x, innerWidth - 250)),
-      y: Math.max(4, Math.min(y, innerHeight - (kind === "row" ? 430 : 200))),
+      y: Math.max(4, Math.min(y, innerHeight - (kind === "row" ? 462 : kind === "settings" ? 326 : 200))),
     });
   }
   function anchor(kind: Menu, el: HTMLElement) {
     const r = el.getBoundingClientRect();
-    open(kind, r.left, r.bottom);
+    if (kind === "create") open(kind, r.left - 3, 61);
+    else if (kind === "settings") open(kind, r.left - 8, r.bottom + 14);
+    else open(kind, r.left, r.bottom + 7);
   }
   useEffect(() => {
-    const saved = localStorage.getItem("ct10-columns");
-    if (saved && /^\[[0-7,]*\]$/.test(saved)) {
-      const frame = requestAnimationFrame(() => hide(JSON.parse(saved)));
-      return () => cancelAnimationFrame(frame);
-    }
+    const frame = requestAnimationFrame(() => {
+      try {
+        setLayout(readLayout(localStorage.getItem("ct10-columns")));
+      } catch {
+        /* Browser storage disabled */
+      }
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
   useEffect(() => {
     if (!menu) return;
@@ -629,8 +868,13 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
       "--"
     );
   return (
-    <main className={css.root} data-split={!initialId && viewMode === 2} aria-label="Danh sách biểu mẫu">
-      <Slot name="title">{current?.name ?? "Danh sách biểu mẫu" + (target ? " / " + objects[target] : "")}</Slot>
+    <main
+      className={css.root}
+      data-signing={signing}
+      data-split={!initialId && viewMode === 2}
+      aria-label="Danh sách biểu mẫu"
+    >
+      <Slot name="title">{current?.name ?? "Danh sách biểu mẫu" + (target ? "  /  " + objects[target] : "")}</Slot>
       <Slot name="plus">
         <button className={css.plus} aria-label="Thêm biểu mẫu" onClick={(e) => anchor("create", e.currentTarget)}>
           <Plus size={16} />
@@ -717,7 +961,12 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
             ))}
           </div>
           <div className={css.tools}>
-            <button aria-label="Cài đặt cột" onClick={() => show("columns")}>
+            <button
+              aria-label="Cài đặt cột"
+              title="Cài đặt danh sách: trường, sắp xếp ..."
+              data-sorted={!!sort}
+              onClick={(e) => anchor("settings", e.currentTarget)}
+            >
               <SlidersHorizontal size={16} />
             </button>
             <details
@@ -771,7 +1020,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
             )}
             <span />
             <button onClick={(e) => anchor("filter", e.currentTarget)}>
-              <FunnelSimple size={14} />
+              <i className={css.filterIcon} aria-hidden="true" />
               Lọc nhanh
               <CaretDown size={12} />
             </button>
@@ -780,7 +1029,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
               Từ khóa
             </button>
             <button disabled={!rows.length} onClick={download}>
-              <FileDownload size={16} />
+              <Export size={16} />
               Export
             </button>
           </div>
@@ -788,23 +1037,20 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
             <table>
               <colgroup>
                 <col style={{ width: 50 }} />
-                {columns.map(
-                  (c, i) =>
-                    active(i) && (
-                      <col
-                        key={c}
-                        style={{
-                          width: hidden.length
+                {shown.map((i) => (
+                  <col
+                    key={i}
+                    style={{
+                      width: !standard
+                        ? undefined
+                        : viewMode === 2
+                          ? compact[i]
+                          : i === 7
                             ? undefined
-                            : viewMode === 2
-                              ? compact[i]
-                              : i === 7
-                                ? undefined
-                                : sizes[i] + "%",
-                        }}
-                      />
-                    ),
-                )}
+                            : (signing ? signedSizes : sizes)[i] + "%",
+                    }}
+                  />
+                ))}
               </colgroup>
               <thead>
                 <tr>
@@ -821,14 +1067,22 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                       }
                     />
                   </th>
-                  {columns.map(
-                    (c, i) =>
-                      active(i) && (
-                        <th key={c} className={i >= 3 ? css.center : undefined}>
-                          {c}
-                        </th>
-                      ),
-                  )}
+                  {shown.map((i) => (
+                    <th
+                      key={i}
+                      className={i >= 3 && i < 8 ? css.center : undefined}
+                      aria-sort={sort?.column === i ? (sort.descending ? "descending" : "ascending") : undefined}
+                    >
+                      {sortable.includes(i) ? (
+                        <button onClick={() => sortBy(i)}>
+                          {columns[i]}
+                          {sort?.column === i && <span aria-hidden="true">{sort.descending ? "↓" : "↑"}</span>}
+                        </button>
+                      ) : (
+                        columns[i]
+                      )}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -844,7 +1098,12 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                       select(r.id);
                       open("row", e.clientX, e.clientY);
                     }}
-                    onDoubleClick={() => router.push((base + "?ID=" + r.id) as Route)}
+                    onDoubleClick={(e) => {
+                      if (!(e.target as HTMLElement).closest("input")) {
+                        pop(null);
+                        router.push((base + "?ID=" + r.id) as Route);
+                      }
+                    }}
                   >
                     <td>
                       <input
@@ -856,49 +1115,75 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                         }
                       />
                     </td>
-                    {active(0) && (
-                      <td>
-                        <span className={css.word}>DOC</span>
-                      </td>
-                    )}
-                    {active(1) && (
-                      <td>
-                        <button
-                          className={css.name}
-                          title={r.name}
-                          onClick={(e) => {
-                            select(r.id);
-                            if (viewMode) panel(r.id);
-                            else anchor("row", e.currentTarget);
-                          }}
-                        >
-                          {r.name}
-                        </button>
-                        {r.status === "archived" && " · Ngừng dùng"}
-                      </td>
-                    )}
-                    {active(2) && <td>{objects[r.target]}</td>}
-                    {active(3) && (
-                      <td className={css.center} title={r.audience.map((k) => names.get(k)).join(", ")}>
-                        {r.audience.length ? (
-                          <span className={css.chip}>
-                            {names.get(r.audience[0]) ?? "Đã giới hạn"}
-                            {r.audience.length > 1 && " +" + (r.audience.length - 1)}
-                          </span>
-                        ) : (
-                          "--"
-                        )}
-                      </td>
-                    )}
-                    {active(4) && <td className={css.center}>{date(r.updatedAt)}</td>}
-                    {active(5) && <td className={css.center}>{date(r.createdAt)}</td>}
-                    {active(6) && <td className={css.center}>{actor(r.updatedBy)}</td>}
-                    {active(7) && <td className={css.center}>{actor(r.createdBy)}</td>}
+                    {shown.map((i) => {
+                      switch (i) {
+                        case 0:
+                          return (
+                            <td key={i}>
+                              <span className={css.word}>DOC</span>
+                            </td>
+                          );
+                        case 1:
+                          return (
+                            <td key={i}>
+                              <button
+                                className={css.name}
+                                title={r.name}
+                                onClick={(e) => {
+                                  if (viewMode) panel(r.id);
+                                  else if (e.detail === 0) {
+                                    select(r.id);
+                                    anchor("row", e.currentTarget);
+                                  }
+                                }}
+                              >
+                                {r.name}
+                              </button>
+                              {r.status === "archived" && " · Ngừng dùng"}
+                            </td>
+                          );
+                        case 2:
+                          return <td key={i}>{objects[r.target]}</td>;
+                        case 3:
+                          return (
+                            <td
+                              key={i}
+                              className={css.center}
+                              title={r.audience.map((k) => names.get(k)).join(", ")}
+                            >
+                              {r.audience.length ? (
+                                <span className={css.chip}>
+                                  {names.get(r.audience[0]) ?? "Đã giới hạn"}
+                                  {r.audience.length > 1 && " +" + (r.audience.length - 1)}
+                                </span>
+                              ) : (
+                                "--"
+                              )}
+                            </td>
+                          );
+                        case 8:
+                          return (
+                            <td key={i} title={descriptionText(r.description)}>
+                              {descriptionText(r.description) || "--"}
+                            </td>
+                          );
+                        default:
+                          return (
+                            <td key={i} className={css.center}>
+                              {i === 4
+                                ? date(r.updatedAt)
+                                : i === 5
+                                  ? date(r.createdAt)
+                                  : actor(i === 6 ? r.updatedBy : r.createdBy)}
+                            </td>
+                          );
+                      }
+                    })}
                   </tr>
                 ))}
                 {!visible.length && (
                   <tr>
-                    <td className={css.empty} colSpan={9 - hidden.length}>
+                    <td className={css.empty} colSpan={1 + shown.length}>
                       Không có dữ liệu
                     </td>
                   </tr>
@@ -948,20 +1233,50 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
           style={{ top: menu.y, left: menu.x }}
           onMouseLeave={() => expand("")}
         >
+          {menu.kind === "settings" && (
+            <>
+              <div
+                onMouseEnter={() => expand("sorting")}
+                onMouseLeave={() => expand("")}
+                onFocus={() => expand("sorting")}
+              >
+                <button aria-expanded={sub === "sorting"} onClick={() => expand("sorting")}>
+                  <span aria-hidden="true">⇅</span>Sắp xếp danh sách
+                </button>
+                {sub === "sorting" && (
+                  <div
+                    className={css.sub + " " + css.sortMenu}
+                    style={{ left: menu.x + 480 > window.innerWidth ? "0" : "100%" }}
+                  >
+                    {sortable.map((i) => (
+                      <button key={i} aria-pressed={sort?.column === i} onClick={() => sortBy(i)}>
+                        {columns[i]}
+                        {sort?.column === i && (sort.descending ? " ↓" : " ↑")}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button onClick={() => show("columns")}>
+                <ListBullets size={16} />
+                Chọn cột hiển thị
+              </button>
+              {sort && (
+                <>
+                  <hr />
+                  <button onClick={() => sortBy(null)}>
+                    <X size={16} />
+                    Bỏ sắp xếp
+                  </button>
+                </>
+              )}
+            </>
+          )}
           {menu.kind === "create" && (
             <>
-              <button onClick={() => show("library")}>
-                <FileText size={16} />
-                Thêm Biểu mẫu từ thư viện mẫu
-              </button>
-              <button onClick={() => pick("create")}>
-                <UploadSimple size={16} />
-                Tải file
-              </button>
-              <button onClick={() => pick("digital")}>
-                <Certificate size={16} />
-                Tải file ký số
-              </button>
+              <button onClick={() => show("library")}>Thêm Biểu mẫu từ thư viện mẫu</button>
+              <button onClick={() => pick("create")}>Tải file</button>
+              <button onClick={() => pick("digital")}>Tải file ký số</button>
             </>
           )}
           {menu.kind === "nav" && (
@@ -1074,8 +1389,13 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                 Xóa
               </button>
               <div onMouseEnter={() => expand("detail")} onMouseLeave={() => expand("")}>
-                <button onClick={() => router.push(detail as Route)}>
-                  <FileText size={16} />
+                <button
+                  onClick={() => {
+                    pop(null);
+                    router.push(detail as Route);
+                  }}
+                >
+                  <ArrowSquareOut size={16} />
                   Chi tiết
                   <CaretRight size={14} />
                 </button>
@@ -1100,6 +1420,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                   </div>
                 )}
               </div>
+              <hr />
               <button onClick={() => show("columns")}>
                 <GearSix size={16} />
                 Tùy chỉnh
@@ -1123,27 +1444,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
           }}
         />
       )}
-      {popup === "columns" && (
-        <Box title="Tùy chỉnh" close={close}>
-          <section className={css.text}>
-            {columns.map((c, i) => (
-              <label className={css.option} key={c}>
-                <input
-                  type="checkbox"
-                  checked={active(i)}
-                  disabled={i === 1}
-                  onChange={(e) => {
-                    const next = e.target.checked ? hidden.filter((n) => n !== i) : [...hidden, i];
-                    hide(next);
-                    localStorage.setItem("ct10-columns", JSON.stringify(next));
-                  }}
-                />
-                {c}
-              </label>
-            ))}
-          </section>
-        </Box>
-      )}
+      {popup === "columns" && <Fields layout={layout} configure={configure} close={close} />}
       {popup === "keywords" && <Keywords data={data} close={close} />}
       {popup === "history" && row && <History row={row} close={close} />}
       {popup === "preview" && row && (
@@ -1154,7 +1455,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
         </Box>
       )}
       {popup === "library" && (
-        <Box title="Thêm mới từ thư viện mẫu" close={close} wide={css.large}>
+        <Box title="Thêm mới từ thư viện mẫu" close={close} wide={css.large + " " + css.market}>
           <section className={css.library}>
             {(["contract", "appendix"] as const).map((kind) => (
               <article key={kind}>
@@ -1168,8 +1469,10 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                   <p>Hiệu lực từ　{"{date_start}"}</p>
                 </div>
                 <h3>{objects[kind]}</h3>
-                <button onClick={() => starter(kind, false)}>Xem thử</button>
-                <button onClick={() => starter(kind, true)}>Cài đặt</button>
+                <aside>
+                  <button onClick={() => starter(kind, false)}>Xem thử</button>
+                  <button onClick={() => starter(kind, true)}>Cài đặt</button>
+                </aside>
               </article>
             ))}
             {error}
@@ -1177,7 +1480,11 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
         </Box>
       )}
       {row && (popup === "delete" || popup === "signing") && (
-        <Box title={popup === "delete" ? "Xóa biểu mẫu" : "Cấu hình ký số"} close={close}>
+        <Box
+          wide={popup === "delete" ? css.confirm : ""}
+          title={popup === "delete" ? "Xác nhận" : "Cấu hình ký số"}
+          close={close}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();

@@ -2,7 +2,7 @@
 .dialog,
 .menu,
 .plus {
-  --accent: var(--color-primary);
+  --accent: #fb6900;
   --line: #e2e6eb;
   --gray: #83868c;
   color: var(--color-text-primary);
@@ -20,7 +20,7 @@
   overflow: hidden;
 }
 .root button,
-.dialog :is(section, footer, div) button,
+.dialog :is(section, footer, div) button:where(:not(:global(.mantine-RichTextEditor-control))),
 .plus {
   font: inherit;
   color: inherit;
@@ -100,6 +100,7 @@
   height: 47px;
   padding: 0 24px;
   font-size: 14px;
+  gap: 22px;
 }
 .tools a {
   display: inline-flex;
@@ -163,7 +164,7 @@
 }
 .grid tbody tr:is(:hover, [aria-selected="true"]),
 .dialog tbody tr:hover {
-  background: #f7f9fd;
+  background: #f6f6f6;
 }
 .grid input,
 .dialog input[type="checkbox"] {
@@ -181,7 +182,10 @@
   padding-bottom: 2px;
   font-weight: 700;
   font-size: 6px;
-  background: #3271c9;
+  background: linear-gradient(145deg, #6ca9ff, #3979e8);
+  margin-left: 2px;
+  vertical-align: middle;
+  transform: translateY(-3px);
   color: white;
   border-radius: 3px;
   width: 16px;
@@ -262,7 +266,7 @@
   background: #fff3ee;
 }
 .menu hr {
-  margin: 5px 0;
+  margin: 9px -12px;
   border: 0;
   border-top: 1px solid var(--line);
 }
@@ -292,7 +296,7 @@
   min-height: 0;
 }
 .dialog.dialog::backdrop {
-  background: rgb(0 0 0 / 35%);
+  background: rgb(0 0 0 / 18%);
 }
 .dialog > header {
   height: 49px;
@@ -328,7 +332,7 @@
   width: 100%;
   min-height: 48px;
   padding: 4px 12px;
-  border: 1px solid #dce3ee;
+  border: 1px solid #ccc;
   border-radius: 4px;
   font-size: 12px;
   color: var(--gray);
@@ -463,34 +467,117 @@
   width: 95vw;
   height: calc(100dvh - 80px);
 }
+
+.dialog.market {
+  height: 85dvh;
+}
 .library {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
   padding: 20px;
-  gap: 20px;
+  gap: 40px;
 }
 .library article {
-  border: 1px solid var(--line);
-  padding: 14px;
-  border-radius: 6px;
-  text-align: center;
+  position: relative;
+  min-width: 0;
 }
-.library article div {
-  padding: 40px 12px;
-  height: 300px;
-  background: #fafbfd;
-  font-family: "Times New Roman", serif;
+.library article > div {
+  padding: 32px 20px;
+  height: 280px;
+  border-radius: 8px;
+  overflow: hidden;
+  font:
+    12px/1.5 "Times New Roman",
+    serif;
+  text-align: center;
+  background: linear-gradient(#eaeaea, #f8f8f8);
 }
 .library p {
   margin: 12px auto;
   text-align: left;
 }
 .library h3 {
-  font-size: 14px;
-  margin: 14px;
+  font-size: 16px;
+  font-weight: 500;
+  margin: 16px 0 0;
+  line-height: 23px;
 }
-.library button + button {
-  margin-left: 10px;
+.library article > aside {
+  position: absolute;
+  top: 226px;
+  left: 0;
+  right: 0;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+}
+.library article:is(:hover, :focus-within) > aside {
+  opacity: 1;
+  pointer-events: auto;
+}
+.dialog .library article aside button {
+  color: white;
+  border: none;
+  background: rgb(0 0 0 / 50%);
+  height: 34px;
+  font-size: 14px;
+  padding: 0 16px;
+}
+.dialog .library article aside button:hover {
+  background: var(--accent);
+  color: white;
+}
+@media (max-width: 1400px) {
+  .library {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1000px) {
+  .library {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .library {
+    grid-template-columns: 1fr;
+  }
+}
+@media (hover: none) {
+  .library article > aside {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.dialog.confirm {
+  width: fit-content;
+  min-width: min(274px, 94vw);
+  max-width: min(480px, 94vw);
+}
+.dialog.confirm > header {
+  height: 46px;
+}
+.dialog.confirm > header button {
+  display: none;
+}
+.dialog.confirm .text {
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.dialog.confirm footer {
+  flex-direction: row-reverse;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  padding: 3px 12px 12px;
+}
+.dialog.confirm footer button:is(:first-child, :last-child) {
+  height: 28px;
+  min-width: 60px;
+  padding: 0 7px;
+  border-radius: 4px;
 }
 .preview {
   min-height: 0;
@@ -561,7 +648,7 @@
   margin-right: 4px;
 }
 .tools > button:first-child {
-  width: 22px;
+  width: 16px;
   justify-content: center;
 }
 .tools > span ~ button {
@@ -641,30 +728,11 @@
   height: 38px;
   appearance: none;
 }
-.editor > label:has(select)::after {
+.editor > label:has(select):not(:has(button))::after {
   content: "⌄";
   position: absolute;
   right: 12px;
   pointer-events: none;
-}
-.dialog .editor > .description {
-  height: auto;
-  display: block;
-}
-.dialog .description textarea {
-  display: block;
-  height: 46px;
-  min-height: 46px;
-  border: 0;
-  padding: 12px 0;
-  resize: none;
-  font-size: 14px;
-  line-height: 21px;
-  color: var(--color-text-primary);
-}
-.dialog .description textarea:focus {
-  height: 112px;
-  resize: vertical;
 }
 .advanced:not([hidden]) {
   display: flex;
@@ -693,7 +761,7 @@
   font-weight: 500;
 }
 .dialog > header {
-  padding-right: 10px;
+  padding-right: 12px;
 }
 .dialog footer button {
   font-size: 12px;
@@ -747,4 +815,357 @@
   .grid table {
     min-width: 1140px;
   }
+}
+:global(.user-title-cluster):has(.plus) h1 {
+  font-size: 16.8px;
+  line-height: 25.2px;
+  margin-left: 4px;
+  letter-spacing: -0.16px;
+}
+.root > .tabs {
+  position: relative;
+}
+.root > .tabs:after {
+  content: "";
+  position: fixed;
+  top: 110px;
+  left: 70px;
+  border: 6px solid transparent;
+  border-left-color: #ddd;
+  border-top-color: #ddd;
+  pointer-events: none;
+}
+.tools > button[data-sorted] {
+  position: relative;
+}
+.tools > button[data-sorted="true"]:after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff3535;
+}
+.tools > .viewModes {
+  margin-left: 6px;
+  margin-right: -2px;
+}
+.tools > button:has(.filterIcon) {
+  gap: 6px;
+}
+.tools .filterIcon {
+  width: 14px;
+  height: 10px;
+  background:
+    linear-gradient(currentColor, currentColor) center 1px/13px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center 5px/9px 1px no-repeat,
+    linear-gradient(currentColor, currentColor) center 9px/4px 1px no-repeat;
+}
+.root[data-signing="true"] .grid table {
+  width: 100%;
+}
+.grid th button {
+  font: inherit;
+  max-width: 100%;
+  gap: 6px;
+}
+.grid th button span {
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 400;
+}
+.menu .sortMenu {
+  top: 17px;
+  width: 240px;
+  max-height: min(294px, 70dvh);
+}
+.menu > div:has(.sortMenu) > button {
+  background: #f6f6f6;
+  color: var(--accent);
+}
+.menu > div > button > span {
+  width: 16px;
+  font-size: 18px;
+  text-align: center;
+}
+.menu > div:has(.sub)::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 13px;
+}
+.menu > div:has(.sub)::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 13px;
+}
+.menu > div:has(.sortMenu):after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 12px;
+  width: 14px;
+  height: 40px;
+}
+.dialog .audience > button svg,
+.dialog .editor button.clearObject {
+  margin-left: auto;
+  flex: none;
+  color: #b9b9b9;
+}
+.dialog .editor > label:has(.clearObject) select {
+  width: calc(100% - 20px);
+}
+.dialog .description {
+  position: relative;
+  min-height: 48px;
+  flex: none;
+}
+.dialog .description > span {
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  top: -9px;
+  background: white;
+  padding: 0 3px;
+  color: var(--gray);
+  font-size: 12px;
+}
+.dialog .description > button {
+  display: block;
+  text-align: left;
+  border: 1px solid #ccc;
+  box-sizing: border-box;
+  border-radius: 4px;
+  width: 100%;
+  height: 48px;
+  padding: 0 11px;
+  color: var(--gray);
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.dialog .description:focus-within > span {
+  color: var(--accent);
+}
+.dialog .description > div {
+  background: #fff;
+  outline: 0;
+  border: 2px solid var(--accent);
+  min-height: 355px;
+}
+.dialog .description :global(.mantine-RichTextEditor-toolbar) {
+  padding: 18px 12px 8px;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dialog .description :global(.mantine-RichTextEditor-control) {
+  width: 37px;
+  height: 31px;
+  justify-content: center;
+  color: #696969;
+  padding: 0;
+}
+.dialog .description :global(.mantine-RichTextEditor-content) {
+  margin: 0 11px;
+  border-top: 1px solid #ccc;
+}
+.dialog .description :global(.tiptap) {
+  min-height: 222px;
+  padding: 24px 0;
+}
+.dialog .description :global(.mantine-RichTextEditor-control[data-active]) {
+  color: var(--accent);
+  background: #fff3ee;
+}
+.dialog > header button svg {
+  width: 22px;
+  height: 22px;
+}
+.dialog footer button:last-child {
+  background: #ff7300;
+}
+.dialog.fields[open] {
+  margin: 0;
+  inset: 0 auto 0 0;
+  width: min(360px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+  padding: 0;
+}
+.dialog.fields section {
+  padding: 12px;
+  flex: 1;
+}
+.findField {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 16px;
+  gap: 8px;
+  height: 46px;
+}
+.findField input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  outline: 0;
+  font: inherit;
+}
+.findField:focus-within {
+  border-color: var(--accent);
+}
+.group {
+  margin-top: 12px;
+}
+.group + .group {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+.group > div:first-child {
+  font-size: 14px;
+  color: var(--gray);
+}
+.group:first-of-type > div:first-child {
+  padding-left: 6px;
+  line-height: 19px;
+}
+.group > div:not(:first-child) {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.group > div:not(:first-child):hover {
+  background: #f6f6f6;
+}
+.dialog .group button {
+  width: 30px;
+  color: #8e8e8e;
+  cursor: grab;
+}
+.group label {
+  display: flex;
+  flex: 1;
+  height: 100%;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.dialog .group input[type="checkbox"] {
+  appearance: none;
+  width: 30px;
+  height: 16px;
+  background: #ccc;
+  border-radius: 12px;
+  padding: 1px;
+  box-sizing: border-box;
+}
+.dialog .group input:checked {
+  background: #ff7300;
+}
+.group input:before {
+  content: "";
+  display: block;
+  background: #fff;
+  border-radius: 50%;
+  width: 14px;
+  height: 14px;
+  box-shadow: 0 1px 3px #0002;
+}
+.group input:checked:before {
+  transform: translateX(14px);
+}
+.dialog .defaults {
+  margin: 0 12px;
+  flex: none;
+  height: 46px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: white;
+  cursor: pointer;
+  font: inherit;
+  text-transform: uppercase;
+}
+.dialog.keyList .tabs {
+  padding: 0 16px;
+  margin: 0 12px;
+  align-items: flex-end;
+}
+.dialog.keyList .tabs button {
+  height: 50px;
+  padding: 0;
+}
+.dialog.keyList section {
+  margin: 12px 12px 0;
+}
+.dialog.keyList table {
+  table-layout: fixed;
+}
+.dialog.keyList td button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.dialog.keyList td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dialog.keyList td svg {
+  visibility: hidden;
+  flex: none;
+}
+.dialog.keyList td:hover svg {
+  visibility: visible;
+}
+.dialog.keyList tr.related td {
+  height: 57.5px;
+  font-weight: 600;
+}
+.related td:first-child {
+  color: #ed1919;
+}
+.dialog .related td button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-transform: uppercase;
+}
+.dialog .related td:first-child button,
+.dialog .related td small {
+  text-transform: none;
+}
+.related small {
+  font-size: 11px;
+  font-weight: 400;
+  font-style: italic;
+  color: #626262;
+}
+@media (max-width: 840px) {
+  .root > .tabs:after {
+    display: none;
+  }
+  .dialog.keyList .tabs {
+    padding: 0 4px;
+  }
+  .menu .sortMenu {
+    width: 100%;
+  }
+}
+
+.viewModes > .menu > button[aria-pressed="true"]:not(:hover) {
+  background: white;
+}
+.dialog.keyList .tabs button:first-child {
+  padding: 0;
+}
+.dialog.keyList .tabs button {
+  font-weight: 500;
 }

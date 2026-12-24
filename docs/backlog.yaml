@@ -771,7 +771,7 @@ modules:
         api: ["GET /contract-templates", "POST /contract-templates", "PATCH /contract-templates/:id", "DELETE /contract-templates/:id", "GET /contract-templates/:id/history", "POST /contract-templates/:id/preview", "GET /contract-templates/library/:kind", "POST /contract-templates/export"]
         status: done
         ui: /apps/personnel-contract-contract/templates
-        note: "Danh sách, chi tiết, nhóm áp dụng, mẫu thường và mẫu ký số, thay file, thư viện, lịch sử và từ khóa. Mẫu Word .docx tối đa 5 MB; có thể dùng chung hoặc gắn với loại hợp đồng. Quản lý tên, tệp và trạng thái. Lưu nguồn qua file service."
+        note: "Danh sách, chi tiết, nhóm áp dụng, mẫu thường và mẫu ký số, thay file, thư viện, lịch sử và từ khóa. Mẫu Word .docx tối đa 5 MB; có thể dùng chung hoặc gắn với loại hợp đồng. Quản lý tên, mô tả có định dạng, tệp và trạng thái. Sắp xếp trước khi phân trang, chọn và kéo đổi thứ tự cột, lưu tùy chọn trên trình duyệt. Lưu nguồn qua file service."
       - id: CT-11
         title: Sinh file Word từ mẫu
         api: ["POST /contracts/:id/render", "POST /contract-templates/:id/document"]

@@ -1,3 +1,7 @@
+## 24/12/2026 · CT-10 · Hậu kiểm danh sách biểu mẫu
+
+Bản vá chỉ thay đổi web, không có migration. Đã vào Chrome production sau đăng nhập và đối chiếu Trial. Đã dọn 1055, 1056 trên Trial, xác nhận còn 31 mẫu thường và trả chế độ xem về mặc định. Lưu ý Trial có thể tạo mẫu ngay khi chọn tệp kể cả khi bấm Hủy bỏ. Helios chỉ lưu khi xác nhận. Hậu kiểm bản mới cần thử mô tả, cột và menu chi tiết trên mẫu thử đã ngừng dùng, sau đó dọn đúng mẫu và giữ audit.
+
 ## 24/12/2026 · HR-45 · Bốn tab cuối trong hồ sơ nhân sự
 
 Nhánh fix/HR-45-profile-tabs. Khi triển khai, chạy migration 20261224122000_hr45_assignment_details rồi cập nhật API và web cùng phiên bản. Cột JSONB mới cho phép null, không cần chuyển đổi các phân công đã có. Chưa ghi dữ liệu nghiệp vụ lên Trial hoặc production.
