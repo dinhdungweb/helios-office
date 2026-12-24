@@ -1,3 +1,9 @@
+## 24/12/2026 · CT-11 · Vị trí menu xuất biểu mẫu hợp đồng
+
+Đối chiếu Chrome HELIOSOFFICIAL trên Trial và production trước khi sửa. Ở chiều rộng 1920 px, bản ff4c68a mở thanh chọn tại x = 309,71875 khi chọn một dòng và khoảng 221 khi chọn hai dòng. Thanh ký số đứng trước nút Biểu mẫu. Trang chi tiết có thanh cuộn dọc rộng 11 px mở ở x = 1389. Dưới 821 px, trang chi tiết xuống hàng, y = 146. Đã đưa Thanh lý đến trước Biểu mẫu, giữ giới hạn thanh lý từng hợp đồng và giữ nguyên phân quyền. Không đổi API hoặc dữ liệu.
+
+Đo trên Trial và kiểm tra local bằng thành phần danh sách, thanh tác vụ chi tiết và 52 mẫu giả tại 1920×1080, 1600×900, 1440×900, 1366×768, 1280×720, 1024×768, 820×700, 768×1024, 680×720, 640×800, 600×800. Khớp tọa độ và kích thước nút, khung menu cho lựa chọn đơn, nhiều, chi tiết ngắn, chi tiết dài. Thanh chọn mở ở (171,71875 px, 100,5 px) khi đủ chỗ và dịch sang trái ở 600 px. Chi tiết mở ở (chiều rộng cửa sổ trừ 520 px, 101 px). Ở 390×844, Trial tràn chiều ngang, Helios thu gọn để vẫn thao tác được. Đã thử tìm không dấu và Escape. Chưa kiểm tra sau triển khai tại thời điểm ghi.
+
 ## 24/12/2026 · HR-45 · Trả lại bố cục lương và phép trước e4a934e
 
 Đã mở lại Lương & Phụ cấp và Phép năm trong hồ sơ 13161 trên 1Office Trial. Theo yêu cầu, lấy giao diện HOFF ở 10f6f06 làm chuẩn cho hai tab. Giữ dữ liệu theo quyền, bộ chọn năm và chi tiết tháng. Dùng biểu đồ đường, lưới 12 tháng, các thẻ có biểu tượng và lịch sử theo năm. Tháng chưa có phiếu không được coi là lương bằng 0. Đổi tên tab thành Thông tin phép, xếp bảng năm và tháng trong cột trái, lịch sử sử dụng trong cột phải. Giữ đường dẫn số dư phép cá nhân và quyền mở tab ở hồ sơ quản trị.
@@ -5,6 +11,10 @@
 Đã thử HOFF cục bộ cùng hồ sơ Chrome, dùng dữ liệu giả lập có 11 tháng lương và kỳ phép qua năm. Kiểm tra trực quan, chọn năm, mở tháng có và chưa có phiếu, thu mở lịch sử, thu mở riêng bảng năm, kiểm tra 19 cột năm và 20 cột tháng cuộn ngang. TypeScript web, ESLint và 219 kiểm thử chính sách giao diện đều đạt. Không thay đổi API hay dữ liệu.
 
 ## 24/12/2026 · CT-11 · Xuất biểu mẫu hợp đồng
+
+Hậu kiểm production ff4c68a trên Chrome HELIOSOFFICIAL với quyền quản trị. Đã tải và mở Word, PDF, hai ZIP, xem bản in đơn và bản in gộp hai trang theo thứ tự B rồi A. B không chứa số tiền của A. Chuyển mẫu sang nhóm ký số vẫn tải được Word có cùng nội dung, lệnh tạo hồ sơ ký số bị khóa. Khung menu khớp kích thước, vị trí ngang phụ thuộc các nút khác trên thanh công cụ. Trong lần đo, tọa độ ngang trên chi tiết là 1389 px so với 1400 px của Trial, trên thanh chọn là 221 px so với 172 px.
+
+Kiểm tra qua API production với tài khoản QA đăng nhập qua Keycloak. Mỗi nhóm mẫu thường và ký số đạt 12 tệp đơn trên bốn cấu hình được xem và sáu lượt xuất gộp trên hai cấu hình. Hai trường hợp không quyền và ngoài phạm vi bị từ chối. Đã sao lưu và xác minh nội dung trước khi dọn bộ QA. Giữ đủ 117 bản ghi kiểm toán, kiểm tra tám nhóm dữ liệu còn 0, không còn tài khoản QA này trên Keycloak. Chrome xác nhận không còn hai hợp đồng thử hoặc mẫu thử. Web, API và worker cùng phiên bản, kiểm tra hệ thống đạt.
 
 Chọn hai hợp đồng QA trên Trial nhận ZIP với hai Word, mỗi tên bắt đầu bằng ID hợp đồng trong ngoặc vuông. Helios cho tải ZIP Word hoặc PDF, xem trước bằng PDF gộp nội bộ, tối đa 50 hợp đồng mỗi lần. Kiểm tra quyền từng dòng, không trả tệp khi có dòng ngoài phạm vi. Cho xuất mẫu ký số trên hợp đồng, giữ nguyên quyền và chưa kết nối dịch vụ ký.
 

@@ -65,3 +65,17 @@ test("CT-11 toolbar alignment, adjacent flyout and viewport bounds", () => {
   assert.deepEqual(templatePosition({...r,top:430,left:349,right:589},"side",240,132,1920,847),{left:589,top:430});
   assert.deepEqual(templatePosition({...r,top:430,left:349,right:589},"side",240,138,650,480),{left:109,top:338});
 });
+
+test("CT-11 keeps fractional Trial toolbar anchors when resizing and when the menu meets the edge", () => {
+  const selection = { left: 171.71875, right: 269.984375, top: 68.5, bottom: 100.5 };
+  for (const vw of [1920, 1600, 1440, 1366, 1280, 1024, 820, 768, 680, 640, 600]) {
+    const detail = { left: vw - 150.265625, right: vw - 52, top: 69, bottom: 101 };
+    assert.deepEqual(templatePosition(selection, "left", 468, 132, vw, 720), {
+      left: Math.min(171.71875, vw - 468), top: 100.5,
+    });
+    assert.deepEqual(templatePosition(detail, "right", 468, 139, vw, 720), {
+      left: vw - 520, top: 101,
+    });
+  }
+  assert.deepEqual(templatePosition(selection, "left", 371, 132, 390, 844), { left: 4, top: 100.5 });
+});

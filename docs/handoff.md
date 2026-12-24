@@ -1,6 +1,10 @@
+## 24/12/2026 · CT-11 · Vị trí menu xuất biểu mẫu hợp đồng
+
+Đã đối chiếu vị trí menu trên Trial và kiểm tra co giãn ở 11 kích thước trên local. Cần hậu kiểm bản production mới với lựa chọn một, hai hợp đồng và chi tiết có thanh cuộn. Chỉ đo khung, không cần tạo hoặc tải hợp đồng thật. Xem docs/progress-changelog.md.
+
 ## 24/12/2026 · CT-11 · Xuất biểu mẫu
 
-CT-10 đã hậu kiểm lưu và hủy trên fbcc7c8, dọn hai mẫu thử sau đối chiếu, giữ nhật ký. CT-11 đã đối chiếu ba điểm vào trên Trial, kiểm tra nhóm chỉ xem, dọn dữ liệu thử Trial. Khi phát hành cần so lại Word, PDF, xem trước bằng hồ sơ QA trên đúng phiên bản production và dọn riêng dữ liệu thử sau khi sao lưu. Không sao chép lỗi lộ tiền phụ cấp trong dòng chi tiết của Trial. Xem docs/progress-changelog.md.
+CT-10 đã hậu kiểm lưu và hủy trên fbcc7c8, dọn hai mẫu thử sau đối chiếu, giữ nhật ký. CT-11 đã đối chiếu ba điểm vào trên Trial, kiểm tra nhóm chỉ xem, dọn dữ liệu thử Trial. Đã hậu kiểm production ff4c68a với mẫu thường và ký số. Cả hai hợp đồng thử cùng dữ liệu liên quan đã được sao lưu và dọn, giữ đủ 117 nhật ký kiểm toán. Không sao chép lỗi lộ tiền phụ cấp trong dòng chi tiết của Trial. Xem docs/progress-changelog.md.
 
 ## 24/12/2026 · CT-10 · Kiểm tra lại nút lưu khi đang sửa mô tả
 

@@ -33,8 +33,10 @@ export function templatePosition(
     : align === "left"
       ? rect.left
       : rect.right - width;
+  // The selection menu can touch the viewport edge. In compact mode keep both gutters.
+  const maxLeft = align === "left" ? (vw < 476 ? 4 : vw - width) : vw - width - 4;
   return {
-    left: Math.max(4, Math.min(x, vw - width - 4)),
+    left: Math.max(4, Math.min(x, maxLeft)),
     top: Math.max(4, Math.min(side ? rect.top : rect.bottom, vh - height - 4)),
   };
 }

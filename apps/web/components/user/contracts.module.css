@@ -758,8 +758,82 @@
   box-sizing: border-box;
   vertical-align: top;
 }
-.detail :global(.personnel-contract-detail-actions) :global(.admin-account-action-button) {
-  padding-inline: var(--space-5);
+/* CT-11: both popovers follow the trigger, including after the sidebar collapses. */
+.directory :global(.personnel-contract-bulk-actions) {
+  box-sizing: border-box;
+  min-height: 50px;
+  max-height: 50px;
+  gap: var(--space-5);
+  padding-inline: var(--space-7);
+}
+.directory :global(.personnel-contract-bulk-actions) > :is(button, a),
+.directory :global(.personnel-contract-bulk-actions) [data-template-trigger],
+.detail :global(.personnel-contract-detail-actions) > :global(.admin-account-action-button),
+.detail :global(.personnel-contract-detail-actions) > [data-contract-export] > [data-template-trigger] {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-4);
+  min-height: 32px;
+  padding: 0 var(--space-5);
+  border: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: normal;
+  white-space: nowrap;
+  color: var(--color-text-secondary);
+}
+.directory :global(.personnel-contract-bulk-actions) > :is(button, a) > svg,
+.directory :global(.personnel-contract-bulk-actions) [data-template-trigger] > svg,
+.detail :global(.personnel-contract-detail-actions) > :global(.admin-account-action-button) > svg,
+.detail :global(.personnel-contract-detail-actions) > [data-contract-export] > [data-template-trigger] > svg {
+  /* Trial icon font advance at the 12px toolbar size. */
+  width: 15.61px;
+  flex: none;
+}
+:is(.directory, .detail) [data-contract-export="toolbar"] > [data-template-trigger] > svg:last-child {
+  width: 11px;
+  height: 11px;
+  margin-inline-start: calc(2px - var(--space-4));
+}
+.directory :global(.personnel-contract-bulk-actions) > :is(a, button):not(:disabled):is(:hover, :focus-visible),
+:is(.directory, .detail) [data-contract-export="toolbar"] > [data-template-trigger]:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--color-text-primary);
+  background: var(--color-surface-strong);
+}
+.directory :global(.personnel-contract-bulk-actions) > button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+/* The document scrollbar consumes part of the end gutter on long contracts. */
+main.detail :global(.personnel-contract-detail-tabbar) {
+  --contract-rail: 70px;
+  padding-inline-end: clamp(0px, 100% + var(--contract-rail) + var(--space-8) - 100vw, var(--space-8));
+}
+@media (max-width: 820px) {
+  .directory :global(.personnel-contract-bulk-actions) {
+    padding-inline-start: calc(70px + var(--space-7));
+  }
+  main.detail :global(.personnel-contract-detail-tabbar) {
+    --contract-rail: 0px;
+    display: flex;
+    padding-inline-start: var(--space-8);
+    gap: var(--space-5);
+  }
+  main.detail :global(.personnel-contract-detail-actions) {
+    justify-content: safe flex-end;
+  }
+  main.detail :global(.admin-group-detail-tabs) {
+    flex: none;
+  }
+}
+@media (max-width: 559px) {
+  /* Keep the template trigger on screen, with the other actions scrollable. */
+  main.detail :global(.personnel-contract-detail-actions) > [data-contract-export] {
+    position: sticky;
+    right: 0;
+    background: var(--color-surface-muted);
+  }
 }
 .discussion p {
   margin: 0;

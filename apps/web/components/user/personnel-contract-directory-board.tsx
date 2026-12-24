@@ -26,6 +26,7 @@ import { ListPagination } from "@/components/ui/list-pagination";
 import {
   X,
   CaretRight,
+  ArchiveRestore,
   Certificate,
   Export,
   GearSix,
@@ -560,13 +561,16 @@ export function PersonnelContractDirectoryBoard({
           className="department-directory-bulk-actions personnel-contract-bulk-actions"
           aria-label="Thao tác với hợp đồng đã chọn"
         >
-          <button type="button" disabled title="Chưa kết nối nhà cung cấp ký số">
-            <Certificate size={16} /> Tạo hồ sơ ký số
-          </button>
-          {selectedContracts.length === 1 && selectedContracts[0].canManage && (
-            <>
-              <a href={contractDetailHref(selectedContracts[0].id) + "&action=terminate"}>Thanh lý</a>
-            </>
+          {selectedContracts.every((row) => row.canManage) && (
+            selectedContracts.length === 1 ? (
+              <a href={contractDetailHref(selectedContracts[0].id) + "&action=terminate"}>
+                <ArchiveRestore size={16} aria-hidden="true" /> Thanh lý
+              </a>
+            ) : (
+              <button type="button" disabled title="Chọn một hợp đồng để thanh lý">
+                <ArchiveRestore size={16} aria-hidden="true" /> Thanh lý
+              </button>
+            )
           )}
           {formMenu(selectedContracts, false)}
           <button type="button" onClick={() => setSelectedContractIds(new Set())}>
@@ -578,6 +582,9 @@ export function PersonnelContractDirectoryBoard({
               <span>Export</span>
             </button>
           ) : null}
+          <button type="button" disabled title="Chưa kết nối nhà cung cấp ký số">
+            <Certificate size={16} /> Tạo hồ sơ ký số
+          </button>
         </section>
       ) : (
         <nav className="admin-group-list-strip personnel-contract-list-strip" aria-label="Trạng thái hợp đồng">
