@@ -235,7 +235,9 @@ export function ContractDescriptionEditor({
         if (!e.currentTarget.contains(e.relatedTarget)) {
           show("");
           if (!full) {
-            expand(false);
+            // The centered template dialog would move its footer between
+            // pointerdown and click. Only Escape collapses its editor.
+            if (!collapseOnEscape) expand(false);
             if (dictation === "active") recognition.current?.abort();
           }
         }
@@ -244,6 +246,7 @@ export function ContractDescriptionEditor({
         if (e.key === "Escape" && expanded && !menu && !full && collapseOnEscape) {
           e.preventDefault();
           e.stopPropagation();
+          expand(false);
           body.current?.blur();
         } else if (e.key === "Escape" && (menu || full)) {
           e.preventDefault();

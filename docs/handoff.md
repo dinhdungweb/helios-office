@@ -1,3 +1,7 @@
+## 24/12/2026 · CT-10 · Kiểm tra lại nút lưu khi đang sửa mô tả
+
+Đã đo đủ 66 trường hợp trên production 6c00010. Bản sửa kế tiếp giữ vị trí nút khi bấm. Hai mẫu QA-CT10-2412-R5 – Đã sửa và QA-CT10-2412-S5 đều ngừng dùng, không gửi ký. Hậu kiểm bằng một lần bấm, lưu bản sao trước khi dọn hai mẫu và giữ nhật ký. Xem progress-changelog.
+
 ## 24/12/2026 · CT-10 · Sửa và xem chi tiết biểu mẫu
 
 Chrome HELIOSOFFICIAL đã tạo một mẫu QA ngừng dùng trên production 1de6946. Đổi tên, in đậm, lưu, tải lại và hủy lần sửa tiếp theo giữ đúng dữ liệu. Có bản sao tệp đã đối chiếu với nguồn. Bản tiếp theo chỉnh khung chi tiết, mô tả và lịch sử, không migration. Khi hậu kiểm, thử lọc và tải lại trên mẫu QA-CT10-2412-R5 – Đã sửa trước khi dọn riêng mẫu này. Giữ nhật ký. Xem progress-changelog.

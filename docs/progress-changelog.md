@@ -1,3 +1,9 @@
+## 24/12/2026 · CT-10 · Hậu kiểm 6c00010 và sửa mất lần bấm đầu tiên
+
+Hai mẫu production ngừng dùng, một thường và một ký số. Mỗi mẫu được thử ở 11 kích thước bên dưới, gồm chi tiết, form thu gọn và mở rộng. 66 lần đo ở Chrome khớp khung chi tiết, cụm thao tác, kích thước form và khoảng cách chân form so với mốc tham chiếu. Chỉ so vùng chứa tài liệu vì Trial hiển thị trắng. Lọc Chỉnh sửa cho hai sự kiện, giới hạn đến 23/12 còn 0, đến 24/12 trở lại 2. Mô tả đậm từ phiên cũ mở lại được. Mẫu ký số chỉ kiểm tra giao diện quản trị, không gửi ký.
+
+Phát hiện khi đang nhập mô tả, mất focus trước click thu nhỏ hộp thoại và di chuyển nút Lưu hoặc Hủy. Giữ chiều cao phần nhập cho đến Escape ở Biểu mẫu. Không thay đổi cách thu gọn của Phụ lục. Trên trang thử cục bộ, mỗi kích thước đều bấm Cập nhật một lần để kiểm tra nhận phản hồi từ hàm lưu giả, sau đó bấm Hủy bỏ một lần khi đang sửa. Đã thử Escape tại 390 px. Sau phát hành cần xác nhận một lần bấm trên API thật.
+
 ## 24/12/2026 · CT-10 · Kiểm tra sửa và chi tiết trên bản ghi đã lưu
 
 Chrome HELIOSOFFICIAL. Production 1de6946 đã khớp vị trí bảng và độ rộng chín ô tiêu đề của hai thẻ trong 28 lần mở ở 14 kích thước. Tạo riêng một DOCX QA ngừng dùng, sửa tên và mô tả in đậm ở 390×844, tải lại trang, mở lại thấy định dạng được lưu, thử hủy thay đổi tiếp theo và xem lịch sử tạo, sửa. Không thay đổi mẫu trên Trial.
