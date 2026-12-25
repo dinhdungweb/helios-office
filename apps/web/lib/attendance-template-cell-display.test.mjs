@@ -42,3 +42,25 @@ test('Trial 576 monthly numeric errors apply only to the failing column',()=>{
  assert.deepEqual(['BANK','NEXT','SAFE','ZERO','NESTED','NE','OTHER','DAILY'].map(key=>templateMonthDisplay(row,key)),
    ['','#VALUE!',42,0,'#VALUE!','—','—','—']);
 });
+
+const {dayFigures,dayAmount}=require('./attendance-day-figures.ts');
+test('Trial 552 and a seven-hour shift keep the shift separate from the overtime totals',()=>{
+ for(const hours of [7,8]){
+  const raw={workUnits:1,workedMinutes:hours*60,overtimeMinutes:60};
+  const calculatedCore={CAL_WORKDAY:1.125,CAL_WORKHOUR:hours+1,CAL_WORKDAY_OVERTIME:0.125,CAL_WORKHOUR_OVERTIME:1};
+  const cell={result:raw,calculatedCore,shiftFigures:{units:1,hours},displayValue:hours};
+  assert.deepEqual(dayFigures(raw,cell),{units:1.125,hours:hours+1,shiftHours:hours,shiftUnits:1,overtimeHours:1,overtimeUnits:0.125,showOvertime:true});
+ }
+});
+test('day totals respect custom formulas, zeroes, errors and a locked report snapshot',()=>{
+ const day={workedMinutes:480,workUnits:1,overtimeMinutes:60};
+ const cell={result:{workedMinutes:240,workUnits:0.5,overtimeMinutes:0},calculatedCore:{
+  CAL_WORKDAY:0,CAL_WORKHOUR:null,CAL_WORKDAY_OVERTIME:0,CAL_WORKHOUR_OVERTIME:0}};
+ const figures=dayFigures(day,cell);
+ assert.equal(figures.showOvertime,false);
+ assert.equal(figures.shiftHours,4);
+ assert.equal(figures.units,0);
+ assert.equal(dayAmount(figures.hours),'—');
+ assert.equal(dayFigures(day,undefined,0.25).units,1.25);
+ assert.equal(dayAmount(1.12499999999),'1.125');
+});

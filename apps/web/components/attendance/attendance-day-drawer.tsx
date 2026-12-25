@@ -1,5 +1,6 @@
 "use client";
 
+import { dayAmount, dayFigures, type DayReportCell } from "@/lib/attendance-day-figures";
 import { penaltyDisplay, type PenaltyMinutes } from "@/lib/attendance-day-penalties";
 import type { DayPenalty } from "@/lib/attendance-template-types";
 import type { TimesheetCell } from "@/lib/timesheet-api";
@@ -57,9 +58,43 @@ function minuteToTime(minute: number) {
   return `${pad(Math.floor(minute / 60) % 24)}:${pad(minute % 60)}`;
 }
 
-function hours(minutes: number) {
-  const value = minutes / 60;
-  return Number.isInteger(value) ? String(value) : value.toFixed(1);
+function punchLabel(value: string, format: TimeFormat) {
+  const date = displayDate(vnParts(value).date);
+  const time = clockLabel(value, format);
+  const seconds = pad(new Date(value).getUTCSeconds());
+  return time.replace(/(\d+:\d+)/, `$1:${seconds}`) + ", " + date.slice(0, 6) + date.slice(-2);
+}
+
+function DayCalculation({ detail, figures, locked }: {
+  detail: AttendanceDayDetail;
+  figures: ReturnType<typeof dayFigures>;
+  locked: boolean;
+}) {
+  const shifts = detail.assignment?.shifts ?? (detail.shift ? [detail.shift] : []);
+  const plan = locked ? null : detail.assignment?.plan;
+  const shiftName = (shift: typeof shifts[number], time: boolean) => {
+    const label = shift.code + (time ? ` (${minuteToTime(shift.startMinute)} - ${minuteToTime(shift.endMinute)})` : "");
+    return plan ? <Link prefetch={false} href={`/user/attendance/shift-schedule/plans/${encodeURIComponent(plan.id)}` as Route}>
+      {label} ({plan.title})
+    </Link> : label;
+  };
+  const category = !plan ? "ca làm việc" : plan.rotating ? "ca kíp" : "ca hành chính";
+  const showTotals = shifts.length > 0 || figures.showOvertime || Boolean(figures.units || figures.hours);
+  return <section className={styles.calculation}>
+    <p><strong>1. Tìm phân ca:</strong> {shifts.length ? `Có ${shifts.length} phân ca được tìm thấy` : "Không có phân ca nào được tìm thấy"}</p>
+    {shifts.length > 0 && <>
+      <p>Trong đó gồm</p>
+      <p>+ Có {shifts.length} {category}: {shifts.map((shift, index) =>
+        <span key={shift.id}>{index ? ", " : ""}{shiftName(shift, false)}</span>)}</p>
+    </>}
+    {showTotals && <>
+      <p><strong>2. {shifts.length ? "Phân ca được tính" : "Kết quả tính công"}:</strong> {shifts.map((shift, index) =>
+        <span key={shift.id}>{index ? ", " : ""}{shiftName(shift, true)}</span>)}</p>
+      <p>+ Số công: {dayAmount(figures.units)}{shifts.length ? " - " : ""}
+        {shifts.map(shift => `${shift.code} (${minuteToTime(shift.startMinute)} - ${minuteToTime(shift.endMinute)})`).join(", ")}</p>
+      <p>+ Số giờ: {dayAmount(figures.hours, 2)}</p>
+    </>}
+  </section>;
 }
 
 function nextDate(date: string) {
@@ -82,13 +117,14 @@ function initialForm(detail: AttendanceDayDetail): FormState {
 }
 
 type Props = {
+  reportCell?: DayReportCell;
   penalties?: DayPenalty[];
   penaltyMinutes?: PenaltyMinutes;
   dayId: string;
   calculatedAt?: string;
   anchor?: { x: number; y: number };
   positionName?: string;
-  leaveBreakdown?: Pick<TimesheetCell, "holidayUnits" | "leavePaidUnits" | "leaveUnpaidUnits" | "leave">;
+  leaveBreakdown?: Pick<TimesheetCell, "overtimeUnits" | "holidayUnits" | "leavePaidUnits" | "leaveUnpaidUnits" | "leave">;
   initialTab?: "summary" | "edit";
   canEdit: boolean;
   // The day's month is locked (AT-17): it can be read but not changed.
@@ -102,7 +138,7 @@ type Props = {
 
 // AT-15/AT-16: one day of the monthly timesheet: the result, the raw punches, the history of
 // manual changes and, for people allowed to, the form to change it.
-export function AttendanceDayDrawer({ dayId, calculatedAt, penalties, penaltyMinutes, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
+export function AttendanceDayDrawer({ dayId, reportCell, calculatedAt, penalties, penaltyMinutes, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
   // AT-50: check-in/out and punch times follow the policy's Định dạng thời gian.
   const clock = (value: string) => clockLabel(value, timeFormat);
   const [tab, setTab] = useState(initialTab as string);
@@ -205,6 +241,7 @@ export function AttendanceDayDrawer({ dayId, calculatedAt, penalties, penaltyMin
     });
   };
 
+  const figures = detail && dayFigures(detail, reportCell, leaveBreakdown?.overtimeUnits);
   const requests = detail?.adjustments.filter((item) => item.type && item.type !== "manual") ?? [];
   const manual = detail?.adjustments.filter((item) => !item.type || item.type === "manual") ?? [];
   // A locked period only uses the recorded day, never today's shift details.
@@ -235,20 +272,28 @@ export function AttendanceDayDrawer({ dayId, calculatedAt, penalties, penaltyMin
           const next = event.key === "ArrowRight" ? (index + 1) % tabs.length : event.key === "ArrowLeft" ? (index - 1 + tabs.length) % tabs.length : event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : -1;
           if (next >= 0) { event.preventDefault(); setTab(tabs[next][0]); event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus(); }
         }}>{tabs.map(([key, label]) => <button key={key} id={`day-tab-${key}`} type="button" role="tab" aria-selected={tab === key} aria-controls="day-panel" tabIndex={tab === key ? 0 : -1} onClick={() => setTab(key)}>{label}</button>)}</nav> : null}
-        {!detail ? (
+        {!detail || !figures ? (
           <p className="timesheet-drawer-empty">{error ?? "Đang tải..."}</p>
         ) : (
           <div id="day-panel" role="tabpanel" aria-label={tab === "edit" ? "Sửa công" : tabs.find(([key]) => key === tab)?.[1]} className={`timesheet-drawer-body ${styles.dayBody}`}>
             {tab === "summary" ? <>
-            <div className={styles.daySummaryHeading}><div><strong>Công làm việc trong ngày: {detail.workUnits}</strong><p>Công nghỉ có lương trong ngày: {leaveBreakdown?.leavePaidUnits ?? detail.paidLeaveUnits}</p>{leaveBreakdown?.holidayUnits ? <p>Công lễ trong ngày: {leaveBreakdown.holidayUnits}</p> : null}{leaveBreakdown?.leaveUnpaidUnits ? <p>Nghỉ không lương trong ngày: {leaveBreakdown.leaveUnpaidUnits}</p> : null}{leaveBreakdown?.leave?.map(leave => <p key={`${leave.code}:${leave.paid}`}>{leave.name}: {leave.units} ngày ({leave.paid ? "có lương" : "không lương"})</p>)}</div>{canEdit ? <button type="button" className="icon-button" aria-label="Sửa công ngày này" disabled={locked} title={locked ? "Kỳ công đã chốt" : "Cập nhật chốt vân tay"} onClick={() => setTab("edit")}><PencilSimple size={17} /></button> : null}</div>
+            <div className={styles.daySummaryHeading}><div><strong>Công làm việc trong ngày: {dayAmount(figures.units)}</strong>
+              {reportCell?.meal && <p>Công ăn trong ngày: {dayAmount(reportCell.meal.total)}</p>}
+              {Boolean(leaveBreakdown?.leavePaidUnits ?? detail.paidLeaveUnits) && <p>Công nghỉ có lương trong ngày: {leaveBreakdown?.leavePaidUnits ?? detail.paidLeaveUnits}</p>}{leaveBreakdown?.holidayUnits ? <p>Công lễ trong ngày: {leaveBreakdown.holidayUnits}</p> : null}{leaveBreakdown?.leaveUnpaidUnits ? <p>Nghỉ không lương trong ngày: {leaveBreakdown.leaveUnpaidUnits}</p> : null}{leaveBreakdown?.leave?.map(leave => <p key={`${leave.code}:${leave.paid}`}>{leave.name}: {leave.units} ngày ({leave.paid ? "có lương" : "không lương"})</p>)}</div>{canEdit ? <button type="button" className="icon-button" aria-label="Sửa công ngày này" disabled={locked} title={locked ? "Kỳ công đã chốt" : "Cập nhật chốt vân tay"} onClick={() => setTab("edit")}><PencilSimple size={17} /></button> : null}</div>
             <h3>Thông tin nhân sự</h3>
             <p>Mã: {detail.employee.code}</p><p>Vị trí: {positionName || "—"}</p><p>Phòng ban: {detail.employee.department.name}</p>
             <h3>Ca làm việc</h3>
             <p>Tên ca: {detail.shift?.name ?? "Không có ca"}</p>
             <p>Mã ca: {detail.shift?.code ?? "—"}</p>
-            {detail.shift ? <p>Thời gian: {minuteToTime(detail.shift.startMinute)} – {minuteToTime(detail.shift.endMinute)}</p> : null}
-            <p>{detail.flags.includes("scheduled_auto_attendance") ? "Tự động chấm công theo phân ca" : "Chốt vân tay"}: {detail.checkIn ? `${clock(detail.checkIn)}, ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${clock(detail.checkOut)}, ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
-            <p>Số giờ: {hours(detail.workedMinutes)} giờ</p><p>Số công được tính: {detail.workUnits}</p>
+            {detail.shift ? <p>Thời gian: {minuteToTime(detail.shift.startMinute)} - {minuteToTime(detail.shift.endMinute)}</p> : null}
+            <p>{detail.flags.includes("scheduled_auto_attendance") ? "Tự động chấm công theo phân ca" : "Chốt vân tay"}: {detail.checkIn ? punchLabel(detail.checkIn, timeFormat) : "Chưa có giờ vào"} – {detail.checkOut ? punchLabel(detail.checkOut, timeFormat) : "Chưa có giờ ra"}</p>
+            <p>Số giờ: {dayAmount(figures.shiftHours, 2)} giờ</p>
+            <p>Số công được tính: {dayAmount(figures.shiftUnits)}</p>
+            {reportCell?.meal && <p>Công ăn được tính: {dayAmount(reportCell.meal.shift)}</p>}
+            {figures.showOvertime && <>
+              <p>Công làm thêm: {dayAmount(figures.overtimeUnits)}</p>
+              <p>Giờ làm thêm: {dayAmount(figures.overtimeHours, 2)}</p>
+            </>}
             <p>Trạng thái: <span className={VIOLATIONS.has(detail.status) ? "is-danger" : undefined}>{STATUS_LABELS[detail.status]}</span></p>
             {detail.flags.includes("adjusted") ? <p>Đã sửa tay</p> : null}
             {detail.flags.includes("needs_explanation") ? <p>Cần giải trình chấm công</p> : null}
@@ -269,13 +314,7 @@ export function AttendanceDayDrawer({ dayId, calculatedAt, penalties, penaltyMin
                 <div><dt>Chấm công</dt><dd>{STATUS_LABELS[detail.status]}</dd></div>
               </dl>
             </section>)}
-            {tab === "calculation" ? <section className={styles.calculation}>
-              <h3>1. Ca làm việc được áp dụng</h3><p>{detail.shift ? `${detail.shift.code} — ${detail.shift.name} (${minuteToTime(detail.shift.startMinute)} – ${minuteToTime(detail.shift.endMinute)})` : "Không có ca làm việc"}</p>
-              <h3>2. {detail.flags.includes("scheduled_auto_attendance") ? "Giờ tự động theo phân ca" : "Chốt vân tay được ghi nhận"}</h3><p>{detail.checkIn ? `${clock(detail.checkIn)} ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${clock(detail.checkOut)} ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>
-              <h3>3. Kết quả tính công</h3><p>Số giờ: {hours(detail.workedMinutes)} · Số công: {detail.workUnits} · Công nghỉ có lương: {leaveBreakdown?.leavePaidUnits ?? detail.paidLeaveUnits} · Công lễ: {leaveBreakdown?.holidayUnits ?? 0}</p><p>Đi muộn: {detail.lateMinutes} phút · Về sớm: {detail.earlyMinutes} phút</p>
-              <p>Cập nhật {vnParts(detail.calculatedAt).time} {displayDate(vnParts(detail.calculatedAt).date)} · {SOURCE_LABELS[detail.lastChangeSource] ?? detail.lastChangeSource}</p>
-              {detail.flags.length ? <p>{detail.flags.includes("adjusted") ? "Có sửa tay đang áp dụng. " : ""}{detail.flags.includes("needs_explanation") ? "Cần giải trình chấm công." : ""}</p> : null}
-            </section> : null}
+            {tab === "calculation" && <DayCalculation detail={detail} figures={figures} locked={locked} />}
             {tab === "punches" ? <>
             <h3 className="sr-only">Log chấm công</h3>
             {detail.punches.length > 0 ? (
@@ -308,6 +347,7 @@ export function AttendanceDayDrawer({ dayId, calculatedAt, penalties, penaltyMin
             </> : null}
             {tab === "history" ? <>
             <h3>Lịch sử sửa công</h3>
+            <p>Cập nhật {vnParts(detail.calculatedAt).time} {displayDate(vnParts(detail.calculatedAt).date)} · {SOURCE_LABELS[detail.lastChangeSource] ?? detail.lastChangeSource}</p>
             {manual.length > 0 ? (
               <ul className="timesheet-drawer-history">
                 {manual.map((item) => (

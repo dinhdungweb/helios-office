@@ -16,6 +16,11 @@ export type AttendanceDayDetail = {
   checkOut: string | null;
   scheduledStart: string | null;
   scheduledEnd: string | null;
+  overtimeMinutes: number;
+  assignment?: {
+    shifts: { id: string; code: string; name: string; startMinute: number; endMinute: number }[];
+    plan: { id: string; title: string; rotating: boolean } | null;
+  };
   workedMinutes: number;
   lateMinutes: number;
   earlyMinutes: number;

@@ -853,7 +853,11 @@ export class AttendanceTemplateService {
         const personalDisplayValue=cell.result?templateDisplayCell(personalDisplay,units,minutes??0,overtimeMinutes??0,overtimeUnits):null;
         const penalties = cell.result && !personal && !allFormulaColumns && query.shared !== "1"
           ? dayPenalties(output?.columns) : undefined;
-        return {...cell,penalties,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),CAL_WORKDAY:customWork?computedWork:cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
+        // Keep the shift figures distinct from the day totals. A formula may include
+        // overtime, holidays or missions, even when the selected display omits them.
+        const shiftFigures = customWork && cell.result && !personal && !allFormulaColumns && query.shared !== "1"
+          ? { units: computed("CAL_WORKDAY_SHIFT"), hours: computed("CAL_WORKHOUR_SHIFT") } : undefined;
+        return {...cell,shiftFigures,penalties,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),CAL_WORKDAY:customWork?computedWork:cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
       });
       const sum=(get:(cell:typeof displayedCells[number])=>number)=>Math.round(displayedCells.reduce((value,cell)=>value+get(cell),0)*100)/100;
       const path=templateDepartmentPath(rowDepartment.id,departments);

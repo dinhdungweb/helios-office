@@ -1,3 +1,11 @@
+## 25/12/2026 · AT-16 · Tổng hợp và Tiến trình tính công khi có làm thêm
+
+Chrome HELIOSOFFICIAL, [bảng QA 592](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=592). Bật tạm bảng có một người, ngày 24/12, ca JGA 08h–17h, hai chốt 08h và 17h, ban đầu 8 giờ và 1 công. Tạo hộ [đơn 552](https://trial.1office.vn/apps/approval-overtime-overtime/view?ID=552) 18h–19h, kiểu Tính công, Chốt Không. Duyệt hai bước, tính lại bảng. Ô 1.125⁺, Tổng hợp ghi 1.125 công trong ngày, 0 công ăn, 8 giờ và 1 công ca, 0.125 công và 1 giờ làm thêm. Tiến trình có hai bước tìm phân ca và phân ca được tính, liên kết phiếu 1098, số công 1.125, số giờ 9. Không có dòng mã đơn trong tab này. Hoàn duyệt, đặt đơn thử về Không duyệt, xác minh ngày về 1 công và tắt lại bảng.
+
+Trên Chrome cùng hồ sơ, HOFF dùng PostgreSQL cục bộ và dịch vụ tính công thật với dữ liệu giả lập. Kiểm tra cả hai tab trên ca JGA, ca TS 08h30–17h nghỉ 12h30–14h có sáu chốt và một giờ làm thêm (ô 8⁺, 1.125 công), ngày JGA không có đơn (8 giờ, 1 công). Kiểm tra đích liên kết phiếu, quyền xem và trường hợp phiếu đổi sau lần tính. Giữ Lịch sử sửa công và cảnh báo riêng của HOFF. Không thay đổi bảng công production. Chưa thử được ca TS của công ty trên 1Office do thiếu quyền.
+
+Đạt 2.712 kiểm thử API, 164 kiểm thử HTTP, 221 kiểm thử giao diện và typecheck. Không cần migration.
+
 ## 25/12/2026 · ST-08, ST-11 · Email, SMS
 
 Đã mở 1Office Trial và Helios QA cùng hồ sơ Chrome, đối chiếu menu Email, danh sách tài khoản, thêm/sửa, nhà cung cấp, cấp quyền, gửi thử, mẫu, phiếu lương và lịch sử. Bản build QA đã thử chuyển hướng từ /admin/settings/smtp, tạo và nhân bản tài khoản, kiểm tra kết nối, đổi ngôn ngữ, mở từng vùng chỉnh sửa và xem trước, lọc gửi lỗi. Quyền trên QA dùng phiên giả lập ba vai trò, có kiểm tra guard và dữ liệu thật trong PostgreSQL riêng. Quản trị viên quản lý cấu hình, người được cấp chỉ thấy tài khoản được phép và gửi thử, ngoài phạm vi bị từ chối.

@@ -1,3 +1,7 @@
+## 25/12/2026 · AT-16 · Chi tiết ngày có làm thêm
+
+Triển khai API và web cùng nhau, không cần migration. Tổng hợp và Tiến trình đọc kết quả công thức của ô ngày. Chỉ hiện liên kết phiếu đúng quyền, đúng phạm vi và ca, không gắn liên kết hiện hành cho kỳ đã chốt. Bảng thử 592 đã tắt lại và đơn 552 không còn áp dụng. Xem docs/progress-changelog.md. Sau khi triển khai, kiểm tra SRG_020 ngày 23/12, nếu dữ liệu giữ nguyên phải có 7 giờ ca, 1 giờ làm thêm, 8 giờ và 1.125 công cả ngày.
+
 ## 25/12/2026 · ST-08, ST-11 · Cấu hình email
 
 Vào Tùy chỉnh → Email, SMS → Tài khoản gửi. URL cũ chuyển hướng, giao diện SMTP cũ đã gỡ. Cấu hình đang dùng giữ nguyên đến khi quản trị viên lưu tài khoản. Kiểm tra kết nối, gửi thử tới hộp thư QA được phép, sau đó chọn Email hệ thống cho tài khoản muốn dùng với worker. Mỗi lần chỉ có một tài khoản hệ thống. API lưu danh sách và cấu hình SMTP tương thích trong cùng giao dịch. Không có migration.

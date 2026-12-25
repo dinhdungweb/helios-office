@@ -76,6 +76,10 @@ describe("attendance template scope and report",()=>{
   Object.assign(prisma,{shift:{findMany:jest.fn().mockResolvedValue([{id:"s",type:"fixed",workUnits:1,startMinute:480,endMinute:1020,breakStartMinute:720,breakEndMinute:780,segments:null}])}});
   const report=await service.report(user,"t",{month:"2026-12"});
   expect(report.items[0]).toMatchObject({totalUnits:1.25,calculatedCore:{CAL_WORKDAY:1.25},formulaValues:{OT_HOURS:2}});
+  expect(report.items[0].cells[0]).toMatchObject({
+    shiftFigures:{hours:8,units:1},
+    calculatedCore:{CAL_WORKDAY:1.25,CAL_WORKHOUR:10,CAL_WORKHOUR_OVERTIME:2,CAL_WORKDAY_OVERTIME:0.25}
+  });
  });
  it("filters visible templates by subject before pagination and sorts the full result",async()=>{
   const {service,prisma}=setup();

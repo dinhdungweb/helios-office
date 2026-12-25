@@ -1,3 +1,4 @@
+import { dayAssignmentSummary } from "./day-assignment-summary";
 import { parseCalendarDate } from "../shifts/assignment-date";
 import { changedPunches, readDayPunches, type HandPunchesDto } from "./hand-punches";
 import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
@@ -110,12 +111,13 @@ export class AttendanceAdjustmentsService {
   // One day with its shift and every manual change ever made to it, newest first.
   async detail(user: AuthenticatedUser, id: string) {
     const day = await this.findInScope(user, id, ATTENDANCE_DETAIL_PERMISSIONS);
-    const [adjustments, logs] = await Promise.all([
+    const [adjustments, logs, assignment] = await Promise.all([
       this.prisma.attendanceAdjustment.findMany({
         where: { employeeId: day.employeeId, workDate: day.workDate },
         orderBy: { createdAt: "desc" }
       }),
-      this.punchesFor(day)
+      this.punchesFor(day),
+      dayAssignmentSummary(this.prisma, this.dataScope, user, day)
     ]);
     // Who changed it: an employee, or an account without an employee profile (e.g. a system admin).
     const actorIds = [...new Set(adjustments.flatMap((item) => [item.createdById, item.revokedById]).filter((value): value is string => Boolean(value)))];
@@ -132,6 +134,7 @@ export class AttendanceAdjustmentsService {
       workUnits: Number(workUnits),
       paidLeaveUnits: Number(paidLeaveUnits),
       rules: policySnapshot,
+      assignment,
       punches: logs,
       adjustments: adjustments.map((item) => ({
         id: item.id,

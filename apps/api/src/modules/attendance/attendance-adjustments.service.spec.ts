@@ -130,6 +130,25 @@ describe("AttendanceAdjustmentsService (AT-15)", () => {
     await expect(setup({ revoked: 0 }).service.revoke(user, "day-1", {})).rejects.toThrow("không có sửa tay");
   });
 
+  it("links the applied plan only within shift setup permission and plan scope", async () => {
+    const shift = { id: "s", code: "TS", name: "Thai sản", startMinute: 510, endMinute: 1020 };
+    const { service, prisma, dataScope } = setup({ day: { ...storedDay, shift, calculatedAt: new Date("2026-10-22") } });
+    const plan = { id: "plan", title: "QA", updatedAt: new Date("2026-10-19"), scope: { level: "company" },
+      config: { kind: "individual", category: "rotating", from: "2026-10-01", mode: "range", conditions: [],
+        rows: [{ employeeIds: ["emp-1"], slots: { "2026-10-20": ["s"] } }] } };
+    const findMany = jest.fn().mockResolvedValue([plan]);
+    Object.assign(prisma, { shiftAssignmentPlan: { findMany }, shiftAssignment: { findUnique: jest.fn().mockResolvedValue(null) } });
+    Object.assign(prisma.employee, { findUnique: jest.fn().mockResolvedValue({ id: "emp-1", departmentId: "d1" }) });
+    expect((await service.detail(user, "day-1")).assignment).toEqual({ shifts: [shift], plan: null });
+    expect(findMany).not.toHaveBeenCalled();
+    const manager = { ...user, account: { ...user.account!, effectivePermissionKeys: ["permission.attendance-timesheets.manage"] } };
+    expect((await service.detail(manager, "day-1")).assignment.plan).toBeNull();
+    dataScope.resolve.mockResolvedValue({ level: "company" });
+    expect((await service.detail(manager, "day-1")).assignment.plan).toEqual({ id: "plan", title: "QA", rotating: true });
+    findMany.mockResolvedValue([{ ...plan, updatedAt: new Date("2026-10-23") }]);
+    expect((await service.detail(manager, "day-1")).assignment.plan).toBeNull();
+  });
+
   it("exposes the related request id without expanding access to attendance days", async () => {
     const { service, prisma, dataScope } = setup();
     prisma.attendanceAdjustment.findMany.mockResolvedValue([
