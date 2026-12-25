@@ -1056,8 +1056,8 @@ tr:hover .more,
   position: fixed;
   z-index: 260;
   background: var(--paper);
-  border-radius: 6px;
-  box-shadow: var(--pop-shadow);
+  border-radius: 4px;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 10%), 0 4px 6px -4px rgb(0 0 0 / 10%);
   padding: 14px 16px 16px;
   overflow: auto;
   box-sizing: border-box;
@@ -1075,6 +1075,7 @@ tr:hover .more,
   margin-top: 2px;
   border-radius: 8px;
   font: inherit;
+  font-weight: 500;
   line-height: 18px;
   color: var(--ink);
   white-space: normal;
@@ -1082,17 +1083,42 @@ tr:hover .more,
 }
 .options > button[aria-selected="true"],
 .options > button[role="option"]:hover {
-  background: var(--wash);
+  background: rgb(0 0 0 / 8%);
   color: var(--ink);
 }
 .options > button[role="option"][data-active="true"] {
   background: var(--mail-hover);
   color: var(--color-primary);
 }
+.select .options[data-grouped="true"] {
+  padding-top: 16px;
+  scroll-padding-top: 44px;
+  scrollbar-width: auto;
+}
+.select .options[data-grouped="true"]::-webkit-scrollbar {
+  width: 6px;
+}
+.select .options[data-grouped="true"]::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: var(--mail-line);
+}
+}
 .options > div {
-  font-weight: 500;
-  padding: 6px 8px;
-  line-height: 20px;
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  background: var(--paper);
+  font-weight: 700;
+  padding: 10px;
+  line-height: 21px;
+  border-bottom: 1px solid #eee;
+  color: #83868c;
+}
+.select :global(.form-control) > button svg {
+  color: var(--mail-line);
+}
+.select[data-filled="false"] input[role="combobox"]::placeholder {
+  color: var(--muted);
 }
 .options > div ~ button[role="option"] {
   padding-left: 22px;

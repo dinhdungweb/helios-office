@@ -127,8 +127,10 @@ export function Select({
       .replace(/[\u0300-\u036f]/g, "")
       .replaceAll("đ", "d");
   const choices = options.filter((v) => normal(v + " " + (groups[v] || "")).includes(normal(search.trim())));
-  const size = choices.length * 40 + new Set(choices.map((v) => groups[v]).filter(Boolean)).size * 32 + 30;
-  useFloatingMenu(open, anchor, menu, label === "Nhà cung cấp" ? 191 : undefined, Math.max(66, Math.min(390, size)));
+  const groupCount = new Set(choices.map((v) => groups[v]).filter(Boolean)).size;
+  const size = choices.length * 40 + groupCount * 42 + (groupCount ? 32 : 30);
+  const hint = label === "Đối tượng" ? "Tất cả" : label === "Chủ đề" ? "Sinh nhật, giới thiệu,..." : "";
+  useFloatingMenu(open, anchor, menu, label === "Nhà cung cấp" ? 191 : undefined, Math.max(66, Math.min(groupCount ? 450 : 390, size)));
   function close() {
     toggle(false);
     filter("");
@@ -168,7 +170,7 @@ export function Select({
           autoComplete="off"
           disabled={disabled}
           value={open ? search : value}
-          placeholder={open ? value : ""}
+          placeholder={open ? value || hint : ""}
           onClick={() => {
             if (!open) toggle(true);
           }}
@@ -217,6 +219,7 @@ export function Select({
         <div
           className={css.options}
           role="listbox"
+          data-grouped={groupCount > 0}
           aria-label={label}
           ref={menu}
           id={id}
