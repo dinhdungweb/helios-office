@@ -12,7 +12,7 @@ import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { TERMINATION_REASON_LABEL, type ContractDetail, type TerminationReason } from "@/lib/contracts";
 
-import { PaperPlaneTilt, ArchiveRestore, CaretDown, Certificate, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
+import { PaperPlaneTilt, ArchiveRestore, CaretDown, Certificate, CloudUpload, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
 import { ContractFileMenu, ContractScanPanel } from "./contract-scans";
 import { AppendixDialog } from "./appendix-editor";
 
@@ -132,6 +132,34 @@ export function ContractDetailActions({ accountKey, initialAction, contract, opt
    history:<button type="button" className={button} onClick={()=>window.dispatchEvent(new CustomEvent("contract-history",{detail:contract.id}))}>Lịch sử hoạt động</button>,
    layout:<button className={button} type="button" onClick={()=>window.dispatchEvent(new CustomEvent("contract-layout-edit",{detail:contract.id}))}>Sắp xếp bố cục</button>
   };
+  // Trial keeps the read-only toolbar in a fixed order. Never attach write handlers or
+  // upload inputs to its disabled actions, even if the user saved a manager layout.
+  if (!manage) {
+    const locked = (label: string, icon?: ReactNode, title?: string) => (
+      <button type="button" className={button} disabled title={title}>{icon}{label}</button>
+    );
+    return (
+      <div ref={actions} className={"admin-group-detail-actions personnel-contract-detail-actions " + css.readOnlyActions} aria-label="Tác vụ hợp đồng">
+        {locked("Ký số", <Certificate size={16} />)}
+        {locked("Thanh lý", <ArchiveRestore size={16} />)}
+        {locked("Tạo mới", <Plus size={16} />, "Tạo mới hợp đồng")}
+        {items.template}
+        {locked("Tải lên", <CloudUpload size={16} />, "Thêm tài liệu")}
+        <details ref={more} className={css.more}>
+          <summary aria-label="Thao tác khác"><CaretDown size={15} /></summary>
+          <div className={css.menu} onClick={() => { if (more.current) more.current.open = false; }}>
+            {locked("Sửa", <PencilSimple size={16} />)}
+            {locked("Nhân bản")}
+            {items.history}
+            <hr />
+            {locked("Sắp xếp bố cục")}
+            <hr />
+            {locked("Tùy chỉnh")}
+          </div>
+        </details>
+      </div>
+    );
+  }
   const visible=groups.map(g=>g.filter(id=>items[id]));
   const inline=visible.flat().slice(0,5);
   const rest=visible.map(g=>g.filter(id=>!inline.includes(id))).filter(g=>g.length);

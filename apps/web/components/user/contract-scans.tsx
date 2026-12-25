@@ -10,7 +10,7 @@ import {
   CaretRight,
   CloudUpload,
   DotsThree,
-  Eye,
+  MagnifyingGlass,
   FileDownload,
   FileImport,
   FileText,
@@ -389,7 +389,7 @@ export function ContractScanPanel({ contract }: { contract: ContractDetail }) {
     });
   }
   function openMenu(f: Attachment, x: number, y: number) {
-    const height = manage ? 368 : 252;
+    const height = manage ? 368 : 100;
     const left = x + 245 > innerWidth ? x - 245 : x + 5;
     const top = y + height + 5 > innerHeight ? y - height - 5 : y + 5;
     setMenu({ ...point(left, top, 240, height), file: f });
@@ -425,7 +425,7 @@ export function ContractScanPanel({ contract }: { contract: ContractDetail }) {
               <FileDownload size={16} />
             </a>
           )}
-          <OfficeActions compact />
+          {manage && <OfficeActions compact />}
           {manage && (
             <button
               aria-label="Thao tác với tệp đã chọn"
@@ -516,12 +516,12 @@ export function ContractScanPanel({ contract }: { contract: ContractDetail }) {
                     setView(current);
                   }}
                 >
-                  <Eye size={16} />
+                  <MagnifyingGlass size={16} />
                   Xem
                 </button>
-                <OfficeActions />
                 {manage && (
                   <>
+                    <OfficeActions />
                     <button
                       disabled={busy}
                       onClick={() => {

@@ -805,6 +805,20 @@
   opacity: .5;
   cursor: not-allowed;
 }
+.detail .readOnlyActions > button:disabled {
+  color: var(--color-text-secondary);
+  opacity: .3;
+  pointer-events: none;
+}
+/* Inter Tight ships separate Latin and Vietnamese subsets. Compensate for the
+   missing Tạ/Tả kerning on these two disabled toolbar labels. */
+.detail .readOnlyActions > button[title]:disabled {
+  gap: calc(var(--space-4) - 0.0742em);
+}
+.detail .readOnlyActions .menu button:disabled {
+  opacity: .3;
+  pointer-events: none;
+}
 /* The document scrollbar consumes part of the end gutter on long contracts. */
 main.detail :global(.personnel-contract-detail-tabbar) {
   --contract-rail: 70px;

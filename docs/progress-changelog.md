@@ -1,8 +1,27 @@
+## 25/12/2026 · CT-12 · Tài khoản chỉ xem bản scan hợp đồng
+
+Đã kiểm tra 1Office Trial 7337 bằng tài khoản BASIC 13155 trong nhóm 1431 chỉ xem phòng ban. Nút Tải lên có thuộc tính disabled. Menu chuột phải trên PDF có đúng Tải xuống và Xem, trình xem có lệnh In. Chọn một hoặc hai tệp chỉ có Tải xuống. Hai tệp trong ZIP và PDF tải qua ô chọn khớp từng byte với tệp giả. PDF từ menu chuột phải được Trial mã hóa lại, cùng nội dung, kích thước trang và hình ảnh đối chiếu. Helios giữ nguyên tệp gốc. Đã trả về nhóm 1117 và thử lại URL, Trial từ chối truy cập. Xác nhận tài khoản đã khóa. Đã xóa riêng 42891 và 42892, xác nhận vùng đính kèm trống rồi xóa 7337. Không còn kết quả theo mã và URL cũ báo đối tượng đã xóa hoặc không tồn tại.
+
+Đối chiếu Helios bằng Chrome cùng hồ sơ quản trị và cửa sổ tách biệt cùng kích thước với người chỉ xem. Kiểm thử cục bộ dùng component thật với dữ liệu và quyền giả lập. Nút Tải lên chỉ xem ở x = 1157,671875, y = 69, rộng 70,328125 và cao 32 px tại 1280 × 720. Không gắn ô chọn file hay hàm ghi vào nút này. Menu hai lệnh 240 × 100 px, chọn nhiều ẩn văn thư. Người quản lý vẫn có menu tệp 240 × 368 px và menu thêm tài liệu 240 × 100 px. Không đổi kiểm tra quyền máy chủ, dịch vụ ký số hay tích hợp văn thư. Build web và API thành công. 255 bài web đạt, lint không lỗi và có 85 cảnh báo.
+
+## 25/12/2026 · CT-12 · Kiểm tra quyền trên production 1cd0d1a
+
+Đã tạo phòng riêng, hai hồ sơ, một tài khoản thường, một hợp đồng chưa ký không có lương hiệu lực 06–07/2098, một PDF và một PNG giả. Không dùng tài liệu nhân sự thật.
+
+- Chrome production, người chỉ xem trong phòng thấy hai tệp, mở được trình xem và không có lệnh thêm, đổi tên, cập nhật lại, xóa. Đã tải PDF và ZIP từ trình duyệt, giải nén và so khớp từng byte. Các lệnh văn thư chưa kết nối vẫn bị vô hiệu hóa.
+- API production, quyền xem trả 200 cho xem và tải, 403 cho cả hai đường tải lên, thay, đổi tên, xóa. Không có quyền hoặc chỉ có phạm vi cá nhân trên hợp đồng của người khác trả 404 khi đọc và 403 hoặc 404 khi ghi. Đổi phạm vi có hiệu lực cả với phiên cũ và sau đăng nhập lại. Chrome không còn hiển thị hợp đồng khi tải lại. Khi gắn tài khoản với chính nhân sự của hợp đồng và bỏ quyền quản lý, API cho đọc và tải, chặn tất cả thao tác ghi.
+- Quyền quản lý theo phòng không kèm quyền lương. Đã tải lên qua API, đổi tên PDF và thay bằng PNG qua Chrome, kiểm tra sau tải lại. Hai PNG trùng tên cùng có trong ZIP và đúng dữ liệu. Đã xóa bằng API, kiểm tra lại đường đọc và danh sách trống. Không thay đổi trạng thái ký.
+- Đã lưu bản sao, kiểm tra các liên kết và dọn cả hai tệp hiện tại cùng bản PDF cũ, thu hồi quyền, khóa, kết thúc phiên và xóa tài khoản QA ở Keycloak và ứng dụng. Đã kiểm tra không còn hồ sơ, phòng, hợp đồng, tệp hoặc dữ liệu phép của bộ thử. Giữ đủ 22 bản ghi kiểm toán trước dọn và 1 sự kiện đăng nhập. Sau khi xóa tài khoản, trang từ chối truy cập có thể hiện tên mẫu ở thanh trên khi phiên không còn trả về người dùng. Không có dữ liệu hợp đồng trên trang này.
+- Kiểm thử 210 bài API và 48 bài web liên quan đều đạt. Kiểm tra backlog không có lỗi. Không đổi mã ứng dụng.
+- Chrome Trial quản trị xác nhận 7337 có hai bản scan thử, nhóm 1431 chỉ xem phòng ban, không tạo mới. Tài khoản 13155 nằm trong danh sách khóa, nhóm 1117. Đã hoàn thành bước kiểm tra Trial sau đó như ghi bên trên.
+
 ## 24/12/2026 · CT-12 · Hậu kiểm và chiều rộng khung đính kèm
 
 Bản 22843f7 lên production đồng bộ web, API, worker. VPS đạt 2.658 kiểm thử API, 163 tích hợp và 219 web. Trở lại đúng các tab Chrome đã dùng với hợp đồng Trial 7337 để đăng nhập và kiểm tra danh sách, chi tiết, thêm, sửa trên production. Menu nguồn 240 × 100 px ở cả danh sách và chi tiết. Thư viện nội bộ tải thành công và trống. Vùng thả trên hai form rộng 550 px, cao 120 px, nhận nhiều tệp PDF, JPEG, PNG, WebP. Đính kèm trống cao 157 px. Chưa ghi hồ sơ hay tệp lên production.
 
 Sau khi đo, điều chỉnh lề phải và thanh cuộn dọc trong bố cục hợp đồng mặc định để khớp Trial. Kiểm tra trên Chrome local với trang ngắn và trang có thanh cuộn ở 1920, 1440, 1280, 1181, 1180, 1024, 821, 820, 768 và 390 px. Chiều rộng tại 1920 px là 593,328125 px, tại 1280 px là 380 px và tại 1024 px là 932 px. Menu CT-11 vẫn ở (1400, 101) khi rộng 1920 px. Giữ chế độ thu gọn của Helios từ 820 px trở xuống, không chừa khoảng trống cho thanh điều hướng đã thu gọn như cột cố định trên Trial.
+
+Hậu kiểm production 1cd0d1a. Web, API, worker cùng phiên bản. Database, Redis và worker đều hoạt động. Trên Chrome cùng phiên dùng mở Trial 7337, kiểm tra lại menu từ dòng và chi tiết (240 × 100 px), hai form (vùng chọn tệp 550 × 120 px). Tại 10 kích thước vừa nêu, chiều rộng khung production lần lượt là 593,328125 / 433,328125 / 380 / 347 / 1088 / 932 / 729 / 785 / 733 / 355 px. Khung trống cao 157 px. Menu CT-11 ở (1400, 101) rộng 468 px. Đã trả viewport về mặc định. Trên Trial nhóm 1431 hiển thị Xem phòng ban, Không tạo mới và có 0 người. Chưa thử bằng phiên người chỉ xem trên Trial và chưa ghi dữ liệu QA trên production.
 
 ## 24/12/2026 · CT-12 · Bản scan hợp đồng đã ký
 

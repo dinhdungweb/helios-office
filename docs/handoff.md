@@ -1,6 +1,10 @@
+## 25/12/2026 · CT-12 · Quyền bản scan
+
+Đã kiểm tra phân quyền ở production 1cd0d1a và Trial. Đã dọn cả hai bộ QA, trả 13155 về nhóm 1117 và khóa lại. Đã cập nhật giao diện chỉ xem theo Trial, giữ quyền API và bộ lệnh quản lý. Xem docs/progress-changelog.md.
+
 ## 24/12/2026 · CT-12 · Bản scan hợp đồng
 
-Đã đối chiếu Trial và Helios QA, hậu kiểm 4 màn hình production 22843f7, sau đó chỉnh độ rộng khung đính kèm. Xem docs/progress-changelog.md. Còn chờ xác nhận mở lại tài khoản giới hạn 13155, dọn đúng hợp đồng Trial 7337 kèm hai tệp giả và thử ghi bộ QA trên production. Không tự kích hoạt tài khoản tính phí. Không có migration.
+Đã đối chiếu Trial và Helios QA, hậu kiểm 4 màn hình production 22843f7 và 1cd0d1a, kiểm tra khung đính kèm ở 10 chiều rộng trên bản cuối. Xem docs/progress-changelog.md. Không có migration.
 
 ## 24/12/2026 · CT-11 · Vị trí menu xuất biểu mẫu hợp đồng
 
