@@ -1094,6 +1094,7 @@ tr:hover .more,
   padding-top: 16px;
   scroll-padding-top: 44px;
   scrollbar-width: auto;
+  scrollbar-color: auto;
 }
 .select .options[data-grouped="true"]::-webkit-scrollbar {
   width: 6px;
@@ -1101,7 +1102,6 @@ tr:hover .more,
 .select .options[data-grouped="true"]::-webkit-scrollbar-thumb {
   border-radius: 4px;
   background: var(--mail-line);
-}
 }
 .options > div {
   position: sticky;
