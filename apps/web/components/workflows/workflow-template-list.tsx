@@ -12,7 +12,7 @@ const initials = (name: string | null) => name?.split(" ").filter(Boolean).slice
 const count = (value: number) => (value ? String(value) : "--");
 
 // Trial's "+" on this page: Quy trình tự động (Thêm mới) and Quy trình duyệt.
-export function WorkflowCreateMenu() {
+export function WorkflowCreateMenu({admin=true}:{admin?:boolean}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -26,6 +26,7 @@ export function WorkflowCreateMenu() {
     {open && <div className={css.rowMenu} style={{ top: 52, left: 70 }} role="menu">
       <Link role="menuitem" href={"/apps/workflow-workflow-workflow/add" as Route}>Quy trình tự động — Thêm mới</Link>
       <Link role="menuitem" href={"/admin/settings/approval-workflows/new" as Route}>Quy trình duyệt</Link>
+      {admin && <Link role="menuitem" href={"/apps/workflow-warnings-warning/add" as Route}>Cảnh báo thông minh</Link>}
     </div>}
   </div>;
 }

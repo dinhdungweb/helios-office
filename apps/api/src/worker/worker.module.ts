@@ -1,3 +1,4 @@
+import { ContractWarningScheduler } from "./contract-warning.scheduler";
 import { AttendanceDailyScheduler } from "./attendance-daily.scheduler";
 import {EmployeeFieldsModule} from "../modules/employee-fields/employee-fields.module";
 import { ShiftPlanApprovalsModule } from "../modules/shifts/shift-plan-approvals.module";
@@ -93,7 +94,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     ProfileChangesModule,
     ContractsModule
   ],
-  providers: [AttendanceDailyScheduler, PayrollTemplateScheduler, PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, AttendanceRequestsLockScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
+  providers: [AttendanceDailyScheduler, PayrollTemplateScheduler, PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, AttendanceRequestsLockScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractWarningScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

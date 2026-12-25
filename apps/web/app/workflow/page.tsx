@@ -10,7 +10,7 @@ export default async function WorkflowTemplatesPage({ searchParams }: { searchPa
   const status = params?.status === "paused" || params?.status === "all" ? params.status : "active";
   const query = params?.q?.trim().slice(0, 100) ?? "";
   const result = await getWorkflowTemplates(status, query);
-  return <WorkflowAdminShell admin={access.admin} title="Danh sách quy trình công việc" quickCreateAction={<WorkflowCreateMenu />}>
+  return <WorkflowAdminShell admin={access.admin} title="Danh sách quy trình công việc" quickCreateAction={<WorkflowCreateMenu admin={access.admin} />}>
     <WorkflowTemplateListBoard data={result.ok ? result.data : undefined} error={result.ok ? undefined : result.error} status={status} query={query} />
   </WorkflowAdminShell>;
 }

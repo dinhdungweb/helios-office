@@ -11,6 +11,8 @@ export type NotifyRecipients = {
 };
 
 export type NotifyInput = {
+  richBody?: string;
+  channel?: "inApp" | "email";
   event: string;
   recipients: NotifyRecipients;
   title: string;
@@ -80,8 +82,8 @@ export class NotificationDeliveryService {
         preferences.find((item) => item.accountId === accountId && item.event === input.event) ??
         preferences.find((item) => item.accountId === accountId && item.event === "*");
 
-      if (mandatory || (preference?.inApp ?? true)) inAppAccountIds.push(accountId);
-      if (mandatory ? defaultEmail : preference?.email ?? defaultEmail) emailAccountIds.push(accountId);
+      if (input.channel !== "email" && (mandatory || (preference?.inApp ?? true))) inAppAccountIds.push(accountId);
+      if (input.channel !== "inApp" && (mandatory ? defaultEmail : preference?.email ?? defaultEmail)) emailAccountIds.push(accountId);
     }
 
     const notifications = inAppAccountIds.length

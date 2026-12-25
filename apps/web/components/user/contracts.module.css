@@ -1023,3 +1023,7 @@ main.detail :global(.personnel-contract-detail-tabbar) {
 .formScan small, .formScan button { color: var(--color-text-secondary); font-size: inherit; }
 .formScan button { cursor: pointer; background: none; border: 0; }
 .formScan button:hover, .formScan a:hover { color: var(--color-primary); }
+.warningSubtitle{display:block;color:var(--color-text-secondary);font-size:12px;font-weight:400;line-height:16px}
+.directory tr.marked[style*="color:"] td,.directory tr.marked[style*="color:"] td a{color:inherit}
+.directory tr.marked[style*="background-color:"] td{background-color:inherit}
+.noWarning{text-align:center;color:var(--color-text-secondary);padding:48px 16px;background:white;min-height:100%}

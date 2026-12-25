@@ -113,3 +113,16 @@ describe("NotificationDeliveryService.deliverInApp", () => {
     expect(result.emailAccountIds).toEqual([]);
   });
 });
+
+describe("CT-13 channel-specific rules",()=>{
+  it("does not email a list configured only for in-app alerts",async()=>{
+    const result=await service.deliverInApp(input({channel:"inApp"}));
+    expect(result.emailAccountIds).toEqual([]);
+    expect(result.notifications).toHaveLength(1);
+  });
+  it("honours opt-out without adding a second in-app alert",async()=>{
+    expect((await service.deliverInApp(input({channel:"email"}))).emailAccountIds).toEqual(["acc-hr"]);
+    preferences=[{accountId:"acc-hr",event:"*",email:false,inApp:true}];
+    expect(await service.deliverInApp(input({channel:"email"}))).toEqual({notifications:[],emailAccountIds:[]});
+  });
+});

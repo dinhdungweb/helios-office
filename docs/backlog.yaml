@@ -788,10 +788,10 @@ modules:
         depends: [CORE-11]
       - id: CT-13
         title: Cảnh báo hợp đồng sắp hết hạn (job hằng ngày + API)
-        api: ["GET /contracts/expiring"]
+        api: ["GET /contracts/expiring", "GET /contract-warnings", "GET /contract-warnings/options", "GET /contract-warnings/menu", "GET /contract-warnings/results", "POST /contract-warnings", "PUT /contract-warnings/:id", "DELETE /contract-warnings/:id"]
         status: done
-        ui: /user?dashboardQueue=alerts
-        note: "Hợp đồng còn hiệu lực trong hạn 30 ngày, theo phạm vi quyền. Worker gửi thông báo ở các mốc 30, 15, 7 ngày giờ Việt Nam cho HCNS trong phạm vi và quản lý trực tiếp. Ghi dấu từng hợp đồng, ngày hết hạn và mốc để tránh lặp."
+        ui: ["/user?dashboardQueue=alerts", /apps/workflow-warnings-warning, /apps/workflow-warnings-warning/add, /apps/workflow-warnings-warning/edit, /personnel/warnings]
+        note: "Cảnh báo hợp đồng theo ngày Việt Nam. Quản trị hệ thống thiết lập nhóm điều kiện, màu, thời gian và người nhận theo kênh. Hai quy tắc mặc định chỉ tô màu. Kết quả kiểm tra lại quyền hợp đồng theo phạm vi. Giữ cơ chế nhắc cũ 30, 15, 7 ngày và danh sách 30 ngày trên dashboard. Chỉ áp dụng cho dữ liệu hợp đồng Helios có hỗ trợ, không có nguồn ký số hoặc 1AI."
         depends: [CORE-16]
       - id: CT-14
         title: Hợp đồng của tôi

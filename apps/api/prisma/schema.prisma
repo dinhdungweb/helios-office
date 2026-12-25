@@ -3226,3 +3226,15 @@ model EmployeeImportedHistory {
 
   @@unique([employeeId, section])
 }
+
+// CT-13. A completed scan replaces the whole snapshot atomically. Readers recheck scope.
+model ContractWarning {
+  id String @id @default(uuid())
+  title String
+  definition Json
+  editor String
+  updatedAt DateTime @updatedAt
+  scannedAt DateTime?
+  deliveredOn String?
+  matches Json @default("{}")
+}

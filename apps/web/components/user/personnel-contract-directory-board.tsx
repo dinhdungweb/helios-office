@@ -56,6 +56,8 @@ import {
 import css from "./contracts.module.css";
 
 const pageSize = 50;
+const alertLayout = {...layouts, all: [0, 1, 2, 3, 5, 7, 8, 9, 12, 13, 14, 6, 15]};
+const alertWidths: Record<number,number> = { 1:206.625, 2:213.3125, 3:346.828125, 5:176.9375, 6:130.359375, 12:105.21875, 14:105.0625, 15:104.90625 };
 const viewNames = { default: "Mặc định", slide: "Trượt qua", split: "Chia đôi" } as const;
 type View = keyof typeof viewNames;
 type ContractFilterPanel = "sort" | "group";
@@ -128,6 +130,7 @@ function readColumns(key: string) {
 }
 
 export function PersonnelContractDirectoryBoard({
+  marks={}, warning=false,
   templateOptions = [],
   templateError,
   options,
@@ -142,6 +145,7 @@ export function PersonnelContractDirectoryBoard({
   importType,
   query = ""
 }: {
+  marks?:Record<string,import("@/lib/contract-warnings").WarningStyle>; warning?:boolean;
   templateOptions?: Parameters<typeof applicableForms>[0];
   templateError?: string;
   options: ContractOptions;
@@ -165,7 +169,9 @@ export function PersonnelContractDirectoryBoard({
     () => [...baseColumns, ...money.map((m, i) => [m.name, columnWidth("all", baseColumns.length + i)] as const)],
     [money]
   );
-  const columnKey = "contracts.columns.v2." + accountKey;
+  const defaults=warning ? alertLayout : layouts;
+  const widthFor=(i:number)=>warning && alertWidths[i] ? alertWidths[i] : columnWidth(tab,i);
+  const columnKey = (warning ? "contracts.warning.columns." : "contracts.columns.v2.") + accountKey;
   const { groups: rowGroups } = useLayout(accountKey, "row");
   const [choosing, setChoosing] = useState(false);
   const [customizing, setCustomizing] = useState(false);
@@ -205,8 +211,8 @@ export function PersonnelContractDirectoryBoard({
     } catch {
       /* Ignore a corrupted preference. */
     }
-    return layouts;
-  }, [sessionColumns, savedText, columns, money]);
+    return defaults;
+  }, [defaults, sessionColumns, savedText, columns, money]);
   const [menu, setMenu] = useState<{ row: PersonnelContractRecord; x: number; y: number } | null>(null);
   const [tabsOpen, setTabsOpen] = useState(false);
   const [property, setProperty] = useState<{ index: number; value: string } | null>(null);
@@ -587,7 +593,7 @@ export function PersonnelContractDirectoryBoard({
             <Certificate size={16} /> Tạo hồ sơ ký số
           </button>
         </section>
-      ) : (
+      ) : warning ? <div/> : (
         <nav className="admin-group-list-strip personnel-contract-list-strip" aria-label="Trạng thái hợp đồng">
           <button
             data-contract-menu
@@ -703,7 +709,7 @@ export function PersonnelContractDirectoryBoard({
                     role="menuitem"
                     onMouseEnter={() => setActiveFilterPanel(null)}
                     onClick={() => {
-                      toggleColumn(layouts[tab]);
+                      toggleColumn(defaults[tab]);
                       setIsFilterOpen(false);
                     }}
                   >
@@ -798,12 +804,12 @@ export function PersonnelContractDirectoryBoard({
             <span>
               Đã chọn <strong>{selectedCount}</strong> bản ghi
             </span>
-          ) : (
+          ) : warning && !contractCount ? null : (
             <span>
               Hiển thị {displayStart} - {displayEnd} / {contractCount} bản ghi
             </span>
           )}
-          <ListPagination
+          {(!warning || pageCount>1) && <ListPagination
             ariaLabel="Chọn trang hợp đồng"
             currentPage={safePage}
             pageCount={pageCount}
@@ -811,7 +817,7 @@ export function PersonnelContractDirectoryBoard({
               setCurrentPage(page);
               if (view !== "default") updateView(view, view === "split" ? contracts[(page - 1) * pageSize]?.id : undefined);
             }}
-          />
+          />}
         </div>
 
         {hasSelectedRows ? null : (
@@ -824,7 +830,7 @@ export function PersonnelContractDirectoryBoard({
                       key: "export",
                       icon: <Export size={16} weight="duotone" aria-hidden="true" />,
                       label: "Export",
-                      onClick: () => exportContracts(contracts)
+                      onClick: () => { if(!warning || contracts.length) exportContracts(contracts); }
                     }
                   ]
                 : []),
@@ -855,15 +861,15 @@ export function PersonnelContractDirectoryBoard({
           tabIndex={0}
           aria-label="Bảng danh sách hợp đồng có thể cuộn ngang"
         >
-          <table
+          {warning && !visibleContracts.length ? <div className={css.noWarning}>Không tìm thấy kết quả nào</div> : <table
             data-tab={tab}
             className="admin-user-table personnel-contract-table"
-            style={{ width: 50 + active.reduce((n, i) => n + columnWidth(tab, i), 0) }}
+            style={{ width: 50 + active.reduce((n, i) => n + widthFor(i), 0) }}
           >
             <colgroup>
               <col style={{ width: 50 }} />
               {active.map((i) => (
-                <col key={i} style={{ width: columnWidth(tab, i) }} />
+                <col key={i} style={{ width: widthFor(i) }} />
               ))}
             </colgroup>
             <thead>
@@ -914,7 +920,9 @@ export function PersonnelContractDirectoryBoard({
                         setMenu({ row: contract, x: r.left + 40, y: r.top });
                       } else openContractDetailFromKeyboard(event, contract.id);
                     }}
-                    className="personnel-contract-clickable-row"
+                    className={"personnel-contract-clickable-row "+(marks[contract.id]?css.marked:"")}
+                    style={marks[contract.id]?{color:marks[contract.id].color,backgroundColor:marks[contract.id].backgroundColor}:undefined}
+                    title={marks[contract.id]?.title}
                     aria-current={contract.id === previewId ? "true" : undefined}
                     key={contract.id}
                     tabIndex={0}
@@ -935,10 +943,10 @@ export function PersonnelContractDirectoryBoard({
                         <td
                           key={i}
                           style={i >= baseColumns.length ? { textAlign: "right", fontVariantNumeric: "tabular-nums" } : undefined}
-                          title={
+                          title={marks[contract.id]?.title ?? (
                             i === 11 && !contract.request && contract.savedDirectly
                               ? "Hợp đồng được lưu trực tiếp, không qua quy trình duyệt"
-                              : text
+                              : text)
                           }
                         >
                           {i === 10 && contract.request ? (
@@ -987,12 +995,12 @@ export function PersonnelContractDirectoryBoard({
               {visibleContracts.length === 0 ? (
                 <tr>
                   <td colSpan={active.length + 1}>
-                    <span className="account-empty-state">Không có hợp đồng.</span>
+                    <span className="account-empty-state">{warning?"Không tìm thấy kết quả nào":"Không có hợp đồng."}</span>
                   </td>
                 </tr>
               ) : null}
             </tbody>
-          </table>
+          </table>}
         </div>
       </div>
       {previewing && (
@@ -1047,7 +1055,7 @@ export function PersonnelContractDirectoryBoard({
           columns={columns}
           active={active}
           save={toggleColumn}
-          reset={() => toggleColumn(layouts[tab])}
+          reset={() => toggleColumn(defaults[tab])}
           close={() => setChoosing(false)}
         />
       )}

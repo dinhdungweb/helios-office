@@ -162,3 +162,5 @@
   background: var(--color-primary-soft);
 }
 .mobileSubmenu { position: fixed; left: 12px; right: 12px; bottom: 72px; top: auto; min-width: 0; }
+.submenu:has(a[href^="/personnel/warnings"]){max-height:min(52dvh,460px);overflow:auto;max-width:min(460px,calc(100vw - 84px));padding:12px}
+.submenu a[href^="/personnel/warnings"]{line-height:21px;padding:10px;white-space:normal;width:max-content;max-width:100%;overflow-wrap:anywhere}

@@ -172,3 +172,12 @@ button.node:hover{border-color:var(--color-accent-primary)}
 .linkButton{margin-top:var(--space-2);padding:0;border:0;background:none;color:var(--color-accent,#e8590c);font:inherit;font-size:var(--font-size-sm);cursor:pointer}
 .settingsFooter{padding:var(--space-8)}
 .notice{margin:var(--space-6) var(--space-8) 0;color:#2e7d32}
+.sidebar[data-warning]{width:70px;gap:12px;padding-top:66px}
+.sidebar[data-warning] a{width:56px;height:56px;font-size:10px;align-content:center}
+:global(.user-shell):has(.sidebar[data-warning]){grid-template-columns:70px minmax(0,1fr)}
+:global(.user-shell):has(.sidebar[data-warning]) :global(.user-topbar){height:60px;min-height:60px;padding-left:16px}
+.launcher{position:absolute;top:0;left:0;display:grid;place-items:center;width:70px;height:60px;border-bottom:1px solid var(--color-border-subtle)}
+.sidebar[data-warning]{padding-top:76px}
+.sidebar[data-warning] a[aria-current=page]{background:#f6f6f6}
+:global(.user-shell):has(.sidebar[data-warning]) :global(.user-quick-create){width:22px;height:22px;padding:0;background:white;border:1px solid var(--color-primary);color:var(--color-primary)}
+:global(.user-shell):has(.sidebar[data-warning]) :global(.user-title-cluster){gap:16px}

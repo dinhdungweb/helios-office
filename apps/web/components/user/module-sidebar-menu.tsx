@@ -67,7 +67,7 @@ function SidebarSubmenu({ item, selected, mobile, className, content }: { item: 
     ) : <button ref={trigger} type="button" className={`${className} ${mobile ? "user-mobile-nav-button" : "user-rail-link-button"}`} aria-expanded={open} aria-current={selected ? "true" : undefined}
       onClick={event => setOpen(value => !mobile && event.detail > 0 ? true : !value)}>{content}</button>}
     {open ? <div className={`${styles.submenu} ${mobile ? styles.mobileSubmenu : ""}`} aria-label={`Các mục ${item.label}`}>
-      {item.children?.map(child => <Link key={child.href} href={child.href} aria-current={pathname === child.href || (item.key === "leave" && pathname.startsWith(child.href + "/")) ? "page" : undefined}
+      {item.children?.map(child => <Link key={child.href} href={child.href} aria-current={(item.key==="alerts" && window.location.pathname+window.location.search.split("&")[0]===child.href) || pathname === child.href || (item.key === "leave" && pathname.startsWith(child.href + "/")) ? "page" : undefined}
         onClick={() => setOpen(false)}>{child.label}</Link>)}
     </div> : null}
   </div>;

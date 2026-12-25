@@ -52,6 +52,7 @@ export class NotificationsProcessor implements OnModuleInit {
         recipientName: recipient.displayName,
         title: input.title,
         body: input.body,
+        richBody: input.richBody,
         link: input.link,
         webOrigin: this.webOrigin
       });

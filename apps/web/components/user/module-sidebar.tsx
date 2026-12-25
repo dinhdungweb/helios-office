@@ -1,3 +1,5 @@
+import {warningMenu} from "@/lib/contract-warning-actions";
+import type {Route} from "next";
 import type { LauncherDestinations } from "@/lib/app-launcher";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
@@ -24,6 +26,12 @@ export async function ModuleSidebar({ active, className, config, launcher }: {
   config: ModuleSidebarConfig;
   launcher: LauncherDestinations;
 }) {
-  const saved = readModuleSidebarPreference(await loadPreference(config.scope), config.legacyKeys);
+  const showWarnings=config.scope==="hcns.sidebar" && config.items.some(i=>i.key==="contracts");
+  const [preference,menu]=await Promise.all([loadPreference(config.scope),showWarnings?warningMenu():null]);
+  const saved=readModuleSidebarPreference(preference,config.legacyKeys);
+  if(menu?.ok){
+    const children=menu.data.map(r=>({label:r.title,href:("/personnel/warnings?wid="+encodeURIComponent(r.id)) as Route}));
+    config={...config,items:config.items.flatMap(item=>item.key!=="alerts"?[item]:children.length?[{...item,children}]:[])};
+  }
   return <ModuleSidebarMenu key={config.scope} active={active} className={className} config={config} launcher={launcher} saved={saved} />;
 }
