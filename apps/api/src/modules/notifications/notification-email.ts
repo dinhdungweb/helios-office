@@ -1,4 +1,4 @@
-import { sanitizeRichText } from "../../common/html/sanitize-html";
+import { cleanWarningEmail } from "../../common/html/warning-email";
 // Default email template for notifications (NT-06). Message templates editable by admins come with ST-11.
 
 export type NotificationEmailJob = {
@@ -33,7 +33,7 @@ export function renderNotificationEmail(input: {
   const html = [
     `<p>Xin chào ${escapeHtml(input.recipientName)},</p>`,
     `<p><strong>${escapeHtml(input.title)}</strong></p>`,
-    input.richBody ? sanitizeRichText(input.richBody) : input.body ? `<p>${escapeHtml(input.body)}</p>` : "",
+    input.richBody ? cleanWarningEmail(input.richBody) : input.body ? `<p>${escapeHtml(input.body)}</p>` : "",
     url ? `<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:10px 16px;background:#30363d;color:#ffffff;border-radius:6px;text-decoration:none">Xem chi tiết</a></p>` : "",
     `<p style="color:#6b7280;font-size:12px">Email tự động từ Helios Office. Bạn có thể tắt loại thông báo này trong cài đặt cá nhân.</p>`
   ].join("");

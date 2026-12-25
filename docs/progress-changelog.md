@@ -1,3 +1,15 @@
+## 25/12/2026 · CT-13 · Công thức, quyền cấu hình và email
+
+Trial trên Chrome với quản trị đã thử danh sách, menu chuột phải, chọn đối tượng, thêm cài đặt, công thức ngày, 23 công cụ email và hộp từ khóa 5 thẻ. Quy tắc 154 chỉ lọc QA_AT26_IMPORT_1212_B, không người nhận. Mở lại xác nhận ngày kết thúc ≤ ngày hiện tại + 2 tháng − 1 ngày và nội dung QA {code} {date_finish}. Đã xóa 154, danh sách từ 48 về 47. Người chỉ xem QA 13155 trong phiên trình duyệt tách biệt thấy danh sách, không sửa, nhân bản, xóa hoặc vào thẳng trang thêm, sửa. Sau thử đã trả quyền nhóm 1431, trả tài khoản về 1117 và khóa lại.
+
+Helios QA trên Chrome cùng hồ sơ với Trial đã thử thêm, nhân bản, nhập công thức và từ khóa, định dạng, bảng 2×2, phóng to, lưu và mở lại, giới hạn quyền chỉ xem. Đo bố cục ở 1920 px và trong khung 390, 1024, 1366 px. API QA với 20 hợp đồng giả, 7 trường hợp quyền, kiểm tra phạm vi, 403, 409, giá trị âm và sai định dạng. Bộ thu giả kiểm tra lọc người nhận, tránh lặp và HTML. 209 kiểm thử API liên quan và 263 kiểm thử web đạt, typecheck và build đạt. Lint không lỗi, còn 85 cảnh báo.
+
+Trial chưa chạy quét 154 trước khi dọn. Không gửi email thật hay thử micro. Từ khóa giới hạn ở dữ liệu Helios, chưa có dịch bên ngoài, 1AI, dữ liệu ký số và một số trường duyệt nâng cao. Danh sách trong email xuống dòng, không nhân bản hàng như Word.
+
+## 25/12/2026 · CT-13 · Hậu kiểm production 5d2a389
+
+Web, API và worker cùng bản, đã sao lưu trước migration. VPS đạt 2.678 kiểm thử đơn vị và 163 kiểm thử đầu cuối. Local đạt 261 kiểm thử web và audit strict. PostgreSQL QA dùng hai nhóm điều kiện trùng, kết quả 10 thông báo trong ứng dụng và 10 email dựng thử vào bộ thu giả, không có người ngoài phạm vi. Chrome cùng hồ sơ HELIOSOFFICIAL kiểm tra quản trị, thêm mới, báo thiếu tiêu đề, mở sửa 4 thẻ, chọn menu nhân sự và hai danh sách. Ở 1920 px độ rộng từng cột của hai bảng khớp Trial. Quét 09:51:46 giờ Việt Nam có 0 hợp đồng trong 3 ngày, một hợp đồng đã hết hạn màu #b71c1c, đối chiếu đúng ngày của bản ghi cũ renewal_due. Bộ QA tách biệt đã dọn. Không gửi email thật. Hạn chế và đối chiếu Trial ghi ở phần CT-13 phía dưới.
+
 ## 25/12/2026 · AT-27 · Đếm số lần đi muộn bằng COUNTIFS
 
 Chrome, 1Office Trial, [bảng QA 590](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=590), tháng 12. Đã ngừng hoạt động sau thử nghiệm. Tài khoản đầu chỉ có công tác nên chuyển sang một nhân sự QA có 7 ca thật ngày 01, 02, 03, 10, 15, 16, 17. Các ca có 0 phút muộn thực. Dùng cột QA_MIN mô phỏng 5 phút trừ ngày chia hết cho 3 và G_T_N = DATEVALUE(DATE). Gộp các kết quả thử vào một số để đọc lại từng ngày qua tab Phạt trên bảng QA.

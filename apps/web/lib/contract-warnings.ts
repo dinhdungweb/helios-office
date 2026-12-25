@@ -1,7 +1,22 @@
 export const warningsPath = "/apps/workflow-warnings-warning";
+export function warningAccess(account?: { adminRole: string; effectivePermissionKeys: string[] } | null) {
+  const has = (action: string) => !!account?.effectivePermissionKeys?.includes("permission.automation-alerts." + action);
+  const admin = account?.adminRole === "system_admin";
+  const manage = admin || has("manage");
+  return { admin, manage, view: manage || has("view"), create: manage || has("create") };
+}
 export type Choice = { id: string; name: string };
 export type Choices = Record<string, Choice[]>;
-export type Criterion = { fn?: string; field: string; op: string; values: string[]; offset: number; unit: string };
+export type Term = { sign: string; value: string; fn?: string; unit?: string; until?: string };
+export type Criterion = {
+  formulas?: { terms: Term[] }[];
+  fn?: string;
+  field: string;
+  op: string;
+  values: string[];
+  offset: number;
+  unit: string;
+};
 export type RouteMessage = { recipients: string[]; body: string };
 export type WarningSetting = {
   groups: { all: Criterion[] }[];

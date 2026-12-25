@@ -91,7 +91,10 @@ function resolveViewer(user: CurrentSessionUser | null): UserFrameViewer {
   };
 }
 
+import {warningAccess, warningsPath} from "@/lib/contract-warnings";
+
 function UserTopbar({
+  warningHref,
   activeModule,
   canOpenAdminSettings,
   launcherDestinations,
@@ -105,6 +108,7 @@ function UserTopbar({
   user
 }: {
   activeModule: UserModuleKey;
+  warningHref?: string;
   canOpenAdminSettings: boolean;
   launcherDestinations: LauncherDestinations;
   quickCreateAction?: ReactNode;
@@ -165,6 +169,10 @@ function UserTopbar({
           <a className="icon-button" href="/admin/settings" aria-label="Cài đặt hệ thống">
             <GearSix size={18} weight="duotone" aria-hidden="true" />
           </a>
+        ) : warningHref ? (
+          <a className="icon-button" href={warningHref} aria-label="Cảnh báo thông minh">
+            <GearSix size={18} weight="duotone" aria-hidden="true" />
+          </a>
         ) : null}
         <ProfileMenu canOpenAdminSettings={canOpenAdminSettings} user={user} />
       </nav>
@@ -180,6 +188,7 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
   const launcherDestinations = getLauncherDestinations(sessionUser?.account);
   const quickCreateOrgChartData = isAdminFrame ? await getOrgChartData() : undefined;
   const viewer = resolveViewer(sessionUser);
+  const alerts = warningAccess(sessionUser?.account);
   let sidebarGroup: SidebarGroup | undefined;
   if (isHcnsFrame) sidebarGroup = "personnel";
   if (activeModule === "requests" && !(requestBackHref && isPersonalRequestUrl(requestBackHref))) sidebarGroup = "requests";
@@ -211,6 +220,7 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
         <UserTopbar
           activeModule={activeModule}
           canOpenAdminSettings={viewer.isAdmin}
+          warningHref={alerts.view ? warningsPath : alerts.create ? warningsPath + "/add" : undefined}
           launcherDestinations={launcherDestinations}
           quickCreateAction={quickCreateAction}
           quickCreateFallbackMenuKeys={quickCreateFallbackMenuKeys}

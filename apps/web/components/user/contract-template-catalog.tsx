@@ -440,7 +440,7 @@ function Fields({
   );
 }
 
-function Keywords({ data, close }: { data: Catalog; close: () => void }) {
+export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">; close: () => void; insert?: (token:string)=>void }) {
   const [tab, choose] = useState(0),
     [copied, set] = useState("");
   const [related, group] = useState("");
@@ -459,7 +459,7 @@ function Keywords({ data, close }: { data: Catalog; close: () => void }) {
             (k.endsWith("_NOW") ? 2 : /^(allowance|salaryexport)\./.test(k) ? 1 : 0) === tab,
         );
   return (
-    <Box title="Từ khóa" close={close} wide={css.keys + " " + css.keyList}>
+    <Box title="Từ khóa" close={close} wide={css.keys + " " + css.keyList + (insert ? " "+css.warningKeys : "")}>
       <div className={css.tabs}>
         {["Từ khóa của đối tượng", "Từ khóa danh sách", "Từ khóa mặc định", "Các hàm hỗ trợ", "Hướng dẫn"].map(
           (v, i) => (
@@ -479,10 +479,10 @@ function Keywords({ data, close }: { data: Catalog; close: () => void }) {
       <section key={tab}>
         {tab === 4 ? (
           <div className={css.text}>
-            Tạo tệp Word .docx tối đa 5 MB. Bấm từ khóa để sao chép rồi dán vào tài liệu. Ví dụ{" "}
+            {insert ? <>Chọn từ khóa để chèn vào vị trí con trỏ. Dùng <code>{"{upper(personnel_name)}"}</code> để viết hoa tên nhân sự. Các dòng phụ cấp và lương được hiển thị theo thứ tự từng khoản. Người không có quyền xem lương chỉ thấy ******. Chưa kết nối dịch vụ dịch tự động.</> : <>Tạo tệp Word .docx tối đa 5 MB. Bấm từ khóa để sao chép rồi dán vào tài liệu. Ví dụ{" "}
             <code>{"{upper(personnel_name)}"}</code>. Đặt các trường cùng danh sách trong một hàng của bảng Word để
             lặp hàng theo từng khoản. Người thiếu quyền xem lương nhận giá trị ******. Mẫu cũ dùng hai dấu ngoặc
-            nhọn vẫn được hỗ trợ.
+            nhọn vẫn được hỗ trợ.</>}
           </div>
         ) : (
           <table>
@@ -523,6 +523,7 @@ function Keywords({ data, close }: { data: Catalog; close: () => void }) {
                   <td>
                     <button
                       onClick={async () => {
+                        if(insert){insert("{"+key+"}");close();return;}
                         await navigator.clipboard.writeText("{" + key + "}");
                         set(key);
                       }}

@@ -1,3 +1,7 @@
+## 25/12/2026 · CT-13 · Công thức, quyền cấu hình và email
+
+Cấu hình cảnh báo dùng ba quyền automation-alerts đã có. Không cấp thêm quyền mặc định, không đổi schema. Quyền đọc kết quả và hiển thị lương được kiểm tra riêng. Đã dọn 154, trả nhóm 1431 và khóa 13155 ở nhóm 1117. Xem đối chiếu và giới hạn ở progress-changelog. Khi hậu kiểm chỉ mở danh sách, trình sửa và từ khóa, không lưu vào quy tắc thật hoặc gửi thử qua SMTP.
+
 ## 25/12/2026 · AT-27 · COUNTIFS trên bảng Ca
 
 Đã đối chiếu 7 ca Trial 590 và ngừng mẫu QA. Bộ tính và xuất dữ liệu tính công Excel đọc vùng đếm không cần tiền tố SHIFTS!. Không cần migration hay sửa công thức lưu sẵn. Khi triển khai, lưu ý số lần lũy kế có thể thay đổi tiền phạt theo công thức hiện hành của kỳ mở. Không tự đổi ngưỡng 60 phút hoặc tính lại kỳ đã chốt. Xem docs/progress-changelog.md.

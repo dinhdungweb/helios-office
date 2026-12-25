@@ -5,7 +5,8 @@ import type { Route } from "next";
 import { CaretDown, Plus, X } from "@/lib/icons";
 import { FormSelect, FormDatePicker, FormCheckbox } from "@/components/ui/form-controls";
 import { FormTimePicker } from "@/components/ui/form-time-picker";
-import { RichNoteEditor } from "@/components/ui/rich-note-editor";
+import { Keywords } from "../user/contract-template-catalog";
+import { WarningEmail, type MailHandle } from "./warning-email";
 import { saveWarning } from "@/lib/contract-warning-actions";
 import {
   warningsPath,
@@ -14,6 +15,7 @@ import {
   type WarningInput,
   type WarningRecord,
   type WarningSetting,
+  type Term,
   type Criterion
 } from "@/lib/contract-warnings";
 import css from "./warning.module.css";
@@ -44,8 +46,11 @@ const fields = {
   status: "Tình trạng",
   createdAt: dates.createdAt,
   createdById: "Người tạo",
+  renewedFromId: "Hợp đồng cha",
   employeeStatus: "Trạng thái nhân sự",
   appendix: "Phụ lục hợp đồng",
+  currentContract: "Hợp đồng hiện tại của nhân sự",
+  fileCount: "Số lượng file đính kèm",
   currencyCode: "Mã tiền tệ",
   exchangeRate: "Tỷ giá"
 };
@@ -60,7 +65,7 @@ const compare = {
   between: "thuộc khoảng",
   ...empty
 };
-const auto = { today: "NGÀY HIỆN TẠI", first: "ĐẦU THÁNG", last: "CUỐI THÁNG" };
+const auto = { today: "NGÀY HIỆN TẠI", first: "ĐẦU THÁNG", last: "CUỐI THÁNG", start: "NGÀY BẮT ĐẦU", finish: "NGÀY KẾT THÚC" };
 const tabs = ["Điều kiện lọc", "Cảnh báo trên danh sách", "Cảnh báo qua thông báo", "Cảnh báo qua email"];
 const keywords = {
   personnel_name: "Tên nhân sự",
@@ -213,6 +218,229 @@ function Color({ label, value, change }: { label: string; value: string; change:
     </Field>
   );
 }
+const numbers = { exchangeRate: "Tỷ giá", fileCount: "Số lượng file đính kèm" };
+const functions = { ROUND: "Làm tròn số", MONTH: "Lấy ra tháng của giá trị ngày", YEAR: "Lấy ra năm của giá trị ngày" };
+function FunctionPicker({ value, change }: { value?: string; change: (s: string) => void }) {
+  const [open, toggle] = useState(false);
+  return (
+    <span
+      className={css.fn}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") toggle(false);
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) toggle(false);
+      }}
+    >
+      <button type="button" aria-label="Hàm" aria-expanded={open} onClick={() => toggle(!open)}>
+        {value || "F"} {!value && <CaretDown size={15} />}
+      </button>
+      {value && (
+        <button aria-label="Xóa hàm" onClick={() => change("")}>
+          ×
+        </button>
+      )}
+      {open && (
+        <span className={css.fnMenu}>
+          {Object.entries(functions).map(([k, label]) => (
+            <button
+              type="button"
+              key={k}
+              onClick={() => {
+                change(k);
+                toggle(false);
+              }}
+            >
+              <b>{k}</b>
+              {label}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+function formulas(c: Criterion) {
+  return Array.from({ length: c.op === "between" ? 2 : 1 }, (_, i) => {
+    const terms: Term[] = [{ sign: "+", value: c.values[i] ?? "" }];
+    if (!c.fn && Object.hasOwn(dates, c.field) && c.offset)
+      terms.push({ sign: c.offset < 0 ? "-" : "+", value: String(Math.abs(c.offset)), unit: c.unit });
+    return c.formulas?.[i] ?? { terms };
+  });
+}
+function FormulaInput({ terms, change, date }: { terms: Term[]; change: (t: Term[]) => void; date: boolean }) {
+  const [menu, show] = useState<number | null>(null);
+  const set = (i: number, v: Term) => {
+    change(terms.map((old, j) => (i === j ? v : old)));
+    show(null);
+  };
+  const add = (i: number) => {
+    const next = [...terms];
+    next.splice(i + 1, 0, { sign: "+", value: "" });
+    change(next);
+    show(null);
+  };
+  const remove = (i: number) => {
+    const next = terms.filter((_, j) => j !== i);
+    if (!next.length || (date && !i)) next.unshift({ value: "", sign: "+" });
+    change(next.map((t, j) => (j ? t : { ...t, sign: "+" })));
+    show(null);
+  };
+  return (
+    <section className={css.formula}>
+      {terms.map((t, i) => {
+        const offset =
+          (date ||
+            !!t.unit ||
+            (!terms[0].fn &&
+              (Object.hasOwn(auto, terms[0].value) ||
+                Object.hasOwn(dates, terms[0].value) ||
+                /^\d{4}-/.test(terms[0].value)))) &&
+          i > 0;
+        const day =
+          date ||
+          t.fn === "MONTH" ||
+          t.fn === "YEAR" ||
+          Object.hasOwn(auto, t.value) ||
+          Object.hasOwn(dates, t.value) ||
+          /^\d{4}-/.test(t.value);
+        const fixed = t.value === "fixed" || /^\d{4}-/.test(t.value);
+        const update = (patch: Partial<Term>) => set(i, { ...t, ...patch });
+        const reset = () => set(i, { sign: t.sign, value: "" });
+        return (
+          <div
+            className={css.term}
+            key={i}
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") show(null);
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) show(null);
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.currentTarget.focus();
+              show(i);
+            }}
+          >
+            {i > 0 && (
+              <span className={css.sign}>
+                <Select label="Phép tính" value={t.sign} options={{ "+": "+", "-": "−" }} change={(sign) => update({ sign })} />
+              </span>
+            )}
+            {offset ? (
+              t.unit === "range" ? (
+                <>
+                  từ{" "}
+                  <FormDatePicker
+                    ariaLabel="Từ ngày"
+                    placeholder="dd/mm/yyyy"
+                    value={t.value}
+                    onValueChange={(value) => update({ value })}
+                  />
+                  đến{" "}
+                  <FormDatePicker
+                    ariaLabel="Đến ngày"
+                    placeholder="dd/mm/yyyy"
+                    value={t.until || ""}
+                    onValueChange={(until) => update({ until })}
+                  />
+                </>
+              ) : t.unit ? (
+                <>
+                  <input
+                    type="number"
+                    aria-label="Số lượng"
+                    min={1}
+                    max={99999}
+                    value={t.value}
+                    onChange={(e) => update({ value: e.target.value })}
+                  />
+                  <span className={css.unit}>
+                    <Select
+                      label="Đơn vị"
+                      value={t.unit}
+                      options={{ hour: "giờ", day: "ngày", month: "tháng", year: "năm" }}
+                      change={(unit) => update({ unit })}
+                    />
+                  </span>
+                </>
+              ) : (
+                <Select
+                  label="Trường, giá trị, ..."
+                  value=""
+                  options={{ range: "Khoảng thời gian", day: "+/- ngày, tháng, năm" }}
+                  change={(unit) => update({ unit, value: unit === "day" ? "1" : "" })}
+                />
+              )
+            ) : (
+              <>
+                {!date && (!day || !!t.fn) && (
+                  <FunctionPicker value={t.fn} change={(fn) => update({ fn, value: day && fn !== "ROUND" ? t.value : "" })} />
+                )}
+                {day ? (
+                  fixed ? (
+                    <span className={css.fixed}>
+                      <FormDatePicker
+                        ariaLabel="Thời gian cố định"
+                        placeholder="dd/mm/yyyy"
+                        value={t.value === "fixed" ? "" : t.value}
+                        onValueChange={(value) => update({ value })}
+                      />
+                      <button onClick={reset}>×</button>
+                    </span>
+                  ) : Object.hasOwn(auto, t.value) ? (
+                    <Select label="Thời gian tự động" value={t.value} options={auto} change={(value) => update({ value })} />
+                  ) : (
+                    <Select
+                      label="Trường, giá trị, ..."
+                      value={t.value}
+                      options={{ today: "Thời gian tự động", fixed: "Thời gian cố định", ...dates }}
+                      change={(value) => update({ value })}
+                    />
+                  )
+                ) : t.value === "number" || /^-?\d/.test(t.value) ? (
+                  <input
+                    aria-label="Chọn cụ thể"
+                    type="number"
+                    step="any"
+                    value={t.value === "number" ? "" : t.value}
+                    onChange={(e) => update({ value: e.target.value || "number" })}
+                  />
+                ) : (
+                  <Select
+                    label="Trường, giá trị, ..."
+                    value={t.value}
+                    options={{ number: "Chọn cụ thể", ...numbers }}
+                    change={(value) => update({ value })}
+                  />
+                )}
+              </>
+            )}
+            <button
+              aria-label="Tùy chọn toán hạng"
+              title="Tùy chọn toán hạng"
+              className={css.more}
+              onClick={() => show(menu === i ? null : i)}
+            >
+              ⋮
+            </button>
+            {menu === i && (
+              <div className={css.fnMenu}>
+                <button onClick={reset}>Chọn lại toán hạng</button>
+                <button disabled={terms.length >= 32} onClick={() => add(i)}>
+                  Thêm phép tính
+                </button>
+                <button onClick={() => remove(i)}>Xóa toán hạng</button>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
 function Condition({
   c,
   options,
@@ -225,30 +453,39 @@ function Condition({
   remove: () => void;
 }) {
   const date = !c.fn && Object.hasOwn(dates, c.field),
-    numeric = !!c.fn || c.field === "exchangeRate",
-    hasValue = !Object.hasOwn(empty, c.op);
-  const [menu, toggle] = useState(false);
-  const set = (i: number, v: string) => {
-    const values = [...c.values];
-    values[i] = v;
-    change({ values });
-  };
+    numeric = !!c.fn || Object.hasOwn(numbers, c.field);
+  const parts = formulas(c);
   return (
     <div className={css.condition}>
       <div className={css.functionField}>
-        <Select
-          label="F"
-          value={c.fn || ""}
-          options={{ "": "F", ROUND: "ROUND", MONTH: "MONTH", YEAR: "YEAR" }}
-          change={(fn) =>
-            change({ ...blank(), fn, field: fn === "ROUND" ? "exchangeRate" : Object.hasOwn(dates, c.field) ? c.field : "" })
-          }
+        <FunctionPicker
+          value={c.fn}
+          change={(fn) => {
+            const compatible = !fn || Object.hasOwn(fn === "ROUND" ? numbers : dates, c.field);
+            const values =
+              compatible &&
+              (fn ||
+                !Object.hasOwn(dates, c.field) ||
+                c.values.every((v) => Object.hasOwn(dates, v) || Object.hasOwn(auto, v) || /^\d{4}-/.test(v)))
+                ? c.values
+                : [];
+            const next = parts.map(({ terms }) => ({
+              terms: terms.map((t, i) => (!i && t.fn === c.fn && c.fn && c.fn !== "ROUND" ? { ...t, fn } : t))
+            }));
+            change({
+              fn,
+              field: compatible ? c.field : "",
+              values,
+              formulas: compatible && values.length ? next : undefined,
+              offset: 0
+            });
+          }}
         />
         <Select
           label="Chọn trường"
           value={c.field}
-          options={c.fn === "ROUND" ? { exchangeRate: fields.exchangeRate } : c.fn ? dates : fields}
-          change={(field) => change({ ...blank(), fn: c.fn || "", field })}
+          options={c.fn === "ROUND" ? numbers : c.fn ? dates : fields}
+          change={(field) => change({ ...blank(), formulas: undefined, fn: c.fn || "", field })}
         />
       </div>
       <div>
@@ -256,50 +493,28 @@ function Condition({
           label="So sánh"
           value={c.op}
           options={date || numeric ? compare : { in: "thuộc", out: "không thuộc", ...empty }}
-          change={(op) => change({ op, values: c.values.slice(0, op === "between" ? 2 : 1) })}
+          change={(op) =>
+            change({
+              op,
+              values: Object.hasOwn(empty, op) ? [] : date || numeric ? c.values.slice(0, op === "between" ? 2 : 1) : c.values,
+              formulas: Object.hasOwn(empty, op) ? undefined : c.formulas?.slice(0, op === "between" ? 2 : 1)
+            })
+          }
         />
       </div>
-      {hasValue &&
+      {!Object.hasOwn(empty, c.op) &&
         (date || numeric ? (
-          Array.from({ length: c.op === "between" ? 2 : 1 }, (_, i) => {
-            const v = c.values[i] || "",
-              fixed = v === "fixed" || /^\d{4}-/.test(v);
-            return (
-              <div
-                className={c.offset ? css.shortDate : undefined}
-                key={i}
-                onContextMenu={(e) => {
-                  if (date) {
-                    e.preventDefault();
-                    toggle(true);
-                  }
-                }}
-              >
-                {date ? (
-                  fixed ? (
-                    <div className={css.fixed}>
-                      <FormDatePicker
-                        placeholder="dd/mm/yyyy"
-                        ariaLabel="Thời gian cố định"
-                        value={v === "fixed" ? "" : v}
-                        onValueChange={(d) => set(i, d)}
-                      />
-                      <button onClick={() => set(i, "")}>×</button>
-                    </div>
-                  ) : (
-                    <Select
-                      label="Trường, giá trị, ..."
-                      value={v}
-                      options={{ ...auto, fixed: "Thời gian cố định", ...dates }}
-                      change={(v) => set(i, v)}
-                    />
-                  )
-                ) : (
-                  <input type="number" aria-label={c.fn || "Tỷ giá"} value={v} onChange={(e) => set(i, e.target.value)} />
-                )}
-              </div>
-            );
-          })
+          parts.map(({ terms }, i) => (
+            <FormulaInput
+              key={i}
+              terms={terms}
+              date={date}
+              change={(updated) => {
+                const formulas = parts.map((p, j) => (i === j ? { terms: updated } : p));
+                change({ formulas, values: formulas.map((p) => p.terms[0].value), offset: 0 });
+              }}
+            />
+          ))
         ) : options[c.field] ? (
           <Many label="Chọn cụ thể" options={options[c.field]} values={c.values} change={(values) => change({ values })} />
         ) : (
@@ -309,78 +524,23 @@ function Condition({
             onChange={(e) => change({ values: e.target.value.split(",").map((x) => x.trimStart()) })}
           />
         ))}
-      {date && hasValue && (
-        <section
-          className={css.math}
-          onBlur={(e) => {
-            if (!e.currentTarget.contains(e.relatedTarget)) toggle(false);
-          }}
-        >
-          {c.offset !== 0 ? (
-            <>
-              <button aria-label="Đổi dấu" onClick={() => change({ offset: -c.offset })}>
-                {c.offset < 0 ? "−" : "+"}
-              </button>
-              <input
-                aria-label="Số lượng"
-                type="number"
-                min={1}
-                max={99999}
-                value={Math.abs(c.offset)}
-                onChange={(e) => change({ offset: Math.sign(c.offset) * Number(e.target.value) })}
-              />
-              <Select
-                label="Đơn vị"
-                value={c.unit}
-                options={{ day: "ngày", month: "tháng", year: "năm" }}
-                change={(unit) => change({ unit })}
-              />
-              <button aria-label="Xóa phép tính" onClick={() => change({ offset: 0 })}>
-                ×
-              </button>
-            </>
-          ) : (
-            <button aria-label="Thêm phép tính" title="Thêm phép tính" onClick={() => toggle(!menu)}>
-              +
-            </button>
-          )}
-          {menu && (
-            <div className={css.popup}>
-              <button
-                onClick={() => {
-                  change({ values: [], offset: 0 });
-                  toggle(false);
-                }}
-              >
-                Chọn lại toán hạng
-              </button>
-              <button
-                onClick={() => {
-                  change({ offset: 1 });
-                  toggle(false);
-                }}
-              >
-                Thêm phép tính (+/- ngày, tháng, năm)
-              </button>
-              <button
-                onClick={() => {
-                  change({ values: [], offset: 0 });
-                  toggle(false);
-                }}
-              >
-                Xóa toán hạng
-              </button>
-            </div>
-          )}
-        </section>
-      )}
       <button aria-label="Xóa điều kiện" onClick={remove}>
         <X size={15} />
       </button>
     </div>
   );
 }
-export function WarningEditor({ current, edit, choices: catalog }: { current?: WarningRecord; edit: boolean; choices: Choices }) {
+export function WarningEditor({
+  current,
+  edit,
+  choices: catalog,
+  canList
+}: {
+  canList: boolean;
+  current?: WarningRecord;
+  edit: boolean;
+  choices: Choices;
+}) {
   const [data, set] = useState<WarningInput>(() =>
     current
       ? {
@@ -393,13 +553,18 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
         }
       : { title: "", description: "", from: "", until: "", settings: [setting()] }
   );
+  const [target, setTarget] = useState(current ? "contract" : "");
   const [index, select] = useState(0),
     [tab, show] = useState(0),
     [error, fail] = useState(""),
     [busy, start] = useTransition();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const mail = useRef<MailHandle>(null);
+  const plain = useRef<HTMLTextAreaElement>(null);
+  const [keyDialog, openKeys] = useState(false);
+  const listPath = canList ? warningsPath : "/user";
+
   const router = useRouter(),
-    s = data.settings[index],
+    s = data.settings[index] ?? setting(),
     channel = tab === 2 ? "inApp" : "email",
     message = s[channel];
   const options = {
@@ -425,6 +590,7 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
       new_contract: "Hợp đồng mới",
       termination_decision: "Quyết định thôi việc"
     }),
+    currentContract: choices({ yes: "Có", no: "Không" }),
     appendix: choices({ yes: "Có", no: "Không" })
   };
   const update = (patch: Partial<WarningSetting>) =>
@@ -435,6 +601,8 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
   };
   const save = () => {
     if (!data.title.trim()) return fail("Vui lòng nhập tiêu đề.");
+    if (!target) return fail("Vui lòng chọn đối tượng.");
+    if (!data.settings.length) return fail("Vui lòng thêm cài đặt.");
     if (data.from && data.until && data.from > data.until) return fail("Giờ kết thúc phải sau giờ bắt đầu.");
     for (const [i, item] of data.settings.entries()) {
       if (
@@ -446,6 +614,9 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
               (!Object.hasOwn(empty, c.op) &&
                 (!c.values.length ||
                   c.values.includes("fixed") ||
+                  c.formulas?.some((f) =>
+                    f.terms.some((t) => !t.value || ["fixed", "number"].includes(t.value) || (t.unit === "range" && !t.until))
+                  ) ||
                   c.values.some((v) => !v.trim()) ||
                   (c.op === "between" && c.values.length !== 2)))
           )
@@ -456,10 +627,12 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
         return fail("Vui lòng nhập đủ điều kiện lọc.");
       }
       for (const t of ["inApp", "email"] as const)
-        if (item[t].recipients.length && !item[t].body.trim()) {
+        if (item[t].body.length > 4000 || (item[t].recipients.length && !item[t].body.trim())) {
           select(i);
           show(t === "inApp" ? 2 : 3);
-          return fail("Vui lòng nhập nội dung cảnh báo.");
+          return fail(
+            item[t].body.length > 4000 ? "Nội dung vượt quá 4.000 ký tự kể cả định dạng." : "Vui lòng nhập nội dung cảnh báo."
+          );
         }
     }
     fail("");
@@ -467,7 +640,7 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
       const r = await saveWarning(edit && current ? current.id : null, data);
       if (!r.ok) fail(r.error);
       else {
-        router.push(warningsPath as Route);
+        router.push(listPath as Route);
         router.refresh();
       }
     });
@@ -490,7 +663,18 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
             />
           </Field>
           <Field label="Đối tượng *">
-            <Select label="Đối tượng" value="contract" options={{ contract: "Hợp đồng lao động" }} change={() => {}} />
+            <Select
+              label="Đối tượng"
+              value={target}
+              options={{ contract: "Hợp đồng lao động" }}
+              change={(value) => {
+                if (!value || target === value) return;
+                setTarget(value);
+                select(0);
+                show(0);
+                set({ ...data, settings: [] });
+              }}
+            />
           </Field>
           <div className={css.time}>
             <span>Thời gian nhận thông báo</span>
@@ -521,7 +705,10 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
               <button
                 aria-label={"Xóa cài đặt " + (i + 1)}
                 onClick={() => {
-                  set({ ...data, settings: data.settings.length === 1 ? [setting()] : data.settings.filter((_, j) => i !== j) });
+                  set({
+                    ...data,
+                    settings: data.settings.filter((_, j) => i !== j)
+                  });
                   select(0);
                 }}
               >
@@ -541,138 +728,142 @@ export function WarningEditor({ current, edit, choices: catalog }: { current?: W
             <Plus size={18} />
           </button>
         </nav>
-        <nav className={css.tabs}>
-          {tabs.map((t, i) => (
-            <button aria-pressed={i === tab} key={t} onClick={() => show(i)}>
-              {t}
-            </button>
-          ))}
-          <button disabled title="Chưa kết nối" className={css.ai}>
-            1AI FORM
-          </button>
-        </nav>
-        <section key={index + "-" + tab} className={css.body}>
-          {!tab ? (
-            <>
-              {s.groups.map(({ all }, g) => (
-                <div key={g} className={css.group}>
-                  <button className={css.removeGroup} aria-label="Xóa nhóm" onClick={() => changeGroup(g, [])}>
-                    <X size={16} />
-                  </button>
-                  <i>Đồng thời thỏa mãn các điều kiện sau</i>
-                  {all.map((c, i) => (
-                    <Condition
-                      key={i}
-                      c={c}
-                      options={options}
-                      change={(patch) =>
-                        changeGroup(
-                          g,
-                          all.map((row, j) => (j === i ? { ...row, ...patch } : row))
-                        )
-                      }
-                      remove={() =>
-                        changeGroup(
-                          g,
-                          all.filter((_, j) => i !== j)
-                        )
-                      }
-                    />
+        {!!data.settings.length && (
+          <>
+            <nav className={css.tabs}>
+              {tabs.map((t, i) => (
+                <button aria-pressed={i === tab} key={t} onClick={() => show(i)}>
+                  {t}
+                </button>
+              ))}
+              <button disabled title="Chưa kết nối" className={css.ai}>
+                1AI FORM
+              </button>
+            </nav>
+            <section key={index + "-" + tab} className={css.body}>
+              {!tab ? (
+                <>
+                  {s.groups.map(({ all }, g) => (
+                    <div key={g} className={css.group}>
+                      <button className={css.removeGroup} aria-label="Xóa nhóm" onClick={() => changeGroup(g, [])}>
+                        <X size={16} />
+                      </button>
+                      <i>Đồng thời thỏa mãn các điều kiện sau</i>
+                      {all.map((c, i) => (
+                        <Condition
+                          key={i}
+                          c={c}
+                          options={options}
+                          change={(patch) =>
+                            changeGroup(
+                              g,
+                              all.map((row, j) => (j === i ? { ...row, ...patch } : row))
+                            )
+                          }
+                          remove={() =>
+                            changeGroup(
+                              g,
+                              all.filter((_, j) => i !== j)
+                            )
+                          }
+                        />
+                      ))}
+                      <button
+                        className={css.plus}
+                        aria-label="Thêm điều kiện"
+                        disabled={all.length >= 25}
+                        onClick={() => changeGroup(g, [...all, blank()])}
+                      >
+                        <Plus size={16} />
+                      </button>
+                    </div>
                   ))}
                   <button
                     className={css.plus}
-                    aria-label="Thêm điều kiện"
-                    disabled={all.length >= 25}
-                    onClick={() => changeGroup(g, [...all, blank()])}
+                    aria-label="Thêm nhóm hoặc"
+                    disabled={s.groups.length >= 12}
+                    onClick={() => update({ groups: [...s.groups, { all: [blank()] }] })}
                   >
                     <Plus size={16} />
                   </button>
-                </div>
-              ))}
-              <button
-                className={css.plus}
-                aria-label="Thêm nhóm hoặc"
-                disabled={s.groups.length >= 12}
-                onClick={() => update({ groups: [...s.groups, { all: [blank()] }] })}
-              >
-                <Plus size={16} />
-              </button>
-            </>
-          ) : tab === 1 ? (
-            <>
-              <Color label="Màu chữ trên danh sách" value={s.color} change={(color) => update({ color })} />
-              <Color label="Màu nền trên danh sách" value={s.background} change={(background) => update({ background })} />
-            </>
-          ) : (
-            <>
-              <Field label="Người nhận">
-                <Many
-                  label="Người nhận"
-                  options={[
-                    ...choices({
-                      creator: "Người tạo hợp đồng lao động",
-                      owner: "Người hưởng hợp đồng lao động",
-                      manager: "Người quản lý trực tiếp nhân sự lao động",
-                      head: "Quản lý phòng ban"
-                    }),
-                    ...catalog.recipients
-                  ]}
-                  values={message.recipients}
-                  change={(recipients) => update({ [channel]: { ...message, recipients } })}
-                />
-              </Field>
-              <p>
-                Nội dung trích dẫn thông tin (
-                <button className={css.keyword} onClick={() => dialog.current?.showModal()}>
-                  Từ khóa
-                </button>
-                )
-              </p>
-              {tab === 2 ? (
-                <textarea
-                  aria-label="Nội dung"
-                  value={message.body}
-                  maxLength={4000}
-                  onChange={(e) => update({ inApp: { ...message, body: e.target.value } })}
-                />
+                </>
+              ) : tab === 1 ? (
+                <>
+                  <Color label="Màu chữ trên danh sách" value={s.color} change={(color) => update({ color })} />
+                  <Color label="Màu nền trên danh sách" value={s.background} change={(background) => update({ background })} />
+                </>
               ) : (
-                <RichNoteEditor
-                  label="Nội dung"
-                  value={message.body}
-                  onChange={(body) => update({ email: { ...message, body } })}
-                />
+                <>
+                  <Field label="Người nhận">
+                    <Many
+                      label="Người nhận"
+                      options={[
+                        ...choices({
+                          creator: "Người tạo hợp đồng lao động",
+                          owner: "Người hưởng hợp đồng lao động",
+                          manager: "Người quản lý trực tiếp nhân sự lao động",
+                          head: "Quản lý phòng ban"
+                        }),
+                        ...catalog.recipients
+                      ]}
+                      values={message.recipients}
+                      change={(recipients) => update({ [channel]: { ...message, recipients } })}
+                    />
+                  </Field>
+                  <p>
+                    Nội dung trích dẫn thông tin (
+                    <button className={css.keyword} onClick={() => openKeys(true)}>
+                      Từ khóa
+                    </button>
+                    )
+                  </p>
+                  {tab === 2 ? (
+                    <textarea
+                      ref={plain}
+                      aria-label="Nội dung"
+                      value={message.body}
+                      maxLength={4000}
+                      onChange={(e) => update({ inApp: { ...message, body: e.target.value } })}
+                    />
+                  ) : (
+                    <WarningEmail
+                      ref={mail}
+                      openKeys={() => openKeys(true)}
+                      value={message.body}
+                      onChange={(body) => update({ email: { ...message, body } })}
+                    />
+                  )}
+                  {keyDialog && (
+                    <Keywords
+                      data={{
+                        fields: {
+                          ...Object.fromEntries((catalog.keywordOptions ?? []).map((o) => [o.id, o.name])),
+                          ...keywords
+                        }
+                      }}
+                      close={() => openKeys(false)}
+                      insert={(token) => {
+                        if (tab === 3) mail.current?.insert(token);
+                        else if (plain.current) {
+                          const el = plain.current;
+                          el.setRangeText(token, el.selectionStart, el.selectionEnd, "end");
+                          update({ inApp: { ...message, body: el.value } });
+                          el.focus();
+                        }
+                      }}
+                    />
+                  )}
+                </>
               )}
-              <dialog className={css.dialog} ref={dialog}>
-                <strong>Từ khóa</strong>
-                <button aria-label="Đóng" onClick={() => dialog.current?.close()}>
-                  ×
-                </button>
-                {Object.entries(keywords).map(([k, v]) => (
-                  <button
-                    key={k}
-                    onClick={() => {
-                      const token = "{" + k + "}";
-                      const body =
-                        tab === 3 && message.body.endsWith("</p>")
-                          ? message.body.slice(0, -4) + token + "</p>"
-                          : message.body + token;
-                      update({ [channel]: { ...message, body } });
-                      dialog.current?.close();
-                    }}
-                  >
-                    {v} <code>{"{" + k + "}"}</code>
-                  </button>
-                ))}
-              </dialog>
-            </>
-          )}
-        </section>
+            </section>
+          </>
+        )}
       </article>
       <footer>
         <button className="primary-button" disabled={busy} onClick={save}>
           CẬP NHẬT
         </button>
-        <a href={warningsPath}>HỦY BỎ</a>
+        <a href={listPath}>HỦY BỎ</a>
         {error && <span role="alert">{error}</span>}
       </footer>
     </main>

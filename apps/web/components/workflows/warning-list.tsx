@@ -16,7 +16,17 @@ const day = (date: string, time = false) => {
   return (time ? d.toLocaleTimeString("en-GB", zone) + " " : "") + d.toLocaleDateString("en-GB", zone);
 };
 const columns = ["Tên cảnh báo", "Đối tượng", "Lần quét cuối", "Tiến trình", "Ngày sửa", "Người sửa"];
-export function WarningList({ items }: { items: WarningRecord[] }) {
+export function WarningList({
+  items,
+  manage,
+  create,
+  results
+}: {
+  items: WarningRecord[];
+  manage: boolean;
+  create: boolean;
+  results: boolean;
+}) {
   const [page, setPage] = useState(1),
     [picked, pick] = useState<string[]>([]),
     [hidden, hide] = useState<number[]>([]);
@@ -75,7 +85,7 @@ export function WarningList({ items }: { items: WarningRecord[] }) {
         {picked.length > 0 && (
           <>
             Đã chọn {picked.length}
-            {chosen && picked.length === 1 && (
+            {manage && chosen && picked.length === 1 && (
               <>
                 <a href={edit(chosen)}>Sửa</a>
                 <button onClick={() => ask(chosen)}>Xóa</button>
@@ -104,7 +114,9 @@ export function WarningList({ items }: { items: WarningRecord[] }) {
             Hiển thị {offset + 1} - {offset + rows.length} / {items.length} bản ghi
           </span>
         )}
-        {items.length > 50 && <ListPagination currentPage={page} pageCount={Math.ceil(items.length / 50)} onPageChange={setPage} />}
+        {items.length > 50 && (
+          <ListPagination currentPage={page} pageCount={Math.ceil(items.length / 50)} onPageChange={setPage} />
+        )}
       </section>
       {error && <p role="alert">{error}</p>}
       <div className={css.panes}>
@@ -131,7 +143,13 @@ export function WarningList({ items }: { items: WarningRecord[] }) {
                     e.preventDefault();
                     show(e.clientX, e.clientY, r);
                   }}
-                  onDoubleClick={() => router.push(edit(r) as Route)}
+                  onDoubleClick={() => {
+                    if (manage) router.push(edit(r) as Route);
+                    else {
+                      setSplit(true);
+                      pick([r.id]);
+                    }
+                  }}
                   onClick={() => {
                     if (split) pick([r.id]);
                   }}
@@ -145,7 +163,16 @@ export function WarningList({ items }: { items: WarningRecord[] }) {
                     />
                   </td>
                   {[
-                    <a key="name" href={edit(r)}>
+                    <a
+                      key="name"
+                      href={manage ? edit(r) : undefined}
+                      onClick={() => {
+                        if (!manage) {
+                          setSplit(true);
+                          pick([r.id]);
+                        }
+                      }}
+                    >
                       {r.title}
                     </a>,
                     "Hợp đồng lao động",
@@ -168,10 +195,8 @@ export function WarningList({ items }: { items: WarningRecord[] }) {
             <p>{chosen.description}</p>
             <p>Thời gian nhận thông báo</p>
             {chosen.from || "--"} – {chosen.until || "--"}
-            <p>
-              <a href={edit(chosen)}>Sửa cảnh báo thông minh</a>
-            </p>
-            <a href={"/personnel/warnings?wid=" + chosen.id}>Chi tiết</a>
+            <p>{manage && <a href={edit(chosen)}>Sửa cảnh báo thông minh</a>}</p>
+            {results && <a href={"/personnel/warnings?wid=" + chosen.id}>Chi tiết</a>}
           </aside>
         )}
       </div>
@@ -179,19 +204,21 @@ export function WarningList({ items }: { items: WarningRecord[] }) {
         <div data-wmenu className={ui.rowMenu} style={{ left: menu.x, top: menu.y }}>
           {item ? (
             <>
-              <a href={edit(item)}>
+              <a aria-disabled={!manage} href={manage ? edit(item) : undefined}>
                 <PencilSimple size={16} />
                 Sửa
               </a>
-              <button onClick={() => ask(item)}>
-                <Trash size={16} />
-                Xóa
-              </button>
-              <a href={warningsPath + "/add?ID=" + encodeURIComponent(item.id)}>
+              {manage && (
+                <button onClick={() => ask(item)}>
+                  <Trash size={16} />
+                  Xóa
+                </button>
+              )}
+              <a aria-disabled={!create} href={create ? warningsPath + "/add?ID=" + encodeURIComponent(item.id) : undefined}>
                 <Copy size={16} />
                 Nhân bản
               </a>
-              <a href={"/personnel/warnings?wid=" + item.id}>
+              <a aria-disabled={!results} href={results ? "/personnel/warnings?wid=" + item.id : undefined}>
                 <FileText size={16} />
                 Chi tiết
               </a>

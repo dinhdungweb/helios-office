@@ -1578,3 +1578,12 @@
 .activityFilter button[type="submit"] {
   min-width: 68.66px;
 }
+
+.dialog.keyList.warningKeys {
+  max-height: calc(100dvh - 80px);
+  margin-top: 40px;
+}
+.dialog.warningKeys table th:first-child { width: 46%; }
+@media(max-height: 550px){
+  .dialog.keyList.warningKeys{margin-top:8px;max-height:calc(100dvh - 16px)}
+}

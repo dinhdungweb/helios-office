@@ -594,23 +594,348 @@
   }
 }
 
-.list .scroll table :is(td,th){padding:0 16px}
-.list .scroll table th{height:44.5px}
-.editor .group{width:777px;max-width:100%;min-width:0}
-.condition{min-width:0}
-.condition>div{flex-shrink:0}
-.condition>button:last-child{flex:none;width:16px}
-.condition .math{gap:4px}
-.condition>div.shortDate :global(.form-control){padding-inline:6px}
-.editor .condition .math button:first-child:not(:only-child){width:48px}
-.editor .body>div:not(.group){max-width:550px}
-.editor .condition:has(.fixed),.editor .condition:has(>div:nth-child(4)){flex-wrap:wrap}
-@media(max-width:940px){.editor .group{width:min(90%,700px)}.editor .condition{flex-wrap:wrap}}
+.list .scroll table :is(td, th) {
+  padding: 0 16px;
+}
+.list .scroll table th {
+  height: 44.5px;
+}
+.editor .group {
+  width: 777px;
+  max-width: 100%;
+  min-width: 0;
+}
+.condition {
+  min-width: 0;
+}
+.condition > div {
+  flex-shrink: 0;
+}
+.condition > button:last-child {
+  flex: none;
+  width: 16px;
+}
+.condition .math {
+  gap: 4px;
+}
+.condition > div.shortDate :global(.form-control) {
+  padding-inline: 6px;
+}
+.editor .condition .math button:first-child:not(:only-child) {
+  width: 48px;
+}
+.editor .body > div:not(.group) {
+  max-width: 550px;
+}
+.editor .condition:has(.fixed),
+.editor .condition:has(> div:nth-child(4)) {
+  flex-wrap: wrap;
+}
+@media (max-width: 940px) {
+  .editor .group {
+    width: min(90%, 700px);
+  }
+  .editor .condition {
+    flex-wrap: wrap;
+  }
+}
 /* Trial leaves six pixels to the right of the last column before the scrollbar. */
-.list .scroll table{width:calc(100vw - 92px)}
-.list .scroll th:nth-child(2){width:25%}
-.list .scroll th:nth-child(3){width:18%}
-.list .scroll th:nth-child(4){width:20%}
-.list .scroll th:nth-child(5){width:10%}
-.list .scroll th:nth-child(6){width:13%}
-@media(min-width:1300px){.list .panes{margin-right:6px}.list .panes:has(aside) .scroll table{width:100%}}
+.list .scroll table {
+  width: calc(100vw - 92px);
+}
+.list .scroll th:nth-child(2) {
+  width: 25%;
+}
+.list .scroll th:nth-child(3) {
+  width: 18%;
+}
+.list .scroll th:nth-child(4) {
+  width: 20%;
+}
+.list .scroll th:nth-child(5) {
+  width: 10%;
+}
+.list .scroll th:nth-child(6) {
+  width: 13%;
+}
+@media (min-width: 1300px) {
+  .list .panes {
+    margin-right: 6px;
+  }
+  .list .panes:has(aside) .scroll table {
+    width: 100%;
+  }
+}
+.list [aria-disabled="true"] {
+  opacity: 0.48;
+  pointer-events: none;
+}
+.editor .body {
+  width: 100%;
+  max-width: 100%;
+}
+.editor .group {
+  width: fit-content;
+  min-width: min(692px, 100%);
+  max-width: calc(100% - 32px);
+  border: 1px solid var(--color-border-subtle);
+  grid-template-columns: minmax(0, 1fr);
+}
+.editor .condition,
+.formula,
+.term {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.editor .condition > div.functionField {
+  width: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.condition .functionField > div:last-child {
+  width: 130px;
+}
+.editor .condition > div.many {
+  width: min(340px, 100%);
+}
+.fn,
+.term {
+  position: relative;
+}
+.fn {
+  display: inline-flex;
+  background: #f7f8f9;
+  border: 1px solid #ccc;
+  height: 43px;
+  border-radius: 4px 0 0 4px;
+}
+.editor .fn > button {
+  padding: 0 8px;
+  gap: 6px;
+  min-width: 26px;
+}
+.editor .fn > button + button {
+  padding: 0 4px;
+}
+.term {
+  gap: 4px;
+  max-width: 100%;
+}
+.term > div:not(.fnMenu),
+.term > .fixed {
+  width: 141px;
+}
+.sign,
+.unit {
+  display: block;
+  width: 60px;
+}
+.unit {
+  width: 86px;
+}
+.term input[type="number"] {
+  height: 43px;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  font: inherit;
+  text-align: right;
+  width: 90px;
+  padding: 8px;
+}
+.editor .term .more {
+  position: absolute;
+  right: -9px;
+  top: -10px;
+  opacity: 0;
+  height: 22px;
+  width: 18px;
+  border: 1px solid #ccc;
+  background: white;
+  border-radius: 5px;
+  z-index: 1;
+}
+.term:hover .more,
+.editor .term .more:focus-visible {
+  opacity: 1;
+}
+.editor .fnMenu,
+.mailPop {
+  display: flex;
+  position: absolute;
+  z-index: 12;
+  top: 100%;
+  left: 0;
+  min-width: 190px;
+  max-height: 240px;
+  overflow: auto;
+  flex-direction: column;
+  border-radius: 6px;
+  padding: 8px;
+  background: white;
+  box-shadow: 0 6px 28px #0002;
+}
+.editor .fnMenu > button {
+  padding: 9px;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+.editor .fnMenu > button:hover,
+.editor .mailPop > button:hover,
+.editor .tools > button:is([aria-pressed="true"], :hover) {
+  background: #fff4ef;
+  color: var(--color-primary);
+}
+.term > .fnMenu {
+  left: auto;
+  right: 0;
+}
+.editor .mail {
+  width: min(550px, 100%);
+  height: 300px;
+  display: flex;
+  flex-direction: column;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  padding: 20px 11px 10px;
+}
+.editor .mail:focus-within {
+  border-color: var(--color-primary);
+}
+.editor .body .mail[data-full="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.tools {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(13, 1fr);
+  gap: 3px 0;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #ccc;
+  color: #656970;
+}
+.editor .tools > button {
+  height: 30px;
+  border-radius: 4px;
+  justify-self: center;
+  width: min(32px, 100%);
+}
+.mailPop {
+  flex-direction: row;
+  flex-wrap: wrap;
+  max-width: min(320px, 100%);
+  gap: 4px;
+}
+.editor .mailPop > button {
+  padding: 6px;
+  min-width: 27px;
+  min-height: 27px;
+  border-radius: 3px;
+}
+.mailPop input {
+  min-width: 0;
+  flex: 1;
+  padding: 6px;
+  border: 1px solid #ccc;
+}
+.writing {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.writing :global(.tiptap) {
+  min-height: 100%;
+  padding: 10px 0;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.writing p {
+  margin: 0;
+}
+.writing table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.writing :is(td, th) {
+  border: 1px solid #ddd;
+  padding: 6px;
+}
+.writing :global(.selectedCell) {
+  background: #e5f0ff;
+}
+.writing :is(ul, ol) {
+  padding-left: 24px;
+  list-style: revert;
+}
+@media (max-width: 700px) {
+  .tools {
+    grid-template-columns: repeat(8, 1fr);
+  }
+  .editor .group {
+    min-width: 0;
+    width: calc(100% - 28px);
+  }
+  .editor .term .more {
+    opacity: 1;
+  }
+  .fnMenu {
+    max-width: 75vw;
+  }
+  .editor .fnMenu > button {
+    white-space: normal;
+  }
+}
+
+.editor .tools > button:nth-of-type(n + 20) {
+  transform: translateX(8px);
+}
+.editor .tools > button:nth-of-type(21) {
+  transform: translateX(20px);
+}
+.editor .tools > button:nth-of-type(22) {
+  transform: translateX(32px);
+}
+.editor .tools > button:nth-of-type(23) {
+  grid-column: 13;
+  transform: none;
+}
+@media (max-width: 700px) {
+  .editor .tools > button:nth-of-type(n + 20) {
+    transform: none;
+    grid-column: auto;
+  }
+}
+@media (max-width: 740px) {
+  .editor .condition > div.many,
+  .formula {
+    width: 100%;
+    min-width: 0;
+  }
+  .term {
+    flex-shrink: 1;
+  }
+  .editor .group {
+    min-width: 0;
+  }
+  .editor .term > .fnMenu {
+    left: 0;
+    right: auto;
+  }
+  .editor .time {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .editor .settings {
+    margin-left: 0;
+  }
+}

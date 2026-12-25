@@ -1,3 +1,4 @@
+import { salaryTag } from "./template-keywords";
 import PizZip from "pizzip";
 import { templateDescriptionHtml, audienceOptions, canApply, configure, keywords, principals, workbook } from "./template-catalog";
 import type { DocumentDto } from "./contract-templates.dto";
@@ -274,6 +275,70 @@ export class ContractTemplatesService {
     });
     await this.writeAudit(this.prisma, user, "contract.render", id, { templateId, fileId: file.id }, "Contract");
     return file;
+  }
+
+  // Resolve data as the recipient, including a second contract and salary scope check.
+  async warningValues(user: AuthenticatedUser, id: string, tags: string[], today: string) {
+    const c = await this.contracts.detail(user, id);
+    const permitted = c.permissions.canViewSalary;
+    const periods = permitted
+      ? c.salaryProfiles
+          .filter((p) => !p.replaced && p.sourceType === "contract" && p.sourceId === id)
+          .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))
+      : [];
+    const data = await this.mergeData(c, periods.find((p) => p.effectiveFrom <= today) ?? periods.at(-1), tags);
+    const salary = permitted ? formatAmount(c.salary?.basicSalary ?? null) : "";
+    const values: Record<string, string> = {
+      ...data.values,
+      "profile.code": c.employee.code,
+      "profile.name": c.employee.fullName,
+      "profile.fullname": c.employee.fullName,
+      "profile.department_id": c.employee.departmentName ?? "",
+      "representative.name": c.signer?.fullName ?? "",
+      "representative.fullname": c.signer?.fullName ?? "",
+      date_reg: day(c.signedDate),
+      personnel_id: c.employee.fullName,
+      representative_id: c.signer?.fullName ?? "",
+      type: c.contractType.name,
+      type_contract: c.contractType.name,
+      work_type: c.workMode ?? "",
+      work_place: c.workplace?.name ?? "",
+      hour: c.workingHours ?? "",
+      department_id: c.department?.name ?? c.employee.departmentName ?? "",
+      position_id: c.position?.name ?? "",
+      job_title: c.jobTitle?.name ?? "",
+      job_title_name: c.jobTitle?.name ?? "",
+      job_status: c.employeeStatus,
+      reason_stop_id: c.terminationReason ?? "",
+      salary,
+      salaries: salary,
+    };
+    values["parent.code"] = values.appendix_parent_code = c.renewedFrom?.code ?? "";
+    values["appendix.code"] = c.appendices.map((a) => a.code).join("\n");
+    if (tags.some((t) => ["manager_person", "person_manager_id", "department_code"].includes(t))) {
+      const employee = await this.prisma.employee.findUnique({
+        where: { id: c.employee.id },
+        select: { manager: { select: { fullName: true } }, department: { select: { code: true } } },
+      });
+      values.manager_person = values.person_manager_id = employee?.manager?.fullName ?? "";
+      values.department_code = employee?.department.code ?? "";
+    }
+    if (c.workplace && tags.some((t) => t.startsWith("work_place_"))) {
+      const place = await this.prisma.workplace.findUnique({
+        where: { id: c.workplace.id },
+        select: { addressLine: true, administrativeArea: true },
+      });
+      values.work_place_address = place?.addressLine ?? "";
+      values.work_place_location = place?.administrativeArea ?? "";
+    }
+    for (const tag of tags) {
+      if (!permitted && salaryTag(tag)) values[tag] = "******";
+      else if (tag.startsWith("allowance.") || tag.startsWith("salaryexport.")) {
+        const lines = tag.startsWith("allowance.") ? data.allowance : data.salaryexport;
+        values[tag] = lines?.map((line) => (line as Record<string, string>)[tag] ?? "").join("\n") ?? "";
+      }
+    }
+    return Object.fromEntries(tags.map((tag) => [tag, Object.hasOwn(values, tag) ? values[tag] : ""]));
   }
 
   private async mergeData(

@@ -1,3 +1,4 @@
+import { ContractTemplatesService } from "./contract-templates.service";
 import { ForbiddenException, ValidationPipe } from "@nestjs/common";
 import { attributes, checkRule, matchesRule, warningBody, WarningDto, type WarningRow } from "./contract-warning-rules";
 import { ContractWarningsService } from "./contract-warnings.service";
@@ -95,7 +96,15 @@ describe("CT-13 warning filters", () => {
   });
 });
 function fixture() {
-  const rule = { ...dto, id: "rule", definition: dto, updatedAt: new Date(today), scannedAt: null, matches: {}, deliveredOn: null };
+  const rule = {
+    ...dto,
+    id: "rule",
+    definition: dto,
+    updatedAt: new Date(today),
+    scannedAt: null,
+    matches: {},
+    deliveredOn: null
+  };
   const db = {
     contractWarning: {
       findMany: async () => [rule],
@@ -160,7 +169,10 @@ describe("CT-13 worker and permissions", () => {
 
 it("installs list-only rules once without bringing deleted presets back", async () => {
   const tx = {
-    auditLog: { createMany: jest.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 }), count: async () => 0 },
+    auditLog: {
+      createMany: jest.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 }),
+      count: async () => 0
+    },
     contractWarning: { count: async () => 0, createMany: jest.fn() }
   };
   const db = { $transaction: async (work: (t: typeof tx) => unknown) => work(tx) };
@@ -174,4 +186,221 @@ it("installs list-only rules once without bringing deleted presets back", async 
     expect(preset.definition.settings[0].email.recipients).toEqual([]);
     expect(preset.definition.settings[0].inApp.recipients).toEqual([]);
   }
+});
+
+describe("CT-13 Trial formula editor", () => {
+  const terms = [
+    { sign: "+", value: "today" },
+    { sign: "+", unit: "month", value: "2" },
+    { sign: "-", unit: "day", value: "1" }
+  ];
+  const date = { ...base, offset: 0, formulas: [{ terms }] };
+  function validate(c: typeof date) {
+    const rule = { ...config, groups: [{ all: [c] }] };
+    checkRule({ ...dto, settings: [rule] });
+    return rule;
+  }
+  it("keeps the QA 154 expression and compares both endpoints independently", () => {
+    const s = validate(date);
+    expect(matchesRule(s, { endDate: "2027-02-24" }, today)).toBe(true);
+    expect(matchesRule(s, { endDate: "2027-02-25" }, today)).toBe(false);
+    const between = validate({
+      ...date,
+      op: "between",
+      values: ["today", "today"],
+      formulas: [{ terms: terms.slice(0, 1) }, { terms }]
+    });
+    for (const [endDate, expected] of [
+      ["2026-12-24", false],
+      [today, true],
+      ["2027-02-24", true],
+      ["2027-02-25", false]
+    ] as const)
+      expect(matchesRule(between, { endDate }, today)).toBe(expected);
+  });
+  it("handles leap days, missing dates, month bounds, ranges and negative hours", () => {
+    const s = validate({
+      ...date,
+      op: "eq",
+      formulas: [{ terms: [terms[0], { sign: "+", unit: "month", value: "1" }, { sign: "-", unit: "hour", value: "1" }] }]
+    });
+    expect(matchesRule(s, { endDate: "2024-02-28" }, "2024-01-31")).toBe(true);
+    const span = { sign: "+", unit: "range", value: "2024-02-28", until: "2024-03-01" };
+    const range = validate({ ...date, op: "eq", formulas: [{ terms: [terms[0], span] }] });
+    expect(matchesRule(range, { endDate: "2026-12-27" }, today)).toBe(true);
+    expect(
+      matchesRule(
+        validate({ ...date, values: ["start"], formulas: [{ terms: [{ sign: "+", value: "start" }] }] }),
+        { endDate: today, startDate: null },
+        today
+      )
+    ).toBe(false);
+  });
+  it("uses both sides of numeric expressions and never treats missing fields as zero", () => {
+    const all = [
+      {
+        ...date,
+        fn: "MONTH",
+        op: "eq",
+        formulas: [
+          {
+            terms: [
+              { ...terms[0], fn: "MONTH" },
+              { sign: "-", value: "fileCount" }
+            ]
+          }
+        ]
+      },
+      {
+        ...date,
+        field: "exchangeRate",
+        fn: "ROUND",
+        op: "eq",
+        values: ["3"],
+        formulas: [
+          {
+            terms: [
+              { sign: "+", value: "3" },
+              { sign: "+", value: "1.6", fn: "ROUND" }
+            ]
+          }
+        ]
+      }
+    ];
+    const s = { ...config, groups: [{ all }] };
+    checkRule({ ...dto, settings: [s] });
+    expect(matchesRule(s, { endDate: "2026-11-11", fileCount: "1", exchangeRate: "4.7" }, today)).toBe(true);
+    expect(matchesRule(s, { endDate: today, exchangeRate: "4.7" }, today)).toBe(false);
+  });
+  it("rejects unknown operations, oversized or invalid intervals and mismatched operands", async () => {
+    for (const value of ["0", "-1", "01", "100000", "1.2", "salary", "1;alert()"]) {
+      expect(() => validate({ ...date, formulas: [{ terms: [terms[0], { ...terms[1], value }] }] })).toThrow();
+    }
+    expect(() => validate({ ...date, offset: 2 })).toThrow();
+    expect(() => validate({ ...date, values: ["first"] })).toThrow();
+    const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
+    const parse = (entries: unknown[]) =>
+      pipe.transform(
+        { ...dto, settings: [{ ...config, groups: [{ all: [{ ...date, formulas: [{ terms: entries }] }] }] }] },
+        { type: "body", metatype: WarningDto }
+      );
+    await expect(parse(terms)).resolves.toBeInstanceOf(WarningDto);
+    for (const entries of [[{ sign: "*", value: "today" }], [{ ...terms[0], eval: "x" }], Array(33).fill(terms[0]), [null]])
+      await expect(parse(entries)).rejects.toThrow();
+  });
+});
+describe("CT-13 restricted roles and rich mail", () => {
+  it("separates metadata, creation and management from result scope", async () => {
+    const { svc, scopes } = fixture();
+    const actor = (role: string) => ({
+      ...viewer,
+      account: { ...viewer.account!, effectivePermissionKeys: ["permission.automation-alerts." + role] }
+    });
+    expect((await svc.list(actor("view")))[0].settings).toEqual([]);
+    await expect(svc.options(actor("view"))).rejects.toThrow(ForbiddenException);
+    await expect(svc.change(actor("view"), null, dto)).rejects.toThrow(ForbiddenException);
+    await expect(svc.change(actor("create"), "rule", dto)).rejects.toThrow(ForbiddenException);
+    await expect(svc.change(actor("create"), "rule")).rejects.toThrow(ForbiddenException);
+    await expect(svc.list(actor("create"))).rejects.toThrow(ForbiddenException);
+    expect((await svc.list(actor("manage")))[0].settings).toHaveLength(1);
+    scopes.grantsFor.mockResolvedValue([]);
+    await expect(svc.results(actor("manage"))).rejects.toThrow(ForbiddenException);
+  });
+  it("preserves table and inline styles while blocking remote assets, active content and tokens in links", () => {
+    const richBody = warningBody(
+      '<table><tr><td style="color:#123456;background-image:url(https://example.invalid);text-align:center"><span style="font-size:18px">{personnel_name}</span></td></tr></table><a href="https://example.invalid/{code}">a</a><a href="javascript:alert(0)">b</a><img src="x"><script>x()</script>',
+      row,
+      true
+    );
+    const { html } = renderNotificationEmail({
+      title: "QA",
+      recipientName: "QA",
+      richBody,
+      webOrigin: "https://example.invalid"
+    });
+    expect(html).toContain("<table");
+    expect(html).toContain("color:#123456");
+    expect(html).toContain("font-size:18px");
+    expect(html).toContain("A &lt;B&gt;");
+    expect(html).not.toMatch(/href=|javascript:|background-image|<img|<script/);
+  });
+});
+
+describe("CT-13 template functions", () => {
+  it("resolves text, date and list expressions, including nested calls", () => {
+    expect(warningBody("{upper(personnel_name)} {Month(date_finish)} {date_diff(date_start,date_finish)}", row)).toBe(
+      "A <B> 12 27"
+    );
+    expect(warningBody("{sum(allowance.money)}", row, false, { "allowance.money": "12,000\n8,000" })).toBe("20000");
+    expect(warningBody("{sum(allowance.money)}", row, false, { "allowance.money": "******" })).toBe("******");
+    expect(warningBody("{upper(lower(personnel_name))}", row, true)).toBe("A &lt;B&gt;");
+  });
+  it.each([false, true])(
+    "checks pay scope before applying direct, dynamic and nested salary tokens (%s)",
+    async (permitted) => {
+      const contract = {
+        id: "ct",
+        status: "active",
+        employee: { id: "e", fullName: "QA" },
+        permissions: { canViewSalary: permitted },
+        salary: { basicSalary: 1276543 },
+        contractType: { name: "QA" },
+        appendices: [],
+        salaryProfiles: [
+          {
+            effectiveFrom: "2026-06-01",
+            sourceId: "ct",
+            sourceType: "contract",
+            lines: [
+              { componentId: "pay", amount: 1276543, kind: "salary", name: "QA" },
+              { componentId: "meal", amount: 120000, kind: "allowance", name: "QA" }
+            ]
+          }
+        ]
+      };
+      const contracts = { detail: jest.fn(async () => contract) };
+      const db = {
+        salaryComponent: {
+          findMany: async () => [
+            { id: "pay", catalogNumber: 4 },
+            { id: "meal", catalogNumber: 5 }
+          ]
+        },
+        contractComponentSettings: { count: async () => 1 }
+      };
+      const service = new ContractTemplatesService(db as never, contracts as never, {} as never, {} as never, {} as never);
+      const values = await service.warningValues(
+        viewer,
+        "ct",
+        ["salary", "salary_4", "allow_5", "total_salary", "allowance.money"],
+        today
+      );
+      expect(contracts.detail).toHaveBeenCalledWith(viewer, "ct");
+      expect(warningBody("{salary} {salary_4} {allow_5} {total_salary} {sum(allowance.money)}", row, false, values)).toBe(
+        permitted ? "1,276,543 1,276,543 120,000 1,396,543 120000" : "****** ****** ****** ****** ******"
+      );
+    }
+  );
+});
+
+it("CT-13 keeps an existing date calculation when MONTH is selected", () => {
+  const condition = {
+    ...base,
+    op: "eq",
+    fn: "MONTH",
+    offset: 0,
+    formulas: [
+      {
+        terms: [
+          { sign: "+", value: "today" },
+          { sign: "+", value: "2", unit: "month" },
+          { sign: "-", value: "1", unit: "day" }
+        ]
+      }
+    ]
+  };
+  const setting = { ...config, groups: [{ all: [condition] }] };
+  checkRule({ ...dto, settings: [setting] });
+  expect(matchesRule(setting, { endDate: "2027-02-20" }, today)).toBe(true);
+  expect(matchesRule(setting, { endDate: "2027-03-01" }, today)).toBe(false);
 });

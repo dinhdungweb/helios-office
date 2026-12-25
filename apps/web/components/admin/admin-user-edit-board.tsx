@@ -450,6 +450,9 @@ export function AdminUserEditBoard({
   const setPermissionAction = (item: GroupPermissionItem, column: GroupPermissionActionColumn, value: string) => {
     const actionKeys = getGroupPermissionActionKeys(item, column);
     const nextValue = value !== "none" && value !== "no_create" ? value : "";
+    const alert = item.id === "automation-alerts";
+    const allAlerts = alert && column === "manage" && !!nextValue;
+    const downgrade = alert && column !== "manage" && !nextValue;
 
     if (nextValue) {
       setSelectedPermissionItemIds((current) => new Set(current).add(item.id));
@@ -457,6 +460,8 @@ export function AdminUserEditBoard({
 
     setPermissionActionOverrides((current) => ({
       ...current,
+      ...(allAlerts ? { "automation-alerts.view": "view_company", "automation-alerts.create": "create" } : {}),
+      ...(downgrade ? { "automation-alerts.manage": "" } : {}),
       [`${item.id}.${column}`]: nextValue
     }));
 
@@ -464,6 +469,11 @@ export function AdminUserEditBoard({
       const next = new Set(current);
 
       actionKeys.forEach((permissionKey) => next.delete(permissionKey));
+      if (allAlerts) {
+        next.add("permission.automation-alerts.view");
+        next.add("permission.automation-alerts.create");
+      }
+      if (downgrade) next.delete("permission.automation-alerts.manage");
 
       if (value !== "none" && value !== "no_create" && value.length > 0) {
         getPermissionItemSelectionKeys(item).forEach((permissionKey) => next.add(permissionKey));

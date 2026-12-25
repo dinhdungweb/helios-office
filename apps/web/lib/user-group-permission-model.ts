@@ -427,6 +427,8 @@ export const groupPermissionModuleSections: GroupPermissionSection[] = [
       },
       {
         id: "automation-alerts",
+        manage: "Quản lý tất cả",
+        view: "Xem tất cả",
         label: "Cảnh báo",
         create: "Không tạo mới",
         permissionKeys: ["module.automation.alerts"]

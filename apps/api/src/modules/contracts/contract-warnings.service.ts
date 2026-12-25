@@ -1,5 +1,9 @@
-import { sanitizeRichText } from "../../common/html/sanitize-html";
-import { ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { cleanWarningEmail } from "../../common/html/warning-email";
+import { ContractTemplatesService } from "./contract-templates.service";
+import { keywords } from "./template-catalog";
+import { expression, aliases, extraFields, salaryTag } from "./template-keywords";
+
+import { Optional, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import type { ContractWarning, Prisma } from "@prisma/client";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -18,8 +22,10 @@ import {
   type WarningRow
 } from "./contract-warning-rules";
 
-function admin(user: AuthenticatedUser) {
-  if (user.account?.adminRole !== "system_admin") throw new ForbiddenException("Bạn không có quyền truy cập");
+function admin(user: AuthenticatedUser, action: "view" | "create" | "manage") {
+  const has = (key: string) => user.account?.effectivePermissionKeys?.includes("permission.automation-alerts." + key);
+  if (!user.account || (user.account.adminRole !== "system_admin" && !has("manage") && !has(action)))
+    throw new ForbiddenException("Bạn không có quyền truy cập");
   return user.account;
 }
 type Snapshot = Record<string, number[]>;
@@ -33,7 +39,8 @@ export class ContractWarningsService {
   constructor(
     private readonly db: PrismaService,
     private readonly scopes: DataScopeService,
-    private readonly notices: NotificationsService
+    private readonly notices: NotificationsService,
+    @Optional() private readonly templates?: ContractTemplatesService
   ) {}
   // The release pipeline accepts additive DDL only. Claim the one-time install
   // and create both list-only presets in one transaction, even with multiple workers.
@@ -80,9 +87,16 @@ export class ContractWarningsService {
   }
 
   async list(user: AuthenticatedUser) {
-    admin(user);
+    const account = admin(user, "view");
+    const canCopy =
+      account.adminRole === "system_admin" ||
+      account.effectivePermissionKeys.some((k) =>
+        ["permission.automation-alerts.manage", "permission.automation-alerts.create"].includes(k)
+      );
     return (await this.db.contractWarning.findMany({ orderBy: { updatedAt: "desc" } })).map((r) => ({
       ...definition(r),
+      // Read-only lists show metadata, never the audience or message bodies.
+      settings: canCopy ? definition(r).settings : [],
       id: r.id,
       version: r.updatedAt.toISOString(),
       editor: r.editor,
@@ -90,20 +104,57 @@ export class ContractWarningsService {
     }));
   }
   async options(user: AuthenticatedUser) {
-    admin(user);
+    const actor = admin(user, "create");
+    const employeeWhere =
+      actor.adminRole === "system_admin"
+        ? {}
+        : (await this.scopes.grantsFor(actor.id, CONTRACT_VIEW_KEYS)).length
+          ? this.scopes.employeeWhere(await this.scopes.resolve(user, CONTRACT_VIEW_KEYS))
+          : { id: actor.employeeId ?? "" };
     const [employeeId, departmentId, positionId, jobLevelId, jobTitleId, workplaceId, contractTypeId, accounts, groups] =
       await Promise.all([
-        this.db.employee.findMany({ select: { id: true, code: true, fullName: true }, orderBy: { fullName: "asc" } }),
+        this.db.employee.findMany({
+          where: employeeWhere,
+          select: { id: true, code: true, fullName: true },
+          orderBy: { fullName: "asc" }
+        }),
         this.db.department.findMany({ select }),
         this.db.jobPosition.findMany({ select }),
         this.db.jobLevel.findMany({ select }),
         this.db.jobTitle.findMany({ select }),
         this.db.workplace.findMany({ select }),
         this.db.contractType.findMany({ select }),
-        this.db.userAccount.findMany({ where: { accountStatus: "active" }, select: { id: true, displayName: true } }),
+        this.db.userAccount.findMany({
+          where: {
+            accountStatus: "active",
+            ...(actor.adminRole === "system_admin" ? {} : { employee: { is: employeeWhere } })
+          },
+          select: { id: true, displayName: true }
+        }),
         this.db.permissionGroup.findMany({ select })
       ]);
+    const tokens = await keywords(this.db);
+    const parents = await this.db.contract.findMany({
+      where: { employee: employeeWhere },
+      select: { id: true, code: true },
+      orderBy: { code: "asc" }
+    });
+
+    const keywordOptions = Object.entries(tokens)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, name]) => ({ id, name }));
     return {
+      renewedFromId: parents.map((p) => ({ id: p.id, name: p.code ?? p.id })),
+      keywordOptions: [
+        ...keywordOptions,
+        { id: "department_code", name: "Mã phòng ban" },
+        { id: "manager_person", name: "Người quản lý trực tiếp" },
+        { id: "person_manager_id", name: "Người quản lý trực tiếp" },
+        { id: "job_status", name: "Trạng thái nhân sự" },
+        { id: "work_place_address", name: "[Nơi làm việc] Số nhà" },
+        { id: "work_place_location", name: "[Nơi làm việc] Xã phường, Quận huyện, Tỉnh" },
+        { id: "reason_stop_id", name: "Lý do thôi việc" }
+      ],
       employeeId: employeeId.map((e) => ({ id: e.id, name: e.fullName + " (" + e.code + ")" })),
       departmentId,
       positionId,
@@ -118,10 +169,31 @@ export class ContractWarningsService {
     };
   }
   async change(user: AuthenticatedUser, id: string | null, dto?: WarningDto) {
-    const actor = admin(user);
+    const actor = admin(user, id ? "manage" : "create");
     if (dto) {
-      for (const setting of dto.settings) setting.email.body = sanitizeRichText(setting.email.body);
+      for (const setting of dto.settings) setting.email.body = cleanWarningEmail(setting.email.body);
       checkRule(dto);
+      const known = Object.fromEntries(
+        [
+          ...Object.values(aliases),
+          ...Object.keys(extraFields),
+          "date_sign",
+          "department_name",
+          "name",
+          "job_status",
+          "reason_stop_id",
+          "department_code",
+          "manager_person",
+          "person_manager_id",
+          "work_place_address",
+          "work_place_location"
+        ].map((k) => [k, ""])
+      );
+      for (const setting of dto.settings)
+        for (const { body } of [setting.inApp, setting.email]) {
+          for (const match of body.matchAll(/\{(\w+\([^{}]*\))\}/g))
+            expression(match[1].replaceAll("&#39;", "'").replaceAll("&quot;", '"'), known, {});
+        }
     }
     return this.db.$transaction(async (tx) => {
       const prior = id ? await tx.contractWarning.findUnique({ where: { id } }) : null;
@@ -175,7 +247,10 @@ export class ContractWarningsService {
     const ids = [...new Set(rules.flatMap((r) => Object.keys(r.matches as Snapshot)))];
     const allowed = new Set(
       (ids.length
-        ? await this.db.contract.findMany({ where: { id: { in: ids }, ...this.scopes.viaEmployee(scope) }, select: { id: true } })
+        ? await this.db.contract.findMany({
+            where: { id: { in: ids }, ...this.scopes.viaEmployee(scope) },
+            select: { id: true }
+          })
         : []
       ).map((r) => r.id)
     );
@@ -199,6 +274,8 @@ export class ContractWarningsService {
       where: { OR: [{ scannedAt: null }, { scannedAt: { lt: new Date(today + "T00:00:00+07:00") } }, { deliveredOn: null }] }
     });
     let rows: WarningRow[] | undefined;
+    let fileCounts: Map<string | null, number> | undefined;
+    let current: Map<string, string> | undefined;
     for (const rule of rules)
       try {
         const config = definition(rule);
@@ -208,9 +285,39 @@ export class ContractWarningsService {
           messaging && clock >= (config.from || "00:00") && clock <= (config.until || "23:59") && rule.deliveredOn !== today;
         if (!needsScan && !send) continue;
         rows ??= await this.db.contract.findMany({ select: warningColumns });
+        if (!current) {
+          current = new Map();
+          for (const row of [...rows].sort(
+            (a, b) => a.startDate.valueOf() - b.startDate.valueOf() || a.createdAt.valueOf() - b.createdAt.valueOf()
+          )) {
+            if (attributes(row, today).status === "active") current.set(row.employeeId, row.id);
+          }
+        }
+        if (
+          !fileCounts &&
+          config.settings.some((s) =>
+            s.groups.some((g) =>
+              g.all.some(
+                (c) =>
+                  c.field === "fileCount" ||
+                  c.values.includes("fileCount") ||
+                  c.formulas?.some((f) => f.terms.some((t) => t.value === "fileCount"))
+              )
+            )
+          )
+        ) {
+          const counts = await this.db.storedFile.groupBy({
+            by: ["ownerId"],
+            where: { purpose: { in: ["contract_scan", "contract_generated"] }, status: "ready" },
+            _count: { _all: true }
+          });
+          fileCounts = new Map(counts.map((x) => [x.ownerId, x._count._all]));
+        }
         const matches: Snapshot = {};
         for (const row of rows) {
           const values = attributes(row, today);
+          values.fileCount = String(fileCounts?.get(row.id) ?? 0);
+          values.currentContract = current.get(row.employeeId) === row.id ? "yes" : "no";
           const indexes = config.settings.flatMap((s, i) => (matchesRule(s, values, today) ? [i] : []));
           if (indexes.length) matches[row.id] = indexes;
         }
@@ -220,14 +327,14 @@ export class ContractWarningsService {
           data: { matches, scannedAt: now, updatedAt: rule.updatedAt, deliveredOn: messaging ? null : today }
         });
         if (saved.count && send) {
-          await this.deliver(rule, rows, matches, today);
+          await this.deliver(rule, rows, matches, today, clock);
           await this.db.contractWarning.updateMany({ where, data: { updatedAt: rule.updatedAt, deliveredOn: today } });
         }
       } catch (error) {
         this.logger.warn("Không quét được cảnh báo " + rule.id + " " + (error instanceof Error ? error.message : ""));
       }
   }
-  private async deliver(rule: ContractWarning, rows: WarningRow[], matches: Snapshot, today: string) {
+  private async deliver(rule: ContractWarning, rows: WarningRow[], matches: Snapshot, today: string, stamp: string) {
     const recipients = await this.db.userAccount.findMany({
       where: { accountStatus: "active" },
       select: {
@@ -263,7 +370,8 @@ export class ContractWarningsService {
         claims: {},
         account: { ...account, employeeId: employee?.id ?? null, effectivePermissionKeys: [] }
       };
-      if (account.adminRole !== "system_admin" && !(await this.scopes.grantsFor(account.id, CONTRACT_VIEW_KEYS)).length) continue;
+      if (account.adminRole !== "system_admin" && !(await this.scopes.grantsFor(account.id, CONTRACT_VIEW_KEYS)).length)
+        continue;
       const scope = await this.scopes.resolve(viewer, CONTRACT_VIEW_KEYS);
       if (!(await this.db.contractWarning.count({ where: { id: rule.id, updatedAt: rule.updatedAt } }))) return;
       for (const { row, channel, index } of jobs) {
@@ -274,7 +382,45 @@ export class ContractWarningsService {
         )
           continue;
         const template = config.settings[index][channel].body;
-        const richBody = channel === "email" ? warningBody(template, row, true) : undefined;
+        const tags = [
+          ...new Set(
+            Array.from(template.matchAll(/\{([^{}<>]{1,220})\}/g), (m) => m[1]).flatMap(
+              (tag) => tag.match(/[a-zA-Z_][\w.]*/g) ?? []
+            )
+          )
+        ].filter(
+          (k) =>
+            ![
+              "code",
+              "name",
+              "personnel_code",
+              "personnel_name",
+              "date_sign",
+              "date_start",
+              "date_finish",
+              "department_name"
+            ].includes(k)
+        );
+        const extra: Record<string, string> = {};
+        const dynamic: Record<string, string> = {
+          DATE_NOW: today.split("-").reverse().join("/"),
+          HOUR_NOW: stamp.slice(0, 2),
+          MINUTE_NOW: stamp.slice(3, 5)
+        };
+        const detail = tags.filter((k) => !Object.hasOwn(dynamic, k) && !template.includes(k + "("));
+        if (detail.length && this.templates) {
+          try {
+            Object.assign(extra, await this.templates.warningValues(viewer, row.id, detail, today));
+          } catch (error) {
+            if (error instanceof NotFoundException || error instanceof ForbiddenException) continue;
+            throw error;
+          }
+        }
+        for (const tag of tags) {
+          if (Object.hasOwn(dynamic, tag)) extra[tag] = dynamic[tag];
+          if (salaryTag(tag) && !Object.hasOwn(extra, tag)) extra[tag] = "";
+        }
+        const richBody = channel === "email" ? cleanWarningEmail(warningBody(template, row, true, extra)) : undefined;
         await this.notices.notify(
           {
             event: "contract.expiring",
@@ -282,7 +428,7 @@ export class ContractWarningsService {
             title: rule.title,
             recipients: { accountIds: [account.id] },
             richBody,
-            body: warningBody(richBody ? template.replace(/<[^>]*>/g, " ").trim() : template, row),
+            body: warningBody(richBody ? template.replace(/<[^>]*>/g, " ").trim() : template, row, false, extra),
             link: "/apps/personnel-contract-contract/view?ID=" + encodeURIComponent(row.id),
             data: { contractId: row.id, warningId: rule.id }
           },

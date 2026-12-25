@@ -12,7 +12,7 @@ const initials = (name: string | null) => name?.split(" ").filter(Boolean).slice
 const count = (value: number) => (value ? String(value) : "--");
 
 // Trial's "+" on this page: Quy trình tự động (Thêm mới) and Quy trình duyệt.
-export function WorkflowCreateMenu({admin=true}:{admin?:boolean}) {
+export function WorkflowCreateMenu({admin=true, warningOnly=false}:{admin?:boolean; warningOnly?:boolean}) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -24,8 +24,8 @@ export function WorkflowCreateMenu({admin=true}:{admin?:boolean}) {
   return <div className="user-quick-create-wrap" ref={root} onKeyDown={(event) => { if (event.key === "Escape") setOpen(false); }}>
     <button className="icon-button user-quick-create is-admin-mode" type="button" aria-label="Thêm mới quy trình" aria-expanded={open} onClick={() => setOpen(!open)}><Plus size={18} /></button>
     {open && <div className={css.rowMenu} style={{ top: 52, left: 70 }} role="menu">
-      <Link role="menuitem" href={"/apps/workflow-workflow-workflow/add" as Route}>Quy trình tự động — Thêm mới</Link>
-      <Link role="menuitem" href={"/admin/settings/approval-workflows/new" as Route}>Quy trình duyệt</Link>
+      {!warningOnly && <><Link role="menuitem" href={"/apps/workflow-workflow-workflow/add" as Route}>Quy trình tự động — Thêm mới</Link>
+      <Link role="menuitem" href={"/admin/settings/approval-workflows/new" as Route}>Quy trình duyệt</Link></>}
       {admin && <Link role="menuitem" href={"/apps/workflow-warnings-warning/add" as Route}>Cảnh báo thông minh</Link>}
     </div>}
   </div>;

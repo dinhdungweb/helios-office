@@ -181,3 +181,15 @@ button.node:hover{border-color:var(--color-accent-primary)}
 .sidebar[data-warning] a[aria-current=page]{background:#f6f6f6}
 :global(.user-shell):has(.sidebar[data-warning]) :global(.user-quick-create){width:22px;height:22px;padding:0;background:white;border:1px solid var(--color-primary);color:var(--color-primary)}
 :global(.user-shell):has(.sidebar[data-warning]) :global(.user-title-cluster){gap:16px}
+
+/* On narrow screens the shared frame auto-places the workspace in column one.
+   Keep the fixed warning rail outside that column. */
+:global(.user-shell):has(.sidebar[data-warning]) > :global(.user-workspace) {
+  grid-column: 2;
+  min-width: 0;
+}
+@media (max-width: 740px) {
+  :global(.user-shell):has(.sidebar[data-warning]) {grid-template-columns:minmax(0,1fr)}
+  :global(.user-shell):has(.sidebar[data-warning]) > :global(.user-workspace) {grid-column:1}
+  .sidebar[data-warning]{display:none}
+}

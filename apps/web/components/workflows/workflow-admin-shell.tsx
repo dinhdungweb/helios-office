@@ -1,3 +1,4 @@
+import { warningAccess, warningsPath } from "@/lib/contract-warnings";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
 import { getLauncherDestinations } from "@/lib/app-launcher";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
@@ -22,25 +23,27 @@ export async function WorkflowAdminShell({
   search?: ReactNode;
   admin?: boolean;
 }) {
+  const account = (await getCurrentSessionUserOrSignOut())?.account;
+  const alerts = warningAccess(account);
   const navigation = (
     <aside className={css.sidebar} data-warning={warning || undefined} aria-label="Tự động">
       {warning && (
         <div className={css.launcher}>
-          <AppLauncher destinations={getLauncherDestinations((await getCurrentSessionUserOrSignOut())?.account)} />
+          <AppLauncher destinations={getLauncherDestinations(account)} />
         </div>
       )}
-      <a href="/workflow" aria-current={warning ? undefined : "page"}>
+      {(!warning || admin) && <a href="/workflow" aria-current={warning ? undefined : "page"}>
         <FlowArrow size={22} />
         Tự động
-      </a>
+      </a>}
       {admin ? (
         <a href="/admin/settings/approval-workflows">
           <CheckCircle size={22} />
           Duyệt
         </a>
       ) : null}
-      {admin && (
-        <a href="/apps/workflow-warnings-warning" aria-current={warning ? "page" : undefined}>
+      {(alerts.view || alerts.create) && (
+        <a href={alerts.view ? warningsPath : warningsPath + "/add"} aria-current={warning ? "page" : undefined}>
           <WarningCircle size={22} />
           Cảnh báo
         </a>

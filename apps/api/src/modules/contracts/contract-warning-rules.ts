@@ -15,6 +15,7 @@ import {
   Min,
   ValidateNested
 } from "class-validator";
+import { expression, aliases } from "./template-keywords";
 import { displayStatus } from "./contract-rules";
 import type { Prisma } from "@prisma/client";
 import { companyDay } from "../approvals/engine/company-day";
@@ -38,14 +39,43 @@ const fields = [
   "employeeStatus",
   "appendix",
   "currencyCode",
-  "exchangeRate"
+  "exchangeRate",
+  "fileCount",
+  "currentContract",
+  "renewedFromId"
 ];
 const comparison = ["gt", "gte", "lt", "lte", "ne", "eq", "between"];
 const unexpected = () => {
   throw new BadRequestException("Kiểm tra lại điều kiện lọc, giờ nhận và nội dung cảnh báo.");
 };
 
+const numbers = ["exchangeRate", "fileCount"];
+const autoDates = ["today", "first", "last", "start", "finish"];
+class Term {
+  @IsIn(["+", "-"]) sign!: string;
+  @IsString() @MaxLength(40) value!: string;
+  @IsOptional() @IsIn(["", "MONTH", "YEAR", "ROUND"]) fn?: string;
+  @IsOptional() @IsIn(["day", "month", "year", "hour", "range"]) unit?: string;
+  @IsOptional() @IsString() @MaxLength(10) until?: string;
+}
+class Formula {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(32)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => Term)
+  terms!: Term[];
+}
 class Condition {
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(2)
+  @IsObject({ each: true })
+  @ValidateNested({ each: true })
+  @Type(() => Formula)
+  formulas?: Formula[];
   @IsOptional() @IsIn(["", "YEAR", "MONTH", "ROUND"]) fn?: string;
   @IsIn(fields) field!: string;
   @IsIn([...comparison, "in", "out", "empty", "present"]) op!: string;
@@ -98,7 +128,8 @@ export class WarningDto {
   settings!: Setting[];
   @IsOptional() @IsString() version?: string;
 }
-const fixedDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
+const fixedDate = (s: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
 export function checkRule(dto: WarningDto) {
   if (dto.from && dto.until && dto.from > dto.until) unexpected();
   for (const setting of dto.settings) {
@@ -107,19 +138,39 @@ export function checkRule(dto: WarningDto) {
     }
     for (const group of setting.groups)
       for (const c of group.all) {
-        if (c.fn && (c.fn === "ROUND" ? c.field !== "exchangeRate" : !dates.includes(c.field))) unexpected();
-        if (["empty", "present"].includes(c.op)) continue;
+        if (c.fn && (c.fn === "ROUND" ? !numbers.includes(c.field) : !dates.includes(c.field))) unexpected();
+        if (["empty", "present"].includes(c.op)) {
+          if (c.formulas) unexpected();
+          continue;
+        }
         if (!c.values.length || c.values.some((v) => !v.trim())) unexpected();
         const date = !c.fn && dates.includes(c.field);
-        if (date || c.fn || c.field === "exchangeRate") {
+        if (date || c.fn || numbers.includes(c.field)) {
           if (!comparison.includes(c.op) || c.values.length !== (c.op === "between" ? 2 : 1)) unexpected();
-          if (
-            c.values.some((v) =>
-              date ? ![...dates, "today", "first", "last"].includes(v) && !fixedDate(v) : !Number.isFinite(Number(v))
-            )
-          )
-            unexpected();
-        } else if (!["in", "out"].includes(c.op)) unexpected();
+          if (c.formulas && (c.offset || c.formulas.length !== c.values.length)) unexpected();
+          c.values.forEach((v, i) => {
+            const terms = termsFor(c, i);
+            if (!terms.length || terms[0].value !== v || terms[0].sign !== "+") unexpected();
+            const derived =
+              !!c.fn && c.fn !== "ROUND" && !terms[0].fn && ([...dates, ...autoDates].includes(v) || fixedDate(v));
+            for (const [pos, t] of terms.entries()) {
+              const day = [...dates, ...autoDates].includes(t.value) || fixedDate(t.value);
+              const number =
+                numbers.includes(t.value) || (/^-?\d+(?:\.\d+)?$/.test(t.value) && Number.isFinite(Number(t.value)));
+              if ((date || derived) && pos > 0) {
+                if (t.fn || !t.unit) unexpected();
+                if (t.unit === "range") {
+                  if (!fixedDate(t.value) || !t.until || !fixedDate(t.until) || t.value > t.until) unexpected();
+                } else if (!/^[1-9]\d{0,4}$/.test(t.value) || t.until) unexpected();
+              } else if (
+                t.unit ||
+                t.until ||
+                (date || derived ? !day || !!t.fn : t.fn === "MONTH" || t.fn === "YEAR" ? !day : !number)
+              )
+                unexpected();
+            }
+          });
+        } else if (!["in", "out"].includes(c.op) || c.formulas) unexpected();
       }
   }
 }
@@ -148,6 +199,7 @@ export const warningColumns = {
   terminationReason: true,
   currencyCode: true,
   exchangeRate: true,
+  renewedFromId: true,
   _count: { select: { appendices: true } },
   employee: {
     select: {
@@ -191,27 +243,74 @@ export function attributes(row: WarningRow, today: string): Record<string, strin
     terminationReason: row.terminationReason,
     createdById: row.createdById,
     appendix: row._count.appendices ? "yes" : "no",
+    renewedFromId: row.renewedFromId,
     currencyCode: row.currencyCode,
     exchangeRate: row.exchangeRate
   };
 }
-function operand(key: string, c: Condition, values: Record<string, string | null>, today: string) {
-  if (c.fn || c.field === "exchangeRate") return Number(key);
-  const d = new Date(today);
-  if (key === "first") d.setUTCDate(1);
-  if (key === "last") d.setUTCMonth(d.getUTCMonth() + 1, 0);
-  const raw = dates.includes(key) ? values[key] : ["today", "first", "last"].includes(key) ? isoDay(d) : key;
-  if (!raw || !c.offset) return raw;
-  const t = new Date(raw);
-  if (c.unit === "day") t.setUTCDate(t.getUTCDate() + c.offset);
-  else {
-    const day = t.getUTCDate();
-    t.setUTCMonth(t.getUTCMonth() + c.offset * (c.unit === "year" ? 12 : 1), 1);
-    const last = new Date(t);
-    last.setUTCMonth(last.getUTCMonth() + 1, 0);
-    t.setUTCDate(Math.min(day, last.getUTCDate()));
+// Read existing single-offset definitions without rewriting their JSON or versions.
+function termsFor(c: Condition, index: number): Term[] {
+  const formula = c.formulas?.[index];
+  if (formula) return formula.terms;
+  const terms: Term[] = [{ sign: "+", value: c.values[index] }];
+  if (!c.fn && dates.includes(c.field) && c.offset)
+    terms.push({ sign: c.offset < 0 ? "-" : "+", value: String(Math.abs(c.offset)), unit: c.unit });
+  return terms;
+}
+function operand(index: number, c: Condition, values: Record<string, string | null>, today: string) {
+  const terms = termsFor(c, index);
+  const resolve = (key: string) => {
+    if (key === "start") return values.startDate;
+    if (key === "finish") return values.endDate;
+    if (numbers.includes(key) || dates.includes(key)) return values[key];
+    if (!autoDates.includes(key)) return key;
+    const d = new Date(today);
+    if (key === "first") d.setUTCDate(1);
+    if (key === "last") d.setUTCMonth(d.getUTCMonth() + 1, 0);
+    return isoDay(d);
+  };
+  const derived =
+    !!c.fn &&
+    c.fn !== "ROUND" &&
+    !terms[0].fn &&
+    ([...dates, ...autoDates].includes(terms[0].value) || fixedDate(terms[0].value));
+  if (!derived && (c.fn || numbers.includes(c.field))) {
+    let total = 0;
+    for (const t of terms) {
+      const raw = resolve(t.value);
+      if (!raw) return null;
+      const n =
+        t.fn === "MONTH"
+          ? Number(raw.slice(5, 7))
+          : t.fn === "YEAR"
+            ? Number(raw.slice(0, 4))
+            : t.fn === "ROUND"
+              ? Math.round(Number(raw))
+              : Number(raw);
+      total += t.sign === "-" ? -n : n;
+    }
+    return Number.isFinite(total) ? total : null;
   }
-  return isoDay(t);
+  const raw = resolve(terms[0].value);
+  if (!raw || !fixedDate(raw)) return null;
+  const d = new Date(raw);
+  for (const t of terms.slice(1)) {
+    const amount =
+      (t.sign === "-" ? -1 : 1) *
+      (t.unit === "range" ? (Date.parse(t.until!) - Date.parse(t.value)) / 86400000 : Number(t.value));
+    if (t.unit === "hour") d.setUTCHours(d.getUTCHours() + amount);
+    else if (t.unit === "day" || t.unit === "range") d.setUTCDate(d.getUTCDate() + amount);
+    else {
+      const day = d.getUTCDate();
+      d.setUTCMonth(d.getUTCMonth() + amount * (t.unit === "year" ? 12 : 1), 1);
+      const last = new Date(d);
+      last.setUTCMonth(last.getUTCMonth() + 1, 0);
+      d.setUTCDate(Math.min(day, last.getUTCDate()));
+    }
+    if (!Number.isFinite(d.valueOf()) || d.getUTCFullYear() > 9999 || d.getUTCFullYear() < 1) return null;
+  }
+  if (derived) return c.fn === "MONTH" ? d.getUTCMonth() + 1 : d.getUTCFullYear();
+  return isoDay(d);
 }
 export function matchesRule(s: Setting, values: Record<string, string | null>, today: string) {
   return s.groups.some((g) =>
@@ -228,10 +327,11 @@ export function matchesRule(s: Setting, values: Record<string, string | null>, t
             ? Number(raw.slice(5, 7))
             : c.fn === "ROUND"
               ? Math.round(Number(raw))
-              : c.field === "exchangeRate"
+              : numbers.includes(c.field)
                 ? Number(raw)
                 : raw;
-      const target = operand(c.values[0], c, values, today);
+      if (typeof value === "number" && !Number.isFinite(value)) return false;
+      const target = operand(0, c, values, today);
       if (target == null) return false;
       switch (c.op) {
         case "lt":
@@ -247,7 +347,7 @@ export function matchesRule(s: Setting, values: Record<string, string | null>, t
         case "ne":
           return value !== target;
         case "between": {
-          const end = operand(c.values[1], c, values, today);
+          const end = operand(1, c, values, today);
           return end != null && value >= target && value <= end;
         }
         default:
@@ -256,9 +356,10 @@ export function matchesRule(s: Setting, values: Record<string, string | null>, t
     })
   );
 }
-export function warningBody(text: string, row: WarningRow, rich = false) {
+export function warningBody(text: string, row: WarningRow, rich = false, extra: Record<string, string> = {}) {
   const date = (v: Date | null) => (v ? isoDay(v).split("-").reverse().join("/") : "");
   const keys: Record<string, string> = {
+    ...extra,
     personnel_name: row.employee.fullName,
     personnel_code: row.employee.code,
     code: row.code ?? "",
@@ -268,11 +369,33 @@ export function warningBody(text: string, row: WarningRow, rich = false) {
     department_name: row.employee.department.name,
     name: row.displayName || row.contractType?.name || row.type
   };
-  return text.replace(/\{(\w+)\}/g, (raw, k) =>
-    Object.hasOwn(keys, k)
-      ? rich
-        ? keys[k].replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;")
-        : keys[k]
-      : raw
-  );
+  const canonical = { ...keys };
+  for (const [alias, field] of Object.entries(aliases)) if (Object.hasOwn(keys, alias)) canonical[field] = keys[alias];
+  // Only replace text nodes. Never place HR values inside link targets or styles.
+  return text.replace(rich ? /<[^>]*>|\{([^{}<>]{1,220})\}/g : /\{([^{}]{1,220})\}/g, (raw, key?: string) => {
+    if (!key) return raw;
+    const token = key.trim().replaceAll("&#39;", "'").replaceAll("&quot;", '"');
+    let value: string;
+    if (Object.hasOwn(keys, token)) value = keys[token];
+    else if (token.includes("(")) {
+      try {
+        const lists = (name: string) =>
+          canonical[name] && canonical[name] !== "******" ? canonical[name].split("\n").map((v) => ({ [name]: v })) : undefined;
+        value = expression(token, canonical, canonical, {
+          allowance: lists("allowance.money"),
+          salaryexport: lists("salaryexport.money")
+        });
+      } catch {
+        return raw;
+      }
+    } else return raw;
+    return rich
+      ? value
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("\n", "<br>")
+      : value;
+  });
 }
