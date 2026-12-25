@@ -45,6 +45,7 @@ export class NotificationsProcessor implements OnModuleInit {
         })
       : [];
 
+    let emailQueued = 0;
     for (const recipient of recipients) {
       // AU-05: accounts made without an email only get in-app notifications.
       if (!recipient.email) continue;
@@ -65,8 +66,9 @@ export class NotificationsProcessor implements OnModuleInit {
       } else {
         await this.queue.add(EMAIL_QUEUE, input.event, job);
       }
+      emailQueued++;
     }
 
-    return { inApp: result.notifications.length, emailQueued: recipients.length };
+    return { inApp: result.notifications.length, emailQueued };
   }
 }

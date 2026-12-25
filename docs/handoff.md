@@ -1,3 +1,7 @@
+## 25/12/2026 · CT-13, NT-06 · Kiểm tra nhận thư và chu kỳ quét
+
+Không cần migration. Giữ SMTP production tắt như cũ. Chưa có hộp thư được phép nhận thử trên Trial. Đối chiếu lần quét kế tiếp của 156 và hai quy tắc production. Chỉ dọn 156 và 7340 sau khi được duyệt. Xem progress-changelog.
+
 ## 25/12/2026 · CT-13 · Quét và nội dung email
 
 Không cần migration. Bản df49549 đã chạy trên cả ba dịch vụ. Đã xác nhận kết quả Trial và dọn 155, 7339. Bản tiếp theo làm mới danh sách mỗi giờ, vẫn chỉ gửi một lần trong ngày và nhóm lại từ khóa email. Xem tiến độ và giới hạn trong progress-changelog. Không dùng dữ liệu thật để thử gửi thư.

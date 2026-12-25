@@ -4,6 +4,8 @@ import { Job, Processor, Worker } from "bullmq";
 import IORedis from "ioredis";
 import {
   DEFAULT_REDIS_URL,
+  EMAIL_QUEUE,
+  NOTIFICATIONS_QUEUE,
   QUEUE_PREFIX,
   WORKER_HEARTBEAT_INTERVAL_MS,
   WORKER_HEARTBEAT_KEY,
@@ -35,7 +37,12 @@ export class WorkerRuntime implements OnModuleInit, OnApplicationShutdown {
     worker.on("failed", (job, error) =>
       this.logger.error(`${queueName}#${job?.id} ${job?.name} failed (attempt ${job?.attemptsMade}): ${error.message}`)
     );
-    worker.on("completed", (job) => this.logger.log(`${queueName}#${job.id} ${job.name} done`));
+    worker.on("completed", (job, result: unknown) => {
+      const label = `${queueName}#${job.id} ${job.name}`;
+      const outcome = deliveryOutcome(queueName, result);
+      if (outcome?.warning) this.logger.warn(`${label} ${outcome.message}`);
+      else this.logger.log(`${label} ${outcome?.message ?? "done"}`);
+    });
     this.workers.push(worker);
     this.logger.log(`Listening on queue "${queueName}"`);
   }
@@ -55,5 +62,21 @@ export class WorkerRuntime implements OnModuleInit, OnApplicationShutdown {
     await Promise.allSettled(this.workers.map((worker) => worker.close()));
     await this.connection.del(WORKER_HEARTBEAT_KEY).catch(() => undefined);
     this.connection.disconnect();
+  }
+}
+
+// A finished queue job may have skipped SMTP. Never log addresses, message content or provider responses.
+export function deliveryOutcome(queue: string, value: unknown) {
+  if (!value || typeof value !== "object") return;
+  if (queue === EMAIL_QUEUE && "sent" in value) {
+    if (value.sent === true) return { warning: false, message: "SMTP accepted" };
+    if (value.sent !== false) return;
+    const reason = "reason" in value && typeof value.reason === "string" ? value.reason : "";
+    const code = reason === "smtp_disabled" ? reason : reason.startsWith("smtp_incomplete:") ? "smtp_incomplete" : "not_sent";
+    return { warning: true, message: "email skipped (" + code + ")" };
+  }
+  if (queue === NOTIFICATIONS_QUEUE && "emailQueued" in value && typeof value.emailQueued === "number"
+    && "inApp" in value && typeof value.inApp === "number") {
+    return { warning: false, message: "inApp=" + value.inApp + " emailQueued=" + value.emailQueued };
   }
 }

@@ -1,3 +1,11 @@
+## 25/12/2026 · CT-13, NT-06 · Kiểm tra nhận thư và chu kỳ quét
+
+Chrome Trial tạo hợp đồng QA 7340 và quy tắc 156 chỉ lọc một nhân sự QA, khung 08h–18h, không người nhận. Đã mở lại kiểm tra mẫu email lưu đúng. Production 302d21d quét hai quy tắc mặc định lúc 13h10m03 ngày 25/12 giờ Việt Nam. Hai quy tắc chỉ tô màu. SMTP tắt và chưa kiểm tra kết nối. Ngày xử lý thông báo không chứng minh thư tới hộp nhận.
+
+Helios QA với PostgreSQL, Redis, worker và máy chủ SMTP nội bộ không chuyển tiếp nhận một thư cho người có quyền. Người ngoài phạm vi và tài khoản thiếu địa chỉ không nhận. Kiểm tra MIME HTML và văn bản UTF-8 có mã kết thúc 00284, giờ 37, ngày 01/06–31/07/2098, thời hạn 2 tháng, giờ quét và liên kết đúng hợp đồng. Mô phỏng quét lại sau một giờ không gửi trùng. Khi tắt SMTP hộp thư không tăng. Chưa xác minh thư ngoài hệ thống.
+
+Sửa bộ đếm emailQueued loại tài khoản không có địa chỉ. Phân biệt kết quả bỏ qua và SMTP chấp nhận trong nhật ký worker, không ghi nội dung và địa chỉ. Đạt 2.709 kiểm thử API, typecheck, build và ESLint các tệp sửa.
+
 ## 25/12/2026 · CT-13 · Kết quả quét Trial và hậu kiểm df49549
 
 Chrome Trial ghi nhận quy tắc 155 đạt 100% lúc 12h41m18, trả một dòng QA_AT26_IMPORT_1212_B-01-00283, ID 7339, chưa hiệu lực, trùng kết quả chọn của Helios QA. Đã dọn riêng quy tắc và hợp đồng, danh sách về 47 và tìm toàn bộ hợp đồng theo mã ra 0. Không có người nhận nên không có bản thư Trial thực gửi để so.
