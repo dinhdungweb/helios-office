@@ -2537,9 +2537,10 @@ modules:
         status: done
       - id: ST-08
         title: Tài khoản gửi email, SMTP và lịch sử gửi
-        api: ["GET /admin-settings/smtp", "PATCH /admin-settings/smtp", "POST /admin-settings/smtp/test", "GET /mail-accounts", "POST /mail-accounts", "POST /mail-accounts/verify", "POST /mail-accounts/send", "DELETE /mail-accounts/:id", "GET /mail-accounts/history", "POST /mail-accounts/oauth", "POST /mail-accounts/callback"]
+        api: ["GET /admin-settings/smtp", "PATCH /admin-settings/smtp", "POST /admin-settings/smtp/test", "GET /mail-accounts", "POST /mail-accounts", "POST /mail-accounts/verify", "POST /mail-accounts/send", "DELETE /mail-accounts/:id", "GET /mail-accounts/history", "POST /mail-accounts/history/:id/retry", "POST /mail-accounts/oauth", "POST /mail-accounts/callback"]
         ui: [/apps/app-settings-integration-mail, /apps/app-settings-integration-mail/add, /apps/app-settings-integration-mail/edit, /apps/app-settings-integration-mail/list, /apps/app-settings-integration-mail_histories]
         status: done
+        note: Lịch sử cho quản trị viên gửi lại thư lỗi còn dữ liệu trong 24 giờ. Thư thử chỉ do chính người gửi thực hiện lại.
       - id: ST-09
         title: Tuỳ chọn giao diện của người dùng
         api: ["GET /user-preferences/:scope", "PATCH /user-preferences/:scope", "DELETE /user-preferences/:scope"]
@@ -2555,7 +2556,7 @@ modules:
         api: ["GET /message-templates", "POST /message-templates", "PATCH /message-templates/:id", "DELETE /message-templates/:id"]
         ui: [/apps/app-settings-integration-mail_template, /apps/app-settings-integration-mail_template/add, /apps/app-settings-integration-mail_template/edit, /apps/app-settings-integration-mail_template/view, /apps/app-settings-integration-system_mail, /apps/app-settings-integration-system_mail/edit]
         status: partial
-        note: Đã có CRUD mẫu email, chèn mẫu khi gửi thử và tùy chỉnh thư phiếu lương theo ngôn ngữ. Chưa có danh mục mẫu cho các kênh thông báo khác.
+        note: Đã có CRUD mẫu email, chèn mẫu khi gửi thử và tùy chỉnh thư phiếu lương theo ngôn ngữ. Đã thêm tìm và chèn từ khóa theo 12 đối tượng. Chưa phủ hết từ khóa động theo tenant, tự điền của từng nghiệp vụ và mẫu các kênh khác.
       - id: ST-12
         title: API key cho hệ thống bên thứ ba (Open API)
         api: ["GET /api-keys", "POST /api-keys", "DELETE /api-keys/:id"]

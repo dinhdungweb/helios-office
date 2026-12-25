@@ -1,11 +1,12 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
-import { FormSelect, FormCheckbox } from "@/components/ui/form-controls";
-import { CaretDown, CaretRight, Eye, LinkSimple, MagnifyingGlass, X } from "@/lib/icons";
+import { Fragment, useId, useRef, useState, type ReactNode } from "react";
+import { useFloatingMenu, FormCheckbox } from "@/components/ui/form-controls";
+import { CaretDown, Eye, LinkSimple, MagnifyingGlass, X } from "@/lib/icons";
 import { mailAction } from "./mail-actions";
 import { paths, type Sender, type Accounts, type Option } from "./mail-types";
 import { WarningEmail, type MailHandle } from "@/components/workflows/warning-email";
 import wc from "@/components/workflows/warning.module.css";
+import { MailKeywords } from "./mail-keywords";
 import css from "./mail.module.css";
 
 export function Modal({
@@ -61,6 +62,7 @@ export function Field({
   disabled = false,
   type = "text",
   placeholder,
+  inputRef,
   children,
 }: {
   label: string;
@@ -70,11 +72,13 @@ export function Field({
   disabled?: boolean;
   type?: string;
   placeholder?: string;
+  inputRef?: React.Ref<HTMLInputElement>;
   children?: ReactNode;
 }) {
   return (
     <div className={css.field} data-filled={!!value} data-disabled={disabled}>
       <input
+        ref={inputRef}
         aria-label={label}
         autoComplete={type === "password" ? "new-password" : "off"}
         aria-required={required}
@@ -99,32 +103,144 @@ export function Select({
   options,
   disabled = false,
   required = false,
+  groups = {},
 }: {
   label: string;
   value: string;
-  set: (s: string) => void;
+  set: (v: string) => void;
   options: string[];
   disabled?: boolean;
   required?: boolean;
+  groups?: Record<string, string>;
 }) {
+  const id = useId(),
+    anchor = useRef<HTMLDivElement>(null),
+    menu = useRef<HTMLDivElement>(null),
+    input = useRef<HTMLInputElement>(null);
+  const [open, toggle] = useState(false),
+    [search, filter] = useState(""),
+    [index, focus] = useState(-1);
+  const normal = (s: string) =>
+    s
+      .toLocaleLowerCase("vi")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replaceAll("đ", "d");
+  const choices = options.filter((v) => normal(v + " " + (groups[v] || "")).includes(normal(search.trim())));
+  const size = choices.length * 40 + new Set(choices.map((v) => groups[v]).filter(Boolean)).size * 32 + 30;
+  useFloatingMenu(open, anchor, menu, label === "Nhà cung cấp" ? 191 : undefined, Math.max(66, Math.min(390, size)));
+  function close() {
+    toggle(false);
+    filter("");
+    focus(-1);
+  }
+  function choose(next: string) {
+    set(next);
+    close();
+    input.current?.focus();
+  }
+  function move(next: number) {
+    if (!choices.length) return;
+    const i = (next + choices.length) % choices.length;
+    focus(i);
+    menu.current?.querySelectorAll<HTMLElement>("[role=option]")[i]?.scrollIntoView({ block: "nearest" });
+  }
   return (
-    <div className={css.select} data-filled={!!value} data-disabled={disabled}>
-      <FormSelect
-        creatable
-        registeredOnly
-        required={required}
-        disabled={disabled}
-        ariaLabel={label}
-        value={value}
-        onValueChange={set}
-        menuLabel={label}
-        placeholder=""
-        options={options.map((label) => ({ label, value: label }))}
-      />
+    <div
+      className={css.select}
+      data-filled={!!value}
+      data-disabled={disabled}
+      ref={anchor}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) close();
+      }}
+    >
+      <div className="form-control">
+        <input
+          ref={input}
+          role="combobox"
+          aria-label={label}
+          aria-required={required}
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          aria-activedescendant={open && index >= 0 ? id + "-" + index : undefined}
+          aria-autocomplete="list"
+          autoComplete="off"
+          disabled={disabled}
+          value={open ? search : value}
+          placeholder={open ? value : ""}
+          onClick={() => {
+            if (!open) toggle(true);
+          }}
+          onChange={(e) => {
+            toggle(true);
+            filter(e.target.value);
+            focus(-1);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              close();
+            }
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              toggle(true);
+              move(index < 0 ? (e.key === "ArrowDown" ? 0 : choices.length - 1) : index + (e.key === "ArrowDown" ? 1 : -1));
+            }
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (!open) toggle(true);
+              else if (choices[index] || choices[0]) choose(choices[index] || choices[0]);
+            }
+          }}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          disabled={disabled}
+          aria-label={(open ? "Đóng " : "Mở ") + label}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            input.current?.focus();
+            if (open) close();
+            else toggle(true);
+          }}
+        >
+          {open ? <X size={16} /> : <CaretDown size={16} />}
+        </button>
+      </div>
       <span>
         {label}
         {required && <b> *</b>}
       </span>
+      {open && (
+        <div
+          className={css.options}
+          role="listbox"
+          aria-label={label}
+          ref={menu}
+          id={id}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          {choices.map((v, i) => (
+            <Fragment key={v}>
+              {groups[v] && groups[v] !== groups[choices[i - 1]] && <div role="presentation">{groups[v]}</div>}
+              <button
+                type="button"
+                role="option"
+                id={id + "-" + i}
+                tabIndex={-1}
+                aria-selected={value === v}
+                data-active={index === i}
+                onClick={() => choose(v)}
+              >
+                {v}
+              </button>
+            </Fragment>
+          ))}
+          {!choices.length && <p>Không tìm thấy kết quả nào</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -322,6 +438,12 @@ export function SenderEditor({
                   disabled={managed}
                 />
               </div>
+              {(row.provider === "Outlook" || row.provider === "Office365") && (
+                <small>
+                  Microsoft có thể từ chối đăng nhập bằng mật khẩu. Chọn Office365 (OAuth 2.0) để kết nối bằng tài khoản
+                  Microsoft.
+                </small>
+              )}
               {managed && !data.relay && (
                 <small>
                   Chưa thiết lập máy chủ gửi mặc định. Chọn nhà cung cấp email của bạn hoặc chọn Khác để nhập SMTP.
@@ -347,9 +469,9 @@ export function SenderEditor({
                 <div className={css.triple}>
                   <Select
                     label="Phương thức"
-                    options={["tls", "ssl", "none"]}
-                    value={managed || row.security === "starttls" ? "tls" : row.security}
-                    set={(v) => change({ security: v === "tls" ? "starttls" : v })}
+                    options={["ssl", "tls", "Khác"]}
+                    value={managed || row.security === "starttls" ? "tls" : row.security === "none" ? "Khác" : row.security}
+                    set={(v) => change({ security: v === "tls" ? "starttls" : v === "Khác" ? "none" : v })}
                     disabled={!custom}
                   />
                   <Field
@@ -454,7 +576,17 @@ export function SenderEditor({
     </main>
   );
 }
-export function Composer({ value, set, label = "Nội dung" }: { value: string; set: (s: string) => void; label?: string }) {
+export function Composer({
+  value,
+  set,
+  object,
+  label = "Nội dung",
+}: {
+  object?: string;
+  value: string;
+  set: (s: string) => void;
+  label?: string;
+}) {
   const ref = useRef<MailHandle>(null),
     [keys, toggle] = useState(false);
   return (
@@ -465,24 +597,7 @@ export function Composer({ value, set, label = "Nội dung" }: { value: string; 
         </div>
       </div>
       <span>{label}</span>
-      {keys && (
-        <div className={css.menu}>
-          {["{name}", "{full_name}", "{month}", "{year}"].map((key) => (
-            <button
-              key={key}
-              onClick={() => {
-                ref.current?.insert(key);
-                toggle(false);
-              }}
-            >
-              {key}
-            </button>
-          ))}
-          <button onClick={() => toggle(false)}>
-            Đóng <CaretRight />
-          </button>
-        </div>
-      )}
+      {keys && <MailKeywords object={object} close={() => toggle(false)} insert={(token) => ref.current?.insert(token)} />}
     </div>
   );
 }

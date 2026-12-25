@@ -33,7 +33,7 @@ export async function mailHistory(page: number, filter: string) {
   return call<History>("/mail-accounts/history?page=" + page + "&filter=" + encodeURIComponent(filter));
 }
 export async function mailAction(
-  action: "save" | "send" | "verify" | "remove" | "template" | "deleteTemplate" | "oauth" | "callback",
+  action: "save" | "send" | "verify" | "remove" | "template" | "deleteTemplate" | "oauth" | "callback" | "retry",
   data: unknown,
   id?: string,
 ) {
@@ -42,6 +42,7 @@ export async function mailAction(
     const suffix = id ? "/" + id : "";
     const endpoints = {
       save: "/mail-accounts",
+      retry: "/mail-accounts/history" + suffix + "/retry",
       send: "/mail-accounts/send",
       verify: "/mail-accounts/verify",
       remove: "/mail-accounts" + suffix,
@@ -55,7 +56,7 @@ export async function mailAction(
       action === "remove" || action === "deleteTemplate" ? "DELETE" : action === "template" && id ? "PATCH" : "POST";
     return {
       ok: true as const,
-      ...(await call<{ id?: string; url?: string; warning?: string }>(endpoints[action], method, data)),
+      ...(await call<{ id?: string; url?: string; queued?: boolean; warning?: string }>(endpoints[action], method, data)),
     };
   } catch (error) {
     return { ok: false as const, message: error instanceof Error ? error.message : "Không thể hoàn tất." };

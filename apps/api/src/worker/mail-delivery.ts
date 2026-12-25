@@ -1,5 +1,5 @@
 import { PrismaService } from "../common/prisma/prisma.service";
-import { sanitizeRichText } from "../common/html/sanitize-html";
+import { cleanWarningEmail } from "../common/html/warning-email";
 import type { NotifyInput } from "../modules/notifications/notification-delivery.service";
 
 export async function payslipMessage(db: PrismaService, input: NotifyInput, ids: string[]) {
@@ -44,7 +44,7 @@ export async function payslipMessage(db: PrismaService, input: NotifyInput, ids:
     };
     const replace = (s: string) =>
       s.replace(/\{(month|year|name|full_name|department|position)\}/g, (_, key) => fields[key].replace(/[<>&"'\r\n]/g, ""));
-    const richBody = sanitizeRichText(replace([item.heading, item.html, item.footer].filter(Boolean).join("")));
+    const richBody = cleanWarningEmail(replace([item.heading, item.html, item.footer].filter(Boolean).join("")));
     return { title: replace(item.subject) || input.title, body: richBody.replace(/<[^>]*>/g, " "), richBody };
   };
 }
@@ -55,6 +55,7 @@ export async function logDelivery(
   event: string,
   to: string | string[],
   result: { sent: boolean; reason?: string },
+  ref?: { id: string; time: number; attempt: number },
 ) {
   const smtp = await db.adminSetting.findUnique({ where: { key: "smtp" }, select: { payload: true } });
   const from = smtp?.payload as { fromEmail?: string; provider?: string } | null;
@@ -77,6 +78,9 @@ export async function logDelivery(
         provider: from?.provider || "",
         to: [to].flat().join(", "),
         reason,
+        ...(!result.sent && ref && !/otp|reset|password|verification|two.factor/i.test(event)
+          ? { queueId: ref.id, queueTime: ref.time, queueAttempt: ref.attempt, retryable: true }
+          : {}),
       },
     },
   });

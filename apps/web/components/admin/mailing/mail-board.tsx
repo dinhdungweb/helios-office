@@ -128,8 +128,8 @@ const columns = {
 };
 const widths = {
   mail: [173, 220, 234, 392, 382, 267, 117],
-  mail_template: [194, 403, 401, 228, 221, 188],
-  mail_histories: [110, 244, 209, 177, 130, 210, 145, 171, 144, 160],
+  mail_template: [146, 420, 402, 238, 292, 279],
+  mail_histories: [88, 274, 400, 400, 105, 91, 104, 235, 82, 140],
 };
 async function download(headers: string[], rows: string[][]) {
   const { Workbook } = await import("exceljs");
@@ -162,6 +162,7 @@ type Props = {
 };
 export function MailBoard({ area, mode, params, data, templates, history, page, filter }: Props) {
   const router = useRouter();
+  const [retry, setRetry] = useState("");
   const [menu, popup] = useState<{ id: string; x: number; y: number } | null>(null),
     [error, notify] = useState(""),
     [sender, send] = useState<Sender>(),
@@ -409,7 +410,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
           </button>
         )}
       </div>
-      <div className={css.grid} onScroll={() => popup(null)}>
+      <div className={css.grid} data-area={area} onScroll={() => popup(null)}>
         <table>
           <colgroup>
             <col style={{ width: 50 }} />
@@ -446,7 +447,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
                 key={r.id}
                 data-active={checked.includes(r.id) || menu?.id === r.id}
                 onContextMenu={(e) => {
-                  if (!history) {
+                  if (!history || history.logs.some((l) => l.id === r.id && l.action === "mail.failed")) {
                     e.preventDefault();
                     trigger(r.id, e.clientX, e.clientY);
                   }
@@ -465,19 +466,20 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
                 {indexes.map((i) => (
                   <td key={i} title={r.cols[i]}>
                     {r.cols[i] || "--"}
-                    {!history && i === indexes.at(-1) && (
-                      <button
-                        aria-label="Thao tác"
-                        className={css.more}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const box = e.currentTarget.getBoundingClientRect();
-                          trigger(r.id, box.left, box.bottom);
-                        }}
-                      >
-                        <DotsThree size={19} />
-                      </button>
-                    )}
+                    {(!history || history.logs.some((l) => l.id === r.id && l.action === "mail.failed")) &&
+                      i === indexes.at(-1) && (
+                        <button
+                          aria-label="Thao tác"
+                          className={css.more}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const box = e.currentTarget.getBoundingClientRect();
+                            trigger(r.id, box.left, box.bottom);
+                          }}
+                        >
+                          <DotsThree size={19} />
+                        </button>
+                      )}
                   </td>
                 ))}
               </tr>
@@ -488,6 +490,16 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
       </div>
       {menu && (
         <div className={css.menu} role="menu" style={{ position: "fixed", left: menu.x, top: menu.y }}>
+          {history && (
+            <button
+              disabled={!history.logs.some((l) => l.id === menu.id && l.retryable)}
+              title="Chỉ gửi lại thư lỗi còn dữ liệu trong 24 giờ"
+              onClick={() => setRetry(menu.id)}
+            >
+              <EnvelopeSimple />
+              Gửi lại email lỗi
+            </button>
+          )}
           {row && (
             <>
               <button onClick={() => send(row)}>
@@ -508,7 +520,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
               Xem trước
             </button>
           )}
-          {data.admin && (
+          {!history && data.admin && (
             <>
               <hr />
               <a href={href("edit")}>
@@ -532,6 +544,33 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
             </>
           )}
         </div>
+      )}
+      {retry && (
+        <Modal small title="Xác nhận" close={() => setRetry("")}>
+          <p>Gửi lại email lỗi tới {history?.logs.find((l) => l.id === retry)?.afterValue.to}?</p>
+          <footer>
+            <button
+              disabled={busy}
+              className={css.primary}
+              onClick={async () => {
+                wait(true);
+                try {
+                  const r = await mailAction("retry", undefined, retry);
+                  setRetry("");
+                  notify(!r.ok ? r.message : r.queued ? "Đã đưa thư vào hàng đợi." : "Máy chủ đã chấp nhận email.");
+                  router.refresh();
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              Đồng ý
+            </button>
+            <button className={css.light} onClick={() => setRetry("")}>
+              Hủy bỏ
+            </button>
+          </footer>
+        </Modal>
       )}
       {remove && (
         <Modal small title="Xác nhận" close={() => confirm("")}>

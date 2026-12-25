@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { MailKeywords } from "./mail-keywords";
+import { useState, useRef } from "react";
 import { mailAction } from "./mail-actions";
 import { paths, type Sender, type Template, type Accounts } from "./mail-types";
 import { Alert, Composer, Field, Modal, Section, Select } from "./mail-form";
@@ -21,11 +22,14 @@ const objects = [
   "Đối tác",
 ];
 const topics = ["Sinh nhật", "Chúc mừng", "Khuyến mãi, quà tặng", "Thông báo", "Chủ đề khác"];
-export function Preview({ item, close }: { item: Template; close: () => void }) {
+export function Preview({ item, close, payslip = false }: { payslip?: boolean; item: Template; close: () => void }) {
   return (
     <Modal title="Xem trước" close={close}>
-      <div className={css.preview}>
-        <strong>{item.subject || item.name}</strong>
+      <div className={css.preview} data-payslip={payslip}>
+        <strong>
+          {payslip && "Tiêu đề: "}
+          {item.subject || item.name}
+        </strong>
         <iframe
           title="Nội dung thư"
           sandbox=""
@@ -159,6 +163,7 @@ export function SendDialog({
 }
 const blank: Template = { id: "", name: "", subject: "", html: "", topic: "", object: "" };
 export function TemplateEditor({ source, copy, view }: { source?: Template; copy: boolean; view: boolean }) {
+  const subjectRef = useRef<HTMLInputElement>(null);
   const [row, set] = useState(source || blank),
     [preview, show] = useState(false),
     [error, fail] = useState(""),
@@ -183,7 +188,7 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
   };
   return (
     <main className={css.main}>
-      <div className={css.tabs}>{view ? "Chi tiết" : source && !copy ? "Sửa" : "Tạo mới"} Email mẫu</div>
+      <div className={css.tabs}>{view ? "Chi tiết" : source && !copy ? "Sửa" : "Thêm"} Email mẫu</div>
       <div className={css.formBody}>
         <div className={css.sheet}>
           <div className={css.narrow}>
@@ -200,36 +205,55 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
               ) : (
                 <>
                   <Field label="Tên email mẫu" required value={row.name} set={(name) => set({ ...row, name })} />
-                  <Field label="Tiêu đề email" value={row.subject} set={(subject) => set({ ...row, subject })}>
+                  <Field
+                    inputRef={subjectRef}
+                    label="Tiêu đề email"
+                    value={row.subject}
+                    set={(subject) => set({ ...row, subject })}
+                  >
                     <button aria-label="Từ khóa động" onClick={() => toggle(!keys)}>
                       <SlidersHorizontal size={16} />
                     </button>
+                    {keys && (
+                      <MailKeywords
+                        object={row.object}
+                        close={() => toggle(false)}
+                        insert={(token) => {
+                          const field = subjectRef.current;
+                          const start = field?.selectionStart ?? row.subject.length;
+                          const end = field?.selectionEnd ?? start;
+                          set({ ...row, subject: row.subject.slice(0, start) + token + row.subject.slice(end) });
+                          requestAnimationFrame(() => {
+                            field?.focus();
+                            field?.setSelectionRange(start + token.length, start + token.length);
+                          });
+                        }}
+                      />
+                    )}
                   </Field>
-                  {keys && (
-                    <div>
-                      {["{name}", "{full_name}", "{month}", "{year}"].map((v) => (
-                        <button
-                          key={v}
-                          className={css.light}
-                          onClick={() => {
-                            set({ ...row, subject: row.subject + v });
-                            toggle(false);
-                          }}
-                        >
-                          {v}
-                        </button>
-                      ))}
-                    </div>
-                  )}
                   <Select
                     label="Đối tượng"
                     options={objects}
+                    groups={{
+                      "Ghi chú cuộc họp": "Lịch biểu",
+                      "Hồ sơ ứng viên": "Tuyển dụng",
+                      "Lịch phỏng vấn": "Tuyển dụng",
+                      "Kênh tuyển dụng": "Tuyển dụng",
+                      "Hồ sơ nhân sự": "Nhân sự",
+                      "Phiếu thu": "Tài chính",
+                      "Phiếu chi": "Tài chính",
+                      "Báo giá": "Bán hàng",
+                      "Khách hàng": "Bán hàng",
+                      "Liên hệ": "Bán hàng",
+                      "Cơ hội": "Bán hàng",
+                      "Đối tác": "Khách hàng",
+                    }}
                     required
                     value={row.object}
                     set={(object) => set({ ...row, object })}
                   />
                   <Select label="Chủ đề" options={topics} value={row.topic} set={(topic) => set({ ...row, topic })} />
-                  <Composer label="Nội dung *" value={row.html} set={(html) => set({ ...row, html })} />
+                  <Composer object={row.object} label="Nội dung *" value={row.html} set={(html) => set({ ...row, html })} />
                 </>
               )}
             </Section>
@@ -316,7 +340,17 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
   const mock = {
     ...row,
     subject: sample(row.subject),
-    html: sample((row.heading || "") + row.html + "<p>Chi tiết phiếu lương · Dữ liệu minh họa</p>" + (row.footer || "")),
+    html: sample(
+      (row.heading || "") +
+        row.html +
+        `<p>Chi tiết phiếu lương · Dữ liệu minh họa</p>
+      <table style="border-collapse:collapse;width:100%" border="1" cellpadding="8">
+        <tr><td>Lương cơ bản</td><td align="right">15,000,000</td></tr>
+        <tr><td>Phụ cấp</td><td align="right">2,000,000</td></tr>
+        <tr><th>Tổng cộng</th><th align="right">17,000,000</th></tr>
+      </table>` +
+        (row.footer || ""),
+    ),
   };
   const zone = (key: "heading" | "html" | "footer", label: string) => {
     const value = row[key] || "";
@@ -444,7 +478,7 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
           </footer>
         </Modal>
       )}
-      {preview && <Preview item={mock} close={() => show(false)} />}
+      {preview && <Preview payslip item={mock} close={() => show(false)} />}
       {send && sender && (
         <SendDialog
           initial={mock}

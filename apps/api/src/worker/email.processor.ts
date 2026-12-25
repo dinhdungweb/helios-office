@@ -1,4 +1,4 @@
-import { logDelivery } from './mail-delivery';
+import { logDelivery } from "./mail-delivery";
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { ObjectStorageService } from "../common/files/object-storage.service";
 import { PrismaService } from "../common/prisma/prisma.service";
@@ -21,22 +21,41 @@ export class EmailProcessor implements OnModuleInit {
     private readonly runtime: WorkerRuntime,
     private readonly adminSettings: AdminSettingsService,
     private readonly prisma: PrismaService,
-    private readonly storage: ObjectStorageService
+    private readonly storage: ObjectStorageService,
   ) {}
 
   onModuleInit() {
-    this.runtime.register<EmailJob>(EMAIL_QUEUE, (job) => this.send(job.data), 2);
+    this.runtime.register<EmailJob>(
+      EMAIL_QUEUE,
+      (job) =>
+        this.send(
+          job.data,
+          job.id
+            ? {
+                id: job.id,
+                time: job.timestamp,
+                attempt: job.attemptsMade + 1,
+                final: job.attemptsMade + 1 >= (job.opts.attempts || 1),
+              }
+            : undefined,
+        ),
+      2,
+    );
   }
 
-  async send(data: EmailJob) {
-    const record=(result:{sent:boolean;reason?:string})=>logDelivery(this.prisma,data.event,data.to,result)
-      .catch(()=>this.logger.warn("Không ghi được lịch sử gửi email."));
+  async send(data: EmailJob, ref?: { id: string; time: number; attempt: number; final: boolean }) {
+    const record = (result: { sent: boolean; reason?: string }) =>
+      !result.sent && !result.reason && ref && !ref.final
+        ? Promise.resolve()
+        : logDelivery(this.prisma, data.event, data.to, result, ref).catch(() =>
+            this.logger.warn("Không ghi được lịch sử gửi email."),
+          );
     try {
-      const result=await this.deliver(data);
+      const result = await this.deliver(data);
       await record(result);
       return result;
-    }catch(error){
-      await record({sent:false});
+    } catch (error) {
+      await record({ sent: false });
       throw error;
     }
   }
@@ -53,7 +72,7 @@ export class EmailProcessor implements OnModuleInit {
       subject: workflow.subject,
       text: workflow.text,
       html: workflow.html,
-      attachments: await this.attachments(workflow.attachments ?? [])
+      attachments: await this.attachments(workflow.attachments ?? []),
     });
   }
 
@@ -62,7 +81,7 @@ export class EmailProcessor implements OnModuleInit {
     if (wanted.length === 0) return [];
     const files = await this.prisma.storedFile.findMany({
       where: { id: { in: wanted.map((item) => item.fileId) }, purpose: "workflow_attachment", status: "ready" },
-      select: { id: true, objectKey: true, fileName: true, mimeType: true, size: true }
+      select: { id: true, objectKey: true, fileName: true, mimeType: true, size: true },
     });
     const result: Array<{ filename: string; content: Buffer; contentType: string }> = [];
     let total = 0;

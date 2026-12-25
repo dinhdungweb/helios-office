@@ -1,3 +1,9 @@
+## 25/12/2026 · ST-08, ST-11 · Kiểm tra lại cấu hình email
+
+Chrome cùng hồ sơ mở Trial và production, tái hiện lỗi tên nhà cung cấp dính vào nhau trên production. Trên bản QA, kiểm tra 9 dòng độc lập 159 × 38 px, bước 40 px, dòng đầu (118, 277) giống Trial tại 1920 × 825. Tìm không dấu, chọn bằng bàn phím, kiểm tra phương thức, nhóm đối tượng, bảng mẫu và lịch sử. Thử tìm rồi chèn {code} ở tiêu đề và {name} ở nội dung mẫu nhân sự. Trial có 12 đối tượng và 567 lựa chọn riêng cho hồ sơ nhân sự, gồm cả trường riêng của đơn vị. Helios chỉ cung cấp một phần, chưa tự điền tất cả khi gửi. Xem trước phiếu lương dùng số liệu minh họa, thư nghiệp vụ vẫn liên kết tới phiếu có kiểm soát truy cập.
+
+Trial BASIC bị chặn ở 9 trang, giữ nguyên nhóm và đã khóa lại. API QA thử quản trị, người được cấp quyền gửi và người ngoài với SMTP cục bộ, xác nhận không lộ BCC trong lịch sử, lọc script và giữ bảng cùng màu. Redis QA thử đồng thời hai yêu cầu gửi lại cả khi lỗi và khi worker bỏ qua, mỗi trường hợp chỉ chạy lại một lần. Kiểm thử API 2722 đạt, kiểm tra UI 221 đạt. Chưa gửi email thật hay kết nối Microsoft.
+
 ## 25/12/2026 · AT-16 · Tổng hợp và Tiến trình tính công khi có làm thêm
 
 Chrome HELIOSOFFICIAL, [bảng QA 592](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=592). Bật tạm bảng có một người, ngày 24/12, ca JGA 08h–17h, hai chốt 08h và 17h, ban đầu 8 giờ và 1 công. Tạo hộ [đơn 552](https://trial.1office.vn/apps/approval-overtime-overtime/view?ID=552) 18h–19h, kiểu Tính công, Chốt Không. Duyệt hai bước, tính lại bảng. Ô 1.125⁺, Tổng hợp ghi 1.125 công trong ngày, 0 công ăn, 8 giờ và 1 công ca, 0.125 công và 1 giờ làm thêm. Tiến trình có hai bước tìm phân ca và phân ca được tính, liên kết phiếu 1098, số công 1.125, số giờ 9. Không có dòng mã đơn trong tab này. Hoàn duyệt, đặt đơn thử về Không duyệt, xác minh ngày về 1 công và tắt lại bảng.

@@ -532,14 +532,6 @@ tr:hover .more,
 .select svg {
   color: var(--muted);
 }
-.select :global(.form-select) {
-  width: 100%;
-  min-width: 0;
-}
-.select :global(.form-select-menu) {
-  min-width: min(240px, 80vw);
-  z-index: 65;
-}
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -1034,4 +1026,167 @@ tr:hover .more,
   .auto span {
     flex-wrap: wrap;
   }
+}
+
+.select :global(.form-control) {
+  height: 48px;
+  box-sizing: border-box;
+}
+.select input[role="combobox"] {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  outline: none;
+  font: inherit;
+  color: inherit;
+}
+.select input[role="combobox"]::placeholder {
+  opacity: 1;
+  color: var(--ink);
+}
+.select[data-disabled="true"] input {
+  cursor: not-allowed;
+  color: var(--muted);
+}
+.select .options {
+  position: fixed;
+  z-index: 260;
+  background: var(--paper);
+  border-radius: 6px;
+  box-shadow: var(--pop-shadow);
+  padding: 14px 16px 16px;
+  overflow: auto;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+}
+.options > button[role="option"] {
+  display: flex;
+  justify-content: flex-start;
+  text-align: left;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px;
+  margin-top: 2px;
+  border-radius: 8px;
+  font: inherit;
+  line-height: 18px;
+  color: var(--ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.options > button[aria-selected="true"],
+.options > button[role="option"]:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.options > button[role="option"][data-active="true"] {
+  background: var(--mail-hover);
+  color: var(--color-primary);
+}
+.options > div {
+  font-weight: 500;
+  padding: 6px 8px;
+  line-height: 20px;
+}
+.options > div ~ button[role="option"] {
+  padding-left: 22px;
+}
+.options > p {
+  margin: 8px;
+  color: var(--muted);
+}
+.grid[data-area="mail_template"] td {
+  height: 54px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.grid[data-area="mail_histories"] table {
+  min-width: 1969px;
+}
+.grid[data-area="mail_histories"] :is(th, td) {
+  padding-inline: 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.grid[data-area="mail_histories"] td {
+  height: 80px;
+}
+.grid[data-area="mail_histories"] th button {
+  line-height: 16px;
+}
+.grid[data-area="mail_histories"] :is(td, th):first-child {
+  padding-left: 16px;
+}
+.narrow .compose [data-full="false"] {
+  height: 370px !important;
+}
+.narrow .compose [contenteditable="true"] {
+  min-height: 256px;
+}
+.dialog:has(.preview[data-payslip="true"]) {
+  width: min(736px, 96vw);
+  height: 70dvh;
+}
+.select .options {
+  translate: 0 4px;
+}
+.keywords {
+  position: absolute;
+  z-index: 270;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(420px, 100%);
+  overflow: auto;
+  max-height: min(310px, 40dvh);
+  background: var(--paper);
+  border-radius: 6px;
+  box-shadow: var(--pop-shadow);
+  padding: 0 12px 12px;
+  overscroll-behavior: contain;
+}
+.compose > .keywords {
+  top: 42px;
+}
+.keywords header {
+  display: flex;
+  position: sticky;
+  top: 0;
+  align-items: center;
+  background: var(--paper);
+  padding: 10px 0;
+  gap: 4px;
+}
+.keywords header input {
+  padding: 8px 12px;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--mail-line);
+  border-radius: 4px;
+}
+.keywords > button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  padding: 8px;
+  min-height: 58px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  gap: 3px;
+}
+.keywords > button:hover,
+.keywords > button:focus-visible {
+  background: var(--mail-hover);
+}
+.keywords small {
+  color: var(--muted);
+  font-size: 12px;
 }

@@ -24,8 +24,12 @@ export class MailAccountsController {
     return this.mail.send(dto, user);
   }
   @Get("history")
-  history(@Query("page") page: string, @Query("filter") filter: string) {
-    return this.mail.history(Math.min(1000000, parseInt(page) || 1), filter);
+  history(@Query("page") page: string, @Query("filter") filter: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.mail.history(Math.min(1000000, parseInt(page) || 1), filter, user);
+  }
+  @Post("history/:id/retry")
+  retry(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.mail.retry(id, user);
   }
   @Post()
   save(@Body() dto: MailAccountDto, @CurrentUser() user: AuthenticatedUser) {

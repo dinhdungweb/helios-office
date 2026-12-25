@@ -1,3 +1,7 @@
+## 25/12/2026 · ST-08, ST-11 · Tài khoản gửi và email mẫu
+
+Triển khai web, API, worker cùng nhau, không migration. Kiểm tra lại hai danh sách, nhà cung cấp, email hệ thống và lịch sử. Gửi lại giới hạn 24 giờ nếu còn dữ liệu. Thư thử lỗi được mã hóa trong Redis, chỉ người quản trị đã gửi mới thử lại được. Thư hàng đợi dùng chính tác vụ cũ và phụ thuộc thời hạn lưu của BullMQ. Không phát lại mã xác thực. Giữ nguyên cấu hình SMTP, không gửi thật. Danh mục từ khóa riêng từng đơn vị và tự điền dữ liệu theo nghiệp vụ còn thiếu, xem docs/progress-changelog.md.
+
 ## 25/12/2026 · AT-16 · Chi tiết ngày có làm thêm
 
 Triển khai API và web cùng nhau, không cần migration. Tổng hợp và Tiến trình đọc kết quả công thức của ô ngày. Chỉ hiện liên kết phiếu đúng quyền, đúng phạm vi và ca, không gắn liên kết hiện hành cho kỳ đã chốt. Bảng thử 592 đã tắt lại và đơn 552 không còn áp dụng. Xem docs/progress-changelog.md. Sau khi triển khai, kiểm tra SRG_020 ngày 23/12, nếu dữ liệu giữ nguyên phải có 7 giờ ca, 1 giờ làm thêm, 8 giờ và 1.125 công cả ngày.

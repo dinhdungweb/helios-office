@@ -153,3 +153,44 @@ it("requires a password except for a linked Microsoft system sender, still valid
   await expect(service.sendEmail(message)).resolves.toMatchObject({ sent: false, reason: "smtp_incomplete: password" });
   expect(sendMail).toHaveBeenCalledTimes(1);
 });
+
+describe("ST-08 failed mail", () => {
+  const admin = { account: { id: "a", adminRole: "system_admin" } } as never;
+  const failed = {
+    id: "delivery",
+    action: "mail.failed",
+    actorAccountId: "b",
+    createdAt: new Date(),
+    afterValue: { retryable: true },
+  };
+  const auditLog = { findFirst: jest.fn(), findMany: jest.fn(), count: jest.fn().mockResolvedValue(0) };
+  const service = new MailAccountsService({ auditLog } as never, secrets, {} as never, {} as never);
+  it("denies a non-manager before reading, and a different manager before loading the payload", async () => {
+    await expect(
+      service.retry("delivery", { account: { id: "a", effectivePermissionKeys: [] } } as never),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(auditLog.findFirst).not.toHaveBeenCalled();
+    auditLog.findFirst.mockResolvedValueOnce(failed);
+    await expect(service.retry("delivery", admin)).rejects.toMatchObject({ status: 403 });
+  });
+  it("rejects stale or non-replayable deliveries", async () => {
+    for (const row of [null, { ...failed, afterValue: {} }, { ...failed, createdAt: new Date(Date.now() - 86400000) }]) {
+      auditLog.findFirst.mockResolvedValueOnce(row);
+      await expect(service.retry("delivery", admin)).rejects.toMatchObject({ status: 409 });
+    }
+  });
+  it("redacts queue references and disables old, consumed and other senders' attempts", async () => {
+    const job = { ...failed, afterValue: { retryable: true, queueId: "test", queueTime: 10, queueAttempt: 2 } };
+    auditLog.findMany
+      .mockResolvedValueOnce([
+        failed,
+        { ...job, id: "queued" },
+        { ...job, id: "used" },
+        { ...job, id: "old", createdAt: new Date(1) },
+      ])
+      .mockResolvedValueOnce([{ entityId: "used" }]);
+    const { logs } = await service.history(1, "failed", admin);
+    expect(logs.map((l) => l.retryable)).toEqual([false, true, false, false]);
+    expect(logs[1].afterValue).toEqual({});
+  });
+});

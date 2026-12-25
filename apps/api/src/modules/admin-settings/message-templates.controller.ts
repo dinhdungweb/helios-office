@@ -13,7 +13,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AuditService } from "../../common/audit/audit.service";
-import { sanitizeRichText } from "../../common/html/sanitize-html";
+import { cleanWarningEmail } from "../../common/html/warning-email";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
@@ -62,14 +62,14 @@ export class MessageTemplatesController {
       const old = await db.adminSetting.findUnique({ where: { key } });
       if (!old && (!dto || (!create && !id.startsWith("wage.payslip.")))) throw new NotFoundException();
       if (dto) {
-        const html = sanitizeRichText(dto.html);
+        const html = cleanWarningEmail(dto.html);
         if (!dto.name.trim() || !html.replace(/<[^>]*>/g, "").trim())
           throw new BadRequestException("Thiếu tên hoặc nội dung thư.");
         const data = {
           ...dto,
           html,
-          heading: sanitizeRichText(dto.heading || ""),
-          footer: sanitizeRichText(dto.footer || ""),
+          heading: cleanWarningEmail(dto.heading || ""),
+          footer: cleanWarningEmail(dto.footer || ""),
           by: (old?.payload as { by?: string } | null)?.by || user.account?.displayName,
         };
         await db.adminSetting.upsert({

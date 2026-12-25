@@ -59,7 +59,7 @@ export type Template = {
 export type History = {
   sent: number;
   failed: number;
-  logs: { id: string; createdAt: string; action: string; afterValue: Record<string, string> }[];
+  logs: { retryable: boolean; id: string; createdAt: string; action: string; afterValue: Record<string, string> }[];
 };
 export const stamp = (date?: string) =>
   date
