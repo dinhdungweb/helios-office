@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PunchRecalculationStatus } from "./punch-recalculation-status";
 import { StateBlock } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
@@ -50,7 +51,7 @@ export async function TimesheetReportPage({ template, month, page, q, detail, te
   const options = choices.ok ? choices.data.items : [];
   return <UserFrame activeModule="attendance" sidebarItem="timesheet"
     title={<span className={heading.heading}>{data.template.name} từ {displayDate(data.from)} đến {displayDate(data.to)}
-      <small>Tiến trình tính công: {data.progress ?? 100}%</small></span>}
+      <small>Tiến trình tính công: {data.progress ?? 100}%{data.recalculatingPunches && !data.period?.lockedAt && <PunchRecalculationStatus />}</small></span>}
     search={<AttendancePageSearch q={q} hidden={{ template: data.template.id, month, ...(detail ? {tab:"detail"} : {}) }}/>}>
     <AttendanceTemplateReport data={data} month={month} q={q} detail={detail} options={options}
       templateSearch={templateSearch} canEdit={mayManage("permission.attendance-timesheets.manage")}

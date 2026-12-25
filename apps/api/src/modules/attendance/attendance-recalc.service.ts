@@ -88,6 +88,30 @@ export class AttendanceRecalcService {
     return this.view(job);
   }
 
+  // Trial 592: saving a raw punch schedules work even for a single employee.
+  // Do not invent a delay. Use the existing worker and await the fallback when
+  // the queue is unavailable so HR still receives a warning on failure.
+  async dispatchHandPunches(jobId: string) {
+    try {
+      await this.queue.add<RecalcJobData>(ATTENDANCE_RECALC_QUEUE, "hand_punch", { jobId }, { jobId });
+    } catch (error) {
+      this.logger.warn(`Queue unavailable, recalculating hand punches ${jobId} in the API: ${error instanceof Error ? error.name : "unknown"}`);
+      await this.run(jobId);
+    }
+  }
+
+  // A crash after the database commit but before queue.add must not block
+  // closing a period indefinitely. BullMQ ignores duplicate IDs still in Redis.
+  async recoverHandPunches(before: Date) {
+    const pending = await this.prisma.attendanceRecalcJob.findMany({
+      where: { reason: "hand_punch", status: "queued", createdAt: { lt: before } },
+      orderBy: { createdAt: "asc" }, take: 100, select: { id: true }
+    });
+    for (const { id: jobId } of pending) {
+      await this.queue.add<RecalcJobData>(ATTENDANCE_RECALC_QUEUE, "hand_punch", { jobId }, { jobId });
+    }
+  }
+
   // The triggers below follow a change that is already saved: a failure to recalculate is logged
   // and left for HR to rerun, never turned into an error for that change.
 
@@ -126,7 +150,7 @@ export class AttendanceRecalcService {
 
   // Runs one job (from the queue worker or inline). Idempotent: the calculation only writes days
   // whose figures change.
-  async run(jobId: string) {
+  async run(jobId: string, willRetry = false) {
     const job = await this.prisma.attendanceRecalcJob.findUnique({ where: { id: jobId } });
     if (!job || job.status === AttendanceRecalcStatus.done) return;
 
@@ -134,7 +158,8 @@ export class AttendanceRecalcService {
     try {
       const employeeIds = Array.isArray(job.employeeIds) ? (job.employeeIds as string[]) : undefined;
       const totals = { days: 0, changed: 0, removed: 0, skipped: 0 };
-      const source = job.reason === "daily" || job.reason === "backfill" ? job.reason : "recalculation";
+      const source = job.reason === "daily" || job.reason === "backfill" ? job.reason
+        : job.reason === "hand_punch" ? "manual" : "recalculation";
       for (const chunk of monthChunks(isoDate(job.from), isoDate(job.to))) {
         const result = await this.calculation.recalculate({ ...chunk, employeeIds, source });
         totals.days += result.days;
@@ -147,9 +172,15 @@ export class AttendanceRecalcService {
         data: { status: AttendanceRecalcStatus.done, result: totals, finishedAt: new Date() }
       });
     } catch (error) {
+      // Keep the board refreshing and the period open during BullMQ backoff.
+      const retry = job.reason === "hand_punch" && willRetry;
       await this.prisma.attendanceRecalcJob.update({
         where: { id: jobId },
-        data: { status: AttendanceRecalcStatus.failed, error: error instanceof Error ? error.message.slice(0, 500) : "Lỗi không xác định", finishedAt: new Date() }
+        data: {
+          status: retry ? AttendanceRecalcStatus.queued : AttendanceRecalcStatus.failed,
+          error: error instanceof Error ? error.message.slice(0, 500) : "Lỗi không xác định",
+          finishedAt: retry ? null : new Date()
+        }
       });
       throw error;
     }

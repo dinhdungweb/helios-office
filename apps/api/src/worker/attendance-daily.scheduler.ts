@@ -107,6 +107,12 @@ export class AttendanceDailyScheduler implements OnModuleInit, OnApplicationShut
   }
 
   async tick(now = Date.now()) {
+    // Punch corrections are independent of the daily 01:15 calculation.
+    try {
+      await this.recalc.recoverHandPunches(new Date(now - interval));
+    } catch (error) {
+      this.logger.warn(`Attendance hand punch recovery: ${error instanceof Error ? error.message : error}`);
+    }
     const policy = await this.db.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true } });
     if (!policy) return;
     const zone = policy.timezone, today = localDate(now, zone);

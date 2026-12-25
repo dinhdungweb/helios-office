@@ -10,6 +10,7 @@ const REASON_LABELS: Record<RecalcJob["reason"], string> = {
   daily: "Tính lại hằng ngày",
   backfill: "Tính bổ sung ngày còn thiếu",
   manual: "Tính lại thủ công",
+  hand_punch: "Cập nhật chốt vân tay",
   schedule: "Đổi lịch ca",
   holiday: "Đổi ngày lễ",
   policy: "Đổi chính sách chấm công",

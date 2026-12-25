@@ -123,3 +123,53 @@ describe("AttendanceRecalcService (AT-12)", () => {
     await expect(service.rulesChanged("shift")).resolves.toBeNull();
   });
 });
+
+describe("AT-27 Trial 592 — hand punch worker", () => {
+  const job = { id: "p", from: day("2026-12-24"), to: day("2026-12-25"), employeeIds: ["qa"], reason: "hand_punch", status: "queued" };
+
+  it("queues even a single employee, keeps manual history and skips a repeated delivery", async () => {
+    const { service, queue, rows, calculation } = setup();
+    rows.set("p", job);
+    await service.dispatchHandPunches("p");
+    expect(queue.add).toHaveBeenCalledWith("attendance-recalc", "hand_punch", { jobId: "p" }, { jobId: "p" });
+    expect(calculation.recalculate).not.toHaveBeenCalled();
+    await service.run("p");
+    await service.run("p");
+    expect(calculation.recalculate).toHaveBeenCalledTimes(1);
+    expect(calculation.recalculate).toHaveBeenCalledWith({
+      employeeIds: ["qa"], from: "2026-12-24", to: "2026-12-25", source: "manual"
+    });
+    expect(rows.get("p")?.status).toBe("done");
+  });
+
+  it("re-enqueues stranded punch jobs with their original ID after an interrupted dispatch", async () => {
+    const { service, queue, prisma, rows } = setup();
+    rows.set("p", job);
+    const before = new Date("2026-12-25T04:40:00Z");
+    await service.recoverHandPunches(before);
+    expect(prisma.attendanceRecalcJob.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { reason: "hand_punch", status: "queued", createdAt: { lt: before } }
+    }));
+    expect(queue.add).toHaveBeenCalledWith("attendance-recalc", "hand_punch", { jobId: "p" }, { jobId: "p" });
+  });
+
+  it("keeps the board pending during retries and only marks the last failure as terminal", async () => {
+    const { service, rows } = setup({ calcFails: true });
+    rows.set("p", job);
+    await expect(service.run("p", true)).rejects.toThrow("boom");
+    expect(rows.get("p")).toMatchObject({ status: "queued", finishedAt: null });
+    await expect(service.run("p", false)).rejects.toThrow("boom");
+    expect(rows.get("p")).toMatchObject({ status: "failed", finishedAt: expect.any(Date) });
+  });
+
+  it("finishes locally when Redis is down and surfaces a failed fallback", async () => {
+    const ok = setup({ queueFails: true });
+    ok.rows.set("p", job);
+    await ok.service.dispatchHandPunches("p");
+    expect(ok.rows.get("p")?.status).toBe("done");
+    const failed = setup({ queueFails: true, calcFails: true });
+    failed.rows.set("p", job);
+    await expect(failed.service.dispatchHandPunches("p")).rejects.toThrow("boom");
+    expect(failed.rows.get("p")?.status).toBe("failed");
+  });
+});

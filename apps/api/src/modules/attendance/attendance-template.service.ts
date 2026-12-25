@@ -49,7 +49,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./automatic-attendance.permissions";
 import { parseAutomaticDate } from "./automatic-attendance.service";
 import { compileMealFormula,mealAttendanceCount,mealForAttendanceDay } from "./attendance-meal-formula";
-import { boardProgress, coverage } from "./attendance-coverage";
+import { boardProgress, coverage, pendingBoardJobs } from "./attendance-coverage";
 import type { SplitChange } from "./attendance-timesheet.service";
 import {locationKey} from "./attendance-location-code";
 import {templateContractValues} from "./attendance-template-contract-values";
@@ -531,6 +531,12 @@ export class AttendanceTemplateService {
       return (split.includes("organization") ? active : [active[0]??from]).map(date=>states.get(date)!);
     } : undefined);
     const [people,total]=await Promise.all([this.prisma.employee.findMany({where,select:{...planPersonSelect,...person,standardWorkdays:split.includes("standard")||split.includes("job_standard"),profileData:split.includes("work_form"),department:{select:{id:true,name:true,defaultShiftId:true}}},skip,take,orderBy:mealOrderBy(query) ?? [{code:"asc"},{id:"asc"}]}),this.prisma.employee.count({where})]);
+    // Read the jobs before the results. If a worker finishes mid-report the
+    // browser will fetch the new figures once more instead of keeping stale fines.
+    const pendingJobs = await pendingBoardJobs(this.prisma, from, to < today ? to : today);
+    const visibleIds = new Set(people.map(person => person.id));
+    const recalculatingPunches = pendingJobs.some(job => job.reason === "hand_punch" &&
+      Array.isArray(job.employeeIds) && job.employeeIds.some(id => typeof id === "string" && visibleIds.has(id)));
     const results=await this.prisma.attendanceDay.findMany({where:{employeeId:{in:people.map(x=>x.id)},workDate:{gte:new Date(from),lte:new Date(to)}},select:{id:true,employeeId:true,workDate:true,shiftId:true,policySnapshot:true,flags:true,workUnits:true,paidLeaveUnits:true,workedMinutes:true,overtimeMinutes:true,status:true,lateMinutes:true,earlyMinutes:true,nightMinutes:true,outsideShiftMinutes:true,punchCount:true,lastChangeSource:true,calculatedAt:true,holidayType:true,checkIn:true,checkOut:true,scheduledStart:true,scheduledEnd:true,otNormalDayMinutes:true,otNormalNightMinutes:true,otRestDayMinutes:true,otRestNightMinutes:true,otHolidayDayMinutes:true,otHolidayNightMinutes:true}});
     const byDay=new Map(results.map(x=>[x.employeeId+":"+x.workDate.toISOString().slice(0,10),x]));
     const shiftFormula=compileMealFormula(template.mealShiftFormula,"shift"),overtimeFormula=compileMealFormula(template.mealOvertimeFormula,"overtime");
@@ -852,7 +858,7 @@ export class AttendanceTemplateService {
       return prepared.map(part=>part.finish(cycle));
     });
     const progress = await boardProgress(this.prisma, where, from, to, today, timezone,
-      people.length === total ? { people, days: results } : undefined);
-    return {...paginated(rows.filter(row=>matchesMealFilter(row.employee,query)),total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress};
+      people.length === total ? { people, days: results } : undefined, pendingJobs);
+    return {...paginated(rows.filter(row=>matchesMealFilter(row.employee,query)),total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress,recalculatingPunches};
   }
 }

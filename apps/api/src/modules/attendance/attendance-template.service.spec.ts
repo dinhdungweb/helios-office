@@ -1,3 +1,4 @@
+import { calculateDay } from "./engine/attendance-engine";
 import { COMPANY_ATTENDANCE_TEMPLATE_ID } from "./attendance-template-bootstrap";
 import {AttendanceTemplateService,readTemplateCells} from "./attendance-template.service";
 import type {AuthenticatedUser} from "../auth/auth.types";
@@ -581,4 +582,93 @@ it("returns the hidden daily fine once without exposing hidden columns or changi
   expect(late.result?.workUnits).toBe(0.97);
   expect(late.penalties).toEqual([{ key: "CAL_FINE_LATE", label: "Tiền phạt đi muộn", unit: "₫", amount: 32000 }]);
   expect(onTime.penalties?.[0].amount).toBe(0);
+});
+
+describe("AT-27 Trial 591 — absence fines during an open shift", () => {
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date("2026-12-25T11:24:46+07:00")));
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    { configured: true, checkedIn: false, today: 200000, total: 3800000 },
+    { configured: true, checkedIn: true, today: 0, total: 3600000 },
+    { configured: false, checkedIn: false, today: undefined, total: 0 }
+  ])("reports configured=$configured, checkedIn=$checkedIn", async ({ configured, checkedIn, today, total }) => {
+    const { service, prisma } = setup();
+    const shift = {
+      id: "s", code: "JGA", type: "fixed" as const, startMinute: 480, endMinute: 1020,
+      breakStartMinute: 720, breakEndMinute: 780, requiredMinutes: 480, workUnits: 1, segments: null
+    };
+    const fine = {
+      scope: "SHIFTS", kind: "formula", key: "CAL_FINE_LEAVE_NOREASON", label: "Tiền phạt nghỉ không lý do",
+      expression: "=LEAVE_NOREASON*200000", result: "number", company: false, personal: false, description: ""
+    };
+    prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({
+      ...fixture, displayColumns: ["absentDays"], formulaRows: configured ? [fine] : []
+    });
+    Object.assign(prisma, { shift: { findMany: jest.fn().mockResolvedValue([shift]) } });
+    // Include the next Monday in storage to check the report's cutoff independently.
+    const weekdays = Array.from({ length: 28 }, (_, i) => new Date(Date.UTC(2026, 11, i + 1)))
+      .filter(date => date.getUTCDay() > 0 && date.getUTCDay() < 6);
+    prisma.attendanceDay.findMany.mockResolvedValueOnce(weekdays.map(workDate => {
+      const punches = checkedIn && workDate.getUTCDate() === 25 ? [new Date("2026-12-25T08:00:00+07:00")] : [];
+      const day = calculateDay({
+        workDate: workDate.toISOString().slice(0, 10), shift, punches, holiday: null,
+        policy: {
+          timezone: "Asia/Ho_Chi_Minh", lateGraceMinutes: 0, earlyGraceMinutes: 0, lateCountMode: "full",
+          missingPunchMode: "pending", punchWindowBeforeMinutes: 240, punchWindowAfterMinutes: 240,
+          roundingMinutes: 0, punchPairing: "first_last", overnightAttribution: "shift_start",
+          workUnitMode: "actual", workUnitRoundingHundredths: 1, outsideShiftMode: "record",
+          holidayPaid: true, lateEarlyUnit: "minute"
+        }
+      })!;
+      return { ...day, employeeId: "e", workDate, policySnapshot: null };
+    }));
+
+    const { items: [row] } = await service.report(user, "t", { month: "2026-12" });
+    expect(row.formulaIssues).toEqual([]);
+    const penalty = (date: string) => row.cells.find(cell => cell.date === date)?.penalties
+      ?.find(item => item.key === fine.key)?.amount;
+    expect(penalty("2026-12-24")).toBe(configured ? 200000 : undefined);
+    expect(penalty("2026-12-25")).toBe(today);
+    expect(penalty("2026-12-28")).toBeUndefined();
+    expect(row.summary.absentDays).toContainEqual({ label: "Tiền phạt", value: total });
+  });
+});
+
+describe("AT-27 Trial 592 — two successive punch updates", () => {
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date("2026-12-25T11:37:12+07:00")));
+  afterEach(() => jest.useRealTimers());
+
+  it("keeps old fines while queued and removes only the corrected day's fine once computed", async () => {
+    const { service, prisma } = setup();
+    prisma.attendanceTemplate.findFirst.mockResolvedValue({
+      ...fixture, effectiveFrom: new Date("2026-12-24"), displayColumns: ["dates", "absentDays"],
+      formulaRows: [{ scope: "SHIFTS", kind: "formula", key: "CAL_FINE_LEAVE_NOREASON",
+        label: "Tiền phạt nghỉ không lý do", expression: "=LEAVE_NOREASON*200000",
+        result: "number", company: false, personal: false, description: "" }]
+    });
+    Object.assign(prisma, { shift: { findMany: jest.fn().mockResolvedValue([{
+      id: "s", type: "fixed", startMinute: 480, endMinute: 1020, breakStartMinute: 720,
+      breakEndMinute: 780, workUnits: 1, segments: null
+    }]) } });
+    const job = { reason: "hand_punch", employeeIds: ["e"], from: new Date("2026-12-24"), to: new Date("2026-12-25") };
+    const read = async (status: string[], waiting: boolean, expected: number[]) => {
+      prisma.attendanceRecalcJob.findMany.mockResolvedValue(waiting ? [job] : [{ ...job, employeeIds: ["outside"] }]);
+      prisma.attendanceDay.findMany.mockResolvedValue(status.map((value, i) => ({
+        employeeId: "e", workDate: new Date("2026-12-" + (24 + i)), shiftId: "s", status: value,
+        workedMinutes: value === "on_time" ? 480 : 0, workUnits: value === "on_time" ? 1 : 0,
+        paidLeaveUnits: 0, overtimeMinutes: 0, lateMinutes: 0, earlyMinutes: 0, flags: [], policySnapshot: null
+      })));
+      const report = await service.report(user, "t", { month: "2026-12" });
+      expect(report.recalculatingPunches).toBe(waiting);
+      if (waiting) expect(report.progress).toBe(0);
+      const row = report.items[0];
+      expect(row.cells.filter(cell => cell.result).map(cell => cell.penalties?.[0]?.amount)).toEqual(expected);
+      expect(row.summary.absentDays[0].value).toBe(expected[0] + expected[1]);
+    };
+    await read(["absent", "absent"], true, [200000, 200000]);
+    await read(["absent", "missing_checkout"], false, [200000, 0]);
+    await read(["absent", "missing_checkout"], true, [200000, 0]);
+    await read(["on_time", "missing_checkout"], false, [0, 0]);
+  });
 });

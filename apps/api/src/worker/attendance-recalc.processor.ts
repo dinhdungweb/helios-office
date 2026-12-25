@@ -12,6 +12,8 @@ export class AttendanceRecalcProcessor implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.runtime.register<RecalcJobData>(ATTENDANCE_RECALC_QUEUE, (job) => this.recalc.run(job.data.jobId), 1);
+    this.runtime.register<RecalcJobData>(ATTENDANCE_RECALC_QUEUE, (job) => this.recalc.run(
+      job.data.jobId, job.attemptsMade + 1 < (job.opts.attempts ?? 1)
+    ), 1);
   }
 }

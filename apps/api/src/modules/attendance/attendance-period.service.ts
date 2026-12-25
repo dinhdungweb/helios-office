@@ -121,6 +121,12 @@ export class AttendancePeriodService {
     const actor = this.actor(user);
     const now = new Date();
     const { from, to } = monthBounds(month);
+    const pending = await this.prisma.attendanceRecalcJob.findFirst({
+      where: { reason: "hand_punch", status: { in: ["queued", "running"] },
+        from: { lte: new Date(to) }, to: { gte: new Date(from) } },
+      select: { id: true }
+    });
+    if (pending) throw new ConflictException("Đang tính lại công sau khi cập nhật chốt vân tay. Chờ tính xong trước khi chốt kỳ.");
     await this.prisma.$transaction([
       this.prisma.attendancePeriod.upsert({
         where: { month },

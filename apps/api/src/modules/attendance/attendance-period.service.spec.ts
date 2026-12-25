@@ -11,6 +11,7 @@ const user: AuthenticatedUser = {
 
 function setup(stored: Record<string, unknown> | null = null, lockedMonths: string[] = []) {
   const prisma = {
+    attendanceRecalcJob: { findFirst: jest.fn().mockResolvedValue(null) },
     attendancePeriod: {
       findUnique: jest.fn().mockResolvedValue(stored),
       findMany: jest.fn(async ({ where }) => lockedMonths.filter((month) => where.month.in.includes(month)).map((month) => ({ month }))),
@@ -82,4 +83,15 @@ describe("AttendancePeriodService (AT-17)", () => {
       lockedBy: "Chị HR"
     });
   });
+});
+
+it("does not stamp payroll while raw punches for this month are pending", async () => {
+  const { service, prisma } = setup();
+  prisma.attendanceRecalcJob.findFirst.mockResolvedValue({ id: "pending" });
+  await expect(service.lock(user, "2026-12")).rejects.toThrow("chốt vân tay");
+  expect(prisma.attendanceRecalcJob.findFirst.mock.calls[0][0].where).toEqual({
+    reason: "hand_punch", status: { in: ["queued", "running"] },
+    from: { lte: new Date("2026-12-31") }, to: { gte: new Date("2026-12-01") }
+  });
+  expect(prisma.$transaction).not.toHaveBeenCalled();
 });

@@ -10,7 +10,8 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import { AttendancePeriodService } from "./attendance-period.service";
 import type { AdjustAttendanceDto, RevokeAdjustmentDto } from "./attendance-adjustment.dto";
-import { zonedInstant } from "./engine/zoned-time";
+import { AttendanceRecalcService } from "./attendance-recalc.service";
+import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 
 // HR's manual changes to a calculated day (AT-15, design §7). Each change is an
 // AttendanceAdjustment the engine applies last, so recalculations keep it; a new change is merged
@@ -30,7 +31,8 @@ export class AttendanceAdjustmentsService {
     private readonly calculation: AttendanceCalculationService,
     private readonly audit: AuditService,
     private readonly periods: AttendancePeriodService,
-    private readonly editAccess: AttendanceEditAccess
+    private readonly editAccess: AttendanceEditAccess,
+    private readonly recalc: AttendanceRecalcService
   ) {}
 
   // A template snapshot stays frozen. A company-wide period lock still
@@ -50,7 +52,7 @@ export class AttendanceAdjustmentsService {
     dates.forEach(parseCalendarDate);
     if (new Set(dates).size !== dates.length) throw new BadRequestException("Ngày chấm bị trùng.");
     await this.periods.assertOpen(dates);
-    const touched = await this.prisma.$transaction(async tx => {
+    const job = await this.prisma.$transaction(async tx => {
       // Serialize editors for this employee, including days without logs.
       await tx.$queryRaw`SELECT id FROM "Employee" WHERE id = ${employeeId} FOR UPDATE`;
       const edits = [];
@@ -59,7 +61,6 @@ export class AttendanceAdjustmentsService {
         const diff = changedPunches(current, day);
         if (diff.removed.length || diff.added.length) edits.push({ date: day.date, ...diff });
       }
-      const changes = [];
       for (const { date, added, removed } of edits) {
         if (removed.length) await tx.attendanceRawLog.deleteMany({
           where: { employeeId, source: "hand", id: { in: removed.map(p => p.id) } },
@@ -76,14 +77,28 @@ export class AttendanceAdjustmentsService {
           action: "attendance.hand_punches", entityType: "Employee", entityId: employeeId,
           beforeValue: { date, removed }, afterValue: { date, added: added.map(p => ({ time: p.time, direction: p.direction })) },
         } });
-        for (const p of [...removed, ...added]) changes.push({ employeeId, punchTime: instant(p.time) });
       }
-      return changes;
+      if (!edits.length) return null;
+      // Store the pending calculation with the logs, so a concurrent report can
+      // see the pending state before dispatch. A checkout may belong to yesterday.
+      const changed = edits.map(edit => edit.date).sort();
+      const from = addDays(changed[0], -1);
+      const today = localDate(Date.now(), zone);
+      const last = changed[changed.length - 1];
+      const to = last < today ? last : today;
+      if (from > to) return null;
+      return tx.attendanceRecalcJob.create({
+        data: {
+          from: new Date(from), to: new Date(to), employeeIds: [employeeId],
+          reason: "hand_punch", requestedById: user.account?.employeeId ?? null
+        },
+        select: { id: true }
+      });
     });
     let warning: string | undefined;
-    if (touched.length) {
+    if (job) {
       try {
-        await this.calculation.recalculateForPunches(touched, "manual");
+        await this.recalc.dispatchHandPunches(job.id);
       } catch (error) {
         Logger.warn(`Hand punches saved, recalculation failed for ${date}: ${error instanceof Error ? error.name : "unknown"}`, AttendanceAdjustmentsService.name);
         warning = "Đã lưu chốt nhưng chưa tính lại được công. Vui lòng tính lại công, phạt sau.";

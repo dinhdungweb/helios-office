@@ -1,3 +1,7 @@
+## 25/12/2026 · AT-27, AT-37, AT-12 · Bổ sung chốt vân tay
+
+Trial 591 và 592 đã đối chiếu phạt nghỉ không lý do giữa ca và sau khi bổ sung chốt. Xem docs/progress-changelog.md. Khi triển khai cần đồng bộ API, worker và web, không cần migration. Kiểm tra worker nhận tác vụ hand_punch, tiến trình và tổng phạt. Chưa đo thời gian với máy, ứng dụng hoặc đơn từ.
+
 ## 25/12/2026 · CT-13 · Đối chiếu trình sửa trên Chrome
 
 Production aa0a0bc đã hậu kiểm bằng Chrome. Bản tiếp theo điều chỉnh riêng trình sửa cảnh báo, hộp từ khóa và nút bỏ chọn. Dữ liệu và người nhận ở production giữ nguyên. Chi tiết số đo và giới hạn trong progress-changelog.

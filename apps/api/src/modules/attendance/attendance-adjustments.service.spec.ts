@@ -54,8 +54,9 @@ function setup(options: { day?: unknown; active?: unknown; revoked?: number } = 
   const periods = { assertOpen: jest.fn(), assertRangeOpen: jest.fn(), view: jest.fn().mockResolvedValue({ month: "2026-10", status: "open" }) };
   // AT-41: permission holders keep their data scope.
   const editAccess = { scope: jest.fn((_user: unknown, permissions: string[]) => dataScope.resolve(_user, permissions)) };
-  const service = new AttendanceAdjustmentsService(prisma as never, dataScope as never, calculation as never, { contextFields: () => ({}) } as never, periods as never, editAccess as never);
-  return { service, prisma, calculation, dataScope, periods };
+  const recalc = { dispatchHandPunches: jest.fn() };
+  const service = new AttendanceAdjustmentsService(prisma as never, dataScope as never, calculation as never, { contextFields: () => ({}) } as never, periods as never, editAccess as never, recalc as never);
+  return { service, prisma, calculation, dataScope, periods, recalc };
 }
 
 describe("AttendanceAdjustmentsService (AT-15)", () => {
@@ -157,23 +158,26 @@ describe("AttendanceAdjustmentsService (AT-15)", () => {
 });
 
 describe("AT-37 scoped hand punches", () => {
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date("2026-12-25T11:34:33+07:00")));
+  afterEach(() => jest.useRealTimers());
   const date = "2026-12-18";
   const original = { id: "device", source: "machine", punchTime: new Date(date + "T08:10:00+07:00"), direction: "in" };
   function editor() {
     const state = setup();
-    const { prisma, calculation } = state;
+    const { prisma, recalc } = state;
     const findFirst = jest.fn().mockResolvedValue({ code: "QA", fullName: "Trial QA" });
-    const createMany = jest.fn(), deleteMany = jest.fn(), recalculateForPunches = jest.fn();
+    const createMany = jest.fn(), deleteMany = jest.fn();
     Object.assign(prisma.employee, { findFirst });
     Object.assign(prisma.attendanceRawLog, { createMany, deleteMany });
     Object.assign(prisma, { $queryRaw: jest.fn(), $transaction: jest.fn(fn => fn(prisma)) });
-    Object.assign(calculation, { recalculateForPunches });
+    const enqueue = jest.fn().mockResolvedValue({ id: "job" });
+    Object.assign(prisma, { attendanceRecalcJob: { create: enqueue } });
     prisma.attendanceRawLog.findMany.mockResolvedValue([original]);
-    return { ...state, findFirst, createMany, deleteMany, recalculateForPunches };
+    return { ...state, findFirst, createMany, deleteMany, enqueue, dispatch: recalc.dispatchHandPunches };
   }
 
   it("stores 09:17 in company time, audits the edit and recalculates with the overnight neighbour", async () => {
-    const { service, prisma, periods, createMany, deleteMany, recalculateForPunches, findFirst } = editor();
+    const { service, prisma, periods, createMany, deleteMany, enqueue, dispatch, findFirst } = editor();
     await service.handPunches(user, "qa", date, { previousIds: ["device"], punches: [{ time: "09:17", direction: "" }] });
     const punchTime = new Date(date + "T02:17Z");
     expect(findFirst.mock.calls[0][0].where.AND).toEqual([{ id: "qa" }, { departmentId: { in: ["d1"] } }]);
@@ -181,25 +185,39 @@ describe("AT-37 scoped hand punches", () => {
     expect(createMany).toHaveBeenCalledWith({ data: [{ employeeId: "qa", employeeCode: "QA", source: "hand", direction: null, punchTime }] });
     expect(deleteMany).not.toHaveBeenCalled();
     expect(prisma.auditLog.create.mock.calls[0][0].data).toMatchObject({ action: "attendance.hand_punches", entityId: "qa", actorId: "emp-hr" });
-    expect(recalculateForPunches).toHaveBeenCalledWith([{ employeeId: "qa", punchTime }], "manual");
+    expect(enqueue).toHaveBeenCalledWith({ data: {
+      from: new Date("2026-12-17"), to: new Date(date), employeeIds: ["qa"], reason: "hand_punch", requestedById: "emp-hr"
+    }, select: { id: true } });
+    expect(dispatch).toHaveBeenCalledWith("job");
+  });
+
+  it("does not schedule an unchanged day or dispatch a rolled back edit", async () => {
+    const { service, enqueue, dispatch } = editor();
+    await service.handPunches(user, "qa", date, { previousIds: ["device"], punches: [] });
+    expect(enqueue).not.toHaveBeenCalled();
+    enqueue.mockRejectedValueOnce(new Error("job write failed"));
+    await expect(service.handPunches(user, "qa", date, {
+      previousIds: ["device"], punches: [{ time: "17:00", direction: "out" }]
+    })).rejects.toThrow("job write failed");
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("validates all days, keeps identical times on different dates and recalculates only once", async () => {
-    const { service, prisma, periods, createMany, recalculateForPunches } = editor();
+    const { service, prisma, periods, createMany, enqueue, dispatch } = editor();
     const day = { previousIds: ["device"], punches: [{ time: "09:17", direction: "in" }] };
     const next = "2027-01-01";
     await service.handPunches(user, "qa", date, { ...day, additionalDays: [{ ...day, date: next }] });
     expect(periods.assertOpen).toHaveBeenCalledWith([date, next]);
     expect(createMany).toHaveBeenCalledTimes(2);
     expect(prisma.auditLog.create.mock.calls.map(([arg]) => arg.data.afterValue.date)).toEqual([date, next]);
-    expect(recalculateForPunches).toHaveBeenCalledTimes(1);
-    expect(recalculateForPunches).toHaveBeenCalledWith([date, next].map(d => ({
-      employeeId: "qa", punchTime: new Date(d + "T02:17Z"),
-    })), "manual");
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0][0].data).toMatchObject({
+      from: new Date("2026-12-17"), to: new Date("2026-12-25"), employeeIds: ["qa"]
+    });
   });
 
   it("does not write the first day when another is invalid, repeated, locked or stale", async () => {
-    const { service, periods, prisma, createMany, recalculateForPunches } = editor();
+    const { service, periods, prisma, createMany, dispatch } = editor();
     const day = { previousIds: ["device"], punches: [{ time: "09:17", direction: "" }] };
     const submit = (other: string) => service.handPunches(user, "qa", date, {
       ...day, additionalDays: [{ date: other, previousIds: [], punches: [] }],
@@ -212,17 +230,17 @@ describe("AT-37 scoped hand punches", () => {
     await expect(submit("2026-12-19")).rejects.toThrow("đã thay đổi");
     expect(createMany).not.toHaveBeenCalled();
     expect(prisma.auditLog.create).not.toHaveBeenCalled();
-    expect(recalculateForPunches).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("removes only the selected employee's own hand logs, never a device or mobile punch", async () => {
-    const { service, prisma, deleteMany, createMany, recalculateForPunches } = editor();
+    const { service, prisma, deleteMany, createMany, dispatch } = editor();
     const hand = { ...original, source: "hand", id: "hand", punchTime: new Date(date + "T09:17:00+07:00") };
     prisma.attendanceRawLog.findMany.mockResolvedValueOnce([original, hand]);
     await service.handPunches(user, "qa", date, { previousIds: ["device", "hand"], punches: [] });
     expect(deleteMany).toHaveBeenCalledWith({ where: { employeeId: "qa", source: "hand", id: { in: ["hand"] } } });
     expect(createMany).not.toHaveBeenCalled();
-    expect(recalculateForPunches).toHaveBeenCalledWith([{ employeeId: "qa", punchTime: hand.punchTime }], "manual");
+    expect(dispatch).toHaveBeenCalledWith("job");
   });
 
   it("refuses stale edits, duplicates and collisions with machine times", async () => {
@@ -239,8 +257,8 @@ describe("AT-37 scoped hand punches", () => {
   });
 
   it("reports a committed punch separately from a failed recalculation", async () => {
-    const { service, prisma, recalculateForPunches } = editor();
-    recalculateForPunches.mockRejectedValueOnce(new Error("Calculation unavailable"));
+    const { service, prisma, dispatch } = editor();
+    dispatch.mockRejectedValueOnce(new Error("Calculation unavailable"));
     const result = await service.handPunches(user, "qa", date, {
       previousIds: ["device"], punches: [{ time: "09:17", direction: "" }],
     });

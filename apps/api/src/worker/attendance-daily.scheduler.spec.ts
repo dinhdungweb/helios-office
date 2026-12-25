@@ -14,9 +14,11 @@ describe("AT-12 automatic calculations", () => {
   it("waits for 01:15 in the policy timezone", async () => {
     const db = { attendancePolicy: { findUnique: async () => ({ timezone: zone }) },
       attendanceTemplate: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: jest.fn().mockResolvedValue([]) };
-    const worker = new AttendanceDailyScheduler(db as never, {} as never, {} as never);
+    const recoverHandPunches = jest.fn();
+    const worker = new AttendanceDailyScheduler(db as never, { recoverHandPunches } as never, {} as never);
     await worker.tick(Date.parse("2026-12-03T18:14:59Z"));
     expect(db.$transaction).not.toHaveBeenCalled();
+    expect(recoverHandPunches).toHaveBeenCalledWith(new Date("2026-12-03T18:09:59Z"));
     await worker.tick(Date.parse("2026-12-03T18:15:00Z"));
     expect(db.$transaction).toHaveBeenCalledTimes(1);
   });

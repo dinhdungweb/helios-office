@@ -1,3 +1,26 @@
+## 25/12/2026 · AT-27, AT-37, AT-12 · Tự gỡ phạt sau khi bổ sung chốt tay
+
+Chrome, 1Office Trial, [bảng QA 592](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=592), phân ca 1098 cho một nhân sự QA, ca JGA 08h–17h. Công thức ca `=LEAVE_NOREASON*200000`. Ban đầu phạt 200.000đ mỗi ngày 24 và 25/12. Chuột phải vào ô công → Cập nhật chốt vân tay. Không bấm tính lại. Đọc kết quả bằng cách tải lại ở tab thứ hai, giờ Việt Nam.
+
+| Ngày và chốt | Lưu thành công | Lần cuối còn phạt ngày đó | Lần đầu hết phạt | Kết quả |
+| --- | --- | --- | --- | --- |
+| 25/12 vào 08h | 11:34:34 | 11:35:59 | 11:36:15 | 0 công, còn 200.000đ của ngày 24 |
+| 24/12 vào 08h, ra 17h | 11:37:12 | 11:39:09 | 11:39:16 | 8 giờ, 1 công, tổng phạt 0đ |
+
+Tiến trình về 0% lúc bổ sung, sau đó đạt 100%. Tab lưu chốt còn hiển thị tổng cũ khi tab tải lại đã hiện kết quả. Khoảng quan sát xấp xỉ 86–102 và 117–124 giây, chưa xác định chu kỳ cố định. Đã ngừng bảng 592, giữ phân ca 1098 và ba chốt trên nhân sự QA. Chưa đo máy, ứng dụng hay đơn bổ sung.
+
+HOFF ghi tác vụ cùng giao dịch với chốt và nhật ký, gửi ngay cho worker, tính cả ngày trước để xử lý ca qua đêm. Khi không gửi được thì tính tại API. Lịch quét gửi lại theo cùng mã nếu tác vụ vẫn xếp hàng sau 5 phút. Khi còn tác vụ, bảng đang xem tự kiểm tra sau mỗi 5 giây, tạm dừng nếu tab ẩn. Chặn chốt kỳ khi phát hiện tác vụ đang chờ. Giữ nguyên công thức và ảnh chụp bảng đã chốt.
+
+Đã thử trên cùng Chrome với trang kiểm thử cục bộ dùng bảng, hộp thoại và chỉ báo thật, nối các dịch vụ HOFF qua máy chủ thử riêng, PostgreSQL và BullMQ tách biệt. Tạm dừng worker để kiểm tra tiến trình 0% và tổng cũ. Khi chạy lại, bảng tự hiện 100%, ngày 25 thiếu chốt ra, tổng 200.000đ. Thêm cặp chốt ngày 24 được 1 công và tổng 0đ. Đã dọn cơ sở dữ liệu và hàng đợi thử. Đạt 1.066 kiểm thử chấm công, 5 kiểm thử API và worker, 219 kiểm thử giao diện, kiểm tra kiểu API và web, ESLint các tệp sửa. Đây là kết quả trước triển khai.
+
+## 25/12/2026 · AT-27 · Nghỉ không lý do khi ca chưa kết thúc
+
+Chrome, 1Office Trial, bảng toàn công ty tháng 12. Cùng ca JGA 08h–17h ngày 24 và 25, không có chốt vào hoặc ra. Cả hai ngày ghi nghỉ không lý do nhưng tab Phạt báo không bị phạt. Bảng này không đặt công thức phạt nghỉ, dữ liệu cũ được tính từ ngày 21.
+
+[Mẫu QA 591](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=591) chỉ có một hồ sơ, một công thức SHIFTS `CAL_FINE_LEAVE_NOREASON = LEAVE_NOREASON*200000`. Tính thủ công lúc 11h24 ngày 25/12, tiến trình 100%. Cả hai ngày đều ghi nghỉ không lý do, không có chốt và tab Phạt hiển thị 200.000đ mỗi ngày. Tổng 19 ca vắng là 3.800.000đ, các ngày sau 25/12 để trống. Đã ngừng hoạt động mẫu 591 và mở lại bảng ban đầu. Chưa kiểm chứng thời điểm tự động chạy lại sau khi có chốt.
+
+HOFF giữ nguyên cách tính. Bổ sung kiểm thử từ calculateDay qua báo cáo, chi tiết ngày và tổng tháng. Dùng giờ Việt Nam đúng thời điểm trên, thêm ca tương lai, trường hợp chỉ có chốt vào và trường hợp không cấu hình phạt. Hai trường hợp sau là kiểm thử nội bộ. Đạt 1.054 kiểm thử chấm công, kiểm tra kiểu API và audit strict. Không thay đổi dữ liệu production.
+
 ## 25/12/2026 · CT-13 · Đối chiếu trình sửa trên Chrome
 
 Production aa0a0bc đã chạy đồng bộ web, API và worker. VPS đạt 2.691 kiểm thử đơn vị và 163 kiểm thử đầu cuối. Trình xử lý QA dùng dữ liệu PostgreSQL giả, lặp hai lần với hai cài đặt trùng, 10 thông báo và 10 email vào bộ thu thử. Kiểm tra từ khóa nâng cao, ngày hiện tại, tên viết hoa và che lương của người khác ngoài quyền.
