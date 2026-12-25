@@ -1,0 +1,297 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { PrismaService } from "../../common/prisma/prisma.service";
+import { AuditService } from "../../common/audit/audit.service";
+import { SettingsSecretService } from "../../common/settings-secret.service";
+import { sanitizeRichText } from "../../common/html/sanitize-html";
+import { AuthenticatedUser } from "../auth/auth.types";
+import { AdminSettingsService } from "./admin-settings.service";
+import { CallbackDto, MailAccountDto, microsoft, providers, SendMailDto } from "./mail-settings.dto";
+import { oauthEnabled, prepareSender, Sender, startOAuth, token, transport } from "./mail-transport";
+
+export const manager = (u: AuthenticatedUser) =>
+  u.account?.adminRole === "system_admin" || Boolean(u.account?.effectivePermissionKeys.includes("system.accounts.manage"));
+export const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+export const setting = (key: string, title: string, payload: unknown) => ({
+  key,
+  title,
+  payload: json(payload),
+  tier: "system" as const,
+  category: "Email, SMS",
+  summary: title,
+  owner: "Admin",
+  controls: [] as string[],
+});
+const key = "mail-senders";
+function find(rows: Sender[], id: string) {
+  const r = rows.find((row) => row.id === id);
+  if (!r) throw new NotFoundException("Không tìm thấy tài khoản gửi.");
+  return r;
+}
+export function publicRow(row: Sender, admin: boolean) {
+  const { passwordSecret, refresh, system, basic, anonymous, username, host, port, security, grants } = row;
+  const address = { id: row.id, fromName: row.fromName, fromEmail: row.fromEmail, provider: row.provider };
+  if (!admin) return address;
+  return {
+    ...address,
+    system,
+    basic,
+    anonymous,
+    username,
+    host,
+    port,
+    security,
+    grants,
+    ...(row.provider === "Helios Office" ? { username: "", host: "", port: 0 } : {}),
+    passwordSet: Boolean(passwordSecret),
+    connected: Boolean(refresh),
+  };
+}
+@Injectable()
+export class MailAccountsService {
+  constructor(
+    private db: PrismaService,
+    private secrets: SettingsSecretService,
+    private admin: AdminSettingsService,
+    private audit: AuditService,
+  ) {}
+  private async rows(db: Prisma.TransactionClient = this.db) {
+    const catalog = await db.adminSetting.findUnique({ where: { key } });
+    if (catalog) return catalog.payload as unknown as Sender[];
+    const legacy = (await db.adminSetting.findUnique({ where: { key: "smtp" } }))?.payload as unknown as
+      (Sender & { enabled: boolean; password?: string }) | null;
+    if (!legacy || (!legacy.enabled && !legacy.username && !legacy.passwordSecret && !legacy.password)) return [];
+    const { host, port, security, fromName, fromEmail, username } = legacy;
+    const provider =
+      (Object.keys(providers) as Sender["provider"][]).find(
+        (p) => p !== microsoft && providers[p][0] === host && providers[p][1] === port && providers[p][2] === security,
+      ) || "Khác";
+    return [
+      {
+        id: "legacy",
+        host,
+        port,
+        security,
+        fromName,
+        fromEmail,
+        username,
+        provider,
+        system: legacy.enabled,
+        basic: false,
+        anonymous: !username,
+        grants: [],
+        passwordSecret: legacy.passwordSecret ?? (legacy.password ? this.secrets.encrypt(legacy.password) : undefined),
+      },
+    ] as Sender[];
+  }
+  private async allowed(user: AuthenticatedUser, rows: Sender[]) {
+    if (manager(user)) return rows;
+    if (!user.account) throw new ForbiddenException();
+    const account = await this.db.userAccount.findUniqueOrThrow({
+      where: { id: user.account.id },
+      select: { id: true, permissionGroupId: true, employee: { select: { departmentId: true, positionId: true } } },
+    });
+    const keys = [
+      "user:" + account.id,
+      ...(account.permissionGroupId ? ["group:" + account.permissionGroupId] : []),
+      ...(account.employee?.departmentId ? ["dept:" + account.employee.departmentId] : []),
+      ...(account.employee?.positionId ? ["position:" + account.employee.positionId] : []),
+    ];
+    return rows.filter((row) => row.grants.some((g) => keys.includes(g)));
+  }
+  private async options() {
+    const [users, groups, depts, positions] = await Promise.all([
+      this.db.userAccount.findMany({
+        where: { accountStatus: "active" },
+        select: { id: true, displayName: true, email: true, employee: { select: { code: true, title: true } } },
+        orderBy: { displayName: "asc" },
+      }),
+      this.db.permissionGroup.findMany({ where: { archivedAt: null }, select: { id: true, name: true } }),
+      this.db.department.findMany({ select: { id: true, name: true } }),
+      this.db.jobPosition.findMany({ select: { id: true, name: true } }),
+    ]);
+    const kind = (type: string, items: { id: string; name: string }[]) =>
+      items.map((i) => ({ id: type + ":" + i.id, name: i.name }));
+    return [
+      ...users.map((u) => ({
+        id: "user:" + u.id,
+        name: (u.employee?.code ? u.employee.code + " - " : "") + u.displayName,
+        detail: u.employee?.title,
+        email: u.email,
+      })),
+      ...kind("group", groups),
+      ...kind("dept", depts),
+      ...kind("position", positions),
+    ];
+  }
+  async list(user: AuthenticatedUser) {
+    const admin = manager(user),
+      rows = await this.allowed(user, await this.rows());
+    if (!admin && !rows.length) throw new ForbiddenException();
+    return {
+      admin,
+      accounts: rows.map((row) => publicRow(row, admin)),
+      options: admin ? await this.options() : [],
+      providers,
+      oauth: admin && oauthEnabled(),
+      relay: (admin && process.env.MAIL_RELAY_FROM) || "",
+    };
+  }
+  private async change(user: AuthenticatedUser, action: string, fn: (rows: Sender[]) => Promise<string> | string) {
+    if (!manager(user)) throw new ForbiddenException();
+    return this.db.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(7918108)`;
+        const rows = await this.rows(tx),
+          previous = rows.find((r) => r.system);
+        const id = await fn(rows);
+        const chosen = rows.find((r) => r.system);
+        await tx.adminSetting.upsert({
+          where: { key },
+          create: setting(key, "Tài khoản gửi", rows),
+          update: { payload: json(rows) },
+        });
+        let warning: string | undefined;
+        if (previous?.id !== chosen?.id || chosen?.id === id) warning = await this.admin.setSystemSender(tx, chosen);
+        await tx.auditLog.create({
+          data: {
+            ...this.audit.contextFields(),
+            entityId: id,
+            entityType: "MailSender",
+            action: "mail." + action,
+            afterValue: { system: chosen?.id === id },
+          },
+        });
+        return { id, warning };
+      },
+      { timeout: 30000 },
+    );
+  }
+  async save(dto: MailAccountDto, user: AuthenticatedUser) {
+    const valid = new Set((await this.options()).map((o) => o.id));
+    return this.change(user, dto.id ? "edit" : "create", (rows) => {
+      const old = dto.id ? find(rows, dto.id) : undefined;
+      if (dto.grants.some((g) => !valid.has(g) && !old?.grants.includes(g)))
+        throw new BadRequestException("Quyền sử dụng không hợp lệ.");
+      const row = prepareSender(dto, old?.id ?? randomUUID(), old, this.secrets);
+      if (row.system) for (const item of rows) item.system = false;
+      if (old) rows[rows.indexOf(old)] = row;
+      else rows.push(row);
+      return row.id;
+    });
+  }
+  remove(id: string, user: AuthenticatedUser) {
+    return this.change(user, "delete", (rows) => {
+      const row = find(rows, id);
+      if (row.system) throw new ConflictException("Hãy chuyển hoặc bỏ chọn Email hệ thống trước khi xóa.");
+      rows.splice(rows.indexOf(row), 1);
+      return id;
+    });
+  }
+  async start(id: string, user: AuthenticatedUser) {
+    let url = "";
+    await this.change(user, "connect", (rows) => {
+      const row = find(rows, id);
+      if (row.provider !== microsoft) throw new BadRequestException();
+      url = startOAuth(row, user.account!.id, this.secrets);
+      return id;
+    });
+    return { url };
+  }
+  finish(dto: CallbackDto, user: AuthenticatedUser) {
+    return this.change(user, "connected", async (rows) => {
+      const row = rows.find((r) => r.pending?.state === dto.state && r.provider === microsoft);
+      if (!row?.pending || row.pending.actor !== user.account!.id || Date.now() > row.pending.expires)
+        throw new ForbiddenException();
+      const data = await token({
+        grant_type: "authorization_code",
+        code: dto.code,
+        code_verifier: this.secrets.decrypt(row.pending.verifier),
+      });
+      if (!data.refresh_token) throw new BadRequestException("Microsoft chưa cấp quyền gửi.");
+      row.refresh = this.secrets.encrypt(data.refresh_token);
+      delete row.pending;
+      return row.id;
+    });
+  }
+  async verify(dto: MailAccountDto, user: AuthenticatedUser) {
+    if (!manager(user)) throw new ForbiddenException();
+    const old = dto.id ? find(await this.rows(), dto.id) : undefined;
+    const row = prepareSender(dto, dto.id ?? "draft", old, this.secrets);
+    let ok = false;
+    try {
+      await (await transport(row, this.secrets)).verify();
+      ok = true;
+    } catch {
+      /* Provider replies may include addresses. */
+    }
+    await this.db.auditLog.create({
+      data: {
+        ...this.audit.contextFields(),
+        action: "mail.verify",
+        entityType: "MailSender",
+        entityId: row.id,
+        afterValue: { ok },
+      },
+    });
+    if (!ok) throw new BadRequestException("Không thể kết nối. Kiểm tra máy chủ, cổng và thông tin đăng nhập.");
+    return { ok };
+  }
+  async send(dto: SendMailDto, user: AuthenticatedUser) {
+    const row = find(await this.allowed(user, await this.rows()), dto.id);
+    const html = sanitizeRichText(dto.html),
+      text = html.replace(/<[^>]+>/g, " ").trim();
+    let ok = false;
+    try {
+      const smtp = await transport(row, this.secrets);
+      const result = await smtp.sendMail({
+        from: { address: row.fromEmail, name: row.fromName },
+        to: dto.to,
+        cc: dto.cc,
+        bcc: dto.bcc,
+        subject: dto.subject,
+        text,
+        html: row.basic ? undefined : html,
+      });
+      ok = !result.rejected.length;
+    } catch {
+      /* Do not return provider details. */
+    }
+    await this.db.auditLog.create({
+      data: {
+        ...this.audit.contextFields(),
+        entityId: row.id,
+        entityType: "MailDelivery",
+        action: ok ? "mail.sent" : "mail.failed",
+        afterValue: {
+          from: row.fromEmail,
+          to: dto.to.join(", "),
+          subject: dto.subject,
+          preview: text.slice(0, 200),
+          reason: ok ? "" : "Máy chủ không chấp nhận thư hoặc không thể kết nối",
+          provider: row.provider,
+          object: "Gửi thử",
+          by: user.account?.displayName ?? "",
+        },
+      },
+    });
+    if (!ok) throw new BadRequestException("Gửi bị lỗi. Kiểm tra kết nối và địa chỉ nhận.");
+    return { ok };
+  }
+  async history(page: number, filter: string) {
+    const where = { entityType: "MailDelivery" };
+    const [sent, failed, logs] = await Promise.all([
+      this.db.auditLog.count({ where: { ...where, action: "mail.sent" } }),
+      this.db.auditLog.count({ where: { ...where, action: "mail.failed" } }),
+      this.db.auditLog.findMany({
+        where: { ...where, ...(["sent", "failed"].includes(filter) ? { action: "mail." + filter } : {}) },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 50,
+        skip: 50 * Math.max(0, page - 1),
+        select: { id: true, createdAt: true, action: true, afterValue: true },
+      }),
+    ]);
+    return { sent, failed, logs };
+  }
+}

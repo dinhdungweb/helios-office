@@ -265,8 +265,8 @@ const adminModuleCatalog: PersonalModule[] = [
   },
   {
     key: "admin-sso",
-    label: "SSO",
-    href: "/admin/settings/smtp",
+    label: "Email, SMS",
+    href: "/apps/app-settings-integration-mail",
     group: "Quản trị",
     icon: LinkSimple
   },

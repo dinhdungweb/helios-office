@@ -33,7 +33,7 @@ const settingsTiles: SettingsCenterTile[] = [
     key: "integration",
     title: "Tích hợp",
     description: "Cài đặt hệ thống và ký số",
-    href: "/admin/settings/smtp",
+    href: "/admin/settings/system",
     icon: SlidersHorizontal,
     tone: "orange"
   },
@@ -65,7 +65,7 @@ const settingsTiles: SettingsCenterTile[] = [
     key: "email-sms",
     title: "Email, SMS",
     description: "Cài đặt cổng kết nối, mẫu Email/S...",
-    href: "/admin/settings/smtp",
+    href: "/apps/app-settings-integration-mail",
     icon: EnvelopeSimple,
     tone: "orange"
   },

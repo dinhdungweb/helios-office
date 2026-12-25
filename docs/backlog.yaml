@@ -2536,9 +2536,9 @@ modules:
         api: ["GET /admin-settings/module-config", "PATCH /admin-settings/module-config"]
         status: done
       - id: ST-08
-        title: SMTP (lưu, mã hoá secret, gửi thử)
-        api: ["GET /admin-settings/smtp", "PATCH /admin-settings/smtp", "POST /admin-settings/smtp/test"]
-        ui: /admin/settings/smtp
+        title: Tài khoản gửi email, SMTP và lịch sử gửi
+        api: ["GET /admin-settings/smtp", "PATCH /admin-settings/smtp", "POST /admin-settings/smtp/test", "GET /mail-accounts", "POST /mail-accounts", "POST /mail-accounts/verify", "POST /mail-accounts/send", "DELETE /mail-accounts/:id", "GET /mail-accounts/history", "POST /mail-accounts/oauth", "POST /mail-accounts/callback"]
+        ui: [/apps/app-settings-integration-mail, /apps/app-settings-integration-mail/add, /apps/app-settings-integration-mail/edit, /apps/app-settings-integration-mail/list, /apps/app-settings-integration-mail_histories]
         status: done
       - id: ST-09
         title: Tuỳ chọn giao diện của người dùng
@@ -2552,8 +2552,10 @@ modules:
         note: Có trang UI, chưa có API
       - id: ST-11
         title: Mẫu email / mẫu thông báo
-        api: ["GET /message-templates", "POST /message-templates", "PATCH /message-templates/:id"]
-        status: todo
+        api: ["GET /message-templates", "POST /message-templates", "PATCH /message-templates/:id", "DELETE /message-templates/:id"]
+        ui: [/apps/app-settings-integration-mail_template, /apps/app-settings-integration-mail_template/add, /apps/app-settings-integration-mail_template/edit, /apps/app-settings-integration-mail_template/view, /apps/app-settings-integration-system_mail, /apps/app-settings-integration-system_mail/edit]
+        status: partial
+        note: Đã có CRUD mẫu email, chèn mẫu khi gửi thử và tùy chỉnh thư phiếu lương theo ngôn ngữ. Chưa có danh mục mẫu cho các kênh thông báo khác.
       - id: ST-12
         title: API key cho hệ thống bên thứ ba (Open API)
         api: ["GET /api-keys", "POST /api-keys", "DELETE /api-keys/:id"]

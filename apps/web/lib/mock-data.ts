@@ -2661,7 +2661,7 @@ export const systemSettingItems: AdminSettingItem[] = [
     summary: "Cài đặt server email gửi thông báo, phiếu lương, hợp đồng cho nhân viên và khách hàng.",
     owner: "IT Admin",
     status: "needs_review",
-    href: "/admin/settings/smtp",
+    href: "/apps/app-settings-integration-mail",
     controls: ["SMTP", "Email gửi đi", "Phiếu lương", "Hợp đồng"]
   },
   {

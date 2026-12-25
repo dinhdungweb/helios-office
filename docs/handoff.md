@@ -1,3 +1,9 @@
+## 25/12/2026 · ST-08, ST-11 · Cấu hình email
+
+Vào Tùy chỉnh → Email, SMS → Tài khoản gửi. URL cũ chuyển hướng, giao diện SMTP cũ đã gỡ. Cấu hình đang dùng giữ nguyên đến khi quản trị viên lưu tài khoản. Kiểm tra kết nối, gửi thử tới hộp thư QA được phép, sau đó chọn Email hệ thống cho tài khoản muốn dùng với worker. Mỗi lần chỉ có một tài khoản hệ thống. API lưu danh sách và cấu hình SMTP tương thích trong cùng giao dịch. Không có migration.
+
+Cổng mặc định dùng MAIL_RELAY_HOST, MAIL_RELAY_PORT, MAIL_RELAY_FROM và nếu có xác thực thì MAIL_RELAY_USER cùng MAIL_RELAY_PASSWORD. Không có cổng mặc định thì chọn nhà cung cấp cụ thể hoặc Khác. OAuth cần MAIL_MS_CLIENT_ID, MAIL_MS_CLIENT_SECRET và MAIL_MS_REDIRECT_URI trỏ về /apps/app-settings-integration-mail. Keycloak chưa hỗ trợ OAuth qua kênh này. Không bật gửi hoặc nhập bí mật trên production khi triển khai. CT-13 vẫn cần hộp thư nhận được phép để nghiệm thu thư thực.
+
 ## 25/12/2026 · AT-01 · Tự cập nhật bảng công khi nhận chốt từ máy
 
 Triển khai API và web cùng nhau, không cần migration. Bảng công chưa chốt kiểm tra phiên bản trang mỗi 5 giây khi đang hiển thị và kiểm tra lại khi quay về tab. Chỉ cập nhật sau khi HOFF nhận log và tính lại ngày công. Không thay đổi lịch đồng bộ của ứng dụng lấy log từ máy. Đã thử bằng log mô phỏng trên PostgreSQL cục bộ, chưa đo độ trễ từ máy vật lý đến HOFF.

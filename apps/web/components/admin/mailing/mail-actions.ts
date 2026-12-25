@@ -1,0 +1,63 @@
+"use server";
+import { getSessionAccessToken } from "@/lib/auth-session";
+import { getApiBaseUrl } from "@/lib/api-base";
+import type { Accounts, Template, History } from "./mail-types";
+
+async function call<T>(path: string, method = "GET", body?: unknown) {
+  const token = await getSessionAccessToken();
+  if (!token) throw new Error("Bạn cần đăng nhập lại.");
+  const response = await fetch(getApiBaseUrl() + path, {
+    method,
+    body: JSON.stringify(body),
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    cache: "no-store",
+  });
+  if (response.status === 403) throw new Error("Bạn không có quyền sử dụng chức năng này.");
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(
+      response.status < 500 && typeof error.message === "string"
+        ? error.message
+        : "Không thể hoàn tất. Vui lòng kiểm tra lại thông tin.",
+    );
+  }
+  return response.json() as Promise<T>;
+}
+export async function mailAccounts() {
+  return call<Accounts>("/mail-accounts");
+}
+export async function mailTemplates() {
+  return call<Template[]>("/message-templates");
+}
+export async function mailHistory(page: number, filter: string) {
+  return call<History>("/mail-accounts/history?page=" + page + "&filter=" + encodeURIComponent(filter));
+}
+export async function mailAction(
+  action: "save" | "send" | "verify" | "remove" | "template" | "deleteTemplate" | "oauth" | "callback",
+  data: unknown,
+  id?: string,
+) {
+  try {
+    if (id && !/^[a-z0-9.-]{1,90}$/i.test(id)) throw new Error("Mã không hợp lệ.");
+    const suffix = id ? "/" + id : "";
+    const endpoints = {
+      save: "/mail-accounts",
+      send: "/mail-accounts/send",
+      verify: "/mail-accounts/verify",
+      remove: "/mail-accounts" + suffix,
+      template: "/message-templates" + suffix,
+      deleteTemplate: "/message-templates" + suffix,
+      oauth: "/mail-accounts/oauth",
+      callback: "/mail-accounts/callback",
+    };
+    if (!Object.hasOwn(endpoints, action)) throw new Error("Thao tác không hợp lệ.");
+    const method =
+      action === "remove" || action === "deleteTemplate" ? "DELETE" : action === "template" && id ? "PATCH" : "POST";
+    return {
+      ok: true as const,
+      ...(await call<{ id?: string; url?: string; warning?: string }>(endpoints[action], method, data)),
+    };
+  } catch (error) {
+    return { ok: false as const, message: error instanceof Error ? error.message : "Không thể hoàn tất." };
+  }
+}

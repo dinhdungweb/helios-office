@@ -103,9 +103,9 @@ export async function SettingsWorkspaceShell({
                 <Users size={15} weight="duotone" aria-hidden="true" />
                 Nhóm User
               </a>
-              <a href="/admin/settings/smtp">
+              <a href="/apps/app-settings-integration-mail">
                 <LinkSimple size={15} weight="duotone" aria-hidden="true" />
-                Tích hợp ký số
+                Email, SMS
               </a>
             </div>
           </section>

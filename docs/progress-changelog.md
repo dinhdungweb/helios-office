@@ -1,3 +1,9 @@
+## 25/12/2026 · ST-08, ST-11 · Email, SMS
+
+Đã mở 1Office Trial và Helios QA cùng hồ sơ Chrome, đối chiếu menu Email, danh sách tài khoản, thêm/sửa, nhà cung cấp, cấp quyền, gửi thử, mẫu, phiếu lương và lịch sử. Bản build QA đã thử chuyển hướng từ /admin/settings/smtp, tạo và nhân bản tài khoản, kiểm tra kết nối, đổi ngôn ngữ, mở từng vùng chỉnh sửa và xem trước, lọc gửi lỗi. Quyền trên QA dùng phiên giả lập ba vai trò, có kiểm tra guard và dữ liệu thật trong PostgreSQL riêng. Quản trị viên quản lý cấu hình, người được cấp chỉ thấy tài khoản được phép và gửi thử, ngoài phạm vi bị từ chối.
+
+Máy chủ SMTP nội bộ chỉ nhận địa chỉ giả. Đã mở hai tệp EML kiểm tra HTML, CC, BCC và thử một lần bị từ chối. Đã kiểm tra thay tài khoản hệ thống, chặn xóa tài khoản đang dùng, thêm/sửa/xóa mẫu và khôi phục mẫu phiếu lương. Mẫu hiển thị số liệu minh họa, gửi thật giữ liên kết riêng. Lịch sử không lưu nội dung thư hệ thống. Không sao chép tài khoản 1Office. Chưa kiểm tra Microsoft OAuth với nhà cung cấp thật, đồng bộ Keycloak thật hoặc gửi thư ra ngoài. SMS/Zalo và quản lý ứng dụng OAuth độc lập nằm ngoài phần email.
+
 ## 25/12/2026 · AT-01 · Tự cập nhật bảng công khi nhận chốt từ máy
 
 Chrome cùng hồ sơ đã mở Chấm công trên 1Office Trial và kiểm tra điểm vào, bảng tháng, tiến trình và các thao tác tính toán, lịch sử. Không có thiết bị kết nối để đo thời gian nhận log trên Trial. HOFF dùng chu kỳ 5 giây như khi bổ sung chốt thủ công.

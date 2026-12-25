@@ -1,0 +1,561 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { AppLauncher } from "@/components/dashboard/app-launcher";
+import {
+  CaretLeft,
+  CaretRight,
+  ChatCircle,
+  Copy,
+  DotsThree,
+  EnvelopeSimple,
+  Eye,
+  FileDownload,
+  FileText,
+  Key,
+  LinkSimple,
+  List,
+  MagicWand,
+  PencilSimple,
+  Plus,
+  SlidersHorizontal,
+  Trash,
+} from "@/lib/icons";
+import { Alert, Modal, SenderEditor, accountPayload } from "./mail-form";
+import { SendDialog, SystemMail, TemplateEditor, Preview } from "./mail-messages";
+import { mailAction } from "./mail-actions";
+import {
+  paths,
+  links,
+  stamp,
+  type Accounts,
+  type Area,
+  type History,
+  type Mode,
+  type Template,
+  type Sender,
+} from "./mail-types";
+import type { MailParams } from "./mail-page";
+import css from "./mail.module.css";
+
+function Navigation({ area }: { area: Area }) {
+  return (
+    <div className={css.menu}>
+      {(Object.keys(links) as Area[]).map((k) => (
+        <a href={paths[k]} key={k} aria-current={area === k ? "page" : undefined}>
+          {links[k]}
+        </a>
+      ))}
+    </div>
+  );
+}
+export function MailRail({ area, admin }: { area: Area; admin: boolean }) {
+  return (
+    <aside className={css.rail} aria-label="Email, SMS">
+      <AppLauncher />
+      <div className={css.fly}>
+        <a href={paths.mail}>
+          <EnvelopeSimple size={18} />
+          Email
+        </a>
+        {admin && <Navigation area={area} />}
+      </div>
+      {admin && (
+        <>
+          <span title="Chưa kết nối SMS/Zalo">
+            <ChatCircle size={18} />
+            Sms/Zalo
+          </span>
+          <a href={paths.mail_template}>
+            <FileText size={18} />
+            Biểu mẫu
+          </a>
+          <a href={paths.mail + "/add?filter=microsoft"}>
+            <Key size={18} />
+            OAuth
+          </a>
+          <hr />
+          <a href="/admin/settings">
+            <MagicWand size={18} />
+            Tùy chỉnh
+          </a>
+        </>
+      )}
+    </aside>
+  );
+}
+export function AddMenu() {
+  const [open, set] = useState(false);
+  return (
+    <div
+      className={css.add}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) set(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") set(false);
+      }}
+    >
+      <button aria-label="Tạo mới" aria-expanded={open} onClick={() => set(!open)}>
+        <Plus size={18} />
+      </button>
+      {open && (
+        <div className={css.menu}>
+          <a href={paths.mail + "/add"}>Tài khoản gửi</a>
+          <a href={paths.mail_template + "/add"}>
+            Email mẫu <CaretRight size={14} />
+          </a>
+        </div>
+      )}
+    </div>
+  );
+}
+const columns = {
+  mail: ["Tên gửi đi", "Nhà cung cấp", "Quyền sử dụng", "Email gửi đi", "Tài khoản", "Host", "Port"],
+  mail_template: ["Người tạo", "Tên email mẫu", "Tiêu đề email", "Đối tượng", "Chủ đề", "Ngày tạo"],
+  mail_histories: [
+    "Đối tượng",
+    "Email nhận",
+    "Tiêu đề",
+    "Nội dung",
+    "Loại tài khoản",
+    "Email gửi đi",
+    "Trạng thái",
+    "Lý do",
+    "Người gửi",
+    "Gửi lúc",
+  ],
+};
+const widths = {
+  mail: [173, 220, 234, 392, 382, 267, 117],
+  mail_template: [194, 403, 401, 228, 221, 188],
+  mail_histories: [110, 244, 209, 177, 130, 210, 145, 171, 144, 160],
+};
+async function download(headers: string[], rows: string[][]) {
+  const { Workbook } = await import("exceljs");
+  const book = new Workbook(),
+    sheet = book.addWorksheet("Email");
+  sheet.addRow(headers);
+  sheet.addRows(rows);
+  sheet.getRow(1).font = { bold: true };
+  sheet.columns.forEach((c) => {
+    c.width = 28;
+  });
+  const url = URL.createObjectURL(
+    new Blob([await book.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+  );
+  const a = document.createElement("a");
+  a.download = "Email.xlsx";
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+type Props = {
+  area: Area;
+  mode: Mode;
+  params: MailParams;
+  data: Accounts;
+  templates: Template[];
+  history: History | null;
+  page: number;
+  filter: string;
+};
+export function MailBoard({ area, mode, params, data, templates, history, page, filter }: Props) {
+  const router = useRouter();
+  const [menu, popup] = useState<{ id: string; x: number; y: number } | null>(null),
+    [error, notify] = useState(""),
+    [sender, send] = useState<Sender>(),
+    [preview, show] = useState<Template>(),
+    [remove, confirm] = useState(""),
+    [checked, select] = useState<string[]>([]),
+    [busy, wait] = useState(false),
+    [nav, toggle] = useState(false),
+    [cols, config] = useState(false),
+    [hidden, hide] = useState<number[]>([]),
+    [sort, order] = useState({ index: -1, dir: 1 }),
+    [query, search] = useState(""),
+    [slice, jump] = useState(1);
+  const once = useRef(false);
+  useEffect(() => {
+    if (params.code && params.state && !once.current) {
+      once.current = true;
+      void mailAction("callback", { code: params.code, state: params.state }).then((r) => {
+        if (r.ok) location.replace(paths.mail + "/edit?ID=" + r.id);
+        else {
+          window.history.replaceState(null, "", paths.mail);
+          notify(r.message);
+        }
+      });
+    }
+  }, [params.code, params.state]);
+  useEffect(() => {
+    const close = () => {
+      popup(null);
+      toggle(false);
+      config(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    document.addEventListener("click", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, []);
+  if (area === "system_mail") return <SystemMail list={mode === "list"} data={data} templates={templates} />;
+  const mail = area === "mail",
+    isTemplate = area === "mail_template",
+    account = data.accounts.find((a) => a.id === params.ID);
+  const items = templates.filter((t) => !t.id.startsWith("wage.payslip."));
+  const template = items.find((t) => t.id === params.ID);
+  if (mode !== "list") {
+    if ((mode !== "add" || params.ID) && !(mail ? account : template))
+      return (
+        <div className={css.error}>
+          Không tìm thấy bản ghi. <a href={paths[area]}>Quay lại</a>
+        </div>
+      );
+    return mail ? (
+      <SenderEditor source={account} copy={mode === "add"} data={data} microsoft={filter === "microsoft"} />
+    ) : (
+      <TemplateEditor source={template} copy={mode === "add"} view={mode === "view"} />
+    );
+  }
+  const choices = new Map(data.options.map((o) => [o.id, o.name]));
+  const rows = mail
+    ? data.accounts.map((r) => ({
+        id: r.id!,
+        cols: [
+          r.fromName,
+          r.provider,
+          r.grants?.map((g) => choices.get(g)).join(", "),
+          r.fromEmail,
+          r.username,
+          r.host,
+          String(r.port || ""),
+        ],
+      }))
+    : isTemplate
+      ? items.map((r) => ({ id: r.id, cols: [r.by || "", r.name, r.subject, r.object, r.topic, stamp(r.createdAt)] }))
+      : (history?.logs || []).map(({ id, createdAt, action, afterValue: v }) => ({
+          id,
+          cols: [
+            v.object,
+            v.to,
+            v.subject,
+            v.preview || "",
+            v.provider,
+            v.from,
+            action === "mail.sent" ? "Thành công" : "Gửi bị lỗi",
+            v.reason || "",
+            v.by || "",
+            stamp(createdAt),
+          ],
+        }));
+  const filtered = rows.filter((r) => r.cols.join(" ").toLowerCase().includes(query.toLowerCase()));
+  if (sort.index !== -1)
+    filtered.sort(
+      (a, b) => sort.dir * (a.cols[sort.index] || "").localeCompare(b.cols[sort.index] || "", "vi", { numeric: true }),
+    );
+  const total = history
+    ? filter === "sent"
+      ? history.sent
+      : filter === "failed"
+        ? history.failed
+        : history.sent + history.failed
+    : filtered.length;
+  const current = history ? page : slice,
+    offset = (current - 1) * 50,
+    pages = Math.ceil(total / 50);
+  const visible = history ? filtered : filtered.slice(offset, offset + 50),
+    all = visible.length > 0 && visible.every((r) => checked.includes(r.id));
+  const go = (n: number) => {
+    if (history) location.assign(paths.mail_histories + "?filter=" + filter + "&page=" + n);
+    else jump(n);
+  };
+  const row = data.accounts.find((a) => a.id === menu?.id),
+    model = items.find((t) => t.id === menu?.id);
+  const indexes = columns[area].map((_, i) => i).filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
+  const verify = async () => {
+    if (!row) return;
+    wait(true);
+    try {
+      const result = await mailAction("verify", accountPayload(row));
+      notify(result.ok ? "Kết nối thành công" : result.message);
+    } finally {
+      wait(false);
+    }
+  };
+  const del = async () => {
+    wait(true);
+    try {
+      const result = await mailAction(mail ? "remove" : "deleteTemplate", undefined, remove);
+      if (result.ok) {
+        select([]);
+        router.refresh();
+      } else notify(result.message);
+      confirm("");
+    } finally {
+      wait(false);
+    }
+  };
+  const href = (op: string) => paths[area] + "/" + op + "?ID=" + encodeURIComponent(menu?.id || "");
+  const trigger = (id: string, x: number, y: number) =>
+    popup({
+      id,
+      x: Math.max(4, Math.min(x, window.innerWidth - 248)),
+      y: Math.max(4, Math.min(y, window.innerHeight - 270)),
+    });
+  return (
+    <main className={css.main} aria-busy={busy}>
+      <div className={css.tabs}>
+        {data.admin && (
+          <button
+            aria-label="Menu Email"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggle(!nav);
+            }}
+          >
+            <List size={16} />
+          </button>
+        )}
+        {nav && <Navigation area={area} />}
+        {isTemplate && <span data-current="true">Tất cả ({rows.length})</span>}
+        {history &&
+          [
+            ["", "Email đã gửi", history.sent + history.failed],
+            ["sent", "Thành công", history.sent],
+            ["failed", "Gửi bị lỗi", history.failed],
+          ].map(([k, l, n]) => (
+            <a key={k} href={paths.mail_histories + "?filter=" + k} data-current={filter === k}>
+              {l} ({n})
+            </a>
+          ))}
+      </div>
+      <div className={css.tools}>
+        <button
+          title="Cài đặt danh sách"
+          aria-label="Cài đặt danh sách"
+          onClick={(e) => {
+            e.stopPropagation();
+            config(!cols);
+          }}
+        >
+          <SlidersHorizontal size={16} />
+        </button>
+        {cols && (
+          <div className={css.menu} onClick={(e) => e.stopPropagation()}>
+            {!history && (
+              <input
+                type="search"
+                placeholder="Tìm kiếm"
+                aria-label="Tìm kiếm"
+                value={query}
+                onChange={(e) => {
+                  search(e.target.value);
+                  jump(1);
+                }}
+              />
+            )}
+            {columns[area].map((l, i) =>
+              data.admin || [0, 1, 3].includes(i) ? (
+                <label key={l}>
+                  <input
+                    type="checkbox"
+                    disabled={indexes.length === 1 && indexes.includes(i)}
+                    checked={!hidden.includes(i)}
+                    onChange={() => hide(hidden.includes(i) ? hidden.filter((j) => j !== i) : [...hidden, i])}
+                  />
+                  {l}
+                </label>
+              ) : null,
+            )}
+          </div>
+        )}
+        <span className={css.split} />
+        <span>
+          Hiển thị {total ? offset + 1 : 0} - {offset + visible.length} / {total} bản ghi
+        </span>
+        {pages > 1 && (
+          <>
+            <span>
+              Trang: {String(current).padStart(2, "0")} / {pages}
+            </span>
+            <button aria-label="Trang trước" disabled={current === 1} onClick={() => go(current - 1)}>
+              <CaretLeft />
+            </button>
+            <button aria-label="Trang tiếp" disabled={current >= pages} onClick={() => go(current + 1)}>
+              <CaretRight />
+            </button>
+          </>
+        )}
+        <i />
+        {!history && data.admin && (
+          <button
+            disabled={!filtered.length}
+            onClick={() =>
+              void download(
+                indexes.map((i) => columns[area][i]),
+                filtered
+                  .filter((r) => !checked.length || checked.includes(r.id))
+                  .map((r) => indexes.map((i) => r.cols[i] || "")),
+              ).catch(() => notify("Không thể xuất tệp."))
+            }
+          >
+            <FileDownload size={15} /> Export
+          </button>
+        )}
+      </div>
+      <div className={css.grid} onScroll={() => popup(null)}>
+        <table>
+          <colgroup>
+            <col style={{ width: 50 }} />
+            {indexes.map((i) => (
+              <col
+                key={i}
+                style={{ width: (widths[area][i] / indexes.reduce((n, j) => n + widths[area][j], 0)) * 100 + "%" }}
+              />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  aria-label="Chọn tất cả"
+                  checked={all}
+                  onChange={() => select(all ? [] : visible.map((r) => r.id))}
+                />
+              </th>
+              {indexes.map((i) => (
+                <th key={i}>
+                  <button onClick={() => order({ index: i, dir: sort.index === i ? -sort.dir : 1 })}>
+                    {columns[area][i]}
+                    {sort.index === i ? (sort.dir > 0 ? " ↑" : " ↓") : ""}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((r) => (
+              <tr
+                key={r.id}
+                data-active={checked.includes(r.id) || menu?.id === r.id}
+                onContextMenu={(e) => {
+                  if (!history) {
+                    e.preventDefault();
+                    trigger(r.id, e.clientX, e.clientY);
+                  }
+                }}
+              >
+                <td>
+                  <input
+                    type="checkbox"
+                    checked={checked.includes(r.id)}
+                    aria-label={"Chọn " + r.cols[0]}
+                    onChange={() =>
+                      select(checked.includes(r.id) ? checked.filter((id) => id !== r.id) : [...checked, r.id])
+                    }
+                  />
+                </td>
+                {indexes.map((i) => (
+                  <td key={i} title={r.cols[i]}>
+                    {r.cols[i] || "--"}
+                    {!history && i === indexes.at(-1) && (
+                      <button
+                        aria-label="Thao tác"
+                        className={css.more}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const box = e.currentTarget.getBoundingClientRect();
+                          trigger(r.id, box.left, box.bottom);
+                        }}
+                      >
+                        <DotsThree size={19} />
+                      </button>
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!visible.length && <p>Không tìm thấy kết quả nào</p>}
+      </div>
+      {menu && (
+        <div className={css.menu} role="menu" style={{ position: "fixed", left: menu.x, top: menu.y }}>
+          {row && (
+            <>
+              <button onClick={() => send(row)}>
+                <EnvelopeSimple />
+                Gửi thử
+              </button>
+              {data.admin && (
+                <button onClick={verify}>
+                  <LinkSimple />
+                  Kiểm tra kết nối
+                </button>
+              )}
+            </>
+          )}
+          {model && (
+            <button onClick={() => show(model)}>
+              <Eye />
+              Xem trước
+            </button>
+          )}
+          {data.admin && (
+            <>
+              <hr />
+              <a href={href("edit")}>
+                <PencilSimple />
+                Sửa
+              </a>
+              <button onClick={() => confirm(menu.id)}>
+                <Trash />
+                Xóa
+              </button>
+              <a href={href("add")}>
+                <Copy />
+                Nhân bản
+              </a>
+              {model && (
+                <a href={href("view")}>
+                  <FileText />
+                  Chi tiết
+                </a>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {remove && (
+        <Modal small title="Xác nhận" close={() => confirm("")}>
+          <p>Bạn có chắc muốn xóa bản ghi này?</p>
+          <footer>
+            <button disabled={busy} className={css.primary} onClick={del}>
+              Đồng ý
+            </button>
+            <button className={css.light} onClick={() => confirm("")}>
+              Hủy bỏ
+            </button>
+          </footer>
+        </Modal>
+      )}
+      {preview && <Preview item={preview} close={() => show(undefined)} />}
+      {sender && (
+        <SendDialog sender={sender} options={data.options} close={() => send(undefined)} templates={items} notify={notify} />
+      )}
+      {(error || params.error) && (
+        <Alert
+          text={error || "Kết nối Microsoft không thành công."}
+          close={() => (params.error ? location.replace(paths.mail) : notify(""))}
+        />
+      )}
+    </main>
+  );
+}

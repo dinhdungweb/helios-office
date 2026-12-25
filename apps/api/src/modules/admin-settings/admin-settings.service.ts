@@ -1,3 +1,5 @@
+import { Sender, transport } from './mail-transport';
+import { microsoft } from './mail-settings.dto';
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { AdminSettingStatus, Prisma } from "@prisma/client";
 import * as nodemailer from "nodemailer";
@@ -168,6 +170,7 @@ type ModuleConfigPayload = {
 };
 
 type SmtpSettingsPayload = {
+  senderId?:string; basic?:boolean;
   enabled: boolean;
   provider: string;
   host: string;
@@ -887,6 +890,33 @@ export class AdminSettingsService {
     };
   }
 
+  // Write the selected system sender in the same transaction as the catalog.
+  async setSystemSender(tx: Prisma.TransactionClient, row?: Sender) {
+    const current = await tx.adminSetting.findUnique({where:{key:smtpSettingKey}});
+    const previous = this.readSmtpPayload(current?.payload);
+    const payload:SmtpSettingsPayload = {
+      ...defaultSmtpSettings, enabled: !!row, senderId:row?.id, basic:row?.basic,
+      replyTo:previous.replyTo,dailyLimit:previous.dailyLimit,testRecipient:previous.testRecipient,
+      ...(row && {fromName:row.fromName,fromEmail:row.fromEmail,provider:row.provider,host:row.host,
+        port:row.port,security:row.security,username:row.username,password:row.passwordSecret?this.settingsSecrets.decrypt(row.passwordSecret):undefined})
+    };
+    if(row && row.provider!==microsoft) Object.assign(payload,await this.syncKeycloakSmtpIfReady(payload));
+    else if(previous.enabled && previous.keycloakSyncStatus==='synced'){
+      try { await this.keycloakAdmin.updateRealmSmtpSettings({}); }
+      catch { throw new BadRequestException('Chưa thể ngắt máy chủ cũ trên Keycloak. Cấu hình gửi vẫn được giữ.'); }
+    }
+    const data={payload:this.toJson(this.serializeSmtpPayload(payload)),status:this.resolveSmtpStatus(payload)};
+    await tx.adminSetting.upsert({where:{key:smtpSettingKey},update:data,create:{key:smtpSettingKey,title:'Email hệ thống',tier:'system',category:'Email, SMS',summary:'SMTP',controls:[],owner:'Admin',...data}});
+    return payload.keycloakSyncStatus==='failed'?'Đã lưu tài khoản. Đồng bộ SMTP với Keycloak chưa thành công.':row?.provider===microsoft?'Đã lưu. Keycloak chưa hỗ trợ gửi bằng OAuth.':undefined;
+  }
+
+  private async oauthSender(id:string){
+    const catalog=await this.prisma.adminSetting.findUnique({where:{key:'mail-senders'}});
+    const row=(catalog?.payload as unknown as Sender[]|undefined)?.find(r=>r.id===id&&r.system&&r.provider===microsoft);
+    if(!row)throw new BadRequestException('Chưa kết nối Microsoft.');
+    return transport(row,this.settingsSecrets);
+  }
+
   async getSmtpSettings() {
     const setting = await this.ensureSmtpSetting();
     const payload = this.readSmtpPayload(setting.payload);
@@ -897,6 +927,7 @@ export class AdminSettingsService {
   }
 
   async updateSmtpSettings(dto: UpdateSmtpSettingsDto, actorId?: string) {
+    if(await this.prisma.adminSetting.findUnique({where:{key:"mail-senders"}})) throw new BadRequestException("Hãy cập nhật trong Tài khoản gửi.");
     const before = await this.ensureSmtpSetting();
     const beforePayload = this.readSmtpPayload(before.payload);
     const nextPayload: SmtpSettingsPayload = {
@@ -948,7 +979,9 @@ export class AdminSettingsService {
     const testedAt = new Date().toISOString();
 
     try {
-      const transporter = this.createSmtpTransport(payload);
+      const transporter = payload.provider === microsoft && payload.senderId
+        ? await this.oauthSender(payload.senderId)
+        : this.createSmtpTransport(payload);
 
       await transporter.verify();
       await transporter.sendMail({
@@ -1048,10 +1081,14 @@ export class AdminSettingsService {
       return { sent: false as const, reason: `smtp_incomplete: ${missingFields.join(", ")}` };
     }
 
-    const info = await this.createSmtpTransport(payload).sendMail({
+    const client = payload.provider === microsoft && payload.senderId
+      ? await this.oauthSender(payload.senderId)
+      : this.createSmtpTransport(payload);
+    const info = await client.sendMail({
       from: { name: payload.fromName, address: payload.fromEmail },
       replyTo: payload.replyTo || undefined,
-      ...message
+      ...message,
+      ...(payload.basic ? { html:undefined } : {})
     });
 
     return { sent: true as const, messageId: info.messageId };
@@ -1653,7 +1690,7 @@ export class AdminSettingsService {
       missingFields.push("fromName");
     }
 
-    if (payload.username && !payload.password) {
+    if (payload.username && !payload.password && !(payload.provider === microsoft && payload.senderId)) {
       missingFields.push("password");
     }
 

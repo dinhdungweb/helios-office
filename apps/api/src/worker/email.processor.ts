@@ -1,3 +1,4 @@
+import { logDelivery } from './mail-delivery';
 import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
 import { ObjectStorageService } from "../common/files/object-storage.service";
 import { PrismaService } from "../common/prisma/prisma.service";
@@ -28,6 +29,19 @@ export class EmailProcessor implements OnModuleInit {
   }
 
   async send(data: EmailJob) {
+    const record=(result:{sent:boolean;reason?:string})=>logDelivery(this.prisma,data.event,data.to,result)
+      .catch(()=>this.logger.warn("Không ghi được lịch sử gửi email."));
+    try {
+      const result=await this.deliver(data);
+      await record(result);
+      return result;
+    }catch(error){
+      await record({sent:false});
+      throw error;
+    }
+  }
+
+  private async deliver(data: EmailJob) {
     if (data.event !== "approval.workflow_email") {
       return this.adminSettings.sendEmail({ to: data.to, subject: data.subject, text: data.text, html: data.html });
     }

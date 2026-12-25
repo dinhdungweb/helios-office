@@ -41,6 +41,7 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   async redirects() {
     return [
+      { source: "/admin/settings/smtp", destination: "/apps/app-settings-integration-mail", permanent: false },
       { source: "/admin", destination: "/user", permanent: false },
       { source: "/admin/approvals-alerts", destination: "/user?dashboardQueue=alerts", permanent: false }
     ];

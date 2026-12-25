@@ -1,3 +1,4 @@
+import { payslipMessage } from './mail-delivery';
 import { Injectable, OnModuleInit } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { PrismaService } from "../common/prisma/prisma.service";
@@ -45,6 +46,7 @@ export class NotificationsProcessor implements OnModuleInit {
         })
       : [];
 
+    const customize=await payslipMessage(this.prisma,input,result.emailAccountIds);
     let emailQueued = 0;
     for (const recipient of recipients) {
       // AU-05: accounts made without an email only get in-app notifications.
@@ -54,6 +56,7 @@ export class NotificationsProcessor implements OnModuleInit {
         title: input.title,
         body: input.body,
         richBody: input.richBody,
+        ...customize?.(recipient.id,recipient.displayName),
         link: input.link,
         webOrigin: this.webOrigin
       });
