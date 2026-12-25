@@ -1,3 +1,7 @@
+## 25/12/2026 · CT-13 · Khởi tạo mẫu
+
+Kiểm tra trước triển khai bằng additive_sql của dự án phát hiện INSERT bị từ chối trong migration chưa áp dụng. Chỉ giữ CREATE TABLE. Worker ghi dấu khởi tạo và hai quy tắc không người nhận trong một giao dịch. Thử với hai tiến trình khởi tạo đồng thời trên PostgreSQL tách biệt, kiểm tra chỉ tạo hai mẫu và một dấu kiểm toán. Xóa cả hai rồi chạy lại, không có mẫu nào bị tạo lại. 15 kiểm thử riêng CT-13 đạt.
+
 ## 25/12/2026 · CT-13 · Cảnh báo sắp hết hạn hợp đồng
 
 Chrome HELIOSOFFICIAL trên 1Office Trial. Phân biệt Tự động → Cảnh báo và Nhân sự → Cảnh báo. Đối chiếu menu, bảng, thêm, sửa, nhóm điều kiện, thời gian nhận, màu, thông báo, email, từ khóa, nhân bản, xác nhận xóa và kết quả. 13155 với nhóm 1431 thấy menu và danh sách theo phạm vi, không được cấu hình, kết quả quy tắc 1 trống trong khi quản trị thấy 518 dòng của lần quét trước. Nhóm 1117 bị từ chối. Đã trả về 1117 và khóa lại. Không xác nhận được phí thực tế. Quy tắc 153 chỉ tô màu, không người nhận, điều kiện nhân sự và ngày kết thúc, hợp đồng 7338 không lương tháng 6–7/2098. Trial vẫn 0% khi tải lại, chưa quan sát được lần quét riêng. Đã xóa 153 và 7338, kiểm tra số quy tắc trở lại 47 và liên kết hợp đồng đã bị xóa.

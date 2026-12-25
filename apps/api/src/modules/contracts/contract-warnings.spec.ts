@@ -157,3 +157,21 @@ describe("CT-13 worker and permissions", () => {
     await expect(svc.menu(viewer)).rejects.toThrow(ForbiddenException);
   });
 });
+
+it("installs list-only rules once without bringing deleted presets back", async () => {
+  const tx = {
+    auditLog: { createMany: jest.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 0 }), count: async () => 0 },
+    contractWarning: { count: async () => 0, createMany: jest.fn() }
+  };
+  const db = { $transaction: async (work: (t: typeof tx) => unknown) => work(tx) };
+  const service = new ContractWarningsService(db as never, {} as never, {} as never);
+  await service.installPresets();
+  await service.installPresets();
+  expect(tx.contractWarning.createMany).toHaveBeenCalledTimes(1);
+  const presets = tx.contractWarning.createMany.mock.calls[0][0].data;
+  expect(presets).toHaveLength(2);
+  for (const preset of presets) {
+    expect(preset.definition.settings[0].email.recipients).toEqual([]);
+    expect(preset.definition.settings[0].inApp.recipients).toEqual([]);
+  }
+});

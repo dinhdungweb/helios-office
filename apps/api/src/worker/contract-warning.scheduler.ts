@@ -6,6 +6,7 @@ export class ContractWarningScheduler implements OnApplicationShutdown, OnModule
   constructor(private readonly warnings: ContractWarningsService) {}
   private timer?: NodeJS.Timeout;
   private stopped = false;
+  private installed = false;
   onModuleInit() {
     this.timer = setTimeout(() => void this.tick(), 0);
   }
@@ -15,6 +16,10 @@ export class ContractWarningScheduler implements OnApplicationShutdown, OnModule
   }
   private async tick() {
     try {
+      if (!this.installed) {
+        await this.warnings.installPresets();
+        this.installed = true;
+      }
       await this.warnings.scan();
     } catch (error) {
       new Logger(ContractWarningScheduler.name).warn(error instanceof Error ? error.message : String(error));

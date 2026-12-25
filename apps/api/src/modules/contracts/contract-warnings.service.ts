@@ -35,6 +35,50 @@ export class ContractWarningsService {
     private readonly scopes: DataScopeService,
     private readonly notices: NotificationsService
   ) {}
+  // The release pipeline accepts additive DDL only. Claim the one-time install
+  // and create both list-only presets in one transaction, even with multiple workers.
+  async installPresets() {
+    await this.db.$transaction(async (tx) => {
+      const marker = await tx.auditLog.createMany({
+        data: [
+          {
+            id: "ct13-install-contract-warnings-v1",
+            entityType: "ContractWarning",
+            entityId: "ct13-presets",
+            action: "contract.warning.install"
+          }
+        ],
+        skipDuplicates: true
+      });
+      if (
+        !marker.count ||
+        (await tx.contractWarning.count()) ||
+        (await tx.auditLog.count({ where: { entityType: "ContractWarning", action: "contract.warning.delete" } }))
+      )
+        return;
+      const presets = [
+        { id: "ct13-active", title: "Hợp đồng sắp hết hạn (Còn 3 ngày)", status: "active", color: "#ffb300" },
+        { id: "ct13-expired", title: "Hợp đồng hết hiệu lực", status: "expired", color: "#b71c1c" }
+      ];
+      await tx.contractWarning.createMany({
+        data: presets.map(({ id, title, status, color }) => {
+          const all = [{ field: "status", op: "in", values: [status], offset: 0, unit: "day" }];
+          if (status === "active") all.push({ field: "endDate", op: "lte", values: ["today"], offset: 3, unit: "day" });
+          const channel = { recipients: [], body: "" };
+          const dto: WarningDto = {
+            title,
+            description: "",
+            from: "",
+            until: "",
+            settings: [{ groups: [{ all }], color, background: "", inApp: channel, email: channel }]
+          };
+          checkRule(dto);
+          return { id, title, definition: json(dto), editor: "Helios" };
+        })
+      });
+    });
+  }
+
   async list(user: AuthenticatedUser) {
     admin(user);
     return (await this.db.contractWarning.findMany({ orderBy: { updatedAt: "desc" } })).map((r) => ({
