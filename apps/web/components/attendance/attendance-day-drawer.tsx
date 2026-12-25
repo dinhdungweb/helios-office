@@ -85,6 +85,7 @@ type Props = {
   penalties?: DayPenalty[];
   penaltyMinutes?: PenaltyMinutes;
   dayId: string;
+  calculatedAt?: string;
   anchor?: { x: number; y: number };
   positionName?: string;
   leaveBreakdown?: Pick<TimesheetCell, "holidayUnits" | "leavePaidUnits" | "leaveUnpaidUnits" | "leave">;
@@ -101,7 +102,7 @@ type Props = {
 
 // AT-15/AT-16: one day of the monthly timesheet: the result, the raw punches, the history of
 // manual changes and, for people allowed to, the form to change it.
-export function AttendanceDayDrawer({ dayId, penalties, penaltyMinutes, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
+export function AttendanceDayDrawer({ dayId, calculatedAt, penalties, penaltyMinutes, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
   // AT-50: check-in/out and punch times follow the policy's Định dạng thời gian.
   const clock = (value: string) => clockLabel(value, timeFormat);
   const [tab, setTab] = useState(initialTab as string);
@@ -117,16 +118,21 @@ export function AttendanceDayDrawer({ dayId, penalties, penaltyMinutes, canEdit,
 
   useEffect(() => {
     let cancelled = false;
-    const previousFocus = document.activeElement as HTMLElement | null;
     loadAttendanceDayAction(dayId).then((result) => {
       if (cancelled) return;
       if (result.ok) {
+        setError(null);
         setDetail(result.data);
         setForm(initialForm(result.data));
       } else {
         setError(result.error);
       }
     });
+    return () => { cancelled = true; };
+  }, [dayId, calculatedAt]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented) onClose();
@@ -139,7 +145,6 @@ export function AttendanceDayDrawer({ dayId, penalties, penaltyMinutes, canEdit,
     };
     window.addEventListener("keydown", onKey);
     return () => {
-      cancelled = true;
       window.removeEventListener("keydown", onKey);
       if (previousFocus?.isConnected) previousFocus.focus();
     };

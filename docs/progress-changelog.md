@@ -1,3 +1,13 @@
+## 25/12/2026 · AT-01 · Tự cập nhật bảng công khi nhận chốt từ máy
+
+Chrome cùng hồ sơ đã mở Chấm công trên 1Office Trial và kiểm tra điểm vào, bảng tháng, tiến trình và các thao tác tính toán, lịch sử. Không có thiết bị kết nối để đo thời gian nhận log trên Trial. HOFF dùng chu kỳ 5 giây như khi bổ sung chốt thủ công.
+
+API lấy phiên bản theo phạm vi xem, ngày địa phương, nhân sự trên trang, số bản ghi công, tổng số chốt và lần tính gần nhất. Bảng dùng chính dữ liệu đã đọc làm mốc so sánh. Khi có thay đổi, web tải lại báo cáo và cập nhật chi tiết ngày đang xem, giữ tab đã chọn. Không chạy lại công thức ở mỗi lần hỏi phiên bản. Tạm dừng khi tab bị ẩn, không theo dõi kỳ đã chốt.
+
+Chrome HOFF cục bộ với PostgreSQL riêng, dùng thành phần bảng và chi tiết ngày, gửi log mô phỏng qua syncFromDevice. Ngày 24/12 từ vắng chuyển sang 0V sau chốt 08h00. Tab Phạt đang mở tự hiện “Không bị phạt”, tổng hai ngày giảm từ 400.000 xuống 200.000 đồng. Chốt 17h00 cho kết quả 8 giờ, 1 công. Từ khi xử lý xong đến phản hồi chi tiết ngày lần lượt khoảng 3,8 và 2,8 giây. Gửi trùng chốt ra giữ hai log, không tải lại báo cáo. Đã dọn dữ liệu thử. Không sửa production hay cấu hình ứng dụng đồng bộ.
+
+Đạt 2.711 kiểm thử API, 164 kiểm thử HTTP, 219 kiểm thử UI, typecheck API và web, ESLint các tệp thay đổi và audit tính năng strict.
+
 ## 25/12/2026 · CT-13, NT-06 · Kiểm tra nhận thư và chu kỳ quét
 
 Chrome Trial tạo hợp đồng QA 7340 và quy tắc 156 chỉ lọc một nhân sự QA, khung 08h–18h, không người nhận. Đã mở lại kiểm tra mẫu email lưu đúng. Production 302d21d quét hai quy tắc mặc định lúc 13h10m03 ngày 25/12 giờ Việt Nam. Hai quy tắc chỉ tô màu. SMTP tắt và chưa kiểm tra kết nối. Ngày xử lý thông báo không chứng minh thư tới hộp nhận.

@@ -1,3 +1,7 @@
+## 25/12/2026 · AT-01 · Tự cập nhật bảng công khi nhận chốt từ máy
+
+Triển khai API và web cùng nhau, không cần migration. Bảng công chưa chốt kiểm tra phiên bản trang mỗi 5 giây khi đang hiển thị và kiểm tra lại khi quay về tab. Chỉ cập nhật sau khi HOFF nhận log và tính lại ngày công. Không thay đổi lịch đồng bộ của ứng dụng lấy log từ máy. Đã thử bằng log mô phỏng trên PostgreSQL cục bộ, chưa đo độ trễ từ máy vật lý đến HOFF.
+
 ## 25/12/2026 · CT-13, NT-06 · Kiểm tra nhận thư và chu kỳ quét
 
 Không cần migration. Giữ SMTP production tắt như cũ. Chưa có hộp thư được phép nhận thử trên Trial. Đối chiếu lần quét kế tiếp của 156 và hai quy tắc production. Chỉ dọn 156 và 7340 sau khi được duyệt. Xem progress-changelog.

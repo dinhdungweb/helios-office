@@ -837,8 +837,10 @@ modules:
     items:
       - id: AT-01
         title: Đồng bộ log từ máy chấm công
-        api: ["POST /attendance/sync"]
+        api: ["POST /attendance/sync", "GET /attendance-templates/:id/report-version"]
+        ui: /user/attendance/timesheet
         status: done
+        note: "AT-01. Bảng đang mở theo dõi kết quả đã tính sau đồng bộ máy chấm, theo đúng quyền xem, kỳ, trang và bộ lọc."
       - id: AT-02
         title: Danh sách bản ghi công
         api: ["GET /attendance"]

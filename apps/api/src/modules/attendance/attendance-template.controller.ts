@@ -51,6 +51,11 @@ export class AttendanceTemplateController {
   @Get(":id") detail(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string){return this.service.detail(user,id);}
   @Get(":id/people") people(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string,@Query() query:AttendanceTemplateReportDto){return this.service.people(user,id,query);}
   @Patch(":id") @RequirePermissions(MANAGE) update(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string,@Body() body:AttendanceTemplateDto){return this.service.update(user,id,body);}
+  @Get(":id/report-version")
+  @Header("Cache-Control", "private, no-store")
+  reportVersion(@CurrentUser() user: AuthenticatedUser, @Param("id", ParseUUIDPipe) id: string, @Query() query: AttendanceTemplateReportDto) {
+    return this.service.reportVersion(user, id, query);
+  }
   @Get(":id/report") report(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string,@Query() query:AttendanceTemplateReportDto){return this.periods.report(user,id,query);}
   @Post(":id/period") @RequirePermissions(TEMPLATE_LOCK_PERMISSION) period(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string,@Body() body:AttendanceTemplatePeriodDto){return this.periods.change(user,id,body);}
   @Post(":id/recalculate") @RequirePermissions(MANAGE) recalculate(@CurrentUser() user:AuthenticatedUser,@Param("id",ParseUUIDPipe) id:string,@Body() body:AttendanceTemplateRecalculateDto){return this.service.recalculate(user,id,body.month,body.mode);}

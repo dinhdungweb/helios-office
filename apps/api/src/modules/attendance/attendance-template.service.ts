@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { dayPenalties } from "./attendance-day-penalties";
 import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
@@ -98,6 +99,11 @@ export function readTemplateCells<T extends {literalCells:boolean;formulaRows:Pr
 export function templateDayJobStatus(date:string,employment:{start:string;end:string|null},leave?:readonly {code:string;units:number}[]){
   if(date<employment.start || (employment.end&&date>employment.end))return "STOP_WORKING";
   return leave?.some(row=>row.code==="maternity"&&row.units>0)?"LEAVING":"WORKING";
+}
+
+// A version identifies the calculated page, never a raw punch that may still be processing.
+function punchVersion(today: string, people: { id: string }[], days: number, punches: number, latest: number) {
+  return createHash("sha256").update(JSON.stringify([today, people.map(p => p.id), days, punches, latest])).digest("hex");
 }
 
 @Injectable()
@@ -497,7 +503,7 @@ export class AttendanceTemplateService {
     },template?.updatedAt);
   }
 
-  async report(user:AuthenticatedUser,id:string,query:AttendanceTemplateReportDto,allFormulaColumns:boolean | "punctuality"=false,personal=false,file?:CalculationCapture) {
+  private async reportScope(user: AuthenticatedUser, id: string, query: AttendanceTemplateReportDto, personal = false, file?: CalculationCapture) {
     if(personal&&!user.account?.employeeId)throw new ForbiddenException("Tài khoản chưa gắn với hồ sơ nhân sự.");
     const system=file&&!file.request.templateId;
     const stored=system?systemBoard(file.request.employeeId):personal?await this.prisma.attendanceTemplate.findFirst({where:{id,active:true}}):await this.existing(user,id,false,query.shared==="1");
@@ -530,7 +536,29 @@ export class AttendanceTemplateService {
       const active = dates.filter(date=>date>=start && (!end || date<=end));
       return (split.includes("organization") ? active : [active[0]??from]).map(date=>states.get(date)!);
     } : undefined);
-    const [people,total]=await Promise.all([this.prisma.employee.findMany({where,select:{...planPersonSelect,...person,standardWorkdays:split.includes("standard")||split.includes("job_standard"),profileData:split.includes("work_form"),department:{select:{id:true,name:true,defaultShiftId:true}}},skip,take,orderBy:mealOrderBy(query) ?? [{code:"asc"},{id:"asc"}]}),this.prisma.employee.count({where})]);
+    const orderBy: Prisma.EmployeeOrderByWithRelationInput[] = mealOrderBy(query) ?? [{code:"asc"},{id:"asc"}];
+    return { template, from, to, timezone, today, dates, departments, membership, policy, split, page: { where, skip, take, orderBy } };
+  }
+
+  async reportVersion(user: AuthenticatedUser, id: string, query: AttendanceTemplateReportDto) {
+    const { page, from, to, today } = await this.reportScope(user, id, query);
+    const period = await this.prisma.attendanceTemplatePeriod.findUnique({
+      where: { templateId_month: { templateId: id, month: query.month } }, select: { lockedAt: true }
+    });
+    if (period?.lockedAt) return { version: null };
+    const people = await this.prisma.employee.findMany({ ...page, select: { id: true } });
+    const totals = await this.prisma.attendanceDay.aggregate({
+      where: { employeeId: { in: people.map(p => p.id) }, workDate: { gte: new Date(from), lte: new Date(to) } },
+      _count: true, _sum: { punchCount: true }, _max: { calculatedAt: true }
+    });
+    return { version: punchVersion(today, people, totals._count, totals._sum.punchCount ?? 0, totals._max.calculatedAt?.getTime() ?? 0) };
+  }
+
+  async report(user:AuthenticatedUser,id:string,query:AttendanceTemplateReportDto,allFormulaColumns:boolean | "punctuality"=false,personal=false,file?:CalculationCapture) {
+    const { template, from, to, timezone, today, dates, departments, membership, policy, split, page } =
+      await this.reportScope(user, id, query, personal, file);
+    const { where } = page;
+    const [people,total]=await Promise.all([this.prisma.employee.findMany({...page,select:{...planPersonSelect,...person,standardWorkdays:split.includes("standard")||split.includes("job_standard"),profileData:split.includes("work_form"),department:{select:{id:true,name:true,defaultShiftId:true}}}}),this.prisma.employee.count({where})]);
     // Read the jobs before the results. If a worker finishes mid-report the
     // browser will fetch the new figures once more instead of keeping stale fines.
     const pendingJobs = await pendingBoardJobs(this.prisma, from, to < today ? to : today);
@@ -538,6 +566,11 @@ export class AttendanceTemplateService {
     const recalculatingPunches = pendingJobs.some(job => job.reason === "hand_punch" &&
       Array.isArray(job.employeeIds) && job.employeeIds.some(id => typeof id === "string" && visibleIds.has(id)));
     const results=await this.prisma.attendanceDay.findMany({where:{employeeId:{in:people.map(x=>x.id)},workDate:{gte:new Date(from),lte:new Date(to)}},select:{id:true,employeeId:true,workDate:true,shiftId:true,policySnapshot:true,flags:true,workUnits:true,paidLeaveUnits:true,workedMinutes:true,overtimeMinutes:true,status:true,lateMinutes:true,earlyMinutes:true,nightMinutes:true,outsideShiftMinutes:true,punchCount:true,lastChangeSource:true,calculatedAt:true,holidayType:true,checkIn:true,checkOut:true,scheduledStart:true,scheduledEnd:true,otNormalDayMinutes:true,otNormalNightMinutes:true,otRestDayMinutes:true,otRestNightMinutes:true,otHolidayDayMinutes:true,otHolidayNightMinutes:true}});
+    // Derive the baseline from exactly the rows used below. A separate read here
+    // could miss a machine sync that commits while the formulas are being rendered.
+    const version = punchVersion(today, people, results.length,
+      results.reduce((n, day) => n + (day.punchCount ?? 0), 0),
+      results.reduce((t, day) => Math.max(t, day.calculatedAt?.getTime() ?? 0), 0));
     const byDay=new Map(results.map(x=>[x.employeeId+":"+x.workDate.toISOString().slice(0,10),x]));
     const shiftFormula=compileMealFormula(template.mealShiftFormula,"shift"),overtimeFormula=compileMealFormula(template.mealOvertimeFormula,"overtime");
     const formulas=compileTemplateFormulas(template.formulaRows);
@@ -859,6 +892,6 @@ export class AttendanceTemplateService {
     });
     const progress = await boardProgress(this.prisma, where, from, to, today, timezone,
       people.length === total ? { people, days: results } : undefined, pendingJobs);
-    return {...paginated(rows.filter(row=>matchesMealFilter(row.employee,query)),total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress,recalculatingPunches};
+    return {...paginated(rows.filter(row=>matchesMealFilter(row.employee,query)),total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress,recalculatingPunches,punchVersion:version};
   }
 }

@@ -17,6 +17,36 @@ function setup(){
 describe("attendance template scope and report",()=>{
  beforeEach(()=>jest.useFakeTimers().setSystemTime(new Date("2026-12-09T10:00:00+07:00")));
  afterEach(()=>jest.useRealTimers());
+ it("checks the same scoped page without rerunning formulas, then detects a device calculation",async()=>{
+  const {service,prisma}=setup();
+  const query={month:"2026-12",page:2,limit:50,q:"QA"};
+  const report=await service.report(user,"t",query);
+  const first=prisma.employee.findMany.mock.calls[0][0];
+  prisma.attendanceDay.findMany.mockClear();
+  const aggregate=jest.fn().mockResolvedValue({_count:1,_sum:{punchCount:0},_max:{calculatedAt:null}});
+  Object.assign(prisma.attendanceDay,{aggregate});
+  expect(report.punchVersion).toBeTruthy();
+  expect(await service.reportVersion(user,"t",query)).toEqual({version:report.punchVersion});
+  expect(prisma.employee.findMany).toHaveBeenLastCalledWith({
+   where:first.where,orderBy:first.orderBy,skip:50,take:50,select:{id:true}
+  });
+  expect(aggregate).toHaveBeenCalledWith(expect.objectContaining({
+   where:{employeeId:{in:["e"]},workDate:{gte:new Date("2026-12-01"),lte:new Date("2026-12-31")}}
+  }));
+  aggregate.mockResolvedValue({_count:1,_sum:{punchCount:1},_max:{calculatedAt:new Date()}});
+  const updated=await service.reportVersion(user,"t",query);
+  expect(updated.version).not.toEqual(report.punchVersion);
+  expect(await service.reportVersion(user,"t",query)).toEqual(updated);
+  expect(prisma.attendanceDay.findMany).not.toHaveBeenCalled();
+ });
+ it("never polls live days for a closed period or an inaccessible board",async()=>{
+  const {service,prisma}=setup();
+  Object.assign(prisma,{attendanceTemplatePeriod:{findUnique:jest.fn().mockResolvedValue({lockedAt:new Date()})}});
+  expect(await service.reportVersion(user,"t",{month:"2026-12"})).toEqual({version:null});
+  prisma.attendanceTemplate.findFirst.mockResolvedValue(null as never);
+  await expect(service.reportVersion(user,"t",{month:"2026-12"})).rejects.toThrow(/Không tìm thấy/);
+  expect(prisma.employee.findMany).not.toHaveBeenCalled();
+ });
  it("names leave columns by the company sign and keeps the former name as an alias",async()=>{
   const {service,prisma}=setup();
   Object.assign(prisma,{leaveType:{findMany:jest.fn().mockResolvedValue([{code:"sick",symbol:"Ô",name:"Nghỉ ốm"},{code:"online",symbol:null,name:"Làm online"}])}});

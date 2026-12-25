@@ -26,7 +26,17 @@ export async function attendanceTemplateKeywords(){return request<Pick<TemplateO
 export async function recalculateAttendanceTemplate(id:string,month:string,mode:"all"|"missing"){return request<{count:number;job:{id:string;status:string}|null}>("/"+encodeURIComponent(id)+"/recalculate","POST",{month,mode});}
 export async function attendanceTemplateHistory(id:string,month:string){return request<{items:TimesheetHistoryEntry[]}>("/"+encodeURIComponent(id)+"/history?"+new URLSearchParams({month}));}
 export async function saveAttendanceTemplate(input:AttendanceTemplateInput,id?:string){return request(id?"/"+encodeURIComponent(id):"",id?"PATCH":"POST",input);}
-export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string,filter="",shared=false){return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+new URLSearchParams({month,page:String(page),limit:"50",q,...(shared?{shared:"1"}:{}),...(filter?{filter}:{})}));}
+function reportQuery(month: string, page: number, q: string, filter = "", shared = false) {
+  return new URLSearchParams({ month, page: String(page), limit: "50", q, ...(shared ? {shared:"1"} : {}), ...(filter ? {filter} : {}) });
+}
+
+export async function getAttendanceTemplateReport(id:string,month:string,page:number,q:string,filter="",shared=false){
+  return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+reportQuery(month,page,q,filter,shared));
+}
+
+export async function getAttendanceReportVersion(id: string, month: string, page: number, q: string) {
+  return request<{ version: string | null }>("/"+encodeURIComponent(id)+"/report-version?"+reportQuery(month,page,q));
+}
 
 export async function getMealTemplateReport(id:string,month:string,page:number,q:string,filter:string,sorting?:{sort:string;order:"asc"|"desc"},organization?:{departmentId?:string;positionId?:string}) {
   const params = new URLSearchParams({month,page:String(page),limit:"100",q,...sorting,...organization,...(filter?{filter}:{})});
