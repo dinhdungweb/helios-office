@@ -1,3 +1,7 @@
+## 25/12/2026 · ST-08 · Menu dòng và cột
+
+Sau khi đã kiểm tra chuột phải, phát hiện nút ba chấm trên dòng và cài đặt cột bị đóng bởi sự kiện click. Chrome trên QA độc lập đã kiểm tra cả hai cách mở, ẩn Host, chuyển giữa hai menu, Escape, mở và hủy Gửi thử. Tài khoản được cấp một địa chỉ thử chỉ xem ba cột và dùng Gửi thử, bị chặn ba trang quản trị. Người không được cấp địa chỉ bị chặn cả bốn trang. Không gửi email, không mở rộng quyền. Dùng chung bộ điều khiển với Email mẫu và Lịch sử.
+
 ## 25/12/2026 · ST-08, ST-11 · Tùy chỉnh tab email
 
 Chrome 1Office Trial và QA trong cùng hồ sơ, production ở phiên đã đăng nhập khác. Đã mở menu trên Tài khoản gửi, Email mẫu, Lịch sử gửi email. Tách tùy chỉnh tab khỏi điều hướng bên trái. Tab theo người dùng, không cấp thêm quyền. Lọc mẫu theo đối tượng trước khi xuất. Lọc nhật ký trên API trước khi chia trang, tính ngày theo giờ Việt Nam. Dùng 57 nhật ký giả trong PostgreSQL QA, kiểm tra 52 thành công, 5 lỗi và 2 dòng cuối trang 2, bật Liên hệ và tải lại, tạo lối tắt sang Email mẫu. Chọn bằng chuột Gmail và Outlook kèm trạng thái lỗi, đúng 5/57. Mở lại sau tải trang giữ đủ ba giá trị. Không gửi email, không bật tự động gửi lại. Tên menu chỉ cho chọn bốn trang đã có. Bộ lọc theo tên người gửi phụ thuộc tên được lưu trong nhật ký, không phân biệt người trùng tên.

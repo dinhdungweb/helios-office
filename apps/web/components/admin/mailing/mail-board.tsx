@@ -197,10 +197,17 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
     const esc = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
-    document.addEventListener("click", close);
+    // The shell can render this list through a portal. Check the click target
+    // explicitly so that the opening click cannot dismiss its own popover.
+    const outside = (event: MouseEvent) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-mail-list-control]")) return;
+      close();
+    };
+    document.addEventListener("click", outside);
     document.addEventListener("keydown", esc);
     return () => {
-      document.removeEventListener("click", close);
+      document.removeEventListener("click", outside);
       document.removeEventListener("keydown", esc);
     };
   }, []);
@@ -332,17 +339,19 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
       )}
       <div className={css.tools}>
         <button
+          data-mail-list-control
           title="Cài đặt danh sách"
           aria-label="Cài đặt danh sách"
           onClick={(e) => {
             e.stopPropagation();
+            popup(null);
             config(!cols);
           }}
         >
           <SlidersHorizontal size={16} />
         </button>
         {cols && (
-          <div className={css.menu} onClick={(e) => e.stopPropagation()}>
+          <div data-mail-list-control className={css.menu} onClick={(e) => e.stopPropagation()}>
             {!history && (
               <input
                 type="search"
@@ -463,12 +472,16 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
                     {(!history || history.logs.some((l) => l.id === r.id && l.action === "mail.failed")) &&
                       i === indexes.at(-1) && (
                         <button
+                          data-mail-list-control
+                          aria-expanded={menu?.id === r.id}
                           aria-label="Thao tác"
                           className={css.more}
                           onClick={(e) => {
                             e.stopPropagation();
                             const box = e.currentTarget.getBoundingClientRect();
-                            trigger(r.id, box.left, box.bottom);
+                            config(false);
+                            if (menu?.id === r.id) popup(null);
+                            else trigger(r.id, box.left, box.bottom);
                           }}
                         >
                           <DotsThree size={19} />
