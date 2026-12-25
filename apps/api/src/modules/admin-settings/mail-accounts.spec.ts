@@ -194,3 +194,54 @@ describe("ST-08 failed mail", () => {
     expect(logs[1].afterValue).toEqual({});
   });
 });
+
+describe("ST-11 localized payslips", () => {
+  const notification = { event: "payslip.published", link: "/user/payroll?year=2026&cycle=abc" } as never;
+  const languages = ["vi", "en-US", "zh_CN", "ja", "ru", "unknown"];
+  function fixtures(items: unknown[] = []) {
+    return {
+      payrollCycle: { findUnique: async () => ({ periodStart: new Date("2026-12-01") }) },
+      adminSetting: { findMany: async () => items },
+      userPreference: { findMany: async () => languages.map((value) => ({ accountId: value, value })) },
+      userAccount: {
+        findMany: async () =>
+          languages.map((id) => ({
+            id,
+            employee: { fullName: "QA " + id, title: "Developer", department: { id: "team", name: "Engineering" } },
+          })),
+      },
+      department: {
+        findMany: async () => [
+          { id: "team", parentId: "branch", name: "Engineering" },
+          { id: "branch", name: "QA Hà Nội", departmentType: "Chi nhánh" },
+        ],
+      },
+    };
+  }
+  it("uses localized defaults without saved templates and never includes example amounts", async () => {
+    const render = await payslipMessage(fixtures() as never, notification, languages);
+    const titles = ["PHIẾU LƯƠNG THÁNG", "SALARY STATEMENT", "工资单", "給与明細", "Расчетный лист", "PHIẾU LƯƠNG THÁNG"];
+    languages.forEach((id, i) => {
+      const slip = render!(id, "Anonymous");
+      expect(slip?.title).toBe(titles[i] + " 12/2026");
+      expect(slip?.richBody).toContain("QA " + id);
+      expect(slip?.richBody).toContain("QA Hà Nội");
+      expect(slip?.richBody).toContain("Engineering");
+      expect(slip?.richBody).not.toMatch(/\{\w+\}|17,000,000|15,000,000|Nguyễn Văn A/);
+    });
+  });
+  it("uses the saved original only when the user's translation is missing", async () => {
+    const render = await payslipMessage(
+      fixtures([{ key: templateKey("wage.payslip.vi"), payload: { subject: "QA {month}", html: "{branch}" } }]) as never,
+      notification,
+      languages,
+    );
+    expect(render!("en-US", "QA")).toMatchObject({ title: "QA 12", richBody: "QA Hà Nội" });
+  });
+  it("never substitutes another department for a missing branch on a cycle", async () => {
+    const db = fixtures();
+    db.department.findMany = async () => [{ id: "team", parentId: "team", name: "Engineering" }];
+    const render = await payslipMessage(db as never, notification, languages);
+    expect(render!("vi", "QA")?.richBody).toContain("<p>Chi nhánh: </p>");
+  });
+});

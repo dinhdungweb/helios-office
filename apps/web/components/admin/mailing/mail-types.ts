@@ -40,6 +40,7 @@ export type Accounts = {
   admin: boolean;
   accounts: Sender[];
   options: Option[];
+  slipDefaults?: Record<string, Pick<Template, "subject" | "heading" | "html" | "footer">>;
   providers: Record<string, [string, number, string]>;
   oauth: boolean;
   relay: string;

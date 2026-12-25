@@ -1,3 +1,4 @@
+import { slipDefaults, slipLanguage } from "../modules/admin-settings/payslip-defaults";
 import { PrismaService } from "../common/prisma/prisma.service";
 import { cleanWarningEmail } from "../common/html/warning-email";
 import type { NotifyInput } from "../modules/notifications/notification-delivery.service";
@@ -17,7 +18,7 @@ export async function payslipMessage(db: PrismaService, input: NotifyInput, ids:
       select: { accountId: true, value: true },
     }),
   ]);
-  if (!cycle || !items.length) return;
+  if (!cycle) return;
   const templates = new Map(
     items.map((i) => [
       i.key.split(".").pop(),
@@ -26,24 +27,49 @@ export async function payslipMessage(db: PrismaService, input: NotifyInput, ids:
   );
   const people = await db.userAccount.findMany({
     where: { id: { in: ids } },
-    select: { id: true, employee: { select: { title: true, department: { select: { name: true } } } } },
+    select: {
+      id: true,
+      employee: { select: { title: true, fullName: true, department: { select: { id: true, name: true } } } },
+    },
   });
   const staff = new Map(people.map((p) => [p.id, p.employee]));
-  const langs = new Map(prefs.map((p) => [p.accountId, String(p.value)]));
+  const langs = new Map(prefs.map((p) => [p.accountId, slipLanguage(p.value)]));
+  const needBranches = people.some((p) => p.employee?.department?.id);
+  const units = needBranches
+    ? await db.department.findMany({
+        select: { id: true, parentId: true, name: true, departmentType: true, permissionStructure: true },
+      })
+    : [];
+  const org = new Map(units.map((u) => [u.id, u]));
+  function branch(id?: string) {
+    const seen = new Set<string>();
+    let unit = id ? org.get(id) : undefined;
+    while (unit && !seen.has(unit.id)) {
+      if (unit.permissionStructure === "branch" || /^(branch|chi nhánh)$/iu.test(unit.departmentType || ""))
+        return unit.name;
+      seen.add(unit.id);
+      unit = unit.parentId ? org.get(unit.parentId) : undefined;
+    }
+    return "";
+  }
   return (id: string, name: string) => {
-    const item = templates.get(langs.get(id) || "vi") ?? templates.get("vi");
+    const lang = langs.get(id) || "vi";
+    const item = templates.get(lang) ?? templates.get("vi") ?? slipDefaults.get(lang);
     if (!item) return;
     const person = staff.get(id);
     const fields: Record<string, string> = {
       month: String(cycle.periodStart.getUTCMonth() + 1),
       year: String(cycle.periodStart.getUTCFullYear()),
       name,
-      full_name: name,
-      department: person?.department.name || "",
+      full_name: person?.fullName || name,
+      branch: branch(person?.department?.id),
+      department: person?.department?.name || "",
       position: person?.title || "",
     };
     const replace = (s: string) =>
-      s.replace(/\{(month|year|name|full_name|department|position)\}/g, (_, key) => fields[key].replace(/[<>&"'\r\n]/g, ""));
+      s.replace(/\{(month|year|name|full_name|branch|department|position)\}/g, (_, key) =>
+        fields[key].replace(/[<>&"'\r\n]/g, ""),
+      );
     const richBody = cleanWarningEmail(replace([item.heading, item.html, item.footer].filter(Boolean).join("")));
     return { title: replace(item.subject) || input.title, body: richBody.replace(/<[^>]*>/g, " "), richBody };
   };

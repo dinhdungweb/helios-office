@@ -130,7 +130,14 @@ export function Select({
   const groupCount = new Set(choices.map((v) => groups[v]).filter(Boolean)).size;
   const size = choices.length * 40 + groupCount * 42 + (groupCount ? 32 : 30);
   const hint = label === "Đối tượng" ? "Tất cả" : label === "Chủ đề" ? "Sinh nhật, giới thiệu,..." : "";
-  useFloatingMenu(open, anchor, menu, label === "Nhà cung cấp" ? 191 : undefined, Math.max(66, Math.min(groupCount ? 450 : 390, size)));
+  useFloatingMenu(
+    open,
+    anchor,
+    menu,
+    label === "Nhà cung cấp" ? 191 : undefined,
+    Math.max(66, Math.min(groupCount ? 450 : 390, size)),
+    { margin: 5, gap: 8 },
+  );
   function close() {
     toggle(false);
     filter("");

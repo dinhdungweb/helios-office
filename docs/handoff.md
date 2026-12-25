@@ -1,3 +1,7 @@
+## 25/12/2026 · ST-11 · Ngôn ngữ mặc định của thư phiếu lương
+
+Web, API và worker triển khai cùng nhau. Không cần migration. Ưu tiên mẫu đã lưu theo ngôn ngữ người nhận, sau đó mẫu vi đã tùy chỉnh, cuối cùng là mặc định theo ngôn ngữ. Chưa có tùy chọn ngôn ngữ thì dùng vi. Giữ nguyên liên kết xem phiếu riêng và không đưa bảng tiền minh họa vào thư nghiệp vụ. Còn cần SMTP cùng hộp thư QA để nghiệm thu nhận thư thật.
+
 ## 25/12/2026 · ST-08, ST-11 · Tài khoản gửi và email mẫu
 
 Triển khai web, API, worker cùng nhau, không migration. Kiểm tra lại hai danh sách, nhà cung cấp, email hệ thống và lịch sử. Gửi lại giới hạn 24 giờ nếu còn dữ liệu. Thư thử lỗi được mã hóa trong Redis, chỉ người quản trị đã gửi mới thử lại được. Thư hàng đợi dùng chính tác vụ cũ và phụ thuộc thời hạn lưu của BullMQ. Không phát lại mã xác thực. Giữ nguyên cấu hình SMTP, không gửi thật. Danh mục từ khóa riêng từng đơn vị và tự điền dữ liệu theo nghiệp vụ còn thiếu, xem docs/progress-changelog.md.

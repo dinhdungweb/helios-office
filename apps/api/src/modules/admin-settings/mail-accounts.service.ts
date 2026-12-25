@@ -1,3 +1,4 @@
+import { slipDefaults } from "./payslip-defaults";
 import { expiredMail, rememberMail, takeMail, retryQueuedMail } from "./mail-retry";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
@@ -135,6 +136,7 @@ export class MailAccountsService {
       accounts: rows.map((row) => publicRow(row, admin)),
       options: admin ? await this.options() : [],
       providers,
+      ...(admin ? {slipDefaults:Object.fromEntries(slipDefaults)} : {}),
       oauth: admin && oauthEnabled(),
       relay: (admin && process.env.MAIL_RELAY_FROM) || "",
     };

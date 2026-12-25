@@ -22,12 +22,21 @@ const objects = [
   "Đối tác",
 ];
 const topics = ["Sinh nhật", "Chúc mừng", "Khuyến mãi, quà tặng", "Thông báo", "Chủ đề khác"];
+const slipStyle = `<style>
+body{margin:0;font:14px/1.55 Arial;color:#555}main{background:#f4f4f4;padding:33px 12px}article{max-width:638px;margin:auto;background:white;border-radius:8px;overflow:hidden}
+header{padding:20px 32px;background:#ed5505;color:white;font-size:13px}h2,p{margin:0}header h2{font:bold 20px/28px Arial}
+section,footer{text-align:center;padding:24px 32px}section h2{font:bold 22px/34px Arial;color:#191919;margin:0 0 8px}
+article>table{width:calc(100% - 64px);margin:0 auto;border-collapse:collapse;border:1px solid #eee;color:#202020}
+article>table :is(td,th){padding:10px 14px;text-align:left}article>table tr:nth-child(even){background:#fafafa}
+article>table th{border-top:2px solid #ed5505}article>table tr>:last-child{text-align:right;font-weight:bold}article>table th:last-child{color:#ed5505;font-size:16px}article>table th{background:#fff8f4}
+@media(max-width:480px){article>table{width:100%}header,section,footer{padding:14px}}
+</style>`;
 export function Preview({ item, close, payslip = false }: { payslip?: boolean; item: Template; close: () => void }) {
   return (
     <Modal title="Xem trước" close={close}>
       <div className={css.preview} data-payslip={payslip}>
         <strong>
-          {payslip && "Tiêu đề: "}
+          {payslip && <span>Tiêu đề: </span>}
           {item.subject || item.name}
         </strong>
         <iframe
@@ -35,6 +44,7 @@ export function Preview({ item, close, payslip = false }: { payslip?: boolean; i
           sandbox=""
           srcDoc={
             "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\"><style>body{font:14px/1.5 Arial;overflow-wrap:anywhere}</style>" +
+            (payslip ? slipStyle : "") +
             item.html
           }
         />
@@ -304,7 +314,8 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
   const [draft, modify] = useState<{ key: "heading" | "html" | "footer"; value: string }>();
   const id = "wage.payslip." + lang,
     saved = templates.find((t) => t.id === id),
-    row = edits[lang] || saved || templates.find((t) => t.id === "wage.payslip.vi") || defaultSlip;
+    vietnamese = templates.find((t) => t.id === "wage.payslip.vi"),
+    row = edits[lang] || saved || vietnamese || { ...defaultSlip, ...data.slipDefaults?.[lang] };
   const sender = data.accounts.find((r) => r.system);
   const set = (patch: Partial<Template>) => edit({ ...edits, [lang]: { ...row, ...patch } });
   const persist = async (remove = false) => {
@@ -333,6 +344,7 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
   const sample = (s: string) =>
     s
       .replace(/\{(full_name|name)\}/g, "Nguyễn Văn A")
+      .replaceAll("{branch}", "Chi nhánh Hà Nội")
       .replaceAll("{department}", "Phòng Kinh doanh")
       .replaceAll("{position}", "Nhân viên kinh doanh")
       .replaceAll("{month}", String(new Date().getMonth() + 1))
@@ -340,17 +352,16 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
   const mock = {
     ...row,
     subject: sample(row.subject),
-    html: sample(
-      (row.heading || "") +
-        row.html +
-        `<p>Chi tiết phiếu lương · Dữ liệu minh họa</p>
-      <table style="border-collapse:collapse;width:100%" border="1" cellpadding="8">
-        <tr><td>Lương cơ bản</td><td align="right">15,000,000</td></tr>
-        <tr><td>Phụ cấp</td><td align="right">2,000,000</td></tr>
-        <tr><th>Tổng cộng</th><th align="right">17,000,000</th></tr>
-      </table>` +
-        (row.footer || ""),
-    ),
+    html: sample((row.heading || "") + row.html + "<p>Chi tiết phiếu lương · Dữ liệu minh họa</p>" + (row.footer || "")),
+  };
+  const example = {
+    ...mock,
+    html: sample(`<main><article><header>${row.heading || ""}</header><section>${row.html}</section>
+      <table aria-label="Chi tiết minh họa"><tbody>
+        <tr><td>Lương cơ bản</td><td>15,000,000</td></tr>
+        <tr><td>Phụ cấp</td><td>2,000,000</td></tr>
+        <tr><th>Tổng thu nhập</th><th>17,000,000</th></tr>
+      </tbody></table><footer>${row.footer || ""}</footer></article></main>`),
   };
   const zone = (key: "heading" | "html" | "footer", label: string) => {
     const value = row[key] || "";
@@ -415,14 +426,16 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
       </div>
       <div className={css.system}>
         <article className={css.systemEdit}>
-          <p>
+          <p data-secondary={lang !== "vi"}>
             ⓘ　
-            {saved
+            {saved || vietnamese
               ? "Đang hiển thị nội dung tùy chỉnh."
               : "Đang hiển thị nội dung mặc định của hệ thống. Cập nhật để áp dụng nội dung tùy chỉnh."}{" "}
             {lang === "vi"
               ? "Đây là bản gốc, ngôn ngữ nào chưa tùy chỉnh riêng sẽ dùng nội dung này."
-              : "Nếu chưa tùy chỉnh, hệ thống dùng nội dung tiếng Việt."}
+              : vietnamese && !saved
+                ? "Đang dùng bản tùy chỉnh tiếng Việt."
+                : ""}
           </p>
           <section>
             <h3>Tiêu đề</h3>
@@ -460,7 +473,7 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
         <Modal title="Chỉnh sửa nội dung" close={() => modify(undefined)}>
           <div className={css.sendFields}>
             <Composer value={draft.value} set={(value) => modify({ ...draft, value })} />
-            <small>Từ khóa dùng được {"{full_name}, {department}, {position}, {month}, {year}"}</small>
+            <small>Từ khóa dùng được {"{full_name}, {branch}, {department}, {position}, {month}, {year}"}</small>
           </div>
           <footer>
             <button
@@ -478,7 +491,7 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
           </footer>
         </Modal>
       )}
-      {preview && <Preview payslip item={mock} close={() => show(false)} />}
+      {preview && <Preview payslip item={example} close={() => show(false)} />}
       {send && sender && (
         <SendDialog
           initial={mock}

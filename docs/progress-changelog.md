@@ -1,3 +1,9 @@
+## 25/12/2026 · ST-11 · Mẫu phiếu lương và menu email
+
+Đã đối chiếu trên Chrome. Tab production mở từ trước khi phát hành còn chữ 400. Tải trang mới của 596b924 thấy 9 nhà cung cấp tách dòng, chữ 500 và nền đen 8%. Xác nhận 12 đối tượng, 5 chủ đề, tìm không dấu, chèn {code}, 2 danh sách trống sau dọn QA, lọc lỗi, xem trước và chuyển ngôn ngữ. Cả Trial và production có tiêu đề nhóm 512 × 42, dòng 512 × 38 và thanh cuộn 6 px. Sửa chênh lệch 1 px ở mép dưới qua tùy chọn khoảng cách riêng cho email. Các bộ chọn ngoài email giữ mặc định.
+
+Kiểm tra mẫu vi, en, zh, ja, ru trên Trial. Bản cũ luôn lấy mặc định tiếng Việt. Web và worker nay dùng chung 5 mẫu, thêm chi nhánh theo cây phòng ban. Số tiền minh họa chỉ ở giao diện. Tại 1920 × 791, khung xem trước QA và Trial cùng rộng 760 px, vùng nội dung 736 × 553,69 px. QA đã thử đổi 5 ngôn ngữ, lưu, mở lại và khôi phục mẫu tiếng Anh, giữ mẫu Nhật. Hai phiên không quản trị bị chặn ở trang sửa. Chưa gửi email thật hoặc thay đổi mẫu trên production.
+
 ## 25/12/2026 · ST-08, ST-11 · Kiểm tra lại cấu hình email
 
 Chrome cùng hồ sơ mở Trial và production, tái hiện lỗi tên nhà cung cấp dính vào nhau trên production. Trên bản QA, kiểm tra 9 dòng độc lập 159 × 38 px, bước 40 px, dòng đầu (118, 277) giống Trial tại 1920 × 825. Tìm không dấu, chọn bằng bàn phím, kiểm tra phương thức, nhóm đối tượng, bảng mẫu và lịch sử. Thử tìm rồi chèn {code} ở tiêu đề và {name} ở nội dung mẫu nhân sự. Trial có 12 đối tượng và 567 lựa chọn riêng cho hồ sơ nhân sự, gồm cả trường riêng của đơn vị. Helios chỉ cung cấp một phần, chưa tự điền tất cả khi gửi. Xem trước phiếu lương dùng số liệu minh họa, thư nghiệp vụ vẫn liên kết tới phiếu có kiểm soát truy cập.
