@@ -1,4 +1,5 @@
 import { BadRequestException } from "@nestjs/common";
+import { warningFunction, warningLiteral } from "./warning-functions";
 import type PizZip from "pizzip";
 
 // Document expressions are parsed as data. Never evaluate an expression as program code.
@@ -61,6 +62,7 @@ export const extraFields: Record<string, string> = {
   "salaryexport.money": "Số tiền",
 };
 export type MergeData = {
+  warning?: boolean;
   values?: Record<string, string>;
   allowance?: Record<string, string>[];
   salaryexport?: Record<string, string>[];
@@ -232,14 +234,15 @@ export function expression(
   }
   if (nest || quote) fail(tag);
   args.push(token.trim());
-  const vals = args.flatMap((a) => {
+  const vals = args.flatMap((a,i) => {
+    if(data.warning && warningLiteral(call[1], i, a)) return [a];
     const group = a.startsWith("salaryexport.") ? "salaryexport" : a.startsWith("allowance.") ? "allowance" : null;
-    if (group && call[1] === "sum" && data[group] && own(extraFields, a))
+    if (group && (call[1] === "sum" || (data.warning && ["sub","multip","div"].includes(call[1]))) && data[group] && own(extraFields, a))
       return data[group].map((r) => r[a] || "0");
     return [expression(a, fields, values, data, depth + 1)];
   });
   if (vals.some((v) => v === "******")) return "******";
-  return operate(call[1], vals);
+  return (data.warning ? warningFunction(call[1], vals) : undefined) ?? operate(call[1], vals);
 }
 
 // A Word run can split either brace or the token itself. Preserve the first run's formatting.

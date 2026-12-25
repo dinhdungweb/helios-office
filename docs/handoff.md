@@ -1,3 +1,7 @@
+## 25/12/2026 · CT-13 · Quét và nội dung email
+
+Không cần migration. Khi triển khai đồng bộ API, web và worker. Giữ quyền hiện hành. Trial có quy tắc thử 155 lọc riêng nhân sự QA, không người nhận, hợp đồng 7339 chưa ký và không lương. Đã được phép dọn đúng hai bản ghi sau đối chiếu. Xem tiến độ và giới hạn trong progress-changelog. Không dùng dữ liệu thật để thử gửi thư.
+
 ## 25/12/2026 · AT-27, AT-37, AT-12 · Bổ sung chốt vân tay
 
 Trial 591 và 592 đã đối chiếu phạt nghỉ không lý do giữa ca và sau khi bổ sung chốt. Xem docs/progress-changelog.md. Khi triển khai cần đồng bộ API, worker và web, không cần migration. Kiểm tra worker nhận tác vụ hand_punch, tiến trình và tổng phạt. Chưa đo thời gian với máy, ứng dụng hoặc đơn từ.

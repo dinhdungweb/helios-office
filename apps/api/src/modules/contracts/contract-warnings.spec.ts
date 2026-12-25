@@ -1,6 +1,14 @@
 import { ContractTemplatesService } from "./contract-templates.service";
 import { ForbiddenException, ValidationPipe } from "@nestjs/common";
-import { attributes, checkRule, matchesRule, warningBody, WarningDto, type WarningRow } from "./contract-warning-rules";
+import {
+  attributes,
+  checkRule,
+  matchesRule,
+  warningBody,
+  warningPlainText,
+  WarningDto,
+  type WarningRow
+} from "./contract-warning-rules";
 import { ContractWarningsService } from "./contract-warnings.service";
 import { renderNotificationEmail } from "../notifications/notification-email";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -79,7 +87,12 @@ describe("CT-13 warning filters", () => {
       checkRule({ ...dto, settings: [{ ...config, groups: [{ all: [{ ...base, values: ["2026-02-29"] }] }] }] })
     ).toThrow();
     const pipe = new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true });
-    for (const condition of [{ ...state, field: "basicSalary" }, { ...base, offset: 100000 }, { ...base, extra: 1 }, [base]]) {
+    for (const condition of [
+      { ...state, field: "basicSalary" },
+      { ...base, offset: 100000 },
+      { ...base, extra: 1 },
+      [base]
+    ]) {
       await expect(
         pipe.transform(
           { ...dto, settings: [{ ...config, groups: [{ all: [condition] }] }] },
@@ -90,7 +103,12 @@ describe("CT-13 warning filters", () => {
   });
   it("keeps formatting while escaping values and dropping active tags", () => {
     const richBody = warningBody("<b>{personnel_name}</b><script>x()</script>", row, true);
-    const email = renderNotificationEmail({ title: "qa", recipientName: "a", webOrigin: "https://example.invalid", richBody });
+    const email = renderNotificationEmail({
+      title: "qa",
+      recipientName: "a",
+      webOrigin: "https://example.invalid",
+      richBody
+    });
     expect(email.html).toContain("<b>A &lt;B&gt;</b>");
     expect(email.html).not.toContain("script");
   });
@@ -115,7 +133,9 @@ function fixture() {
       })
     },
     contract: { findMany: jest.fn(async () => [row]) },
-    userAccount: { findMany: async () => ["reader", "outside"].map((id) => ({ id, employee: { id }, adminRole: "user" })) }
+    userAccount: {
+      findMany: async () => ["reader", "outside"].map((id) => ({ id, employee: { id }, adminRole: "user" }))
+    }
   };
   const scopes = {
     viaEmployee: () => ({ employee: { departmentId: "dep" } }),
@@ -222,7 +242,9 @@ describe("CT-13 Trial formula editor", () => {
     const s = validate({
       ...date,
       op: "eq",
-      formulas: [{ terms: [terms[0], { sign: "+", unit: "month", value: "1" }, { sign: "-", unit: "hour", value: "1" }] }]
+      formulas: [
+        { terms: [terms[0], { sign: "+", unit: "month", value: "1" }, { sign: "-", unit: "hour", value: "1" }] }
+      ]
     });
     expect(matchesRule(s, { endDate: "2024-02-28" }, "2024-01-31")).toBe(true);
     const span = { sign: "+", unit: "range", value: "2024-02-28", until: "2024-03-01" };
@@ -285,7 +307,12 @@ describe("CT-13 Trial formula editor", () => {
         { type: "body", metatype: WarningDto }
       );
     await expect(parse(terms)).resolves.toBeInstanceOf(WarningDto);
-    for (const entries of [[{ sign: "*", value: "today" }], [{ ...terms[0], eval: "x" }], Array(33).fill(terms[0]), [null]])
+    for (const entries of [
+      [{ sign: "*", value: "today" }],
+      [{ ...terms[0], eval: "x" }],
+      Array(33).fill(terms[0]),
+      [null]
+    ])
       await expect(parse(entries)).rejects.toThrow();
   });
 });
@@ -329,7 +356,7 @@ describe("CT-13 restricted roles and rich mail", () => {
 describe("CT-13 template functions", () => {
   it("resolves text, date and list expressions, including nested calls", () => {
     expect(warningBody("{upper(personnel_name)} {Month(date_finish)} {date_diff(date_start,date_finish)}", row)).toBe(
-      "A <B> 12 27"
+      "A <B> 12 27 Ngày"
     );
     expect(warningBody("{sum(allowance.money)}", row, false, { "allowance.money": "12,000\n8,000" })).toBe("20000");
     expect(warningBody("{sum(allowance.money)}", row, false, { "allowance.money": "******" })).toBe("******");
@@ -368,7 +395,13 @@ describe("CT-13 template functions", () => {
         },
         contractComponentSettings: { count: async () => 1 }
       };
-      const service = new ContractTemplatesService(db as never, contracts as never, {} as never, {} as never, {} as never);
+      const service = new ContractTemplatesService(
+        db as never,
+        contracts as never,
+        {} as never,
+        {} as never,
+        {} as never
+      );
       const values = await service.warningValues(
         viewer,
         "ct",
@@ -376,9 +409,9 @@ describe("CT-13 template functions", () => {
         today
       );
       expect(contracts.detail).toHaveBeenCalledWith(viewer, "ct");
-      expect(warningBody("{salary} {salary_4} {allow_5} {total_salary} {sum(allowance.money)}", row, false, values)).toBe(
-        permitted ? "1,276,543 1,276,543 120,000 1,396,543 120000" : "****** ****** ****** ****** ******"
-      );
+      expect(
+        warningBody("{salary} {salary_4} {allow_5} {total_salary} {sum(allowance.money)}", row, false, values)
+      ).toBe(permitted ? "1,276,543 1,276,543 120,000 1,396,543 120000" : "****** ****** ****** ****** ******");
     }
   );
 });
@@ -403,4 +436,148 @@ it("CT-13 keeps an existing date calculation when MONTH is selected", () => {
   checkRule({ ...dto, settings: [setting] });
   expect(matchesRule(setting, { endDate: "2027-02-20" }, today)).toBe(true);
   expect(matchesRule(setting, { endDate: "2027-03-01" }, today)).toBe(false);
+});
+
+describe("CT-13 advanced notification keywords", () => {
+  const period = (
+    start: string,
+    end: string,
+    tag = "date_diff_text(date_start,date_finish,năm,tháng,ngày,ymd_comma)"
+  ) => warningBody("{" + tag + "}", { ...row, startDate: new Date(start), endDate: new Date(end) });
+
+  it("distinguishes inclusive duration from date differences and offsets", () => {
+    expect(period("2026-04-10", "2027-04-09")).toBe("1 năm");
+    expect(period("2026-04-10", "2027-04-30")).toBe("1 năm, 21 ngày");
+    expect(period("2026-04-10", "2026-04-10")).toBe("1 ngày");
+    expect(period("2098-06-01", "2098-07-31")).toBe("2 tháng");
+    expect(period("2026-04-10", "2027-10-10", "date_diff_text(date_start,date_finish,y,m,d,dmy_comma)")).toBe(
+      "1 d, 6 m, 1 y"
+    );
+    expect(warningBody("{date_diff(date_start,date_finish,3)}", row)).toBe("30 Ngày");
+    expect(warningBody("{date_diff_text(date_start,date_finish)}", { ...row, endDate: null })).toBe("");
+    expect(warningBody("{date_diff_text('31/02/2026',date_finish)}", row)).toBe("");
+    for (const [unit, result] of Object.entries({ y: 1, m: 16, d: 496, ym: 4, md: 9, yd: 131 }))
+      expect(period("2026-08-22", "2027-12-31", "date_diff_part(date_start,date_finish," + unit + ")")).toBe(
+        String(result)
+      );
+  });
+
+  it("formats dates in English and extracts multiline properties as literal values", () => {
+    expect(
+      warningBody("{date_format(date_created,'F jS, Y')} {date_format(date_created,'D l M')}", row, false, {
+        date_created: "25/12/2026"
+      })
+    ).toBe("December 25th, 2026 Fri Friday Dec");
+    expect(
+      warningBody("{upper(prop(desc_contract,size))}", row, false, {
+        desc_contract: "nosize:a\r\nsize: xl:2\nweight:10kg"
+      })
+    ).toBe("XL:2");
+    expect(
+      warningBody("{short_department(department_full_all)}", row, false, { department_full_all: "A › B › C" })
+    ).toBe("C");
+  });
+
+  it("renders table rows once, keeps totals separate, and never reveals the number of hidden components", () => {
+    const html =
+      "<table><tr><td>{allowance.allow_id}</td><td>{allowance.money}</td></tr><tr><td>{sum(allowance.money)}</td></tr></table>";
+    const rendered = warningBody(html, row, true, {
+      "allowance.allow_id": "A & <B>\n{salary}",
+      "allowance.money": "12,000\n8,000",
+      salary: "999"
+    });
+    expect(rendered).toBe(
+      "<table><tr><td>A &amp; &lt;B&gt;</td><td>12,000</td></tr><tr><td>{salary}</td><td>8,000</td></tr><tr><td>20000</td></tr></table>"
+    );
+    expect(warningPlainText(rendered)).toBe("A & <B>\t12,000\n{salary}\t8,000\n20000");
+    expect(
+      warningPlainText(warningBody(html, row, true, { "allowance.allow_id": "******", "allowance.money": "******" }))
+    ).toBe("******\t******\n******");
+    expect(warningPlainText("<p>One<br />Two</p><p>&amp;lt;</p>")).toBe("One\nTwo\n&lt;");
+  });
+
+  it("uses the same current-contract choice for the filter and for the recipient", async () => {
+    const { rule, svc, notify } = fixture();
+    rule.definition = {
+      ...dto,
+      settings: [{ ...config, inApp: { ...message, body: "{is_last_contract} {HOUR_NOW}:{MINUTE_NOW}" } }]
+    };
+    await svc.scan(new Date(today + "T02:51:00Z"));
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: "Có 09:51" }), expect.anything());
+  });
+});
+
+describe("CT-13 linked records", () => {
+  it("projects company fields and approved steps only after resolving the contract as the recipient", async () => {
+    const employee = { id: "qa", fullName: "QA", startDate: new Date("2025-01-01"), department: { id: "qa" } };
+    const detail = { ...row, employee, permissions: { canViewSalary: false }, contractType: {}, appendices: [] };
+    const contracts = { detail: jest.fn(async () => detail) };
+    const db = {
+      contract: { findFirst: jest.fn(async () => detail) },
+      adminSetting: {
+        findUnique: async () => ({
+          payload: {
+            legalRepresentative: [{ id: "representative-name", value: "QA Rep" }],
+            contactInfo: [
+              { id: "hotline", value: "QA Tel" },
+              { id: "other", value: "hidden" }
+            ]
+          }
+        })
+      },
+      department: {
+        findMany: async () => [
+          { id: "qa", name: "QA", parentId: "company", departmentType: "division", code: "D" },
+          { id: "company", name: "Company", permissionStructure: "company", code: "C" }
+        ]
+      },
+      auditLog: { findFirst: async () => ({ afterValue: { requestId: "approval" } }) },
+      request: {
+        findFirst: jest.fn(async () => ({
+          round: 2,
+          steps: [
+            { round: 1, status: "approved", name: "old" },
+            { round: 2, status: "approved", name: "done", dueAt: new Date("2026-12-24T03:00:00Z") }
+          ]
+        }))
+      }
+    };
+    const service = new ContractTemplatesService(
+      db as never,
+      contracts as never,
+      {} as never,
+      {} as never,
+      {} as never
+    );
+    const tokens = [
+      "state_code",
+      "department_full_all",
+      "represen_name",
+      "represen_phone",
+      "app_approval_current_node_deadline",
+      "app_approval_status_step"
+    ];
+    const result = await service.warningValues(viewer, "ct", tokens, today);
+    expect(result).toEqual({
+      state_code: "D",
+      department_full_all: "Company › QA",
+      represen_name: "QA Rep",
+      represen_phone: "QA Tel",
+      app_approval_current_node_deadline: "24/12/2026, 10:00",
+      app_approval_status_step: "done"
+    });
+    expect(db.request.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          id: "approval",
+          status: "approved",
+          type: "labor_contract",
+          payload: { path: ["contractId"], equals: "ct" }
+        }
+      })
+    );
+    contracts.detail.mockRejectedValueOnce(new ForbiddenException());
+    await expect(service.warningValues(viewer, "ct", tokens, today)).rejects.toThrow(ForbiddenException);
+    expect(db.contract.findFirst).toHaveBeenCalledTimes(1);
+  });
 });

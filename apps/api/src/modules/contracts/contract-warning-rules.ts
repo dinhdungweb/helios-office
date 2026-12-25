@@ -371,31 +371,65 @@ export function warningBody(text: string, row: WarningRow, rich = false, extra: 
   };
   const canonical = { ...keys };
   for (const [alias, field] of Object.entries(aliases)) if (Object.hasOwn(keys, alias)) canonical[field] = keys[alias];
-  // Only replace text nodes. Never place HR values inside link targets or styles.
-  return text.replace(rich ? /<[^>]*>|\{([^{}<>]{1,220})\}/g : /\{([^{}]{1,220})\}/g, (raw, key?: string) => {
-    if (!key) return raw;
-    const token = key.trim().replaceAll("&#39;", "'").replaceAll("&quot;", '"');
-    let value: string;
-    if (Object.hasOwn(keys, token)) value = keys[token];
-    else if (token.includes("(")) {
-      try {
-        const lists = (name: string) =>
-          canonical[name] && canonical[name] !== "******" ? canonical[name].split("\n").map((v) => ({ [name]: v })) : undefined;
-        value = expression(token, canonical, canonical, {
-          allowance: lists("allowance.money"),
-          salaryexport: lists("salaryexport.money")
-        });
-      } catch {
-        return raw;
-      }
-    } else return raw;
-    return rich
-      ? value
-          .replaceAll("&", "&amp;")
-          .replaceAll("<", "&lt;")
-          .replaceAll(">", "&gt;")
-          .replaceAll('"', "&quot;")
-          .replaceAll("\n", "<br>")
-      : value;
-  });
+  // Render each text node once. A field's value can itself contain braces or markup.
+  const lists = (name: string) =>
+    canonical[name] && canonical[name] !== "******"
+      ? canonical[name].split("\n").map((v) => ({ [name]: v }))
+      : undefined;
+  const data = { warning: true, allowance: lists("allowance.money"), salaryexport: lists("salaryexport.money") };
+  const render = (part: string, values = canonical) =>
+    part.replace(rich ? /<[^>]*>|\{([^{}<>]{1,220})\}/g : /\{([^{}]{1,220})\}/g, (raw, key?: string) => {
+      if (!key) return raw;
+      const token = key.trim().replaceAll("&#39;", "'").replaceAll("&quot;", '"');
+      let value: string;
+      if (Object.hasOwn(values, token)) value = values[token];
+      else if (token.includes("(")) {
+        try {
+          value = expression(token, canonical, values, data);
+        } catch {
+          return raw;
+        }
+      } else return raw;
+      return rich
+        ? value
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("\n", "<br>")
+        : value;
+    });
+  if (!rich || !text.includes("<tr")) return render(text);
+  return text
+    .split(/(<tr\b[^>]*>(?:(?!<tr\b)[\s\S])*?<\/tr>)/gi)
+    .map((part, i) => {
+      if (i % 2 === 0) return render(part);
+      const group = /\{\s*(allowance|salaryexport)\.\w+\s*\}/.exec(part)?.[1];
+      if (!group) return render(part);
+      const columns = Object.entries(canonical).filter(([key]) => key.startsWith(group + "."));
+      if (!columns.length || columns.some(([, value]) => value === "******")) return render(part);
+      const lines = columns.map(([key, value]) => ({ key, items: value ? value.split("\n") : [] }));
+      const count = Math.max(...lines.map((line) => line.items.length));
+      return Array.from({ length: count }, (_, index) => {
+        const values = { ...canonical };
+        for (const { key, items } of lines) values[key] = items[index] ?? "";
+        return render(part, values);
+      }).join("");
+    })
+    .join("");
+}
+
+export function warningPlainText(html: string) {
+  return html
+    .replace(/<br\s*\/?>|<\/(?:p|div|h[1-6]|li|tr|blockquote|pre)>/gi, "\n")
+    .replace(/<\/(?:td|th)>/gi, "\t")
+    .replace(/<[^>]*>/g, "")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&nbsp;", " ")
+    .replaceAll("&amp;", "&")
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
 }

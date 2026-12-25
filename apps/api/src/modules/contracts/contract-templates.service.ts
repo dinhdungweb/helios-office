@@ -1,3 +1,4 @@
+import { linkedWarningFields } from "./warning-fields";
 import { salaryTag } from "./template-keywords";
 import PizZip from "pizzip";
 import { templateDescriptionHtml, audienceOptions, canApply, configure, keywords, principals, workbook } from "./template-catalog";
@@ -286,7 +287,7 @@ export class ContractTemplatesService {
           .filter((p) => !p.replaced && p.sourceType === "contract" && p.sourceId === id)
           .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))
       : [];
-    const data = await this.mergeData(c, periods.find((p) => p.effectiveFrom <= today) ?? periods.at(-1), tags);
+    const data = await this.mergeData(c, periods.find((p) => p.effectiveFrom <= today) ?? periods.at(-1), tags.filter(t => t !== "company_name"));
     const salary = permitted ? formatAmount(c.salary?.basicSalary ?? null) : "";
     const values: Record<string, string> = {
       ...data.values,
@@ -315,6 +316,7 @@ export class ContractTemplatesService {
     };
     values["parent.code"] = values.appendix_parent_code = c.renewedFrom?.code ?? "";
     values["appendix.code"] = c.appendices.map((a) => a.code).join("\n");
+    Object.assign(values, await linkedWarningFields(this.prisma, c, tags));
     if (tags.some((t) => ["manager_person", "person_manager_id", "department_code"].includes(t))) {
       const employee = await this.prisma.employee.findUnique({
         where: { id: c.employee.id },

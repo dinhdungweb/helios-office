@@ -1,3 +1,11 @@
+## 25/12/2026 · CT-13 · Thời hạn, dữ liệu liên kết và bảng trong email
+
+Chrome cùng hồ sơ quản trị mở Trial, Helios và QA. Trên Trial đã tạo 7339 cho QA_AT26_IMPORT_1212_B, 01/06–31/07/2098, 37 giờ, và quy tắc 155 không người nhận. Lưu và mở lại nội dung chứa mã hợp đồng, giờ, họ tên viết hoa, mã hồ sơ, ngày giờ quét, hợp đồng hiện tại, đường dẫn phòng ban, thời hạn và bước duyệt. Lúc 12h05 Trial còn 0%, không thấy nút quét riêng. Chưa xác minh nội dung thư đã phát qua SMTP.
+
+Đối chiếu 68 tên tĩnh gồm các nhóm liên kết trong danh mục đối tượng, 98 mã lương và phụ cấp phụ thuộc dữ liệu từng công ty. Thử chèn công thức trên QA. Hướng dẫn Trial cho 26 hàm, Helios chưa kết nối dịch tự động. Hàm ngày trong cảnh báo xử lý trọn ngày cuối, đơn vị ym, md, yd, bốn định dạng và nhãn tùy chọn. Không đổi kết quả Word. Dòng lương và phụ cấp lặp theo hàng bảng, bản văn bản thuần lấy từ HTML đã lọc. Quyền lương áp dụng theo người nhận. Bước duyệt dùng bước đã duyệt gần nhất trong vòng duyệt cuối của yêu cầu hợp đồng đã được phê duyệt có liên kết. Ký số dùng trạng thái hiện có như Excel, không giả lập ngày ký.
+
+PostgreSQL tách biệt, tài khoản mô phỏng, worker tự chạy khi khởi động chọn đúng 7339 trong 21 hợp đồng. Không người nhận tạo 0 thư. Khi cấu hình bốn tài khoản chỉ quản trị và người xem đúng phòng nhận nội dung thử qua bộ thu nội bộ. Kiểm tra mã, 37 giờ, thời hạn 2 tháng, phân cấp, giờ Việt Nam, bước duyệt và bốn trường công ty. Thử thêm hai nhóm điều kiện trùng, 10 thông báo và 10 email duy nhất. 17 kiểm tra từ chối truy cập và ba vai trò cấu hình đạt. 214 kiểm thử API liên quan và 263 kiểm thử web đạt. Không đổi cấu hình production.
+
 ## 25/12/2026 · AT-27, AT-37, AT-12 · Tự gỡ phạt sau khi bổ sung chốt tay
 
 Chrome, 1Office Trial, [bảng QA 592](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=592), phân ca 1098 cho một nhân sự QA, ca JGA 08h–17h. Công thức ca `=LEAVE_NOREASON*200000`. Ban đầu phạt 200.000đ mỗi ngày 24 và 25/12. Chuột phải vào ô công → Cập nhật chốt vân tay. Không bấm tính lại. Đọc kết quả bằng cách tải lại ở tab thứ hai, giờ Việt Nam.

@@ -440,6 +440,31 @@ function Fields({
   );
 }
 
+const warningExamples: Record<string, string> = {
+  ...example,
+  trans: "personnel_name,en",
+  prop: "desc_contract,size",
+  short_department: "department_full_all",
+  date_format: "date_created,'F jS, Y'",
+  date_diff: "DATE_NOW,date_finish,0",
+  date_diff_part: "date_start,date_finish,ym",
+  date_diff_text: "date_start,date_finish,năm,tháng,ngày,ymd_comma",
+};
+const warningHelp: Record<string,string> = {
+  trans: "Dịch đa ngôn ngữ (chưa kết nối dịch vụ)",
+  prop: "Lấy giá trị sau dấu hai chấm trên dòng có khóa size trong mô tả hợp đồng.",
+  date_format: "Đổi định dạng ngày, ví dụ 25/12/2026 thành December 25th, 2026.",
+  date_diff: "Số ngày chênh lệch cộng thêm tham số cuối, kèm chữ Ngày.",
+  date_diff_part: "Dùng y, m, d cho tổng số năm, tháng, ngày. Dùng ym, md, yd cho tháng lẻ, ngày lẻ theo tháng hoặc ngày lẻ theo năm.",
+  date_diff_text: "Tính cả ngày cuối và bỏ đơn vị bằng 0. Đổi nhãn tùy ý và chọn ymd, ymd_comma, dmy hoặc dmy_comma.",
+};
+const warningExamplesList = (
+  "trans day Day month Month year Year read_money read_money_currency read_number upper lower number float sum sub multip div round prop remove_accent date_format date_diff date_diff_part date_diff_text short_department"
+).split(" ").map(fn => {
+  const i = functions.indexOf(fn);
+  return [fn + "(" + (warningExamples[fn] ?? (i < 6 ? "date_start" : "salary")) + ")", warningHelp[fn] ?? desc[i]];
+});
+
 export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">; close: () => void; insert?: (token:string)=>void }) {
   const [tab, choose] = useState(0),
     [copied, set] = useState("");
@@ -452,7 +477,7 @@ export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">
   ];
   const list =
     tab === 3
-      ? functions.map((fn, i) => [fn + "(" + (example[fn] ?? (i < 6 ? "date_start" : "salary")) + ")", desc[i]])
+      ? insert ? warningExamplesList : functions.map((fn, i) => [fn + "(" + (example[fn] ?? (i < 6 ? "date_start" : "salary")) + ")", desc[i]])
       : Object.entries(data.fields).filter(
           ([k]) =>
             (!related || k.startsWith(related + ".")) &&
@@ -479,7 +504,7 @@ export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">
       <section key={tab}>
         {tab === 4 ? (
           <div className={css.text}>
-            {insert ? <>Chọn từ khóa để chèn vào vị trí con trỏ. Dùng <code>{"{upper(personnel_name)}"}</code> để viết hoa tên nhân sự. Các dòng phụ cấp và lương được hiển thị theo thứ tự từng khoản. Người không có quyền xem lương chỉ thấy ******. Chưa kết nối dịch vụ dịch tự động.</> : <>Tạo tệp Word .docx tối đa 5 MB. Bấm từ khóa để sao chép rồi dán vào tài liệu. Ví dụ{" "}
+            {insert ? <>Chọn từ khóa để chèn vào vị trí con trỏ. Dùng <code>{"{upper(personnel_name)}"}</code> để viết hoa tên nhân sự. Đặt <code>{"{allowance.allow_id}"}</code> và <code>{"{allowance.money}"}</code> cùng một hàng trong bảng email để lặp theo từng phụ cấp. Dùng một hàng riêng cho lương và đặt <code>{"{sum(allowance.money)}"}</code> ở hàng tổng. Người không có quyền xem lương chỉ thấy ******. Chưa kết nối dịch vụ dịch tự động.</> : <>Tạo tệp Word .docx tối đa 5 MB. Bấm từ khóa để sao chép rồi dán vào tài liệu. Ví dụ{" "}
             <code>{"{upper(personnel_name)}"}</code>. Đặt các trường cùng danh sách trong một hàng của bảng Word để
             lặp hàng theo từng khoản. Người thiếu quyền xem lương nhận giá trị ******. Mẫu cũ dùng hai dấu ngoặc
             nhọn vẫn được hỗ trợ.</>}
@@ -522,6 +547,7 @@ export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">
                 <tr key={key}>
                   <td>
                     <button
+                      disabled={!!insert && key.startsWith("trans(")}
                       onClick={async () => {
                         if(insert){insert("{"+key+"}");close();return;}
                         await navigator.clipboard.writeText("{" + key + "}");
