@@ -1,3 +1,4 @@
+import { dayPenalties } from "./attendance-day-penalties";
 import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
 import { COMPANY_ATTENDANCE_TEMPLATE_ID, COMPANY_ATTENDANCE_TEMPLATE_NAME } from "./attendance-template-bootstrap";
@@ -811,7 +812,9 @@ export class AttendanceTemplateService {
         const overtimeMinutes=customWork?calculatedOvertime===null?null:calculatedOvertime*scale:approved;
         const displayValue=cell.result&&(!customWork||display.startsWith("work")||minutes!==null&&overtimeMinutes!==null)?templateDisplayCell(display,units,minutes??0,overtimeMinutes??0,overtimeUnits):null;
         const personalDisplayValue=cell.result?templateDisplayCell(personalDisplay,units,minutes??0,overtimeMinutes??0,overtimeUnits):null;
-        return {...cell,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),CAL_WORKDAY:customWork?computedWork:cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
+        const penalties = cell.result && !personal && !allFormulaColumns && query.shared !== "1"
+          ? dayPenalties(output?.columns) : undefined;
+        return {...cell,penalties,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),CAL_WORKDAY:customWork?computedWork:cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
       });
       const sum=(get:(cell:typeof displayedCells[number])=>number)=>Math.round(displayedCells.reduce((value,cell)=>value+get(cell),0)*100)/100;
       const path=templateDepartmentPath(rowDepartment.id,departments);

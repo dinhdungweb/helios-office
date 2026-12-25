@@ -1,3 +1,11 @@
+## 25/12/2026 · AT-27 / AT-15 · Phạt trong chi tiết ngày công
+
+Chrome, cùng hồ sơ quản trị. Trên 1Office Trial, bảng 553 tháng 12, mở ô ngày 10 → Phạt thấy “Không bị phạt”. Bảng Trial 42, ô ngày 01/12, tab Phạt (1) hiện “Phạt tiền do nghỉ không lý do: 500,000” dù cột phạt bị ẩn. Mức tiền khớp công thức ca. Trên HOFF production, ô ngày 24 đi muộn 16 phút vẫn báo chưa cấu hình do thông báo cố định.
+
+Bảng công theo mẫu truyền riêng 4 loại tiền và công phạt cho từng ngày. Dùng công thức ngày nếu có, nếu không thì cộng các ca. Giữ nguyên cột ẩn, phân quyền, công thức và kết quả công. Với kỳ chốt, chỉ đọc từ dữ liệu đã lưu. Không mở rộng dữ liệu cho báo cáo cá nhân hoặc liên kết chia sẻ. Không ghi khoản khấu trừ lương.
+
+Kiểm tra trên Chrome ở HOFF local với API mô phỏng và dữ liệu do bộ tính công tạo ra. Mở lần lượt các ngày 24, 23, 22 tháng 12 thấy 32.000 ₫, “Không bị phạt”, 480.000 ₫. Sau khi đồng bộ tab với Trial, đã thử lại trên Chrome với 5 tình huống gồm phạt nghỉ không lý do, cả tiền và công phạt, không bị phạt, đi muộn và lỗi công thức. Chỉ đếm khoản khác 0 có kết quả hợp lệ. Đã đối chiếu trực tiếp trường hợp không phạt và một khoản tiền với Trial. Kiểm thử API riêng cho kỳ mở, kỳ chốt, nhiều ca, lỗi và giá trị 0. Công thức COUNTIFS dùng tên cột không kèm phạm vi xét dòng hiện tại. Không tự đổi sang đếm lũy kế.
+
 ## 25/12/2026 · CT-12 · Tài khoản chỉ xem bản scan hợp đồng
 
 Đã kiểm tra 1Office Trial 7337 bằng tài khoản BASIC 13155 trong nhóm 1431 chỉ xem phòng ban. Nút Tải lên có thuộc tính disabled. Menu chuột phải trên PDF có đúng Tải xuống và Xem, trình xem có lệnh In. Chọn một hoặc hai tệp chỉ có Tải xuống. Hai tệp trong ZIP và PDF tải qua ô chọn khớp từng byte với tệp giả. PDF từ menu chuột phải được Trial mã hóa lại, cùng nội dung, kích thước trang và hình ảnh đối chiếu. Helios giữ nguyên tệp gốc. Đã trả về nhóm 1117 và thử lại URL, Trial từ chối truy cập. Xác nhận tài khoản đã khóa. Đã xóa riêng 42891 và 42892, xác nhận vùng đính kèm trống rồi xóa 7337. Không còn kết quả theo mã và URL cũ báo đối tượng đã xóa hoặc không tồn tại.

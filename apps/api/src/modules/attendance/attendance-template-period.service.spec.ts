@@ -319,3 +319,22 @@ it("AT-37 Trial 588 freezes both sides of 1|1 until recalculation returns 0|0", 
     }]);
   }
 });
+
+it("reads penalties from a frozen day before hiding columns, without using live formulas", async () => {
+  const { service, prisma, templates } = fixture();
+  const cell = { date: "2026-11-24", result: { id: "day" }, formulaValues: {
+    "SHIFTS!CAL_FINE_LATE": "12000 | 20000", "DATES!CAL_FINE_LATE": 25000,
+    "SHIFTS!CAL_WORKDAY_SOON": "0.25 | 0.5", "SHIFTS!HIDDEN": 123
+  } };
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValue({
+    employeeIds: ["e"], lockedAt: new Date(),
+    snapshot: { ...result, items: [{ ...result.items[0], cells: [cell] }] }
+  } as never);
+  const report = await service.report(actor, "t", { month: "2026-11" });
+  expect(templates.report).not.toHaveBeenCalled();
+  expect(report.items[0].cells[0].formulaValues).toEqual({});
+  expect(report.items[0].cells[0].penalties).toEqual([
+    { key: "CAL_FINE_LATE", label: "Tiền phạt đi muộn", amount: 25000, unit: "₫" },
+    { key: "CAL_WORKDAY_SOON", label: "Công phạt về sớm", amount: 0.75, unit: "công" }
+  ]);
+});

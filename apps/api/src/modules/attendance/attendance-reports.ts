@@ -177,7 +177,9 @@ export type DaySource = {
   workedMinutes: number; overtimeMinutes: number; lateMinutes: number; earlyMinutes: number; scheduledMinutes: number;
 };
 
-export function dailyFine(values: Record<string, unknown>, key: "CAL_FINE_LATE" | "CAL_FINE_SOON"): number | null {
+export type DayPenaltyKey = `CAL_${"FINE" | "WORKDAY"}_${"LATE" | "SOON" | "LEAVE_NOREASON" | "NO_CHECKINOUT"}`;
+
+export function dailyFine(values: Record<string, unknown>, key: DayPenaltyKey): number | null {
   const day = "DATES!" + key;
   // An explicit day formula can override or aggregate shift formulas.
   // Never add both levels or mask a failed daily calculation.

@@ -1,5 +1,7 @@
 "use client";
 
+import { penaltyDisplay } from "@/lib/attendance-day-penalties";
+import type { DayPenalty } from "@/lib/attendance-template-types";
 import type { TimesheetCell } from "@/lib/timesheet-api";
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
@@ -80,6 +82,7 @@ function initialForm(detail: AttendanceDayDetail): FormState {
 }
 
 type Props = {
+  penalties?: DayPenalty[];
   dayId: string;
   anchor?: { x: number; y: number };
   positionName?: string;
@@ -97,7 +100,7 @@ type Props = {
 
 // AT-15/AT-16: one day of the monthly timesheet: the result, the raw punches, the history of
 // manual changes and, for people allowed to, the form to change it.
-export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
+export function AttendanceDayDrawer({ dayId, penalties, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
   // AT-50: check-in/out and punch times follow the policy's Định dạng thời gian.
   const clock = (value: string) => clockLabel(value, timeFormat);
   const [tab, setTab] = useState(initialTab as string);
@@ -198,9 +201,10 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
 
   const requests = detail?.adjustments.filter((item) => item.type && item.type !== "manual") ?? [];
   const manual = detail?.adjustments.filter((item) => !item.type || item.type === "manual") ?? [];
+  const penaltyTab = penalties && penaltyDisplay(penalties);
   const tabs = [
     ["summary", "Tổng hợp"], ["requests", `Đơn từ (${requests.length})`],
-    ["punches", `Chốt vân tay (${detail?.punches.length ?? 0})`], ["penalties", "Phạt"],
+    ["punches", `Chốt vân tay (${detail?.punches.length ?? 0})`], ["penalties", penaltyTab?.tabLabel ?? "Phạt"],
     ["calculation", "Tiến trình tính công"]
   ];
   const requestLabels: Record<string, string> = { leave: "Đơn xin nghỉ", absence: "Đơn vắng mặt", explanation: "Đơn giải trình chấm công", overtime: "Đơn làm thêm", shift_swap: "Đơn đổi ca", shift_registration: "Đơn đăng ký ca", business_trip: "Đơn công tác", work_regime: "Đơn làm theo chế độ" };
@@ -246,7 +250,18 @@ export function AttendanceDayDrawer({ dayId, canEdit, locked, onClose, onChanged
             {tab === "requests" ? <section className={styles.dayRequests}>
               {requests.length ? requests.map((item) => <article key={item.id}><h3>{requestLabels[item.type ?? ""] ?? "Đơn điều chỉnh công"}</h3><p>{item.reason}{item.type === "absence" && item.paid !== null && item.paid !== undefined ? ` (${item.paid ? "tính công" : "không tính công"})` : item.type === "leave" && item.paid !== null && item.paid !== undefined ? ` (${item.paid ? "có lương" : "không lương"})` : ""}</p>{item.requestWindow ? <p>Thời gian: {vnParts(item.requestWindow.from).time} {displayDate(vnParts(item.requestWindow.from).date)} – {vnParts(item.requestWindow.to).time} {displayDate(vnParts(item.requestWindow.to).date)}</p> : null}<p>{item.active ? "Đang áp dụng" : "Đã thu hồi"}</p>{item.sourceRequestId ? <Link href={`/user/requests/detail?id=${encodeURIComponent(item.sourceRequestId)}` as Route}>Xem đơn liên quan</Link> : null}</article>) : <p>Không có điều chỉnh từ đơn được ghi nhận cho ngày này.</p>}
             </section> : null}
-            {tab === "penalties" ? <section><h3>Vi phạm trong ngày</h3><dl className="timesheet-drawer-facts"><div><dt>Đi muộn</dt><dd>{detail.lateMinutes} phút</dd></div><div><dt>Về sớm</dt><dd>{detail.earlyMinutes} phút</dd></div><div><dt>Chấm công</dt><dd>{STATUS_LABELS[detail.status]}</dd></div></dl><p>Tiền phạt và công phạt chưa được cấu hình.</p></section> : null}
+            {tab === "penalties" && (penaltyTab ? (
+              penaltyTab.lines.length
+                ? penaltyTab.lines.map(line => <div key={line.key}>{line.text}</div>)
+                : <div>Không bị phạt</div>
+            ) : <section>
+              <h3>Vi phạm trong ngày</h3>
+              <dl className="timesheet-drawer-facts">
+                <div><dt>Đi muộn</dt><dd>{detail.lateMinutes} phút</dd></div>
+                <div><dt>Về sớm</dt><dd>{detail.earlyMinutes} phút</dd></div>
+                <div><dt>Chấm công</dt><dd>{STATUS_LABELS[detail.status]}</dd></div>
+              </dl>
+            </section>)}
             {tab === "calculation" ? <section className={styles.calculation}>
               <h3>1. Ca làm việc được áp dụng</h3><p>{detail.shift ? `${detail.shift.code} — ${detail.shift.name} (${minuteToTime(detail.shift.startMinute)} – ${minuteToTime(detail.shift.endMinute)})` : "Không có ca làm việc"}</p>
               <h3>2. {detail.flags.includes("scheduled_auto_attendance") ? "Giờ tự động theo phân ca" : "Chốt vân tay được ghi nhận"}</h3><p>{detail.checkIn ? `${clock(detail.checkIn)} ${displayDate(vnParts(detail.checkIn).date)}` : "Chưa có giờ vào"} – {detail.checkOut ? `${clock(detail.checkOut)} ${displayDate(vnParts(detail.checkOut).date)}` : "Chưa có giờ ra"}</p>

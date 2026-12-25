@@ -559,3 +559,26 @@ describe("AT-71 timesheet navigation", () => {
     expect(await service.navigation(user, month)).toEqual({ templateId: null, items: [] });
   });
 });
+
+it("returns the hidden daily fine once without exposing hidden columns or changing work", async () => {
+  const { service, prisma } = setup();
+  const fine = { scope: "SHIFTS", kind: "formula", key: "CAL_FINE_LATE", label: "Đi muộn",
+    expression: "=LATE_MINUTE*2000", result: "number", company: false, personal: false, description: "" };
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({ ...fixture, formulaRows: [
+    fine, { ...fine, scope: "DATES", expression: "=SUMIFS(SHIFTS!CAL_FINE_LATE,SHIFTS!DATE,DATE)" },
+    { ...fine, key: "PRIVATE_COLUMN", kind: "column", expression: "=123" }
+  ] });
+  prisma.attendanceDay.findMany.mockResolvedValueOnce([16, 0].map((lateMinutes, index) => ({
+    employeeId: "e", workDate: new Date(Date.UTC(2026, 11, index + 1)), shiftId: "s",
+    workedMinutes: 480 - lateMinutes, workUnits: lateMinutes ? 0.97 : 1, paidLeaveUnits: 0, overtimeMinutes: 0,
+    lateMinutes, earlyMinutes: 0, status: lateMinutes ? "late" : "on_time", flags: [], policySnapshot: null
+  })));
+  const report = await service.report(user, "t", { month: "2026-12" });
+  const [late, onTime] = report.items[0].cells;
+  expect(report.formulaColumns).toEqual([]);
+  expect(late.formulaValues).not.toHaveProperty("SHIFTS!PRIVATE_COLUMN");
+  expect(late.formulaValues).not.toHaveProperty("DATES!CAL_FINE_LATE");
+  expect(late.result?.workUnits).toBe(0.97);
+  expect(late.penalties).toEqual([{ key: "CAL_FINE_LATE", label: "Tiền phạt đi muộn", unit: "₫", amount: 32000 }]);
+  expect(onTime.penalties?.[0].amount).toBe(0);
+});

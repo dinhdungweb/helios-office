@@ -1,3 +1,4 @@
+import { dayPenalties } from "./attendance-day-penalties";
 import { calendarRows } from "../shifts/holiday-calendar";
 import { holidayApplies } from "../shifts/holiday-scope";
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
@@ -72,7 +73,11 @@ export class AttendanceTemplatePeriodService{
     const items=matching.filter(row=>pageIds.has(row.employee.id)).map(row=>({...row,
       formulaTotals:Object.fromEntries(Object.entries(row.formulaTotals??{}).filter(([key])=>columnKeys.has(key))),
       formulaValues:Object.fromEntries(Object.entries(row.formulaValues??{}).filter(([key])=>columnKeys.has("MONTH!"+key))),
-      cells:row.cells.map(cell=>({...cell,formulaValues:cell.formulaValues?Object.fromEntries(Object.entries(cell.formulaValues).filter(([key])=>key==="CAL_WORKDAY"||columnKeys.has(key))):null}))
+      cells:row.cells.map(cell=>({
+        ...cell,
+        penalties: cell.result && query.shared !== "1" ? dayPenalties(cell.formulaValues) : undefined,
+        formulaValues:cell.formulaValues?Object.fromEntries(Object.entries(cell.formulaValues).filter(([key])=>key==="CAL_WORKDAY"||columnKeys.has(key))):null
+      }))
     }));
     if (ids !== visibleIds) {
       const rank = new Map(ids.map((employeeId, index) => [employeeId, index]));
