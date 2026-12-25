@@ -1580,10 +1580,13 @@
 }
 
 .dialog.keyList.warningKeys {
-  max-height: calc(100dvh - 80px);
-  margin-top: 40px;
+  max-height: 90dvh;
+  margin-top: 5dvh;
+  letter-spacing: normal;
 }
 .dialog.warningKeys table th:first-child { width: 46%; }
 @media(max-height: 550px){
   .dialog.keyList.warningKeys{margin-top:8px;max-height:calc(100dvh - 16px)}
 }
+
+.dialog.keyList.warningKeys .tabs button { height: 45px; letter-spacing: -.04px; margin-bottom: 3px; }

@@ -1,3 +1,7 @@
+## 25/12/2026 · CT-13 · Đối chiếu trình sửa trên Chrome
+
+Production aa0a0bc đã hậu kiểm bằng Chrome. Bản tiếp theo điều chỉnh riêng trình sửa cảnh báo, hộp từ khóa và nút bỏ chọn. Dữ liệu và người nhận ở production giữ nguyên. Chi tiết số đo và giới hạn trong progress-changelog.
+
 ## 25/12/2026 · CT-13 · Công thức, quyền cấu hình và email
 
 Cấu hình cảnh báo dùng ba quyền automation-alerts đã có. Không cấp thêm quyền mặc định, không đổi schema. Quyền đọc kết quả và hiển thị lương được kiểm tra riêng. Đã dọn 154, trả nhóm 1431 và khóa 13155 ở nhóm 1117. Xem đối chiếu và giới hạn ở progress-changelog. Khi hậu kiểm chỉ mở danh sách, trình sửa và từ khóa, không lưu vào quy tắc thật hoặc gửi thử qua SMTP.

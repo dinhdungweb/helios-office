@@ -65,7 +65,13 @@ const compare = {
   between: "thuộc khoảng",
   ...empty
 };
-const auto = { today: "NGÀY HIỆN TẠI", first: "ĐẦU THÁNG", last: "CUỐI THÁNG", start: "NGÀY BẮT ĐẦU", finish: "NGÀY KẾT THÚC" };
+const auto = {
+  today: "NGÀY HIỆN TẠI",
+  first: "ĐẦU THÁNG",
+  last: "CUỐI THÁNG",
+  start: "NGÀY BẮT ĐẦU",
+  finish: "NGÀY KẾT THÚC"
+};
 const tabs = ["Điều kiện lọc", "Cảnh báo trên danh sách", "Cảnh báo qua thông báo", "Cảnh báo qua email"];
 const keywords = {
   personnel_name: "Tên nhân sự",
@@ -95,14 +101,16 @@ function Select({
   label,
   value,
   options,
+  clear,
   change
 }: {
   label: string;
+  clear?: () => void;
   value: string;
   options: Record<string, string>;
   change: (v: string) => void;
 }) {
-  return (
+  const control = (
     <FormSelect
       ariaLabel={label}
       menuLabel={label}
@@ -111,6 +119,15 @@ function Select({
       value={value}
       onValueChange={change}
     />
+  );
+  if (!value || !clear) return control;
+  return (
+    <div className={css.selected}>
+      {control}
+      <button type="button" aria-label={`Xóa hết: ${label}`} title="Xóa hết" onClick={clear}>
+        <X size={16} />
+      </button>
+    </div>
   );
 }
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -136,15 +153,48 @@ function Many({
   change: (v: string[]) => void;
 }) {
   const [q, search] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const selected = values.map((id) => ({ id, name: options.find((o) => o.id === id)?.name || id }));
+  const hidden = selected
+    .slice(0, -1)
+    .map((o) => o.name)
+    .join(", ");
   const toggle = (id: string) => change(values.includes(id) ? values.filter((v) => v !== id) : [...values, id]);
   return (
     <div className={css.many}>
-      {values.map((id) => (
-        <button type="button" key={id} onClick={() => toggle(id)}>
-          {options.find((o) => o.id === id)?.name || id} ×
+      {hidden && (
+        <button
+          className={css.count}
+          type="button"
+          title={hidden}
+          aria-label={`Xem thêm ${values.length - 1} lựa chọn`}
+          onClick={() => input.current?.focus()}
+        >
+          {values.length - 1}+
+        </button>
+      )}
+      {selected.slice(-1).map(({ id, name }) => (
+        <button type="button" key={id} title={name} onClick={() => toggle(id)}>
+          <span>{name}</span>
+          <X size={13} />
         </button>
       ))}
+      {values.length > 0 && (
+        <button
+          type="button"
+          className={css.clear}
+          title="Xóa hết"
+          aria-label={`Xóa hết: ${label}`}
+          onClick={() => {
+            change([]);
+            search("");
+          }}
+        >
+          <X size={16} />
+        </button>
+      )}
       <input
+        ref={input}
         aria-label={label}
         value={q}
         placeholder={values.length ? "" : label}
@@ -199,7 +249,11 @@ function Color({ label, value, change }: { label: string; value: string; change:
             <button onClick={() => apply("transparent")}>Trong suốt</button>
             <label>
               Nhập tay{" "}
-              <input type="color" value={value.startsWith("#") ? value : "#000000"} onChange={(e) => change(e.target.value)} />
+              <input
+                type="color"
+                value={value.startsWith("#") ? value : "#000000"}
+                onChange={(e) => change(e.target.value)}
+              />
             </label>
             <div>
               {palette.map((v) => (
@@ -326,7 +380,13 @@ function FormulaInput({ terms, change, date }: { terms: Term[]; change: (t: Term
           >
             {i > 0 && (
               <span className={css.sign}>
-                <Select label="Phép tính" value={t.sign} options={{ "+": "+", "-": "−" }} change={(sign) => update({ sign })} />
+                <Select
+                  label="Phép tính"
+                  clear={() => remove(i)}
+                  value={t.sign}
+                  options={{ "+": "+", "-": "−" }}
+                  change={(sign) => update({ sign })}
+                />
               </span>
             )}
             {offset ? (
@@ -360,6 +420,7 @@ function FormulaInput({ terms, change, date }: { terms: Term[]; change: (t: Term
                   <span className={css.unit}>
                     <Select
                       label="Đơn vị"
+                      clear={reset}
                       value={t.unit}
                       options={{ hour: "giờ", day: "ngày", month: "tháng", year: "năm" }}
                       change={(unit) => update({ unit })}
@@ -377,7 +438,10 @@ function FormulaInput({ terms, change, date }: { terms: Term[]; change: (t: Term
             ) : (
               <>
                 {!date && (!day || !!t.fn) && (
-                  <FunctionPicker value={t.fn} change={(fn) => update({ fn, value: day && fn !== "ROUND" ? t.value : "" })} />
+                  <FunctionPicker
+                    value={t.fn}
+                    change={(fn) => update({ fn, value: day && fn !== "ROUND" ? t.value : "" })}
+                  />
                 )}
                 {day ? (
                   fixed ? (
@@ -391,10 +455,17 @@ function FormulaInput({ terms, change, date }: { terms: Term[]; change: (t: Term
                       <button onClick={reset}>×</button>
                     </span>
                   ) : Object.hasOwn(auto, t.value) ? (
-                    <Select label="Thời gian tự động" value={t.value} options={auto} change={(value) => update({ value })} />
+                    <Select
+                      label="Thời gian tự động"
+                      clear={reset}
+                      value={t.value}
+                      options={auto}
+                      change={(value) => update({ value })}
+                    />
                   ) : (
                     <Select
                       label="Trường, giá trị, ..."
+                      clear={reset}
                       value={t.value}
                       options={{ today: "Thời gian tự động", fixed: "Thời gian cố định", ...dates }}
                       change={(value) => update({ value })}
@@ -411,6 +482,7 @@ function FormulaInput({ terms, change, date }: { terms: Term[]; change: (t: Term
                 ) : (
                   <Select
                     label="Trường, giá trị, ..."
+                    clear={reset}
                     value={t.value}
                     options={{ number: "Chọn cụ thể", ...numbers }}
                     change={(value) => update({ value })}
@@ -483,6 +555,7 @@ function Condition({
         />
         <Select
           label="Chọn trường"
+          clear={() => change({ ...blank(), formulas: undefined, fn: c.fn || "" })}
           value={c.field}
           options={c.fn === "ROUND" ? numbers : c.fn ? dates : fields}
           change={(field) => change({ ...blank(), formulas: undefined, fn: c.fn || "", field })}
@@ -491,12 +564,17 @@ function Condition({
       <div>
         <Select
           label="So sánh"
+          clear={() => change({ op: "" })}
           value={c.op}
           options={date || numeric ? compare : { in: "thuộc", out: "không thuộc", ...empty }}
           change={(op) =>
             change({
               op,
-              values: Object.hasOwn(empty, op) ? [] : date || numeric ? c.values.slice(0, op === "between" ? 2 : 1) : c.values,
+              values: Object.hasOwn(empty, op)
+                ? []
+                : date || numeric
+                  ? c.values.slice(0, op === "between" ? 2 : 1)
+                  : c.values,
               formulas: Object.hasOwn(empty, op) ? undefined : c.formulas?.slice(0, op === "between" ? 2 : 1)
             })
           }
@@ -615,7 +693,9 @@ export function WarningEditor({
                 (!c.values.length ||
                   c.values.includes("fixed") ||
                   c.formulas?.some((f) =>
-                    f.terms.some((t) => !t.value || ["fixed", "number"].includes(t.value) || (t.unit === "range" && !t.until))
+                    f.terms.some(
+                      (t) => !t.value || ["fixed", "number"].includes(t.value) || (t.unit === "range" && !t.until)
+                    )
                   ) ||
                   c.values.some((v) => !v.trim()) ||
                   (c.op === "between" && c.values.length !== 2)))
@@ -631,7 +711,9 @@ export function WarningEditor({
           select(i);
           show(t === "inApp" ? 2 : 3);
           return fail(
-            item[t].body.length > 4000 ? "Nội dung vượt quá 4.000 ký tự kể cả định dạng." : "Vui lòng nhập nội dung cảnh báo."
+            item[t].body.length > 4000
+              ? "Nội dung vượt quá 4.000 ký tự kể cả định dạng."
+              : "Vui lòng nhập nội dung cảnh báo."
           );
         }
     }
@@ -790,7 +872,11 @@ export function WarningEditor({
               ) : tab === 1 ? (
                 <>
                   <Color label="Màu chữ trên danh sách" value={s.color} change={(color) => update({ color })} />
-                  <Color label="Màu nền trên danh sách" value={s.background} change={(background) => update({ background })} />
+                  <Color
+                    label="Màu nền trên danh sách"
+                    value={s.background}
+                    change={(background) => update({ background })}
+                  />
                 </>
               ) : (
                 <>

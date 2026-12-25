@@ -1,3 +1,9 @@
+## 25/12/2026 · CT-13 · Đối chiếu trình sửa trên Chrome
+
+Production aa0a0bc đã chạy đồng bộ web, API và worker. VPS đạt 2.691 kiểm thử đơn vị và 163 kiểm thử đầu cuối. Trình xử lý QA dùng dữ liệu PostgreSQL giả, lặp hai lần với hai cài đặt trùng, 10 thông báo và 10 email vào bộ thu thử. Kiểm tra từ khóa nâng cao, ngày hiện tại, tên viết hoa và che lương của người khác ngoài quyền.
+
+Chrome cùng hồ sơ đã mở hai quy tắc ba ngày ở production và Trial, so trực tiếp điều kiện, email và từ khóa. Trial có thêm lựa chọn trạng thái hết hiệu lực trong quy tắc cụ thể. Không ghi đè cấu hình thực tế ở hai bên. Sau chỉnh, đo trên Helios QA tại 1920 × 825 px, nút Cập nhật ở (102, 777) rộng 99,39 px, Hủy bỏ ở (211,39, 777) rộng 83,81 px và thẻ email bắt đầu tại (544,55, 512) trùng Trial. Khung thư 550 × 295 tại (102, 699) trước cuộn. Hộp từ khóa rộng 800, cao 742,5. Chữ và biểu tượng vẫn có thể khác theo bộ phông. Kiểm tra khung 390, 1024 và 1366 px không tràn ngang. Đã thử chọn hai trạng thái, thu gọn 1+, xóa hết, bỏ toán hạng, lưu và mở lại trên QA. 263 kiểm thử web đạt, build và typecheck đạt, lint còn 85 cảnh báo, không có lỗi.
+
 ## 25/12/2026 · CT-13 · Công thức, quyền cấu hình và email
 
 Trial trên Chrome với quản trị đã thử danh sách, menu chuột phải, chọn đối tượng, thêm cài đặt, công thức ngày, 23 công cụ email và hộp từ khóa 5 thẻ. Quy tắc 154 chỉ lọc QA_AT26_IMPORT_1212_B, không người nhận. Mở lại xác nhận ngày kết thúc ≤ ngày hiện tại + 2 tháng − 1 ngày và nội dung QA {code} {date_finish}. Đã xóa 154, danh sách từ 48 về 47. Người chỉ xem QA 13155 trong phiên trình duyệt tách biệt thấy danh sách, không sửa, nhân bản, xóa hoặc vào thẳng trang thêm, sửa. Sau thử đã trả quyền nhóm 1431, trả tài khoản về 1117 và khóa lại.
