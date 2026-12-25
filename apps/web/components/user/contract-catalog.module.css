@@ -1590,3 +1590,15 @@
 }
 
 .dialog.keyList.warningKeys .tabs button { height: 45px; letter-spacing: -.04px; margin-bottom: 3px; }
+
+.dialog.keyList.warningKeys table tr.warningGroup td {
+  height: 38px;
+  padding: 8px 16px;
+  background: #f6f6f6;
+  color: #fb6900;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 21px;
+  text-align: start;
+}

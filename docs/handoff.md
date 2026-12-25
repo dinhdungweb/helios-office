@@ -1,6 +1,6 @@
 ## 25/12/2026 · CT-13 · Quét và nội dung email
 
-Không cần migration. Khi triển khai đồng bộ API, web và worker. Giữ quyền hiện hành. Trial có quy tắc thử 155 lọc riêng nhân sự QA, không người nhận, hợp đồng 7339 chưa ký và không lương. Đã được phép dọn đúng hai bản ghi sau đối chiếu. Xem tiến độ và giới hạn trong progress-changelog. Không dùng dữ liệu thật để thử gửi thư.
+Không cần migration. Bản df49549 đã chạy trên cả ba dịch vụ. Đã xác nhận kết quả Trial và dọn 155, 7339. Bản tiếp theo làm mới danh sách mỗi giờ, vẫn chỉ gửi một lần trong ngày và nhóm lại từ khóa email. Xem tiến độ và giới hạn trong progress-changelog. Không dùng dữ liệu thật để thử gửi thư.
 
 ## 25/12/2026 · AT-27, AT-37, AT-12 · Bổ sung chốt vân tay
 

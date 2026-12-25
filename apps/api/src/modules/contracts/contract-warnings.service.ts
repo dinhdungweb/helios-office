@@ -266,9 +266,17 @@ export class ContractWarningsService {
   async scan(now = new Date()) {
     const today = isoDay(companyDay(now));
     const clock = new Date(now.getTime() + 7 * 3600000).toISOString().slice(11, 16);
+    // Refresh intraday matches independently of the once-per-day delivery window.
+    const midnight = new Date(today + "T00:00:00+07:00");
+    const refreshBefore = new Date(now.getTime() - 60 * 60 * 1000);
     const rules = await this.db.contractWarning.findMany({
       where: {
-        OR: [{ scannedAt: null }, { scannedAt: { lt: new Date(today + "T00:00:00+07:00") } }, { deliveredOn: null }]
+        OR: [
+          { scannedAt: null },
+          { scannedAt: { lt: midnight } },
+          { scannedAt: { lte: refreshBefore } },
+          { deliveredOn: null }
+        ]
       }
     });
     let rows: WarningRow[] | undefined;
@@ -277,7 +285,7 @@ export class ContractWarningsService {
     for (const rule of rules)
       try {
         const config = definition(rule);
-        const needsScan = !rule.scannedAt || isoDay(companyDay(rule.scannedAt)) !== today;
+        const needsScan = !rule.scannedAt || rule.scannedAt < midnight || rule.scannedAt <= refreshBefore;
         const messaging = config.settings.some((s) => s.email.recipients.length || s.inApp.recipients.length);
         const send =
           messaging &&
@@ -325,7 +333,12 @@ export class ContractWarningsService {
         const where = { id: rule.id, updatedAt: rule.updatedAt };
         const saved = await this.db.contractWarning.updateMany({
           where,
-          data: { matches, scannedAt: now, updatedAt: rule.updatedAt, deliveredOn: messaging ? null : today }
+          data: {
+            matches,
+            scannedAt: now,
+            updatedAt: rule.updatedAt,
+            deliveredOn: !messaging || rule.deliveredOn === today ? today : null
+          }
         });
         if (saved.count && send) {
           await this.deliver(rule, rows, matches, today, clock, current);

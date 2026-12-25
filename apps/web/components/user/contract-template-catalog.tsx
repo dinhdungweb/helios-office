@@ -1,6 +1,6 @@
 "use client";
 import type { Route } from "next";
-import { useEffect, useRef, useState, useTransition, type ReactNode, type FormEvent } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -465,6 +465,16 @@ const warningExamplesList = (
   return [fn + "(" + (warningExamples[fn] ?? (i < 6 ? "date_start" : "salary")) + ")", warningHelp[fn] ?? desc[i]];
 });
 
+const warningDefaults: Record<string,string> = {
+  DATE_NOW: "Ngày hiện tại, định dạng dd/mm/yyyy",
+  HOUR_NOW: "Giờ hiện tại, định dạng 2 chữ số",
+  MINUTE_NOW: "Phút hiện tại, định dạng 2 chữ số",
+};
+const lineGroups = [
+  ["allowance", "Phụ cấp lương"],
+  ["salaryexport", "Lịch sử lương"],
+];
+
 export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">; close: () => void; insert?: (token:string)=>void }) {
   const [tab, choose] = useState(0),
     [copied, set] = useState("");
@@ -483,6 +493,19 @@ export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">
             (!related || k.startsWith(related + ".")) &&
             (k.endsWith("_NOW") ? 2 : /^(allowance|salaryexport)\./.test(k) ? 1 : 0) === tab,
         );
+  const headings = new Map<string,string>();
+  if (insert && tab === 1) {
+    for (const [prefix, label] of lineGroups) {
+      const entries = list.filter(([key]) => key.startsWith(prefix + "."));
+      const ordinal = entries.find(([key]) => key === prefix + ".ord");
+      if (ordinal) {
+        const first = list.indexOf(entries[0]);
+        list.splice(list.indexOf(ordinal), 1);
+        list.splice(first, 0, ordinal);
+        headings.set(ordinal[0], label + " (" + entries.length + ")");
+      }
+    }
+  }
   return (
     <Box title="Từ khóa" close={close} wide={css.keys + " " + css.keyList + (insert ? " "+css.warningKeys : "")}>
       <div className={css.tabs}>
@@ -544,7 +567,9 @@ export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">
                     </tr>
                   ))}
               {list.map(([key, value]) => (
-                <tr key={key}>
+                <Fragment key={key}>
+                {headings.has(key) && <tr className={css.warningGroup}><td colSpan={2}>{headings.get(key)}</td></tr>}
+                <tr>
                   <td>
                     <button
                       disabled={!!insert && key.startsWith("trans(")}
@@ -557,8 +582,9 @@ export function Keywords({ data, close, insert }: { data: Pick<Catalog,"fields">
                       {"{" + key + "}"} {copied === key ? "✓" : <Copy size={14} />}
                     </button>
                   </td>
-                  <td>{value}</td>
+                  <td>{insert && tab === 2 ? warningDefaults[key] ?? value : value}</td>
                 </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>

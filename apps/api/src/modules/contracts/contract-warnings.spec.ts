@@ -164,6 +164,24 @@ describe("CT-13 worker and permissions", () => {
       { jobId: "ct13-rule-ct-2026-12-25-inApp-reader" }
     );
   });
+  it("refreshes intraday matches without reopening a completed delivery window", async () => {
+    const { svc, rule, db, notify } = fixture();
+    rule.definition = { ...dto, until: "18:00" };
+    await svc.scan(new Date(today + "T02:51:00Z"));
+    expect(rule.matches).toEqual({ ct: [0] });
+    db.contract.findMany.mockResolvedValue([]);
+    await svc.scan(new Date(today + "T03:50:59Z"));
+    expect(rule.matches).toEqual({ ct: [0] });
+    await svc.scan(new Date(today + "T03:51:00Z"));
+    expect(rule.matches).toEqual({});
+    expect(rule.deliveredOn).toBe(today);
+    db.contract.findMany.mockResolvedValue([row]);
+    await svc.scan(new Date(today + "T04:51:00Z"));
+    await svc.scan(new Date(today + "T04:52:00Z"));
+    expect(rule.matches).toEqual({ ct: [0] });
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(db.contract.findMany).toHaveBeenCalledTimes(3);
+  });
   it("does not send after the window", async () => {
     const { svc, notify } = fixture();
     await svc.scan(new Date(today + "T03:01:00Z"));

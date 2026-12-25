@@ -1,3 +1,11 @@
+## 25/12/2026 · CT-13 · Kết quả quét Trial và hậu kiểm df49549
+
+Chrome Trial ghi nhận quy tắc 155 đạt 100% lúc 12h41m18, trả một dòng QA_AT26_IMPORT_1212_B-01-00283, ID 7339, chưa hiệu lực, trùng kết quả chọn của Helios QA. Đã dọn riêng quy tắc và hợp đồng, danh sách về 47 và tìm toàn bộ hợp đồng theo mã ra 0. Không có người nhận nên không có bản thư Trial thực gửi để so.
+
+Quy tắc có sẵn trên Trial chạy lúc 11h37m10 và 12h41m06. Chọn làm mới danh sách Helios sau 60 phút và khi đổi ngày Việt Nam. Đây là chu kỳ suy ra từ quan sát, chưa xác nhận lịch nội bộ của Trial. Giữ ngày đã gửi khi quét lại. Kiểm thử PostgreSQL riêng cho kết quả 1 → 0 → 1, không gửi trùng. API 2.707 kiểm thử và web 263 kiểm thử đạt.
+
+Production df49549 đồng bộ web, API, worker và sức khỏe đạt. Chrome cùng hồ sơ đã so 68 mục tĩnh, 26 hàm, 9 trường danh sách và 3 trường mặc định. Thử chèn date_diff_text rồi tải lại không lưu. Danh mục lương động 11 mục ở production, 98 ở Trial theo cấu hình từng bên. Sửa tiếp thứ tự và tiêu đề nhóm. Chrome QA so trực tiếp với Trial cho cùng thứ tự 9 trường, cùng chiều cao nhóm 38 px, đệm 8 × 16 px, chữ #fb6900, nền #f6f6f6 và hướng dẫn định dạng ngày giờ.
+
 ## 25/12/2026 · CT-13 · Thời hạn, dữ liệu liên kết và bảng trong email
 
 Chrome cùng hồ sơ quản trị mở Trial, Helios và QA. Trên Trial đã tạo 7339 cho QA_AT26_IMPORT_1212_B, 01/06–31/07/2098, 37 giờ, và quy tắc 155 không người nhận. Lưu và mở lại nội dung chứa mã hợp đồng, giờ, họ tên viết hoa, mã hồ sơ, ngày giờ quét, hợp đồng hiện tại, đường dẫn phòng ban, thời hạn và bước duyệt. Lúc 12h05 Trial còn 0%, không thấy nút quét riêng. Chưa xác minh nội dung thư đã phát qua SMTP.
