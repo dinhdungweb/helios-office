@@ -1,3 +1,7 @@
+## 25/12/2026 · AT-27 · COUNTIFS trên bảng Ca
+
+Đã đối chiếu 7 ca Trial 590 và ngừng mẫu QA. Bộ tính và xuất dữ liệu tính công Excel đọc vùng đếm không cần tiền tố SHIFTS!. Không cần migration hay sửa công thức lưu sẵn. Khi triển khai, lưu ý số lần lũy kế có thể thay đổi tiền phạt theo công thức hiện hành của kỳ mở. Không tự đổi ngưỡng 60 phút hoặc tính lại kỳ đã chốt. Xem docs/progress-changelog.md.
+
 ## 25/12/2026 · CT-13 · Cảnh báo hợp đồng
 
 Đã đối chiếu Trial, dọn 7338 và 153, trả 13155 về nhóm 1117 và khóa. Trang quản trị /apps/workflow-warnings-warning, kết quả /personnel/warnings?wid=ct13-active và ct13-expired. Migration chỉ thêm ContractWarning. Worker khởi tạo một lần hai cấu hình hiển thị không người nhận. Hậu kiểm web, API, worker cùng revision, thời điểm quét và quyền. Xem giới hạn và số đo trong progress-changelog.md. Không tái kích hoạt QA hoặc gửi email thật để hậu kiểm.

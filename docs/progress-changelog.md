@@ -1,3 +1,11 @@
+## 25/12/2026 · AT-27 · Đếm số lần đi muộn bằng COUNTIFS
+
+Chrome, 1Office Trial, [bảng QA 590](https://trial.1office.vn/apps/timekeep-attendance-template/view?ID=590), tháng 12. Đã ngừng hoạt động sau thử nghiệm. Tài khoản đầu chỉ có công tác nên chuyển sang một nhân sự QA có 7 ca thật ngày 01, 02, 03, 10, 15, 16, 17. Các ca có 0 phút muộn thực. Dùng cột QA_MIN mô phỏng 5 phút trừ ngày chia hết cho 3 và G_T_N = DATEVALUE(DATE). Gộp các kết quả thử vào một số để đọc lại từng ngày qua tab Phạt trên bảng QA.
+
+Cả tên cột trần và tên có SHIFTS! đều cho 1, 2, 0, 3, 0, 4, 5 khi đếm phút dương đến ngày hiện tại. Không lọc ngày, mỗi ca đều đếm được 7 dòng LATE_MINUTE >= 0 và 5 dòng QA_MIN > 0. Điều kiện ngày tạo phần lũy kế. HOFF trước sửa chỉ trả 1 ở các ca muộn và Excel trỏ vào một ô.
+
+Bộ tính và file dữ liệu tính công dùng chung vị trí tham chiếu vùng của COUNTIFS trong SHIFTS. Giữ cách đọc giá trị từng dòng trong điều kiện, không sửa công thức người dùng. Kiểm tra local bằng 7 ca trên, đọc lại biểu thức và giá trị lưu trong Excel. Chạy lại S_L_M và CAL_FINE_LATE với đầu vào tối thiểu chỉ đọc của 19 nhân sự trong kỳ đang mở, cả 16 lượt muộn đúng thứ tự. 96 bộ kiểm thử chấm công, 1.051 kiểm thử đạt. Không thay đổi UI, dữ liệu hoặc kỳ đã chốt.
+
 ## 25/12/2026 · CT-13 · Khởi tạo mẫu
 
 Kiểm tra trước triển khai bằng additive_sql của dự án phát hiện INSERT bị từ chối trong migration chưa áp dụng. Chỉ giữ CREATE TABLE. Worker ghi dấu khởi tạo và hai quy tắc không người nhận trong một giao dịch. Thử với hai tiến trình khởi tạo đồng thời trên PostgreSQL tách biệt, kiểm tra chỉ tạo hai mẫu và một dấu kiểm toán. Xóa cả hai rồi chạy lại, không có mẫu nào bị tạo lại. 15 kiểm thử riêng CT-13 đạt.

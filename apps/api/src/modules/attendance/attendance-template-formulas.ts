@@ -62,7 +62,7 @@ export function compileTemplateFormulas(input: unknown): Compiled[] {
   }
   const compiled = rows.map(row => {
     try {
-      const parsed = row.kind==="constant"?compileTemplateConstant(row.expression):compileAttendanceExpression(row.expression);
+      const parsed = row.kind==="constant"?compileTemplateConstant(row.expression,row.scope):compileAttendanceExpression(row.expression,row.scope);
       const known = (scope: TemplateFormulaScope, key: string) => sourceKeys(scope).includes(key) || scope==="MONTH" && (isSalaryKey(key) || /^DEPART_DEEP[0-6]$/.test(key)) || ids.has(scope + "!" + key) || dynamicKey(scope, key);
       for (const key of parsed.references) if (!known(row.scope, key)) throw new Error(`Từ khóa ${key} không thuộc ${row.scope}.`);
       for (const ref of parsed.tableReferences) if (!TEMPLATE_FORMULA_SCOPES.includes(ref.scope as TemplateFormulaScope) || !known(ref.scope as TemplateFormulaScope, ref.key)) throw new Error(`Không có từ khóa ${ref.scope}!${ref.key}.`);

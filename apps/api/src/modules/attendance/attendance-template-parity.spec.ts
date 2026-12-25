@@ -3,6 +3,50 @@ const row = (scope: TemplateFormulaRow["scope"], key: string, expression: string
 const dates = ["2026-12-01", "2026-12-02"];
 const source = { shiftId: "s", workedMinutes: 480, workUnits: 1, paidLeaveUnits: 0, lateMinutes: 0, earlyMinutes: 0, status: "on_time", overtimeMinutes: 0, flags: [], policySnapshot: null };
 describe("AT-26/27 observed Trial formula chains", () => {
+  it("matches Trial 590: COUNTIFS reads full shift columns but the date criterion reads this shift", () => {
+    const days = ["01", "02", "03", "10", "15", "16", "17"].map(d => "2026-12-" + d);
+    const minutes = [5, 5, 0, 5, 0, 5, 5];
+    const formulas = compileTemplateFormulas([
+      row("SHIFTS", "G_T_N", "=DATEVALUE(DATE)"),
+      row("SHIFTS", "S_L_M", '=IF(LATE_MINUTE=0,0,COUNTIFS(LATE_MINUTE,">0",G_T_N,"<="&DATEVALUE(DATE)))'),
+      row("SHIFTS", "EXPLICIT_COUNT", '=IF(LATE_MINUTE=0,0,COUNTIFS(SHIFTS!LATE_MINUTE,">0",SHIFTS!G_T_N,"<="&DATEVALUE(DATE)))'),
+      row("SHIFTS", "ALL_LATE", 'COUNTIFS(LATE_MINUTE,">0")'),
+      row("SHIFTS", "ALL_SHIFTS", 'COUNTIFS(LATE_MINUTE,">=0")'),
+      row("SHIFTS", "CAL_FINE_LATE", "IF(S_L_M>=5,LATE_MINUTE*6000,LATE_MINUTE*2000)", "formula"),
+      row("DATES", "CAL_FINE_LATE", "SUMIFS(SHIFTS!CAL_FINE_LATE,SHIFTS!DATE,DATE)", "formula"),
+    ]);
+    const result = evaluateTemplateFormulas(formulas, days.map((date, i) => ({
+      date, source: { ...source, lateMinutes: minutes[i] },
+    })), days);
+    const values = (key: string) => result.days.map(day => day.columns?.[key]);
+    expect(result.issues).toEqual([]);
+    expect(values("SHIFTS!S_L_M")).toEqual([1, 2, 0, 3, 0, 4, 5]);
+    expect(values("SHIFTS!S_L_M")).toEqual(values("SHIFTS!EXPLICIT_COUNT"));
+    expect(values("SHIFTS!ALL_LATE")).toEqual(days.map(() => 5));
+    expect(values("SHIFTS!ALL_SHIFTS")).toEqual(days.map(() => 7));
+    expect(values("DATES!CAL_FINE_LATE")).toEqual([10000, 10000, 0, 10000, 0, 10000, 30000]);
+    expect(result.columnTotals["DATES!CAL_FINE_LATE"]).toBe(70000);
+  });
+  it("matches the seven QA shift probes and keeps scalar arguments local even with mixed references", () => {
+    const days = ["01", "02", "03", "10", "15", "16", "17"].map(d => "2026-12-" + d);
+    const formulas = compileTemplateFormulas([
+      row("SHIFTS", "G_T_N", "=DATEVALUE(DATE)"),
+      row("SHIFTS", "QA_MIN", "=IF(MOD(DAY(DATE),3)=0,0,5)"),
+      row("SHIFTS", "QA_A", '=IF(QA_MIN=0,0,COUNTIFS(QA_MIN,">0",G_T_N,"<="&DATEVALUE(DATE)))'),
+      row("SHIFTS", "QA_B", '=IF(QA_MIN=0,0,COUNTIFS(SHIFTS!QA_MIN,">0",SHIFTS!G_T_N,"<="&DATEVALUE(DATE)))'),
+      row("SHIFTS", "QA_CHECK", '=QA_A*1000000+QA_B*10000+COUNTIFS(LATE_MINUTE,">=0")*100+COUNTIFS(QA_MIN,">0")'),
+      row("SHIFTS", "MIXED", '=countifs((qa_min);">0";SHIFTS!G_T_N;"<="&G_T_N)'),
+      row("SHIFTS", "SAME_DAY", "=COUNTIFS(DATE,DATE)"),
+      row("SHIFTS", "LOCAL_MAX", "=MAX(QA_MIN,1)"),
+    ]);
+    const result = evaluateTemplateFormulas(formulas, days.map(date => ({ date, source })), days);
+    expect(result.issues).toEqual([]);
+    const shifts = (key: string) => result.days.map(day => day.columns?.["SHIFTS!" + key]);
+    expect(shifts("QA_CHECK")).toEqual([1010705, 2020705, 705, 3030705, 705, 4040705, 5050705]);
+    expect(shifts("MIXED")).toEqual([1, 2, 2, 3, 3, 4, 5]);
+    expect(shifts("SAME_DAY")).toEqual(days.map(() => 1));
+    expect(shifts("LOCAL_MAX")).toEqual([5, 5, 1, 5, 1, 5, 5]);
+  });
   it("evaluates Trial ID550's cross-table holiday matching and month totals regardless of declaration order", () => {
     const rows = compileTemplateFormulas([
       row("MONTH", "CONGLAM_LE", "=SUM(SHIFTS!CONGLAMLE)", "constant"),

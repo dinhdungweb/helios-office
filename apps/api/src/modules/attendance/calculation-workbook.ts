@@ -166,6 +166,7 @@ export function calculationWorkbook(
       const longLeave = !row && key.startsWith("LEAVE_TYPE_") && key.length > 40;
       const parsed = compileAttendanceExpression(
         longLeave ? expression.replaceAll(key, "LEAVE_TYPE_CODE") : expression,
+        sheet,
       );
       for (const local of parsed.references) add(sheet, current(local));
       for (const ref of parsed.tableReferences) {
@@ -174,11 +175,8 @@ export function calculationWorkbook(
       }
       tokens.set(
         sheet + "!" + key,
-        expression
-          .trim()
-          .replace(/^=/, "")
-          .match(/"(?:[^"]|"")*"|\d+(?:\.\d+)?|[A-Z][A-Z0-9_]*|<=|>=|<>|[^\s]/gi)!
-          .map((v) => (v.startsWith('"') ? v : current(v.toUpperCase()))),
+        parsed.tokens.map(v => longLeave && v === "LEAVE_TYPE_CODE" ? key
+          : v.startsWith('"') ? v : current(v.toUpperCase())),
       );
     }
   }

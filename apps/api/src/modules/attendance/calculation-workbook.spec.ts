@@ -19,6 +19,26 @@ const column = (scope: TemplateFormulaRow["scope"], key: string, expression: str
   personal: true,
   description: "",
 });
+it("exports Trial 590 local COUNTIFS ranges like explicit shift ranges, including the cached count", async () => {
+  const dates = ["2026-12-01", "2026-12-02"];
+  const formulas = compileTemplateFormulas([
+    column("SHIFTS", "G_T_N", "=DATEVALUE(DATE)"),
+    column("SHIFTS", "S_L_M", '=IF(LATE_MINUTE=0,0,COUNTIFS(LATE_MINUTE,">0",G_T_N,"<="&DATEVALUE(DATE)))'),
+  ]);
+  const source = { shiftId: "s", workedMinutes: 475, workUnits: 1, paidLeaveUnits: 0,
+    lateMinutes: 5, earlyMinutes: 0, status: "late", overtimeMinutes: 0, flags: [], policySnapshot: null };
+  let save!: ReturnType<typeof calculationWorkbook>;
+  evaluateTemplateFormulas(formulas, dates.map(date => ({ date, source })), dates,
+    undefined, {}, undefined, trace => { save = calculationWorkbook(trace); });
+  const book = new Workbook();
+  await book.xlsx.load(Uint8Array.from(await save()).buffer);
+  const shifts = book.getWorksheet("SHIFTS")!;
+  const col = (shifts.getRow(1).values as string[]).indexOf("S_L_M");
+  expect(shifts.getCell(3, col).value).toEqual({
+    formula: 'IF(SHIFTS!LATE_MINUTE=0,0,COUNTIFS(SHIFTS!LATE_MINUTE,">0",SHIFTS!G_T_N,"<="&DATEVALUE(SHIFTS!DATE)))',
+    result: 2,
+  });
+});
 it("annotates horizontal headers with the sheet-local Excel name and absolute range", async () => {
   const days = ["2026-12-01", "2026-12-02"];
   const source = {

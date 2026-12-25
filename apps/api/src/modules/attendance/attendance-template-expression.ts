@@ -87,11 +87,12 @@ function dateParts(value: Value) {
   return new Date(parsed);
 }
 
-export function compileAttendanceExpression(input: string) {
+export function compileAttendanceExpression(input: string, sheet?: string) {
   const source = input.trim().replace(/^=/, "");
   if (!source || source.length > ATTENDANCE_EXPRESSION_LIMIT) throw new PayrollFormulaError("Công thức cần có từ 1 đến 4.000 ký tự.");
   const tokens = source.match(/"(?:[^"]|"")*"|\d+(?:\.\d+)?|[A-Z][A-Z0-9_]*|<=|>=|<>|[^\s]/gi) ?? [];
   const references = new Set<string>(), tableReferences: Ref[] = [];
+  const shiftRanges = new Set<number>();
   let cursor = 0;
   const consume = (token: string) => tokens[cursor] === token && Boolean(++cursor);
   function parse(min = 0, depth = 0): Node {
@@ -107,7 +108,19 @@ export function compileAttendanceExpression(input: string) {
         if (!Object.hasOwn(arity, token)) throw new PayrollFormulaError(`Hàm ${token} chưa được hỗ trợ.`);
         const args: Node[] = [];
         if (!consume(")")) {
-          do { args.push(parse(0, depth + 1)); } while (consume(",") || consume(";"));
+          do {
+            let start = cursor;
+            const arg = parse(0, depth + 1);
+            // Trial 590 treats a bare column in a SHIFTS COUNTIFS range slot
+            // like SHIFTS!column. Criteria and expressions still read this row.
+            if (sheet === "SHIFTS" && token === "COUNTIFS" && takesRange(token, args.length)
+                && arg.kind === "ref" && !arg.ref.scope) {
+              arg.ref.scope = sheet;
+              while (tokens[start] === "(") start++;
+              shiftRanges.add(start);
+            }
+            args.push(arg);
+          } while (consume(",") || consume(";"));
           if (!consume(")")) throw new PayrollFormulaError("Hàm thiếu dấu đóng ngoặc.");
         }
         const [low, high] = arity[token];
@@ -133,6 +146,8 @@ export function compileAttendanceExpression(input: string) {
   if (cursor !== tokens.length) throw new PayrollFormulaError("Công thức còn ký tự sau biểu thức.");
   return {
     references, tableReferences,
+    // Use the same parsed range positions when emitting live Excel formulas.
+    tokens: shiftRanges.size ? tokens.flatMap((t, i) => shiftRanges.has(i) ? ["SHIFTS", "!", t] : [t]) : tokens,
     // `single` marks a place that reads one value. As in a spreadsheet, a formula may
     // name its own table there (SHIFTS!LATE_MINUTE=0 inside SHIFTS) to mean this row.
     evaluate(resolve: (ref: Ref, single: boolean) => Value): PayrollScalar {
