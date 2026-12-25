@@ -10,6 +10,10 @@ Chrome HOFF cục bộ với PostgreSQL riêng, dùng thành phần bảng và c
 
 ## 25/12/2026 · CT-13, NT-06 · Kiểm tra nhận thư và chu kỳ quét
 
+Hậu kiểm 8d51dbd triển khai thành công trên web, API, worker. Máy chủ chạy đạt 2.709 kiểm thử API và 163 kiểm thử đầu cuối. Hai quy tắc production chạy từ 13h10m03,303 sang 14h11m00,001, cách 60 phút 56,698 giây. Chrome Trial 156 chạy từ 13h42m24 sang 14h44m25, cách 62 phút 1 giây, đều trả một hợp đồng 7340. Quy tắc 2 có các khoảng 63 phút 56 giây, 61 phút 6 giây và 61 phút 55 giây. Giữ ngưỡng một giờ ở Helios vì độ trễ thực tế trên Trial thay đổi. Đã xóa 7340, tìm toàn bộ theo mã ra 0 và xóa 156, còn 47 cảnh báo.
+
+Thử thêm với đồng hồ thực trên QA. Trước giờ mở gửi đã có kết quả, chưa đưa thư vào hàng đợi. Lúc 13h36 gửi một thư, máy chủ nội bộ nhận 5 giây sau. Đến 14h37 tự quét lại, vẫn một thư. Đã dọn máy chủ thư, Redis và DB QA. Người dùng xác nhận Trial không có hộp thư QA và sẽ tự cấu hình SMTP production. Chưa xác minh email ngoài hệ thống.
+
 Chrome Trial tạo hợp đồng QA 7340 và quy tắc 156 chỉ lọc một nhân sự QA, khung 08h–18h, không người nhận. Đã mở lại kiểm tra mẫu email lưu đúng. Production 302d21d quét hai quy tắc mặc định lúc 13h10m03 ngày 25/12 giờ Việt Nam. Hai quy tắc chỉ tô màu. SMTP tắt và chưa kiểm tra kết nối. Ngày xử lý thông báo không chứng minh thư tới hộp nhận.
 
 Helios QA với PostgreSQL, Redis, worker và máy chủ SMTP nội bộ không chuyển tiếp nhận một thư cho người có quyền. Người ngoài phạm vi và tài khoản thiếu địa chỉ không nhận. Kiểm tra MIME HTML và văn bản UTF-8 có mã kết thúc 00284, giờ 37, ngày 01/06–31/07/2098, thời hạn 2 tháng, giờ quét và liên kết đúng hợp đồng. Mô phỏng quét lại sau một giờ không gửi trùng. Khi tắt SMTP hộp thư không tăng. Chưa xác minh thư ngoài hệ thống.

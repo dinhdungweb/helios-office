@@ -4,7 +4,7 @@ Triển khai API và web cùng nhau, không cần migration. Bảng công chưa 
 
 ## 25/12/2026 · CT-13, NT-06 · Kiểm tra nhận thư và chu kỳ quét
 
-Không cần migration. Giữ SMTP production tắt như cũ. Chưa có hộp thư được phép nhận thử trên Trial. Đối chiếu lần quét kế tiếp của 156 và hai quy tắc production. Chỉ dọn 156 và 7340 sau khi được duyệt. Xem progress-changelog.
+Production 8d51dbd đã chạy và tự quét sau triển khai. Không cần migration. Đã đo hai lượt Trial rồi dọn 156 và 7340. SMTP QA nội bộ nhận đúng một thư trong hai lần quét. Chờ chủ hệ thống cấu hình SMTP production và chỉ định hộp nhận thử trước khi kiểm tra gửi ra ngoài. Trial chưa có hộp thư QA.
 
 ## 25/12/2026 · CT-13 · Quét và nội dung email
 
