@@ -1,6 +1,6 @@
 "use client";
 
-import { penaltyDisplay } from "@/lib/attendance-day-penalties";
+import { penaltyDisplay, type PenaltyMinutes } from "@/lib/attendance-day-penalties";
 import type { DayPenalty } from "@/lib/attendance-template-types";
 import type { TimesheetCell } from "@/lib/timesheet-api";
 
@@ -83,6 +83,7 @@ function initialForm(detail: AttendanceDayDetail): FormState {
 
 type Props = {
   penalties?: DayPenalty[];
+  penaltyMinutes?: PenaltyMinutes;
   dayId: string;
   anchor?: { x: number; y: number };
   positionName?: string;
@@ -100,7 +101,7 @@ type Props = {
 
 // AT-15/AT-16: one day of the monthly timesheet: the result, the raw punches, the history of
 // manual changes and, for people allowed to, the form to change it.
-export function AttendanceDayDrawer({ dayId, penalties, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
+export function AttendanceDayDrawer({ dayId, penalties, penaltyMinutes, canEdit, locked, onClose, onChanged, anchor, positionName, leaveBreakdown, initialTab = "summary", timeFormat = "24h" }: Props) {
   // AT-50: check-in/out and punch times follow the policy's Định dạng thời gian.
   const clock = (value: string) => clockLabel(value, timeFormat);
   const [tab, setTab] = useState(initialTab as string);
@@ -201,7 +202,8 @@ export function AttendanceDayDrawer({ dayId, penalties, canEdit, locked, onClose
 
   const requests = detail?.adjustments.filter((item) => item.type && item.type !== "manual") ?? [];
   const manual = detail?.adjustments.filter((item) => !item.type || item.type === "manual") ?? [];
-  const penaltyTab = penalties && penaltyDisplay(penalties);
+  // A locked period only uses the recorded day, never today's shift details.
+  const penaltyTab = penalties && penaltyDisplay(penalties, penaltyMinutes, locked ? undefined : detail?.rules?.shiftParts);
   const tabs = [
     ["summary", "Tổng hợp"], ["requests", `Đơn từ (${requests.length})`],
     ["punches", `Chốt vân tay (${detail?.punches.length ?? 0})`], ["penalties", penaltyTab?.tabLabel ?? "Phạt"],

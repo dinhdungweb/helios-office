@@ -1,3 +1,9 @@
+## 25/12/2026 · AT-27 · Thời gian bên cạnh tiền phạt
+
+Chrome, hồ sơ quản trị. Bảng QA 589 trên 1Office Trial đã hiện “Phạt tiền do đi muộn: 24,690 (0 giây)” sau khi CAL_FINE_LATE tham chiếu cột mới. Bảng thử đã ngừng hoạt động. Mẫu 42 nghỉ không lý do không có thời gian. Mẫu 545 ngày 07/10 ghi đi muộn 1 phút trong tiến trình và “Không bị phạt” ở tab Phạt. Chưa thấy mẫu Trial vừa có số tiền vừa có thời lượng khác 0. Dùng giờ, phút, giây theo thời lượng thực tế của HOFF.
+
+Trên Chrome cùng hồ sơ, kiểm tra bảng HOFF local với dữ liệu mô phỏng. Phạt 32,000 đi muộn 16 phút và 5,000 về sớm 1 giờ 10 phút cùng ngày. Đã kiểm tra thêm 0 giây, 21 giây, 4 giờ, nghỉ không lý do, không phạt và kỳ đã chốt. Kỳ đã chốt dùng phút lưu trên bảng, không lấy dữ liệu ca hiện tại. Chỉ đổi giao diện. 84 kiểm thử web chấm công đạt.
+
 ## 25/12/2026 · AT-27 / AT-15 · Phạt trong chi tiết ngày công
 
 Chrome, cùng hồ sơ quản trị. Trên 1Office Trial, bảng 553 tháng 12, mở ô ngày 10 → Phạt thấy “Không bị phạt”. Bảng Trial 42, ô ngày 01/12, tab Phạt (1) hiện “Phạt tiền do nghỉ không lý do: 500,000” dù cột phạt bị ẩn. Mức tiền khớp công thức ca. Trên HOFF production, ô ngày 24 đi muộn 16 phút vẫn báo chưa cấu hình do thông báo cố định.
