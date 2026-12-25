@@ -1267,3 +1267,245 @@ tr:hover .more,
   color: var(--muted);
   font-size: 12px;
 }
+
+.tabs:has(.tabStrip) {
+  overflow: visible;
+  min-width: 0;
+}
+.tabStrip {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+  gap: 20px;
+  overflow: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+}
+.tabStrip a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  font-weight: 500;
+  border-bottom: 2px solid transparent;
+}
+.tabStrip a[data-current="true"] {
+  color: var(--color-primary);
+  border-color: currentColor;
+}
+.tabs:has(.tabStrip) > .menu {
+  position: absolute;
+  top: 40px;
+  left: 12px;
+  max-height: min(500px, calc(100dvh - 120px));
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.dialog:has(.tabRows) {
+  width: min(500px, 96vw);
+}
+.tabRows,
+.tabForm {
+  overflow: auto;
+  min-height: 0;
+}
+.tabRows > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  height: 44px;
+  border-bottom: 1px solid var(--edge);
+}
+.tabRows > div:last-child {
+  border: 0;
+}
+.tabRows > div > span {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tabRows button {
+  color: var(--muted);
+}
+.tabRows > div > button:first-child {
+  cursor: grab;
+  font-size: 20px;
+}
+.tabRows > .noTabs {
+  height: 100px;
+  justify-content: center;
+  color: var(--muted);
+}
+.dialog:has(.tabRows, .tabForm) footer {
+  min-height: 45px;
+  height: auto;
+  padding: 8px;
+  flex-wrap: wrap;
+}
+.dialog:has(.tabRows, .tabForm) footer button {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 11px;
+  text-transform: uppercase;
+}
+.tabForm {
+  padding: 20px 16px 16px;
+}
+.tabForm b,
+.tabForm [role="alert"] {
+  color: var(--color-danger);
+}
+.tabForm > .field {
+  margin: 8px 0 38px;
+}
+.tabForm .section {
+  margin: 0;
+}
+.tabPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.tabCondition {
+  margin: 0 0 20px;
+}
+.tabCondition > div:first-child,
+.tabButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.tabCondition select,
+.tabCondition span {
+  border: none;
+  color: var(--muted);
+  background: transparent;
+}
+.tabCondition button[aria-label] {
+  margin-left: auto;
+}
+.tabButtons {
+  margin: 0;
+  gap: 4px;
+}
+.tabButtons > .select {
+  width: 112px;
+}
+.tabButtons > .select :global(.form-control),
+.tabButtons > button {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 6px;
+  background: var(--wash);
+  font-size: 12px;
+}
+.tabButtons > .select > span {
+  font-size: 12px;
+  top: 3px;
+  left: 5px;
+  background: none;
+}
+.tabRows:has(> div[draggable]) {
+  padding: 16px 4px 28px 0;
+}
+.tabRows > div[draggable] {
+  border: 0;
+}
+.tabRows :global(.form-switch-track) {
+  background: var(--mail-line);
+  width: 30px;
+  height: 16px;
+  border-width: 0;
+}
+.tabRows :global(.form-switch-track)::after {
+  left: 1px;
+  top: 1px;
+  width: 14px;
+  height: 14px;
+}
+.tabRows :global(.form-switch) input:checked + :global(.form-switch-track) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.tabRows :is(svg, button:first-child) {
+  color: var(--mail-line);
+}
+.dialog:has(.tabRows, .tabForm) {
+  max-height: calc(100dvh - 16px);
+}
+.dialog:has(.tabRows, .tabForm) footer button {
+  padding: 0 8px !important;
+  height: 28px !important;
+  min-width: 0;
+}
+.dialog:has(.tabRows) footer button:first-child {
+  border-color: transparent !important;
+  color: var(--muted);
+}
+.tabCondition .field:has(input[type="date"]) > span {
+  display: none;
+}
+.tabCondition .field input[type="date"] {
+  color: var(--muted);
+}
+.tabButtons > .select[data-filled="false"] > span {
+  top: 50%;
+  background: transparent;
+}
+.tabButtons > .select :global(.form-control) {
+  height: 26px !important;
+  min-height: 26px !important;
+}
+.tabForm .multiple {
+  margin: 0;
+}
+.multiple > summary {
+  color: var(--muted);
+  padding: 12px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+  border: 1px solid var(--mail-line);
+  border-radius: 4px;
+}
+.multiple > summary::after {
+  content: "⌄";
+  float: right;
+}
+.multiple[open] > summary {
+  border-color: var(--color-primary);
+}
+.multiple > div {
+  display: grid;
+  gap: 10px;
+  background: var(--paper);
+  padding: 12px;
+  box-shadow: var(--pop-shadow);
+  max-height: 180px;
+  overflow: auto;
+}
+.tabRows :global(.form-switch-label) {
+  display: none;
+}
+.tabRows :global(.form-switch) input:checked + :global(.form-switch-track)::after {
+  transform: translateX(14px);
+}
+.tabForm .multiple > div :global(.form-checkbox) {
+  min-height: 25px;
+}
+.tabForm .multiple :global(.form-checkbox) :global(.form-checkbox-box) {
+  border: 1px solid var(--mail-line);
+  width: 18px;
+  height: 18px;
+}
+.tabForm .multiple :global(.form-checkbox) input:checked + :global(.form-checkbox-box) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.tabForm .multiple :global(.form-checkbox-label) {
+  font-size: 14px;
+  color: var(--ink);
+}

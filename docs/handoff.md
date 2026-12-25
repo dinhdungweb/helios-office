@@ -1,3 +1,7 @@
+## 25/12/2026 · ST-08, ST-11 · Tab email
+
+Phát hành web và API cùng nhau. Không cần migration. Dùng UserPreference theo tài khoản cho ba danh sách. Kiểm tra Menu Email → Tùy chỉnh, đăng nhập quản trị trên Chrome. Không dùng SMTP thật để thử. Chưa có mục Tự động gửi lại như Trial, giữ nguyên gửi lại thủ công theo quyền. Xem docs/progress-changelog.md.
+
 ## 25/12/2026 · ST-11 · Ngôn ngữ mặc định của thư phiếu lương
 
 Web, API và worker triển khai cùng nhau. Không cần migration. Ưu tiên mẫu đã lưu theo ngôn ngữ người nhận, sau đó mẫu vi đã tùy chỉnh, cuối cùng là mặc định theo ngôn ngữ. Chưa có tùy chọn ngôn ngữ thì dùng vi. Giữ nguyên liên kết xem phiếu riêng và không đưa bảng tiền minh họa vào thư nghiệp vụ. Còn cần SMTP cùng hộp thư QA để nghiệm thu nhận thư thật.

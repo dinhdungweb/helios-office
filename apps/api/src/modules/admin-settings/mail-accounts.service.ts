@@ -1,3 +1,4 @@
+import { mailHistoryTab } from "./mail-history-tabs";
 import { slipDefaults } from "./payslip-defaults";
 import { expiredMail, rememberMail, takeMail, retryQueuedMail } from "./mail-retry";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -326,11 +327,25 @@ export class MailAccountsService {
   }
   async history(page: number, filter: string, user: AuthenticatedUser) {
     const where = { entityType: "MailDelivery" };
-    const [sent, failed, logs] = await Promise.all([
+    let selection: Prisma.AuditLogWhereInput = {
+      ...where,
+      ...(["sent", "failed"].includes(filter) ? { action: "mail." + filter } : {}),
+    };
+    const custom = filter?.startsWith("tab-");
+    if (custom) {
+      if (!manager(user) || !user.account?.id) throw new ForbiddenException();
+      const pref = await this.db.userPreference.findUnique({
+        where: { accountId_scope: { accountId: user.account.id, scope: "mail.tabs.mail_histories" } },
+        select: { value: true },
+      });
+      selection = { ...where, AND: [mailHistoryTab(pref?.value, filter)] };
+    }
+    const [sent, failed, matched, logs] = await Promise.all([
       this.db.auditLog.count({ where: { ...where, action: "mail.sent" } }),
       this.db.auditLog.count({ where: { ...where, action: "mail.failed" } }),
+      custom ? this.db.auditLog.count({ where: selection }) : undefined,
       this.db.auditLog.findMany({
-        where: { ...where, ...(["sent", "failed"].includes(filter) ? { action: "mail." + filter } : {}) },
+        where: selection,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 50,
         skip: 50 * Math.max(0, page - 1),
@@ -348,6 +363,7 @@ export class MailAccountsService {
     return {
       sent,
       failed,
+      matched,
       logs: logs.map((l) => {
         const fields = l.afterValue as Record<string, unknown> | null;
         const retryable =

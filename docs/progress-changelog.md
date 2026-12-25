@@ -1,3 +1,7 @@
+## 25/12/2026 · ST-08, ST-11 · Tùy chỉnh tab email
+
+Chrome 1Office Trial và QA trong cùng hồ sơ, production ở phiên đã đăng nhập khác. Đã mở menu trên Tài khoản gửi, Email mẫu, Lịch sử gửi email. Tách tùy chỉnh tab khỏi điều hướng bên trái. Tab theo người dùng, không cấp thêm quyền. Lọc mẫu theo đối tượng trước khi xuất. Lọc nhật ký trên API trước khi chia trang, tính ngày theo giờ Việt Nam. Dùng 57 nhật ký giả trong PostgreSQL QA, kiểm tra 52 thành công, 5 lỗi và 2 dòng cuối trang 2, bật Liên hệ và tải lại, tạo lối tắt sang Email mẫu. Chọn bằng chuột Gmail và Outlook kèm trạng thái lỗi, đúng 5/57. Mở lại sau tải trang giữ đủ ba giá trị. Không gửi email, không bật tự động gửi lại. Tên menu chỉ cho chọn bốn trang đã có. Bộ lọc theo tên người gửi phụ thuộc tên được lưu trong nhật ký, không phân biệt người trùng tên.
+
 ## 25/12/2026 · ST-11 · Mẫu phiếu lương và menu email
 
 Đã đối chiếu trên Chrome. Tab production mở từ trước khi phát hành còn chữ 400. Tải trang mới của 596b924 thấy 9 nhà cung cấp tách dòng, chữ 500 và nền đen 8%. Xác nhận 12 đối tượng, 5 chủ đề, tìm không dấu, chèn {code}, 2 danh sách trống sau dọn QA, lọc lỗi, xem trước và chuyển ngôn ngữ. Cả Trial và production có tiêu đề nhóm 512 × 42, dòng 512 × 38 và thanh cuộn 6 px. Sửa chênh lệch 1 px ở mép dưới qua tùy chọn khoảng cách riêng cho email. Các bộ chọn ngoài email giữ mặc định.

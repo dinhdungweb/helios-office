@@ -14,7 +14,6 @@ import {
   FileText,
   Key,
   LinkSimple,
-  List,
   MagicWand,
   PencilSimple,
   Plus,
@@ -23,6 +22,7 @@ import {
 } from "@/lib/icons";
 import { Alert, Modal, SenderEditor, accountPayload } from "./mail-form";
 import { SendDialog, SystemMail, TemplateEditor, Preview } from "./mail-messages";
+import { MailTabs, useMailTabs } from "./mail-tabs";
 import { mailAction } from "./mail-actions";
 import {
   paths,
@@ -170,12 +170,12 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
     [remove, confirm] = useState(""),
     [checked, select] = useState<string[]>([]),
     [busy, wait] = useState(false),
-    [nav, toggle] = useState(false),
     [cols, config] = useState(false),
     [hidden, hide] = useState<number[]>([]),
     [sort, order] = useState({ index: -1, dir: 1 }),
     [query, search] = useState(""),
     [slice, jump] = useState(1);
+  const layout = useMailTabs(area, filter, data.admin && mode === "list");
   const once = useRef(false);
   useEffect(() => {
     if (params.code && params.state && !once.current) {
@@ -192,7 +192,6 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
   useEffect(() => {
     const close = () => {
       popup(null);
-      toggle(false);
       config(false);
     };
     const esc = (e: KeyboardEvent) => {
@@ -239,7 +238,9 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
         ],
       }))
     : isTemplate
-      ? items.map((r) => ({ id: r.id, cols: [r.by || "", r.name, r.subject, r.object, r.topic, stamp(r.createdAt)] }))
+      ? items
+          .filter(layout.match)
+          .map((r) => ({ id: r.id, cols: [r.by || "", r.name, r.subject, r.object, r.topic, stamp(r.createdAt)] }))
       : (history?.logs || []).map(({ id, createdAt, action, afterValue: v }) => ({
           id,
           cols: [
@@ -261,11 +262,8 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
       (a, b) => sort.dir * (a.cols[sort.index] || "").localeCompare(b.cols[sort.index] || "", "vi", { numeric: true }),
     );
   const total = history
-    ? filter === "sent"
-      ? history.sent
-      : filter === "failed"
-        ? history.failed
-        : history.sent + history.failed
+    ? (history.matched ??
+      (filter === "sent" ? history.sent : filter === "failed" ? history.failed : history.sent + history.failed))
     : filtered.length;
   const current = history ? page : slice,
     offset = (current - 1) * 50,
@@ -273,12 +271,14 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
   const visible = history ? filtered : filtered.slice(offset, offset + 50),
     all = visible.length > 0 && visible.every((r) => checked.includes(r.id));
   const go = (n: number) => {
-    if (history) location.assign(paths.mail_histories + "?filter=" + filter + "&page=" + n);
+    if (history) location.assign(paths.mail_histories + "?filter=" + encodeURIComponent(filter) + "&page=" + n);
     else jump(n);
   };
   const row = data.accounts.find((a) => a.id === menu?.id),
     model = items.find((t) => t.id === menu?.id);
-  const indexes = columns[area].map((_, i) => i).filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
+  const indexes = columns[area]
+    .map((_, i) => i)
+    .filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
   const verify = async () => {
     if (!row) return;
     wait(true);
@@ -311,31 +311,25 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
     });
   return (
     <main className={css.main} aria-busy={busy}>
-      <div className={css.tabs}>
-        {data.admin && (
-          <button
-            aria-label="Menu Email"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggle(!nav);
-            }}
-          >
-            <List size={16} />
-          </button>
-        )}
-        {nav && <Navigation area={area} />}
-        {isTemplate && <span data-current="true">Tất cả ({rows.length})</span>}
-        {history &&
-          [
-            ["", "Email đã gửi", history.sent + history.failed],
-            ["sent", "Thành công", history.sent],
-            ["failed", "Gửi bị lỗi", history.failed],
-          ].map(([k, l, n]) => (
-            <a key={k} href={paths.mail_histories + "?filter=" + k} data-current={filter === k}>
-              {l} ({n})
-            </a>
-          ))}
-      </div>
+      {data.admin ? (
+        <MailTabs
+          layout={layout}
+          items={items}
+          history={history}
+          providers={Object.keys(data.providers)}
+          people={Array.from(
+            new Set(
+              [
+                ...data.options.filter((o) => o.id.startsWith("user:")).map((o) => o.name.replace(/^[^ ]+ - /, "")),
+                ...items.map((t) => t.by || ""),
+                ...(history?.logs || []).map((l) => l.afterValue.by || ""),
+              ].filter(Boolean),
+            ),
+          )}
+        />
+      ) : (
+        <div className={css.tabs} />
+      )}
       <div className={css.tools}>
         <button
           title="Cài đặt danh sách"

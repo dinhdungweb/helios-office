@@ -58,6 +58,7 @@ export type Template = {
   createdAt?: string;
 };
 export type History = {
+  matched?: number;
   sent: number;
   failed: number;
   logs: { retryable: boolean; id: string; createdAt: string; action: string; afterValue: Record<string, string> }[];
