@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { CaretDown, Clock } from "@/lib/icons";
+import { CaretDown, Clock, FileText } from "@/lib/icons";
 import { FormSwitch } from "@/components/ui/form-controls";
 import { Modal, Select } from "./mail-form";
 import { mailResendSettings, saveResendSettings } from "./mail-actions";
@@ -49,9 +49,28 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
   }
   async function save() {
     if (busy) return;
+    const missing = rows.find(([key]) => !value[key]);
+    if (missing && value.enabled) {
+      notify("Vui lòng chọn " + missing[1].toLowerCase() + ".");
+      return;
+    }
     wait(true);
     try {
-      notify((await saveResendSettings(value)).message);
+      notify(
+        (
+          await saveResendSettings(
+            missing
+              ? {
+                  enabled: false,
+                  attempts: value.attempts || initial.attempts,
+                  delay: value.delay || initial.delay,
+                  hours: value.hours || initial.hours,
+                  batch: value.batch || initial.batch,
+                }
+              : value,
+          )
+        ).message,
+      );
     } catch {
       notify("Không thể cập nhật. Vui lòng thử lại.");
     } finally {
@@ -87,7 +106,12 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
                     onChange={(e) => search(e.target.value)}
                   />
                 )}
-                {!history.length && <p>Không có lịch sử hoạt động nào</p>}
+                {!history.length && (
+                  <p>
+                    <FileText size={30} />
+                    Không có lịch sử hoạt động nào
+                  </p>
+                )}
                 {history
                   .filter((r) => (r.by + " " + stamp(r.date)).toLowerCase().includes(filter.toLowerCase()))
                   .map(({ by, date, value }, index) => (
@@ -144,9 +168,11 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
                   <Select
                     disabled={busy}
                     label={title}
-                    value={value[key] + " " + unit}
+                    clearable
+                    placeholder="Chọn một"
+                    value={value[key] ? value[key] + " " + unit : ""}
                     options={options.map((n) => n + " " + unit)}
-                    set={(v) => change({ [key]: parseInt(v) })}
+                    set={(v) => change({ [key]: Number.parseInt(v, 10) || 0 })}
                   />
                 </div>
               ))}

@@ -1,3 +1,9 @@
+## 27/12/2026 · ST-08, ST-11 · Đối chiếu menu và luồng soạn thư
+
+Đối chiếu trực tiếp trong cùng hồ sơ Chrome HELIOSOFFICIAL trên Trial và production 32bf3c5. Đo ở chiều rộng 1920 px, thử thêm trên Helios QA. Vị trí 25 nút ban đầu trùng nhau nhưng khác menu bên trong. Bổ sung hai cấp chọn khung 1–3 cột và dòng ngăn cách, 60 ô màu, nhập màu, ảnh, liên kết, chọn mẫu qua chi tiết, thay thân thư và hoàn tác. Giữ nội dung mẫu riêng Helios. Kiểm tra lưu và mở lại hai cột 50%, tiêu đề chứa {code}, thân có {contract.allow_2}, lọc Họ và tên ra 3 kết quả. Sửa neo và chiều rộng menu, vẫn cho tìm không dấu.
+
+Từ Lịch sử gửi email mở Cài đặt ở cả hai hệ thống, so mặc định tắt và bốn lựa chọn khi bật, không lưu cấu hình ở hai trang thật. QA tách biệt đã thử xóa giá trị, chặn lưu thiếu, chọn lại, bật, tắt, nhật ký và tài khoản bị từ chối. SMTP giả thử lỗi rồi thành công, chạy đồng thời không lặp người nhận. Không gửi email ra ngoài. 2.733 kiểm thử API đạt và kiểm tra UI đạt.
+
 ## 27/12/2026 · ST-08, ST-11 · Soạn email và tự động gửi lại
 
 Chrome cùng hồ sơ trên 1Office Trial và Helios QA. Đã đối chiếu thứ tự, vị trí và chức năng của thanh 25 nút, bảng chọn từ khóa, mở thư viện mẫu, HTML, ảnh, phông chữ, thu phóng, ký tên. Thử chèn Mã NS vào tiêu đề, Họ và tên vào thân, xem trước bằng dữ liệu giả, lưu mẫu 2 cột và mở chi tiết. Danh mục 12 đối tượng có 2.183 khóa tĩnh. Danh mục HR bổ sung theo cấu hình Helios, không đọc số lương hoặc giá trị hồ sơ. Thư viện có mẫu khởi đầu riêng của Helios. Trial chỉ hiện tên nhóm khối dựng sẵn nên dùng khung 1–3 cột và đường phân cách. Chữ ký lưu theo tài khoản, chưa đồng bộ chữ ký nhà cung cấp.

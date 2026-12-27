@@ -256,7 +256,12 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
                     value={row.subject}
                     set={(subject) => set({ ...row, subject })}
                   >
-                    <button aria-label="Từ khóa động" onClick={() => toggle(!keys)}>
+                    <button
+                      title="Từ khóa động"
+                      aria-expanded={keys}
+                      aria-label="Từ khóa động"
+                      onClick={() => toggle(!keys)}
+                    >
                       <SlidersHorizontal size={16} />
                     </button>
                     {keys && (
@@ -278,6 +283,7 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
                   </Field>
                   <Select
                     label="Đối tượng"
+                    clearable
                     options={objects}
                     groups={{
                       "Ghi chú cuộc họp": "Lịch biểu",
@@ -297,7 +303,13 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
                     value={row.object}
                     set={(object) => set({ ...row, object })}
                   />
-                  <Select label="Chủ đề" options={topics} value={row.topic} set={(topic) => set({ ...row, topic })} />
+                  <Select
+                    label="Chủ đề"
+                    clearable
+                    options={topics}
+                    value={row.topic}
+                    set={(topic) => set({ ...row, topic })}
+                  />
                   <Composer
                     object={row.object}
                     label="Nội dung *"

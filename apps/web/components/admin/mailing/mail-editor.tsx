@@ -35,6 +35,8 @@ import {
   ArrowShrink01Icon,
 } from "@hugeicons/core-free-icons";
 import Image from "@tiptap/extension-image";
+import { MailBlocks, mailColumns, MailPalette, LayoutTable, LayoutCell } from "./mail-tools";
+import { GearSix, X, Check } from "@/lib/icons";
 import { Field, Modal, Select } from "./mail-form";
 import { MailKeywords } from "./mail-keywords";
 import { mailTemplates } from "./mail-actions";
@@ -52,11 +54,7 @@ const fonts = [
   "Comic Sans MS",
 ];
 const align = { left: "Căn trái", right: "Căn phải", justify: "Căn đều", center: "Căn giữa" };
-const palettes =
-  "000000 434343 666666 999999 cccccc ffffff b71c1c f4511e ff8f00 ffb300 388e3c 0097a7 1565c0 3949ab 6a1b9a 880e4f e57373 ffd54f 81c784 64b5f6".split(
-    " ",
-  );
-type Card = { name: string; topic: string; object: string; html: string; mine?: boolean };
+type Card = { subject?: string; name: string; topic: string; object: string; html: string; mine?: boolean };
 const starters: Card[] = [
   {
     name: "Chúc mừng sinh nhật",
@@ -73,6 +71,7 @@ const starters: Card[] = [
 ];
 function Library({ close, insert }: { close: () => void; insert: (html: string) => void }) {
   const [rows, set] = useState<Card[]>([]),
+    [selected, inspect] = useState<Card>(),
     [term, filter] = useState(""),
     [object, choose] = useState(""),
     [topic, select] = useState(""),
@@ -102,6 +101,7 @@ function Library({ close, insert }: { close: () => void; insert: (html: string) 
               key={s}
               aria-pressed={i === tab}
               onClick={() => {
+                inspect(undefined);
                 pick(i);
                 choose("");
                 select("");
@@ -112,51 +112,97 @@ function Library({ close, insert }: { close: () => void; insert: (html: string) 
             </button>
           ))}
         </nav>
-        <div>
-          <Select
-            label="Đối tượng"
-            options={["Tất cả", ...new Set(group.map((c) => c.object).filter(Boolean))]}
-            value={object}
-            set={(v) => choose(v === "Tất cả" ? "" : v)}
-          />
-          <Select
-            label="Chủ đề"
-            options={["Tất cả", ...new Set(group.map((c) => c.topic).filter(Boolean))]}
-            value={topic}
-            set={(v) => select(v === "Tất cả" ? "" : v)}
-          />
-          <Field label="Tìm theo tên..." value={term} set={filter} />
-        </div>
-        <section>
-          {cards.map((c, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                insert(c.html);
-                close();
-              }}
-            >
-              <iframe
-                title={c.name}
-                sandbox=""
-                tabIndex={-1}
-                srcDoc={
-                  "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:\">" +
-                  c.html
-                }
-              />
-              {c.name}
-            </button>
-          ))}
-          {!cards.length && (status || "Không có dữ liệu")}
-        </section>
+        {selected ? (
+          <article className={css.libraryPreview}>
+            <div>
+              <strong>{selected.name}</strong>
+              <button
+                className={css.primary}
+                onClick={() => {
+                  insert(selected.html);
+                  close();
+                }}
+              >
+                Chọn mẫu này
+              </button>
+              <button aria-label="Quay lại danh sách mẫu" onClick={() => inspect(undefined)}>
+                <X size={18} />
+              </button>
+            </div>
+            <dl>
+              {[
+                ["Tiêu đề", selected.subject || selected.name],
+                ["Đối tượng", selected.object],
+                ["Chủ đề", selected.topic],
+              ].map(([label, v]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+            <iframe
+              title="Nội dung email mẫu"
+              sandbox=""
+              srcDoc={
+                "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: https:\"><style>body{font:13px/1.5 Tahoma;overflow-wrap:anywhere}img{max-width:100%}</style>" +
+                selected.html
+              }
+            />
+          </article>
+        ) : (
+          <>
+            <div className={css.filters}>
+              <div>
+                Đối tượng
+                <Select
+                  clearable
+                  placeholder="Chọn một"
+                  label="Đối tượng"
+                  options={["Tất cả", ...new Set(group.map((c) => c.object).filter(Boolean))]}
+                  value={object}
+                  set={(v) => choose(v === "Tất cả" ? "" : v)}
+                />
+              </div>
+              <div>
+                Chủ đề
+                <Select
+                  clearable
+                  placeholder="Chọn một"
+                  label="Chủ đề"
+                  options={["Tất cả", ...new Set(group.map((c) => c.topic).filter(Boolean))]}
+                  value={topic}
+                  set={(v) => select(v === "Tất cả" ? "" : v)}
+                />
+              </div>
+              <div>
+                Tìm kiếm
+                <input
+                  type="search"
+                  aria-label="Tìm theo tên..."
+                  placeholder="Tìm theo tên..."
+                  value={term}
+                  onChange={(e) => filter(e.target.value)}
+                />
+              </div>
+            </div>
+            <section>
+              {cards.map((c, i) => (
+                <button key={i} onClick={() => inspect(c)}>
+                  {c.name}
+                </button>
+              ))}
+              {!cards.length && ((tab !== 1 && status) || "Không có dữ liệu")}
+            </section>
+          </>
+        )}
       </div>
     </Modal>
   );
 }
 const pref = "/api/user-preferences/mail.signatures";
 type Signature = { name: string; text: string };
-function Signatures({ insert, close }: { insert: (s: string) => void; close: () => void }) {
+function Signatures({ insert, close, current }: { current: string; insert: (s: string) => void; close: () => void }) {
   const [rows, set] = useState<Signature[]>([]),
     [q, filter] = useState(""),
     [edit, show] = useState(false),
@@ -213,17 +259,22 @@ function Signatures({ insert, close }: { insert: (s: string) => void; close: () 
     </Modal>
   ) : (
     <>
-      <input placeholder="Tìm kiếm" aria-label="Tìm kiếm chữ ký" value={q} onChange={(e) => filter(e.target.value)} />
-      <button onClick={() => insert("")}>Không có chữ ký</button>
+      {rows.length > 0 && (
+        <input placeholder="Tìm kiếm" aria-label="Tìm kiếm chữ ký" value={q} onChange={(e) => filter(e.target.value)} />
+      )}
+      <button aria-pressed={!current} onClick={() => insert("")}>
+        Không có chữ ký {!current && <Check size={15} />}
+      </button>
       {rows
         .filter((r) => r.name.toLowerCase().includes(q.toLowerCase()))
         .map((r, i) => (
-          <button key={i} onClick={() => insert(r.text)}>
+          <button key={i} aria-pressed={current === r.text} onClick={() => insert(r.text)}>
             {r.name}
           </button>
         ))}
       <hr />
       <button disabled={!ready} onClick={() => show(true)}>
+        <GearSix size={15} />
         Quản lý chữ ký
       </button>
       {error}
@@ -253,6 +304,8 @@ async function encode(file: File) {
 }
 export function MailEditor({ value, set, object }: { value: string; set: (s: string) => void; object?: string }) {
   const [menu, toggle] = useState(""),
+    [recent, remember] = useState(["#ffffff", "#000000", "#ff6600"]),
+    [signed, selectSignature] = useState(""),
     [full, zoom] = useState(false),
     [source, code] = useState(false),
     [url, change] = useState(""),
@@ -270,7 +323,9 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
       StarterKit.configure({ link: { openOnClick: false, autolink: false } }),
       TextStyleKit,
       TextAlign.configure({ types: ["paragraph", "heading"] }),
-      TableKit,
+      TableKit.configure({ table: false, tableCell: false }),
+      LayoutTable,
+      LayoutCell,
       Image.configure({ allowBase64: true, inline: true }),
     ],
     editorProps: { attributes: { role: "textbox", "aria-label": "Nội dung", "aria-multiline": "true" } },
@@ -287,7 +342,12 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
   }, [editor, value, source]);
   useEffect(() => {
     function outside(e: PointerEvent) {
-      if (!root.current?.contains(e.target as Node)) toggle("");
+      const target = e.target as Element;
+      if (
+        !root.current?.contains(target) ||
+        (target.closest('[contenteditable="true"],textarea') && !target.closest("dialog"))
+      )
+        toggle("");
     }
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape" && !root.current?.querySelector("dialog[open]") && (menu || full)) {
@@ -309,13 +369,20 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
     const layout = () => {
       const b = root.current?.querySelector("[aria-pressed=true][data-popup]")?.getBoundingClientRect();
       if (!b) return;
-      el.style.left = Math.max(4, Math.min(b.left, window.innerWidth - el.offsetWidth - 5)) + "px";
-      el.style.top = Math.max(4, Math.min(b.bottom + 4, window.innerHeight - el.offsetHeight - 6)) + "px";
+      const w = el.offsetWidth,
+        h = el.offsetHeight;
+      const x = menu === "Chữ ký" ? b.right - w : b.left;
+      const y = b.bottom + h <= innerHeight ? b.bottom : b.top >= h ? b.top - h - 2 : innerHeight - h;
+      el.style.left = Math.max(0, Math.min(x, innerWidth - w)) + "px";
+      el.style.top = Math.max(0, y) + "px";
     };
     layout();
+    const observer = new ResizeObserver(layout);
+    observer.observe(el);
     window.addEventListener("resize", layout);
     window.addEventListener("scroll", layout, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", layout);
       window.removeEventListener("scroll", layout, true);
     };
@@ -373,6 +440,7 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
     const updated =
       (signature.current && html.endsWith(signature.current) ? html.slice(0, -signature.current.length) : html) + part;
     signature.current = part;
+    selectSignature(text);
     if (source) set(updated);
     else e.commands.setContent(updated);
     close();
@@ -440,13 +508,23 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
       {menu === "Từ khóa động" && (
         <MailKeywords object={object} close={close} insert={(token) => chain().insertContent(token).run()} />
       )}
-      {menu === "Thư viện mẫu" && <Library close={close} insert={(html) => chain().insertContent(html).run()} />}
+      {menu === "Thư viện mẫu" && (
+        <Library
+          close={close}
+          insert={(html) => {
+            signature.current = "";
+            selectSignature("");
+            chain().setContent(html).run();
+          }}
+        />
+      )}
       {popup && (
         <div
           ref={pop}
           className={css.editorPopup}
+          data-kind={menu}
           onClick={(ev) => {
-            if (menu !== "Chữ ký" && (ev.target as Element).closest("button")) close();
+            if (["Tiêu đề", "Phông chữ", "Căn chữ"].includes(menu) && (ev.target as Element).closest("button")) close();
           }}
         >
           {menu === "Phông chữ" &&
@@ -459,7 +537,7 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
             ([6, 5, 4, 3, 2, 1] as const).map((level) => (
               <button
                 key={level}
-                style={{ fontSize: 24 - level * 2 }}
+                style={{ fontSize: [0, 28, 21, 16.38, 14, 11.62, 9.38][level] }}
                 onClick={() => chain().toggleHeading({ level }).run()}
               >
                 Tiêu đề {level}
@@ -472,58 +550,83 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
               </button>
             ))}
           {menu.startsWith("Màu ") && (
-            <div className={css.palette}>
-              {palettes.map((hex) => (
-                <button
-                  key={hex}
-                  aria-label={"#" + hex}
-                  style={{ backgroundColor: "#" + hex }}
-                  onClick={() =>
-                    menu === "Màu chữ"
-                      ? chain()
-                          .setColor("#" + hex)
-                          .run()
-                      : chain()
-                          .setBackgroundColor("#" + hex)
-                          .run()
-                  }
-                />
-              ))}
-            </div>
+            <MailPalette
+              key={menu}
+              recent={recent}
+              remember={remember}
+              apply={(color) => {
+                const c = chain();
+                if (menu === "Màu chữ") {
+                  if (color) c.setColor(color);
+                  else c.unsetColor();
+                } else {
+                  if (color) c.setBackgroundColor(color);
+                  else c.unsetBackgroundColor();
+                }
+                c.run();
+                close();
+              }}
+            />
           )}
           {menu === "Khối dựng sẵn" && (
-            <>
-              <strong>Khung dựng sẵn</strong>
-              {[1, 2, 3].map((cols) => (
-                <button key={cols} onClick={() => chain().insertTable({ rows: 1, cols, withHeaderRow: false }).run()}>
-                  {cols} cột
-                </button>
-              ))}
-              <strong>Thành phần khác</strong>
-              <button onClick={() => chain().setHorizontalRule().run()}>Đường phân cách</button>
-            </>
+            <MailBlocks
+              pick={(n) => {
+                if (n) chain().insertContent(mailColumns(n)).run();
+                else chain().setHorizontalRule().run();
+                close();
+              }}
+            />
           )}
-          {menu === "Chữ ký" && <Signatures insert={sign} close={close} />}
+          {menu === "Chữ ký" && <Signatures current={signed} insert={sign} close={close} />}
         </div>
       )}
-      {(menu === "Liên kết" || menu === "Chèn ảnh") && (
+      {menu === "Liên kết" && (
         <Modal title={menu} close={close}>
-          <div className={css.sendFields}>
-            {menu === "Chèn ảnh" && (
-              <nav>
-                <button aria-pressed={upload} onClick={() => mode(true)}>
-                  Tải lên
-                </button>
-                <button aria-pressed={!upload} onClick={() => mode(false)}>
-                  Địa chỉ (URL)
-                </button>
-              </nav>
-            )}
-            {menu === "Chèn ảnh" && upload ? (
+          <div className={css.linkFields}>
+            <Field label="Đường dẫn" required value={url} set={change} />
+            {error && <p role="alert">{error}</p>}
+          </div>
+          <footer>
+            <button className={css.primary} onClick={apply}>
+              Cập nhật
+            </button>
+            <button className={css.light} onClick={close}>
+              Hủy bỏ
+            </button>
+          </footer>
+        </Modal>
+      )}
+      {menu === "Chèn ảnh" && (
+        <Modal title={menu} close={close}>
+          <div className={css.imageForm}>
+            <nav>
+              <button
+                aria-pressed={upload}
+                onClick={() => {
+                  mode(true);
+                  fail("");
+                }}
+              >
+                Tải lên
+              </button>
+              <button
+                aria-pressed={!upload}
+                onClick={() => {
+                  mode(false);
+                  fail("");
+                }}
+              >
+                Địa chỉ (URL)
+              </button>
+              <button aria-label="Đóng cửa sổ ảnh" onClick={close}>
+                <X size={18} />
+              </button>
+            </nav>
+            {upload ? (
               <label className={css.drop}>
                 Click vào đây để tải ảnh lên
                 <input
-                  hidden
+                  aria-label="Chọn ảnh tải lên"
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
                   onChange={async (ev) => {
@@ -541,20 +644,21 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
                 />
               </label>
             ) : (
-              <Field label="Đường dẫn" required value={url} set={change} />
+              <div>
+                <input
+                  type="url"
+                  aria-label="Địa chỉ ảnh"
+                  placeholder="Nhập URL của hình ảnh vào đây"
+                  value={url}
+                  onChange={(ev) => change(ev.target.value)}
+                />
+                <button className={css.primary} onClick={apply}>
+                  Chèn vào
+                </button>
+              </div>
             )}
             {error && <p role="alert">{error}</p>}
           </div>
-          <footer>
-            {!(menu === "Chèn ảnh" && upload) && (
-              <button className={css.primary} onClick={apply}>
-                Cập nhật
-              </button>
-            )}
-            <button className={css.light} onClick={close}>
-              Hủy bỏ
-            </button>
-          </footer>
         </Modal>
       )}
     </div>

@@ -102,6 +102,8 @@ export function Select({
   disabled = false,
   required = false,
   groups = {},
+  clearable = false,
+  placeholder,
 }: {
   label: string;
   value: string;
@@ -110,6 +112,8 @@ export function Select({
   disabled?: boolean;
   required?: boolean;
   groups?: Record<string, string>;
+  clearable?: boolean;
+  placeholder?: string;
 }) {
   const id = useId(),
     anchor = useRef<HTMLDivElement>(null),
@@ -175,7 +179,7 @@ export function Select({
           autoComplete="off"
           disabled={disabled}
           value={open ? search : value}
-          placeholder={open ? value || hint : ""}
+          placeholder={open ? value || placeholder || hint : placeholder || ""}
           onClick={() => {
             if (!open) toggle(true);
           }}
@@ -207,15 +211,20 @@ export function Select({
           type="button"
           tabIndex={-1}
           disabled={disabled}
-          aria-label={(open ? "Đóng " : "Mở ") + label}
+          aria-label={clearable && value ? "Xóa hết " + label : (open ? "Đóng " : "Mở ") + label}
+          title={clearable && value ? "Xóa hết" : undefined}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             input.current?.focus();
+            if (clearable && value) {
+              choose("");
+              return;
+            }
             if (open) close();
             else toggle(true);
           }}
         >
-          {open ? <X size={16} /> : <CaretDown size={16} />}
+          {(clearable && value) || (!clearable && open) ? <X size={16} /> : <CaretDown size={16} />}
         </button>
       </div>
       <span>

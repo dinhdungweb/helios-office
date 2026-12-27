@@ -1,7 +1,12 @@
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- Nest and ts-jest use the CommonJS export.
 import sanitize = require("sanitize-html");
 
-const color = [/^#[a-f\d]{3,8}$/i, /^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$/i];
+const color = [
+  /^transparent$/i,
+  /^rgba\(\s*0,\s*0,\s*0,\s*0\s*\)$/i,
+  /^#[a-f\d]{3,8}$/i,
+  /^rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)$/i,
+];
 // Custom templates only. Do not use for payroll, alerts or other system notifications.
 export function cleanTemplateEmail(input: string) {
   return sanitize(input, {
@@ -13,9 +18,9 @@ export function cleanTemplateEmail(input: string) {
       "*": ["style"],
       img: ["src", "alt"],
       a: ["href", "target", "rel"],
-      td: ["colspan", "rowspan"],
+      td: ["colspan", "rowspan", "width", "valign", "align"],
       th: ["colspan", "rowspan"],
-      table: ["border", "cellpadding", "cellspacing"],
+      table: ["border", "cellpadding", "cellspacing", "data-mail-block", "width"],
     },
     allowedStyles: {
       "*": {
@@ -39,7 +44,19 @@ export function cleanTemplateEmail(input: string) {
             ? { href: attr.href, target: "_blank", rel: "noopener noreferrer" }
             : ({} as Record<string, string>),
       }),
-      table: () => ({ tagName: "table", attribs: { border: "1", cellpadding: "5", cellspacing: "0" } }),
+      table: (_, attr) =>
+        ({
+          tagName: "table",
+          attribs: Object.hasOwn(attr, "data-mail-block")
+            ? { "data-mail-block": "", width: "100%", cellpadding: "0", cellspacing: "0" }
+            : { border: "1", cellpadding: "5", cellspacing: "0" },
+        }) as { tagName: string; attribs: Record<string, string> },
+      td: (_, attr) => {
+        if (!["100%", "50%", "33.33%"].includes(attr.width)) delete attr.width;
+        if (attr.valign !== "top") delete attr.valign;
+        if (attr.align !== "left") delete attr.align;
+        return { tagName: "td", attribs: attr };
+      },
     },
     allowedSchemesByTag: { img: ["https", "data"] },
     exclusiveFilter: (frame) =>

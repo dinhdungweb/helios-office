@@ -1,3 +1,7 @@
+## 27/12/2026 · ST-08, ST-11 · Đối chiếu menu và luồng soạn thư
+
+Bản cập nhật sau 32bf3c5 cho trình soạn, từ khóa, cài đặt gửi lại. Không cần migration. Đã kiểm tra các menu con trên Trial, thay ghi chú trước về khung dựng sẵn. Mẫu có nội dung minh họa riêng. Giữ tìm kiếm không dấu và gợi ý tiếng Việt khi xóa lựa chọn gửi lại. Không bật SMTP hoặc tự động gửi lại khi kiểm tra production. Chỉ chạy thử lỗi SMTP và gửi lại trên QA tách biệt. Chưa kiểm tra thư thật trong hộp nhận hoặc việc tự điền các nghiệp vụ CRM chưa tích hợp.
+
 ## 27/12/2026 · ST-08, ST-11 · Soạn email và tự động gửi lại
 
 Phát hành cùng web, API và worker, không cần migration. Thay ghi chú cũ về tính năng còn thiếu bên dưới. Tự động gửi lại mặc định tắt. Quản trị mở Lịch sử gửi email → Cài đặt. Worker quét mỗi 10 phút sau khi bật, chỉ xử lý thư lỗi mới còn dữ liệu và quyền, không dùng lại mã xác thực. Không bật khi hậu kiểm. Mẫu có 25 nút và 12 nhóm khóa. Xem trước và gửi thử dùng giá trị nhập, thư phiếu lương giữ bộ trường nghiệp vụ thực. Không gán tự động dữ liệu CRM chưa tích hợp. Đã thử cục bộ qua SMTP giả. Đối chiếu kết quả qua Chrome trên bản phát hành.
