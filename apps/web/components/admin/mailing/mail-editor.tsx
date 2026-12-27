@@ -36,9 +36,10 @@ import {
 } from "@hugeicons/core-free-icons";
 import Image from "@tiptap/extension-image";
 import { MailBlocks, mailColumns, MailPalette, LayoutTable, LayoutCell } from "./mail-tools";
-import { GearSix, X, Check } from "@/lib/icons";
+import { FileText, GearSix, X, Check } from "@/lib/icons";
 import { Field, Modal, Select } from "./mail-form";
 import { MailKeywords } from "./mail-keywords";
+import { type Card, type Filters, objects, topics, objectGroups, libraryRows } from "./mail-library";
 import { mailTemplates } from "./mail-actions";
 import css from "./mail.module.css";
 
@@ -54,29 +55,22 @@ const fonts = [
   "Comic Sans MS",
 ];
 const align = { left: "Căn trái", right: "Căn phải", justify: "Căn đều", center: "Căn giữa" };
-type Card = { subject?: string; name: string; topic: string; object: string; html: string; mine?: boolean };
-const starters: Card[] = [
-  {
-    name: "Chúc mừng sinh nhật",
-    object: "Hồ sơ nhân sự",
-    topic: "Sinh nhật",
-    html: "<h2>Chúc mừng sinh nhật {name}!</h2><p>Chúc bạn một tuổi mới nhiều niềm vui và sức khỏe.</p>",
-  },
-  {
-    name: "Thông báo lịch phỏng vấn",
-    object: "Hồ sơ ứng viên",
-    topic: "Thông báo",
-    html: "<h2>Thư mời phỏng vấn</h2><p>Chào {name},</p><p>Cảm ơn bạn đã ứng tuyển. Vui lòng xác nhận lịch phỏng vấn qua email này.</p>",
-  },
-];
-function Library({ close, insert }: { close: () => void; insert: (html: string) => void }) {
+function Library({ close, insert }: { close: () => void; insert: (item: Card) => void }) {
   const [rows, set] = useState<Card[]>([]),
     [selected, inspect] = useState<Card>(),
-    [term, filter] = useState(""),
-    [object, choose] = useState(""),
-    [topic, select] = useState(""),
     [tab, pick] = useState(0),
     [status, report] = useState("Đang tải…");
+  const [filters, update] = useState<Filters[]>(() =>
+    Array.from({ length: 3 }, () => ({ term: "", object: "", topic: "" })),
+  );
+  const active = filters[tab];
+  const change = (patch: Partial<Filters>) =>
+    update((prev) => prev.map((f, i) => (i === tab ? { ...f, ...patch } : f)));
+  const lastCard = useRef<HTMLButtonElement | null>(null);
+  const back = () => {
+    inspect(undefined);
+    requestAnimationFrame(() => lastCard.current?.focus({ preventScroll: true }));
+  };
   useEffect(() => {
     mailTemplates()
       .then((all) => {
@@ -85,116 +79,123 @@ function Library({ close, insert }: { close: () => void; insert: (html: string) 
       })
       .catch(() => report("Không thể tải thư viện mẫu."));
   }, []);
-  const group = tab === 1 ? starters : rows.filter((r) => (tab === 0 ? r.mine : !r.mine));
-  const cards = group.filter(
-    (r) =>
-      (!object || r.object === object) &&
-      (!topic || r.topic === topic) &&
-      r.name.toLowerCase().includes(term.trim().toLowerCase()),
-  );
+  const cards = libraryRows(rows, tab, active);
   return (
     <Modal title="Chọn email mẫu để soạn thảo" close={close}>
-      <div className={css.library}>
-        <nav>
+      <div
+        className={css.library}
+        onKeyDown={(e) => {
+          if (selected && e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            back();
+          }
+        }}
+      >
+        <nav aria-label="Nguồn email mẫu">
           {["Mẫu của tôi", "Mẫu sẵn từ Helios Office", "Mẫu được chia sẻ"].map((s, i) => (
             <button
+              type="button"
               key={s}
               aria-pressed={i === tab}
               onClick={() => {
                 inspect(undefined);
                 pick(i);
-                choose("");
-                select("");
-                filter("");
               }}
             >
               {s}
             </button>
           ))}
         </nav>
-        {selected ? (
-          <article className={css.libraryPreview}>
-            <div>
-              <strong>{selected.name}</strong>
-              <button
-                className={css.primary}
-                onClick={() => {
-                  insert(selected.html);
-                  close();
-                }}
-              >
-                Chọn mẫu này
-              </button>
-              <button aria-label="Quay lại danh sách mẫu" onClick={() => inspect(undefined)}>
-                <X size={18} />
-              </button>
-            </div>
-            <dl>
-              {[
-                ["Tiêu đề", selected.subject || selected.name],
-                ["Đối tượng", selected.object],
-                ["Chủ đề", selected.topic],
-              ].map(([label, v]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-            <iframe
-              title="Nội dung email mẫu"
-              sandbox=""
-              srcDoc={
-                "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: https:\"><style>body{font:13px/1.5 Tahoma;overflow-wrap:anywhere}img{max-width:100%}</style>" +
-                selected.html
-              }
-            />
-          </article>
-        ) : (
-          <>
-            <div className={css.filters}>
+        <div className={css.libraryBody} inert={!!selected} key={tab}>
+          <div className={css.filters}>
+            {tab !== 1 && (
               <div>
                 Đối tượng
                 <Select
                   clearable
                   placeholder="Chọn một"
                   label="Đối tượng"
-                  options={["Tất cả", ...new Set(group.map((c) => c.object).filter(Boolean))]}
-                  value={object}
-                  set={(v) => choose(v === "Tất cả" ? "" : v)}
+                  options={["Tất cả", ...objects.filter((o) => o !== "Cơ hội" || rows.some((r) => r.object === o))]}
+                  groups={objectGroups}
+                  value={active.object}
+                  set={(v) => change({ object: v === "Tất cả" ? "" : v })}
                 />
               </div>
-              <div>
-                Chủ đề
-                <Select
-                  clearable
-                  placeholder="Chọn một"
-                  label="Chủ đề"
-                  options={["Tất cả", ...new Set(group.map((c) => c.topic).filter(Boolean))]}
-                  value={topic}
-                  set={(v) => select(v === "Tất cả" ? "" : v)}
-                />
-              </div>
-              <div>
-                Tìm kiếm
-                <input
-                  type="search"
-                  aria-label="Tìm theo tên..."
-                  placeholder="Tìm theo tên..."
-                  value={term}
-                  onChange={(e) => filter(e.target.value)}
-                />
-              </div>
+            )}
+            <div>
+              Chủ đề
+              <Select
+                clearable
+                placeholder="Chọn một"
+                label="Chủ đề"
+                options={["Tất cả", ...topics]}
+                value={active.topic}
+                set={(v) => change({ topic: v === "Tất cả" ? "" : v })}
+              />
             </div>
-            <section>
+            <div>
+              Tìm kiếm
+              <input
+                type="search"
+                aria-label="Tìm theo tên..."
+                placeholder="Tìm theo tên..."
+                value={active.term}
+                onChange={(e) => change({ term: e.target.value })}
+              />
+            </div>
+          </div>
+          {cards.length ? (
+            <section className={css.libraryCards} aria-label="Danh sách email mẫu">
               {cards.map((c, i) => (
-                <button key={i} onClick={() => inspect(c)}>
-                  {c.name}
+                <button
+                  type="button"
+                  key={i}
+                  onClick={(e) => {
+                    lastCard.current = e.currentTarget;
+                    inspect(c);
+                  }}
+                >
+                  <span>{c.name}</span>
                 </button>
               ))}
-              {!cards.length && ((tab !== 1 && status) || "Không có dữ liệu")}
             </section>
-          </>
+          ) : (
+            <div className={css.noCards} role="status">
+              <FileText size={28} weight="duotone" aria-hidden="true" />
+              {(tab !== 1 && status) || "Không tìm thấy kết quả nào"}
+            </div>
+          )}
+        </div>
+        {selected && (
+          <article className={css.libraryPreview} aria-label={selected.name}>
+            <div>
+              <strong title={selected.name}>{selected.name}</strong>
+              <button
+                autoFocus
+                type="button"
+                className={css.primary}
+                onClick={() => {
+                  insert(selected);
+                  close();
+                }}
+              >
+                Chọn mẫu này
+              </button>
+              <button type="button" aria-label="Quay lại danh sách mẫu" onClick={back}>
+                <X size={20} />
+              </button>
+            </div>
+            <iframe
+              title="Nội dung email mẫu"
+              sandbox=""
+              referrerPolicy="no-referrer"
+              srcDoc={
+                "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: https:\"><style>body{overflow-wrap:anywhere}img{max-width:100%}span[style*='Calibri']{font-family:Calibri,Arial,sans-serif!important;line-height:1.2}body:has(span[style*='Calibri']) p:first-child{margin-top:0}body:has(table[data-mail-notice]){background:#f4f6f8;padding:58px 0}table[data-mail-notice]{color:#222;line-height:28px}table[data-mail-notice] td{padding:54px 50px}table[data-mail-notice] h1{font-size:48px;line-height:56px;margin:0 0 32px}@media(max-width:520px){table[data-mail-notice] td{padding:14px}}</style>" +
+                selected.html
+              }
+            />
+          </article>
         )}
       </div>
     </Modal>
@@ -302,7 +303,17 @@ async function encode(file: File) {
     bitmap.close();
   }
 }
-export function MailEditor({ value, set, object }: { value: string; set: (s: string) => void; object?: string }) {
+export function MailEditor({
+  value,
+  set,
+  object,
+  onTemplate,
+}: {
+  onTemplate?: (item: Card) => void;
+  value: string;
+  set: (s: string) => void;
+  object?: string;
+}) {
   const [menu, toggle] = useState(""),
     [recent, remember] = useState(["#ffffff", "#000000", "#ff6600"]),
     [signed, selectSignature] = useState(""),
@@ -511,10 +522,10 @@ export function MailEditor({ value, set, object }: { value: string; set: (s: str
       {menu === "Thư viện mẫu" && (
         <Library
           close={close}
-          insert={(html) => {
+          insert={(item) => {
             signature.current = "";
             selectSignature("");
-            chain().setContent(html).run();
+            if (chain().setContent(item.html).run()) onTemplate?.(item);
           }}
         />
       )}

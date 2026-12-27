@@ -1,3 +1,11 @@
+## 27/12/2026 · ST-11 · Thư viện mẫu email
+
+Chrome HELIOSOFFICIAL, cùng hồ sơ mở trang Thêm Email mẫu của Trial và production 9114e22. Trial có 24 thẻ trong mỗi danh sách cá nhân và chia sẻ, thẻ mẫu sẵn trống. Đọc từng nội dung và đối chiếu các bản lặp qua khung đang hiển thị. Bấm chọn ở các mẫu nghiệp vụ. Mẫu có tiêu đề thay tiêu đề hiện tại, mẫu không có tiêu đề chỉ thay nội dung. Không gán tên, đối tượng hoặc chủ đề cho mẫu đang soạn. Sửa ghi chú cũ về giữ tiêu đề.
+
+Theo lựa chọn của người dùng, đưa vào thẻ Mẫu sẵn 15 mẫu đã biên tập và ẩn danh. Gộp bốn bản mời phỏng vấn, hai bản chào hàng vận tải và hai bản kiểm tra bảng lương tháng, giữ riêng mẫu nhắc phiếu lương. Loại bốn bản thử hoặc không đủ nội dung. Bỏ ảnh hỏng, tên riêng, dấu hiệu nhận diện, liên hệ, thông tin đăng nhập và liên kết bên ngoài. Không nhập bản ghi cá nhân Trial vào cơ sở dữ liệu Helios. Chỉ thẻ cá nhân và chia sẻ có lọc đối tượng. Bộ lọc độc lập theo thẻ, tên thẻ ngắn căn trái. Khung chi tiết nằm dưới thanh thẻ, thay đổi theo số hàng, đóng quay về bộ lọc. Helios vẫn áp dụng phân quyền, lọc theo dữ liệu thật và hiển thị trạng thái trống rõ ràng.
+
+Chrome QA với Postgres tách biệt. Đối chiếu nội dung 15/15 bản xem trước sau khi chèn, lọc theo tên và chủ đề, chuyển thẻ, Escape, điền dữ liệu xem trước, lưu và mở lại mẫu tháng có khung 640 px. Xác nhận còn {code} và {name}, không lưu giá trị tạm. API thêm, đọc, sửa 15 mẫu và từ chối tài khoản thiếu quyền (403). Chạy 2.734 kiểm thử API, 221 kiểm tra UI và 2 kiểm thử thư viện. Không gửi thư thật.
+
 ## 27/12/2026 · ST-08, ST-11 · Đối chiếu menu và luồng soạn thư
 
 Đối chiếu trực tiếp trong cùng hồ sơ Chrome HELIOSOFFICIAL trên Trial và production 32bf3c5. Đo ở chiều rộng 1920 px, thử thêm trên Helios QA. Vị trí 25 nút ban đầu trùng nhau nhưng khác menu bên trong. Bổ sung hai cấp chọn khung 1–3 cột và dòng ngăn cách, 60 ô màu, nhập màu, ảnh, liên kết, chọn mẫu qua chi tiết, thay thân thư và hoàn tác. Giữ nội dung mẫu riêng Helios. Kiểm tra lưu và mở lại hai cột 50%, tiêu đề chứa {code}, thân có {contract.allow_2}, lọc Họ và tên ra 3 kết quả. Sửa neo và chiều rộng menu, vẫn cho tìm không dấu.

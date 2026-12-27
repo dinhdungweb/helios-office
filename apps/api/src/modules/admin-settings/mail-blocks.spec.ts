@@ -16,3 +16,14 @@ describe("ST-11 mail layouts", () => {
     expect(safe).not.toMatch(/width|align/);
   });
 });
+it("ST-11 confines the notice layout to a centered 640px table after save and reload", () => {
+  const html = cleanTemplateEmail(
+    '<table data-mail-notice="ignored" onclick="alert(1)" align="right" style="max-width:999px;position:fixed"><tr><td>{code} – {name}</td></tr></table>',
+  );
+  expect(html).toMatch(/data-mail-notice(="")?\s/);
+  expect(html).toContain('align="center"');
+  expect(html).toContain("max-width:640px");
+  expect(html).toContain("{code} – {name}");
+  expect(html).not.toMatch(/ignored|999px|fixed|onclick|right/);
+  expect(cleanTemplateEmail(html)).toEqual(html);
+});

@@ -8,21 +8,7 @@ import { Alert, Composer, Field, Modal, Section, Select } from "./mail-form";
 import { EnvelopeSimple, MagnifyingGlass, SlidersHorizontal } from "@/lib/icons";
 import css from "./mail.module.css";
 
-const objects = [
-  "Ghi chú cuộc họp",
-  "Hồ sơ ứng viên",
-  "Lịch phỏng vấn",
-  "Kênh tuyển dụng",
-  "Hồ sơ nhân sự",
-  "Phiếu thu",
-  "Phiếu chi",
-  "Báo giá",
-  "Khách hàng",
-  "Liên hệ",
-  "Cơ hội",
-  "Đối tác",
-];
-const topics = ["Sinh nhật", "Chúc mừng", "Khuyến mãi, quà tặng", "Thông báo", "Chủ đề khác"];
+import { objects, topics, objectGroups } from "./mail-library";
 const slipStyle = `<style>
 body{margin:0;font:14px/1.55 Arial;color:#555}main{background:#f4f4f4;padding:33px 12px}article{max-width:638px;margin:auto;background:white;border-radius:8px;overflow:hidden}
 header{padding:20px 32px;background:#ed5505;color:white;font-size:13px}h2,p{margin:0}header h2{font:bold 20px/28px Arial}
@@ -176,7 +162,7 @@ export function SendDialog({
               if (t) {
                 assign({});
                 choose(t.object);
-                title(t.subject);
+                if (t.subject.trim()) title(t.subject);
                 body(t.html);
               }
             }}
@@ -191,7 +177,16 @@ export function SendDialog({
               ))}
           </select>
         )}
-        <Composer object={object} value={html} set={body} />
+        <Composer
+          object={object}
+          value={html}
+          set={body}
+          onTemplate={(item) => {
+            assign({});
+            choose(item.object);
+            if (item.subject?.trim()) title(item.subject);
+          }}
+        />
         <MergeFields subject={subject} html={html} values={values} set={assign} />
       </div>
       <footer>
@@ -285,20 +280,7 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
                     label="Đối tượng"
                     clearable
                     options={objects}
-                    groups={{
-                      "Ghi chú cuộc họp": "Lịch biểu",
-                      "Hồ sơ ứng viên": "Tuyển dụng",
-                      "Lịch phỏng vấn": "Tuyển dụng",
-                      "Kênh tuyển dụng": "Tuyển dụng",
-                      "Hồ sơ nhân sự": "Nhân sự",
-                      "Phiếu thu": "Tài chính",
-                      "Phiếu chi": "Tài chính",
-                      "Báo giá": "Bán hàng",
-                      "Khách hàng": "Bán hàng",
-                      "Liên hệ": "Bán hàng",
-                      "Cơ hội": "Bán hàng",
-                      "Đối tác": "Khách hàng",
-                    }}
+                    groups={objectGroups}
                     required
                     value={row.object}
                     set={(object) => set({ ...row, object })}
@@ -314,7 +296,10 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
                     object={row.object}
                     label="Nội dung *"
                     value={row.html}
-                    set={(html) => set({ ...row, html })}
+                    set={(html) => set((current) => ({ ...current, html }))}
+                    onTemplate={({ subject }) => {
+                      if (subject?.trim()) set((current) => ({ ...current, subject }));
+                    }}
                   />
                 </>
               )}

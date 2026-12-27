@@ -1,3 +1,7 @@
+## 27/12/2026 · ST-11 · Thư viện mẫu email
+
+Thư viện trong trình soạn ST-11 có 15 mẫu nghiệp vụ tĩnh đã ẩn danh theo yêu cầu. Không có migration, không ghi mẫu vào tài khoản quản trị. Mẫu dùng dấu ngoặc vuông để người gửi bổ sung thông tin, ngoặc nhọn dùng thay dữ liệu. Hai mẫu lương chỉ dẫn tới /user/payroll của Helios. Không thay các mẫu lương hệ thống, phân quyền và worker. Thử riêng bằng node --experimental-strip-types --test apps/web/components/admin/mailing/mail-library.test.mjs. Phạm vi còn mở của ST-11 là các kênh khác và tự điền dữ liệu CRM.
+
 ## 27/12/2026 · ST-08, ST-11 · Đối chiếu menu và luồng soạn thư
 
 Bản cập nhật sau 32bf3c5 cho trình soạn, từ khóa, cài đặt gửi lại. Không cần migration. Đã kiểm tra các menu con trên Trial, thay ghi chú trước về khung dựng sẵn. Mẫu có nội dung minh họa riêng. Giữ tìm kiếm không dấu và gợi ý tiếng Việt khi xóa lựa chọn gửi lại. Không bật SMTP hoặc tự động gửi lại khi kiểm tra production. Chỉ chạy thử lỗi SMTP và gửi lại trên QA tách biệt. Chưa kiểm tra thư thật trong hộp nhận hoặc việc tự điền các nghiệp vụ CRM chưa tích hợp.

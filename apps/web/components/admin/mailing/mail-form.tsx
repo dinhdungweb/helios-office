@@ -4,6 +4,7 @@ import { useFloatingMenu, FormCheckbox } from "@/components/ui/form-controls";
 import { CaretDown, Eye, LinkSimple, MagnifyingGlass, X } from "@/lib/icons";
 import { mailAction } from "./mail-actions";
 import { paths, type Sender, type Accounts, type Option } from "./mail-types";
+import type { Card } from "./mail-library";
 import { MailEditor } from "./mail-editor";
 import css from "./mail.module.css";
 
@@ -611,7 +612,9 @@ export function Composer({
   set,
   object,
   label = "Nội dung",
+  onTemplate,
 }: {
+  onTemplate?: (item: Card) => void;
   object?: string;
   value: string;
   set: (s: string) => void;
@@ -619,7 +622,7 @@ export function Composer({
 }) {
   return (
     <div className={css.compose}>
-      <MailEditor value={value} set={set} object={object} />
+      <MailEditor onTemplate={onTemplate} value={value} set={set} object={object} />
       <span>{label}</span>
     </div>
   );

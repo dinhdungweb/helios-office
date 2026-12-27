@@ -20,9 +20,10 @@ export function cleanTemplateEmail(input: string) {
       a: ["href", "target", "rel"],
       td: ["colspan", "rowspan", "width", "valign", "align"],
       th: ["colspan", "rowspan"],
-      table: ["border", "cellpadding", "cellspacing", "data-mail-block", "width"],
+      table: ["border", "cellpadding", "cellspacing", "data-mail-block", "data-mail-notice", "width", "align"],
     },
     allowedStyles: {
+      table: { "max-width": [/^640px$/], margin: [/^0 auto$/] },
       "*": {
         color,
         "background-color": color,
@@ -47,9 +48,18 @@ export function cleanTemplateEmail(input: string) {
       table: (_, attr) =>
         ({
           tagName: "table",
-          attribs: Object.hasOwn(attr, "data-mail-block")
-            ? { "data-mail-block": "", width: "100%", cellpadding: "0", cellspacing: "0" }
-            : { border: "1", cellpadding: "5", cellspacing: "0" },
+          attribs: Object.hasOwn(attr, "data-mail-notice")
+            ? {
+                "data-mail-notice": "",
+                width: "100%",
+                align: "center",
+                cellpadding: "40",
+                cellspacing: "0",
+                style: "max-width:640px;margin:0 auto;background-color:#ffffff",
+              }
+            : Object.hasOwn(attr, "data-mail-block")
+              ? { "data-mail-block": "", width: "100%", cellpadding: "0", cellspacing: "0" }
+              : { border: "1", cellpadding: "5", cellspacing: "0" },
         }) as { tagName: string; attribs: Record<string, string> },
       td: (_, attr) => {
         if (!["100%", "50%", "33.33%"].includes(attr.width)) delete attr.width;

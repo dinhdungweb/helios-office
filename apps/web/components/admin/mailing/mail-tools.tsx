@@ -1,12 +1,28 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
 import { Table, TableCell } from "@tiptap/extension-table";
+import { noticeStyle } from "./mail-library";
 import css from "./mail.module.css";
 
 export const LayoutTable = Table.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
+      notice: {
+        default: false,
+        parseHTML: (el) => el.hasAttribute("data-mail-notice"),
+        renderHTML: (attrs) =>
+          attrs.notice
+            ? {
+                "data-mail-notice": "",
+                width: "100%",
+                align: "center",
+                cellpadding: "40",
+                cellspacing: "0",
+                style: noticeStyle,
+              }
+            : {},
+      },
       layout: {
         default: false,
         parseHTML: (el) => el.hasAttribute("data-mail-block"),
