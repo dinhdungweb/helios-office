@@ -1,3 +1,4 @@
+import { cleanTemplateEmail } from "./mail-template-html";
 import {
   BadRequestException,
   Body,
@@ -37,12 +38,17 @@ export class MessageTemplatesController {
     private audit: AuditService,
   ) {}
   @Get()
-  async list() {
+  async list(@CurrentUser() user: AuthenticatedUser) {
     const rows = await this.db.adminSetting.findMany({
       where: { key: { startsWith: prefix } },
       orderBy: { createdAt: "asc" },
     });
-    return rows.map((r) => ({ ...(r.payload as object), id: r.key.slice(prefix.length), createdAt: r.createdAt }));
+    return rows.map((r) => ({
+      ...(r.payload as object),
+      mine: (r.payload as { owner?: string })?.owner === user.account?.id,
+      id: r.key.slice(prefix.length),
+      createdAt: r.createdAt,
+    }));
   }
   @Post()
   add(@Body() dto: MailTemplateDto, @CurrentUser() user: AuthenticatedUser) {
@@ -62,14 +68,15 @@ export class MessageTemplatesController {
       const old = await db.adminSetting.findUnique({ where: { key } });
       if (!old && (!dto || (!create && !id.startsWith("wage.payslip.")))) throw new NotFoundException();
       if (dto) {
-        const html = cleanWarningEmail(dto.html);
-        if (!dto.name.trim() || !html.replace(/<[^>]*>/g, "").trim())
+        const html = id.startsWith("wage.") ? cleanWarningEmail(dto.html) : cleanTemplateEmail(dto.html);
+        if (!dto.name.trim() || (!html.includes("<img ") && !html.replace(/<[^>]*>/g, "").trim()))
           throw new BadRequestException("Thiếu tên hoặc nội dung thư.");
         const data = {
           ...dto,
           html,
           heading: cleanWarningEmail(dto.heading || ""),
           footer: cleanWarningEmail(dto.footer || ""),
+          owner: (old?.payload as { owner?: string } | null)?.owner || user.account?.id,
           by: (old?.payload as { by?: string } | null)?.by || user.account?.displayName,
         };
         await db.adminSetting.upsert({

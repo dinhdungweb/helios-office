@@ -1,20 +1,28 @@
+import { MailResendDto, readResend, resendKey } from "./mail-resend";
 import { mailHistoryTab } from "./mail-history-tabs";
 import { slipDefaults } from "./payslip-defaults";
 import { expiredMail, rememberMail, takeMail, retryQueuedMail } from "./mail-retry";
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { AuditService } from "../../common/audit/audit.service";
 import { SettingsSecretService } from "../../common/settings-secret.service";
-import { cleanWarningEmail } from "../../common/html/warning-email";
+import { cleanTemplateEmail } from "./mail-template-html";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { AdminSettingsService } from "./admin-settings.service";
 import { CallbackDto, MailAccountDto, microsoft, providers, SendMailDto } from "./mail-settings.dto";
 import { oauthEnabled, prepareSender, Sender, startOAuth, token, transport } from "./mail-transport";
 
 export const manager = (u: AuthenticatedUser) =>
-  u.account?.adminRole === "system_admin" || Boolean(u.account?.effectivePermissionKeys.includes("system.accounts.manage"));
+  u.account?.adminRole === "system_admin" ||
+  Boolean(u.account?.effectivePermissionKeys.includes("system.accounts.manage"));
 export const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
 export const setting = (key: string, title: string, payload: unknown) => ({
   key,
@@ -63,7 +71,8 @@ export class MailAccountsService {
     const catalog = await db.adminSetting.findUnique({ where: { key } });
     if (catalog) return catalog.payload as unknown as Sender[];
     const legacy = (await db.adminSetting.findUnique({ where: { key: "smtp" } }))?.payload as unknown as
-      (Sender & { enabled: boolean; password?: string }) | null;
+      | (Sender & { enabled: boolean; password?: string })
+      | null;
     if (!legacy || (!legacy.enabled && !legacy.username && !legacy.passwordSecret && !legacy.password)) return [];
     const { host, port, security, fromName, fromEmail, username } = legacy;
     const provider =
@@ -137,7 +146,7 @@ export class MailAccountsService {
       accounts: rows.map((row) => publicRow(row, admin)),
       options: admin ? await this.options() : [],
       providers,
-      ...(admin ? {slipDefaults:Object.fromEntries(slipDefaults)} : {}),
+      ...(admin ? { slipDefaults: Object.fromEntries(slipDefaults) } : {}),
       oauth: admin && oauthEnabled(),
       relay: (admin && process.env.MAIL_RELAY_FROM) || "",
     };
@@ -242,9 +251,101 @@ export class MailAccountsService {
     if (!ok) throw new BadRequestException("Không thể kết nối. Kiểm tra máy chủ, cổng và thông tin đăng nhập.");
     return { ok };
   }
+  async resendSettings() {
+    const [config, logs] = await Promise.all([
+      readResend(this.db),
+      this.db.auditLog.findMany({
+        where: { entityType: "MailResendSettings", entityId: resendKey, action: "mail.resend.updated" },
+        select: { createdAt: true, afterValue: true, actorAccount: { select: { displayName: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+    ]);
+    return {
+      ...config,
+      history: logs.map((log) => ({
+        date: log.createdAt,
+        by: log.actorAccount?.displayName || "Hệ thống",
+        value: log.afterValue,
+      })),
+    };
+  }
+  async configureResend(dto: MailResendDto, user: AuthenticatedUser) {
+    if (!manager(user)) throw new ForbiddenException();
+    return this.db.$transaction(async (db) => {
+      await db.$executeRaw`SELECT pg_advisory_xact_lock(7918127)`;
+      const before = await readResend(db);
+      const next = { ...dto, since: dto.enabled ? (before.enabled ? before.since : Date.now()) : 0 };
+      await db.adminSetting.upsert({
+        where: { key: resendKey },
+        create: setting(resendKey, "Tự động gửi lại email lỗi", next),
+        update: { payload: json(next) },
+      });
+      await db.auditLog.create({
+        data: {
+          ...this.audit.contextFields(),
+          actorAccountId: user.account?.id,
+          entityType: "MailResendSettings",
+          entityId: resendKey,
+          action: "mail.resend.updated",
+          beforeValue: json(before),
+          afterValue: json(next),
+        },
+      });
+      return next;
+    });
+  }
+  async keywords() {
+    const [fields, components] = await Promise.all([
+      this.db.employeeField.findMany({
+        where: { active: true },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        select: { id: true, name: true },
+      }),
+      this.db.salaryComponent.findMany({
+        where: { archivedAt: null, status: "active" },
+        orderBy: { catalogNumber: "asc" },
+        select: { kind: true, catalogNumber: true, name: true },
+      }),
+    ]);
+    const pay = components.map((c) => [(c.kind === "allowance" ? "allow_" : "salary_") + c.catalogNumber, c.name]);
+    return [
+      ...fields.map((f) => ["cf" + f.id.replaceAll("-", ""), f.name]),
+      ...pay,
+      ...pay.map(([k, v]) => ["contract." + k, "Hợp đồng: " + v]),
+    ];
+  }
+  async replayTest(
+    logId: string,
+    senderId: string,
+    actorId: string | null,
+    from: string,
+    chain: { firstFailure: number; resends: number },
+  ) {
+    if (!actorId) throw expiredMail();
+    const account = await this.db.userAccount.findUnique({
+      where: { id: actorId },
+      select: { id: true, adminRole: true, accountStatus: true, displayName: true },
+    });
+    if (!account || account.accountStatus !== "active" || account.adminRole !== "system_admin") throw expiredMail();
+    const sender = (await this.rows()).find((s) => s.id === senderId && s.fromEmail === from);
+    if (!sender) throw expiredMail();
+    const dto = await takeMail(logId, this.secrets);
+    if (dto.id !== senderId) throw expiredMail();
+    await this.deliverTest(dto, sender, account, true, chain);
+  }
   async send(dto: SendMailDto, user: AuthenticatedUser) {
     const row = find(await this.allowed(user, await this.rows()), dto.id);
-    const html = cleanWarningEmail(dto.html),
+    return this.deliverTest(dto, row, user.account, manager(user));
+  }
+  private async deliverTest(
+    dto: SendMailDto,
+    row: Sender,
+    account: { id: string; displayName: string } | null,
+    canRetry: boolean,
+    chain?: { firstFailure: number; resends: number },
+  ) {
+    const html = cleanTemplateEmail(dto.html),
       text = html.replace(/<[^>]+>/g, " ").trim();
     let ok = false,
       accepted = false;
@@ -266,9 +367,15 @@ export class MailAccountsService {
     }
     const logId = randomUUID();
     // No retry after partial acceptance. Retain encrypted failed test mail for the original manager only.
+    const policy = !ok && !accepted && canRetry ? await readResend(this.db).catch(() => null) : null;
     const retryable =
-      !ok && !accepted && manager(user) && !!user.account?.id
-        ? await rememberMail(logId, { ...dto, html }, this.secrets)
+      !ok && !accepted && canRetry && !!account?.id
+        ? await rememberMail(
+            logId,
+            { ...dto, html },
+            this.secrets,
+            policy?.enabled ? Math.max(24, policy.hours) * 3600 : 86400,
+          )
             .then(() => true)
             .catch(() => false)
         : false;
@@ -276,7 +383,7 @@ export class MailAccountsService {
       data: {
         id: logId,
         ...this.audit.contextFields(),
-        actorAccountId: user.account?.id,
+        actorAccountId: account?.id,
         entityId: row.id,
         entityType: "MailDelivery",
         action: ok ? "mail.sent" : "mail.failed",
@@ -286,14 +393,15 @@ export class MailAccountsService {
           subject: dto.subject,
           preview: text.slice(0, 200),
           retryable,
+          ...chain,
           reason: ok ? "" : "Máy chủ không chấp nhận thư hoặc không thể kết nối",
           provider: row.provider,
           object: "Gửi thử",
-          by: user.account?.displayName ?? "",
+          by: account?.displayName ?? "",
         },
       },
     });
-    if (!ok) throw new BadRequestException("Gửi bị lỗi. Kiểm tra kết nối và địa chỉ nhận.");
+    if (!ok && !chain) throw new BadRequestException("Gửi bị lỗi. Kiểm tra kết nối và địa chỉ nhận.");
     return { ok };
   }
   async retry(id: string, user: AuthenticatedUser) {
@@ -360,6 +468,13 @@ export class MailAccountsService {
         })
       ).map((l) => l.entityId),
     );
+    const stopped = logs.some((l) => l.action === "mail.failed")
+      ? await this.db.auditLog.findMany({
+          where: { entityType: "MailRetryStop", entityId: { in: logs.map((l) => l.id) } },
+          select: { entityId: true, afterValue: true },
+        })
+      : [];
+    const reasons = new Map((stopped || []).map((l) => [l.entityId, (l.afterValue as { reason?: string })?.reason]));
     return {
       sent,
       failed,
@@ -375,6 +490,7 @@ export class MailAccountsService {
         const afterValue = Object.fromEntries(
           Object.entries(fields || {}).filter(([key]) => !key.startsWith("queue") && key !== "retryable"),
         );
+        if (reasons.has(l.id)) afterValue.reason = [fields?.reason, reasons.get(l.id)].filter(Boolean).join(" · ");
         return { id: l.id, createdAt: l.createdAt, action: l.action, afterValue, retryable };
       }),
     };

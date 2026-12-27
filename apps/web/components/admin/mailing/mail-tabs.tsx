@@ -3,11 +3,21 @@ import { useEffect, useRef, useState } from "react";
 import { FormCheckbox, FormSwitch } from "@/components/ui/form-controls";
 import { FileText, Lock, List, MagicWand, PencilSimple, Trash, X } from "@/lib/icons";
 import { Field, Modal, Section, Select } from "./mail-form";
-import { paths, links, type Area, type History, type Template } from "./mail-types";
+import {
+  paths as basePaths,
+  links as baseLinks,
+  resendPath,
+  type Area,
+  type History,
+  type Template,
+} from "./mail-types";
 import css from "./mail.module.css";
 
+const links = { ...baseLinks, resend: "Tự động gửi lại" };
+const paths = { ...basePaths, resend: resendPath };
+type Target = keyof typeof paths;
 type Condition = { field: string; op: string; value: string };
-type Tab = { id: string; label: string; enabled: boolean; base: string; target: Area; groups: Condition[][] };
+type Tab = { id: string; label: string; enabled: boolean; base: string; target: Target; groups: Condition[][] };
 const subjects = ["Liên hệ", "Cơ hội", "Khách hàng", "Hồ sơ nhân sự", "Kênh tuyển dụng", "Báo giá"];
 const status = ["Email đã gửi", "Thành công", "Gửi bị lỗi"];
 const historyKeys = ["", "sent", "failed"];
@@ -30,7 +40,7 @@ const historyFields: Record<string, string> = {
   today: "Ngày hiện tại",
 };
 const custom = (id: string) => id.startsWith("tab-");
-const areas = Object.keys(paths) as Area[];
+const areas = Object.keys(paths) as Target[];
 function defaults(area: Area): Tab[] {
   const names = area === "mail_template" ? ["Tất cả", ...subjects] : area === "mail_histories" ? status : [];
   return names.map((label, i) => ({
@@ -132,7 +142,7 @@ export function useMailTabs(area: Area, active: string, admin: boolean) {
   return { tabs, set, ready, error, url, match, active, area };
 }
 type Layout = ReturnType<typeof useMailTabs>;
-function tabUrl(target: Area, id: string) {
+function tabUrl(target: Target, id: string) {
   return paths[target] + (id ? "?filter=" + encodeURIComponent(id) : "");
 }
 export function MailTabs({
@@ -386,7 +396,7 @@ function TabEditor({
 }) {
   const [error, fail] = useState("");
   const fields = area === "mail_template" ? templateFields : historyFields;
-  const base = defaults(form.target);
+  const base = form.target === "resend" ? [] : defaults(form.target);
   const groups = form.groups.length ? form.groups : [[]];
   function replace(index: number, next: Condition[]) {
     write({ ...form, groups: groups.map((g, i) => (i === index ? next : g)) });

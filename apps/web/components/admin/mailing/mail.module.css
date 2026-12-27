@@ -710,39 +710,6 @@ tr:hover .more,
   border: 1px solid var(--edge);
   max-width: 100%;
 }
-.compose > div:first-child,
-.compose > div:first-child > div {
-  margin: 0;
-  padding: 0;
-  height: auto;
-  overflow: visible;
-  background: transparent;
-  display: block;
-  width: 100%;
-}
-.compose [data-full="false"] {
-  height: 295px !important;
-  padding: 0 !important;
-}
-.compose [role="toolbar"] {
-  padding: 16px 9px 7px;
-  background: var(--wash);
-  gap: 4px;
-}
-.compose [role="toolbar"] > button {
-  border: 1px solid var(--edge);
-  width: 100%;
-  height: 32px;
-  background: transparent;
-}
-.compose > .menu {
-  left: 20px;
-  top: 40px;
-}
-.compose :global(.tiptap) {
-  padding: 8px 12px;
-  min-height: 155px;
-}
 .preview {
   overflow: auto;
 }
@@ -1151,12 +1118,6 @@ tr:hover .more,
 .grid[data-area="mail_histories"] :is(td, th):first-child {
   padding-left: 16px;
 }
-.narrow .compose [data-full="false"] {
-  height: 370px !important;
-}
-.narrow .compose [contenteditable="true"] {
-  min-height: 256px;
-}
 .dialog:has(.preview[data-payslip="true"]) {
   width: min(760px, 96vw);
 }
@@ -1227,8 +1188,12 @@ tr:hover .more,
   padding: 0 12px 12px;
   overscroll-behavior: contain;
 }
-.compose > .keywords {
-  top: 42px;
+.keywords {
+  position: fixed;
+  top: 0;
+  right: auto;
+  width: min(413px, 100vw);
+  max-height: 100dvh;
 }
 .keywords header {
   display: flex;
@@ -1253,7 +1218,7 @@ tr:hover .more,
   justify-content: center;
   width: 100%;
   padding: 8px;
-  min-height: 58px;
+  min-height: 64px;
   text-align: left;
   overflow-wrap: anywhere;
   white-space: normal;
@@ -1508,4 +1473,352 @@ tr:hover .more,
 .tabForm .multiple :global(.form-checkbox-label) {
   font-size: 14px;
   color: var(--ink);
+}
+
+.resendLink,
+.resend > div:first-child a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.resend {
+  display: flex;
+  flex-direction: column;
+  width: min(990px, calc(100% - 32px));
+  height: 100%;
+  margin: auto;
+  min-height: 0;
+}
+.resend > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 60px;
+}
+.resendPage {
+  background: var(--paper);
+  overflow: auto;
+  flex: 1;
+}
+.resendPage summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  height: 46px;
+  font-weight: 500;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--edge);
+}
+.resendPage details:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+.resendPage i {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.resendIntro {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 16px 4px;
+}
+.resendIntro :global(.form-switch-label) {
+  display: none;
+}
+.resendIntro :global(.form-switch-track) {
+  background: var(--mail-line);
+  height: 16px;
+  width: 30px;
+  border: 0;
+}
+.resendIntro :global(.form-switch-track)::after {
+  width: 14px;
+  height: 14px;
+  top: 1px;
+  left: 1px;
+}
+.resendIntro :global(.form-switch) input:checked + :global(.form-switch-track) {
+  background: var(--color-primary);
+}
+.resendIntro :global(.form-switch) input:checked + :global(.form-switch-track)::after {
+  transform: translateX(14px);
+}
+.resendRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0 16px 16px;
+  margin: 0 6px 0 48px;
+}
+.resendRow + .resendRow {
+  border-top: 1px solid var(--edge);
+}
+.resendRow > .select > span {
+  display: none;
+}
+.resend footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  background: var(--paper);
+  min-height: 64px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--edge);
+}
+@media (max-width: 760px) {
+  .resendRow {
+    grid-template-columns: 1fr;
+    margin: 0 16px;
+    padding: 12px 0;
+  }
+}
+.editor {
+  background: var(--paper);
+  border: 1px solid var(--mail-line);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.editor[data-zoom="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 340;
+  overflow: auto;
+}
+.editor [role="toolbar"] {
+  display: flex;
+  flex-wrap: wrap;
+  background: var(--wash);
+  padding: 17px 8px 7px;
+  gap: 4px 8px;
+  align-items: center;
+}
+.editor [role="toolbar"] > button {
+  width: 30.15625px;
+  height: 32px;
+  background: transparent;
+  display: inline-flex;
+  border: 1px solid #ddd;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  color: #777;
+}
+.editor [role="toolbar"] > button:last-child {
+  color: var(--color-primary);
+  width: 31.5625px;
+}
+.editor [role="toolbar"] > button:is(:hover, [aria-pressed="true"]) {
+  color: var(--color-primary);
+  background: var(--paper);
+}
+.editor [role="toolbar"] > button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.editor [role="toolbar"] i {
+  width: 1px;
+  margin-inline: -2.46875px -2.453125px;
+  height: 16px;
+  background: var(--mail-line);
+}
+.rich,
+.source {
+  height: 256px;
+  overflow: auto;
+  flex: 1 0 256px;
+}
+.source {
+  background: #191919;
+  color: white;
+  padding: 12px;
+  resize: none;
+  font: 13px/1.5 monospace;
+}
+.rich :global(.tiptap) {
+  min-height: 100%;
+  padding: 12px;
+  outline: 0;
+  overflow-wrap: anywhere;
+  font:
+    13px/1.5 Tahoma,
+    sans-serif;
+}
+.rich :global(.tiptap) p {
+  margin: 0;
+  color: inherit;
+}
+.rich :global(.tiptap) :is(ol, ul) {
+  list-style: revert;
+  padding-inline-start: 2em;
+}
+.rich :global(.tiptap) :is(h1, h2, h3, h4, h5, h6, blockquote) {
+  font-size: revert;
+  font-weight: revert;
+  margin: revert;
+}
+.rich :global(.tiptap) a {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+.rich table {
+  border-collapse: collapse;
+  width: 100%;
+  table-layout: fixed;
+}
+.rich :is(td, th) {
+  border: 1px solid var(--mail-line);
+  padding: 5px;
+}
+.rich img,
+.preview img,
+.narrow img {
+  max-width: 100%;
+}
+.editorPopup {
+  position: fixed;
+  z-index: 380;
+  width: min(236px, 96vw);
+  max-height: 70dvh;
+  overflow: auto;
+  background: var(--paper);
+  box-shadow: var(--pop-shadow);
+  padding: 8px;
+  border-radius: 6px;
+}
+.editorPopup > button,
+.editorPopup > strong,
+.editorPopup > input {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  padding: 8px 12px;
+  width: 100%;
+  min-height: 38px;
+}
+.editorPopup > button:hover,
+.library nav button[aria-pressed="true"],
+.sendFields nav button[aria-pressed="true"] {
+  color: var(--color-primary);
+  background: var(--mail-hover);
+}
+.editorPopup input,
+.sendFields textarea {
+  border: 1px solid var(--mail-line);
+  border-radius: 4px;
+}
+.sendFields textarea {
+  width: 100%;
+  padding: 10px;
+}
+.palette {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+}
+.palette button {
+  height: 30px;
+  border: 1px solid var(--edge);
+}
+.dialog:has(> .library) {
+  width: calc(100vw - 20px);
+  height: calc(100dvh - 20px);
+  max-width: none;
+  max-height: none;
+}
+.library {
+  overflow: auto;
+  padding: 0 16px 16px;
+}
+.library nav,
+.sendFields nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.library nav button,
+.sendFields nav button {
+  padding: 12px;
+}
+.library > div,
+.library section {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.library section button {
+  flex-direction: column;
+  padding: 8px;
+  border: 1px solid var(--edge);
+  max-width: 380px;
+}
+.library iframe {
+  pointer-events: none;
+  border: 0;
+  width: 100%;
+}
+.drop {
+  display: grid;
+  place-content: center;
+  border: 1px dashed var(--edge);
+  min-height: 230px;
+  cursor: pointer;
+}
+.mergeFields {
+  max-height: 200px;
+  overflow: auto;
+  padding: 8px 0;
+}
+.mergeFields summary {
+  cursor: pointer;
+}
+.mergeFields > .field {
+  margin-top: 10px;
+}
+
+.dialog:has(> .resendHistory) {
+  width: min(450px, 96vw);
+  margin: 0 auto auto;
+}
+.resendHistory {
+  overflow: auto;
+  padding: 8px 16px;
+  width: 100%;
+}
+.resendHistory input {
+  padding: 8px;
+  width: 100%;
+  border: 1px solid var(--edge);
+}
+.resendHistory p {
+  padding: 12px 0;
+  color: var(--muted);
+}
+.resendHistory p:only-child {
+  text-align: center;
+}
+.resendHistory p + p {
+  border-top: 1px solid var(--edge);
+}
+.resend > div:first-child > button {
+  font-size: 12px;
+  color: var(--muted);
+  margin-right: 8px;
+}
+.resendIntro a:hover {
+  text-decoration: underline;
+}
+@media (min-width: 1260px) {
+  .main:has(> .resend) {
+    padding-left: 150px;
+  }
 }

@@ -92,6 +92,23 @@ export async function logDelivery(
       : result.reason?.startsWith("smtp_incomplete")
         ? "Thiếu cấu hình SMTP"
         : "Không gửi được thư";
+  let resends = 0;
+  if (ref && ref.attempt > 1 && !result.sent) {
+    const previous = await db.auditLog.findFirst({
+      where: {
+        entityType: "MailDelivery",
+        entityId: event,
+        action: "mail.failed",
+        AND: [
+          { afterValue: { path: ["queueId"], equals: ref.id } },
+          { afterValue: { path: ["queueTime"], equals: ref.time } },
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      select: { afterValue: true },
+    });
+    if (previous) resends = Number((previous.afterValue as { resends?: number })?.resends ?? 0) + 1;
+  }
   await db.auditLog.create({
     data: {
       entityType: "MailDelivery",
@@ -105,7 +122,7 @@ export async function logDelivery(
         to: [to].flat().join(", "),
         reason,
         ...(!result.sent && ref && !/otp|reset|password|verification|two.factor/i.test(event)
-          ? { queueId: ref.id, queueTime: ref.time, queueAttempt: ref.attempt, retryable: true }
+          ? { queueId: ref.id, queueTime: ref.time, queueAttempt: ref.attempt, retryable: true, resends }
           : {}),
       },
     },

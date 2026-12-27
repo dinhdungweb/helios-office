@@ -1,3 +1,9 @@
+## 27/12/2026 · ST-08, ST-11 · Soạn email và tự động gửi lại
+
+Chrome cùng hồ sơ trên 1Office Trial và Helios QA. Đã đối chiếu thứ tự, vị trí và chức năng của thanh 25 nút, bảng chọn từ khóa, mở thư viện mẫu, HTML, ảnh, phông chữ, thu phóng, ký tên. Thử chèn Mã NS vào tiêu đề, Họ và tên vào thân, xem trước bằng dữ liệu giả, lưu mẫu 2 cột và mở chi tiết. Danh mục 12 đối tượng có 2.183 khóa tĩnh. Danh mục HR bổ sung theo cấu hình Helios, không đọc số lương hoặc giá trị hồ sơ. Thư viện có mẫu khởi đầu riêng của Helios. Trial chỉ hiện tên nhóm khối dựng sẵn nên dùng khung 1–3 cột và đường phân cách. Chữ ký lưu theo tài khoản, chưa đồng bộ chữ ký nhà cung cấp.
+
+Trong Lịch sử gửi email mở Cài đặt, so sánh bốn tập lựa chọn và hộp Lịch sử hoạt động. Không lưu cấu hình Trial. QA đổi lên 5 lần, lưu, tải lại, trả về tắt. Kiểm tra quyền quản trị, người chỉ được dùng địa chỉ và người ngoài. Thử máy chủ SMTP giả, Redis và Postgres riêng với hai lượt quét đồng thời, thử lại lần đầu lỗi, lần sau thành công. Thư cũ, thư đã nhận một phần không bị phát lại. BullMQ thử cả job failed và completed có sent=false. API 2.731 bài và UI policy 221 bài đạt. Không kích hoạt gửi lại trên production, không gửi thư thật. Chưa đo lịch gửi trên hạ tầng 1Office.
+
 ## 25/12/2026 · ST-08 · Menu dòng và cột
 
 Sau khi đã kiểm tra chuột phải, phát hiện nút ba chấm trên dòng và cài đặt cột bị đóng bởi sự kiện click. Chrome trên QA độc lập đã kiểm tra cả hai cách mở, ẩn Host, chuyển giữa hai menu, Escape, mở và hủy Gửi thử. Tài khoản được cấp một địa chỉ thử chỉ xem ba cột và dùng Gửi thử, bị chặn ba trang quản trị. Người không được cấp địa chỉ bị chặn cả bốn trang. Không gửi email, không mở rộng quyền. Dùng chung bộ điều khiển với Email mẫu và Lịch sử.

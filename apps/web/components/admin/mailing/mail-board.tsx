@@ -12,6 +12,7 @@ import {
   Eye,
   FileDownload,
   FileText,
+  GearSix,
   Key,
   LinkSimple,
   MagicWand,
@@ -26,6 +27,7 @@ import { MailTabs, useMailTabs } from "./mail-tabs";
 import { mailAction } from "./mail-actions";
 import {
   paths,
+  resendPath,
   links,
   stamp,
   type Accounts,
@@ -142,7 +144,9 @@ async function download(headers: string[], rows: string[][]) {
     c.width = 28;
   });
   const url = URL.createObjectURL(
-    new Blob([await book.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+    new Blob([await book.xlsx.writeBuffer()], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
   );
   const a = document.createElement("a");
   a.download = "Email.xlsx";
@@ -397,6 +401,11 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
           </>
         )}
         <i />
+        {history && data.admin && (
+          <a href={resendPath} className={css.resendLink}>
+            <GearSix size={14} /> Cài đặt
+          </a>
+        )}
         {!history && data.admin && (
           <button
             disabled={!filtered.length}
@@ -594,7 +603,13 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
       )}
       {preview && <Preview item={preview} close={() => show(undefined)} />}
       {sender && (
-        <SendDialog sender={sender} options={data.options} close={() => send(undefined)} templates={items} notify={notify} />
+        <SendDialog
+          sender={sender}
+          options={data.options}
+          close={() => send(undefined)}
+          templates={items}
+          notify={notify}
+        />
       )}
       {(error || params.error) && (
         <Alert

@@ -11,6 +11,6 @@ import { AdminSettingsService } from "./admin-settings.service";
   imports: [AuthModule],
   controllers: [AdminSettingsController, MailAccountsController, MessageTemplatesController],
   providers: [MailAccountsService, AdminSettingsService, SettingsSecretService],
-  exports: [AdminSettingsService]
+  exports: [AdminSettingsService, MailAccountsService]
 })
 export class AdminSettingsModule {}

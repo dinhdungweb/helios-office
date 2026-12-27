@@ -4,9 +4,7 @@ import { useFloatingMenu, FormCheckbox } from "@/components/ui/form-controls";
 import { CaretDown, Eye, LinkSimple, MagnifyingGlass, X } from "@/lib/icons";
 import { mailAction } from "./mail-actions";
 import { paths, type Sender, type Accounts, type Option } from "./mail-types";
-import { WarningEmail, type MailHandle } from "@/components/workflows/warning-email";
-import wc from "@/components/workflows/warning.module.css";
-import { MailKeywords } from "./mail-keywords";
+import { MailEditor } from "./mail-editor";
 import css from "./mail.module.css";
 
 export function Modal({
@@ -194,7 +192,9 @@ export function Select({
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
               toggle(true);
-              move(index < 0 ? (e.key === "ArrowDown" ? 0 : choices.length - 1) : index + (e.key === "ArrowDown" ? 1 : -1));
+              move(
+                index < 0 ? (e.key === "ArrowDown" ? 0 : choices.length - 1) : index + (e.key === "ArrowDown" ? 1 : -1),
+              );
             }
             if (e.key === "Enter") {
               e.preventDefault();
@@ -358,7 +358,11 @@ export function SenderEditor({
 }) {
   const [row, set] = useState<Sender>(() =>
     source
-      ? { ...source, ...(copy ? { id: undefined, passwordSet: false, connected: false, system: false } : {}), password: "" }
+      ? {
+          ...source,
+          ...(copy ? { id: undefined, passwordSet: false, connected: false, system: false } : {}),
+          password: "",
+        }
       : {
           provider: microsoft ? ms : builtin,
           system: false,
@@ -400,7 +404,8 @@ export function SenderEditor({
   };
   const act = async (action: "save" | "verify" | "oauth") => {
     const errors: string[] = [];
-    if (managed && !data.relay) errors.push("Helios chưa cấu hình máy chủ gửi mặc định. Vui lòng chọn nhà cung cấp khác.");
+    if (managed && !data.relay)
+      errors.push("Helios chưa cấu hình máy chủ gửi mặc định. Vui lòng chọn nhà cung cấp khác.");
     if (!row.fromName.trim()) errors.push("Tên gửi đi chưa nhập");
     if (!managed && !row.fromEmail.trim()) errors.push("Email gửi đi chưa nhập");
     else if (!managed && !/^\S+@[^\s@]+\.\S+$/.test(row.fromEmail.trim())) errors.push("Email gửi đi không hợp lệ");
@@ -480,7 +485,9 @@ export function SenderEditor({
                   <Select
                     label="Phương thức"
                     options={["ssl", "tls", "Khác"]}
-                    value={managed || row.security === "starttls" ? "tls" : row.security === "none" ? "Khác" : row.security}
+                    value={
+                      managed || row.security === "starttls" ? "tls" : row.security === "none" ? "Khác" : row.security
+                    }
                     set={(v) => change({ security: v === "tls" ? "starttls" : v === "Khác" ? "none" : v })}
                     disabled={!custom}
                   />
@@ -564,7 +571,11 @@ export function SenderEditor({
                   </>
                 )}
                 {!managed && (
-                  <button disabled={busy || (oauth && !row.connected)} className={css.light} onClick={() => act("verify")}>
+                  <button
+                    disabled={busy || (oauth && !row.connected)}
+                    className={css.light}
+                    onClick={() => act("verify")}
+                  >
                     <LinkSimple size={16} />
                     Kiểm tra kết nối
                   </button>
@@ -597,17 +608,10 @@ export function Composer({
   set: (s: string) => void;
   label?: string;
 }) {
-  const ref = useRef<MailHandle>(null),
-    [keys, toggle] = useState(false);
   return (
     <div className={css.compose}>
-      <div className={wc.editor}>
-        <div className={wc.body}>
-          <WarningEmail value={value} onChange={set} ref={ref} openKeys={() => toggle(!keys)} />
-        </div>
-      </div>
+      <MailEditor value={value} set={set} object={object} />
       <span>{label}</span>
-      {keys && <MailKeywords object={object} close={() => toggle(false)} insert={(token) => ref.current?.insert(token)} />}
     </div>
   );
 }

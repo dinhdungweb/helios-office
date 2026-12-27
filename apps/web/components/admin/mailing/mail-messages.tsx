@@ -1,4 +1,5 @@
 "use client";
+import { messageKeys, mergeMail } from "./mail-merge";
 import { MailKeywords } from "./mail-keywords";
 import { useState, useRef } from "react";
 import { mailAction } from "./mail-actions";
@@ -31,21 +32,50 @@ article>table :is(td,th){padding:10px 14px;text-align:left}article>table tr:nth-
 article>table th{border-top:2px solid #ed5505}article>table tr>:last-child{text-align:right;font-weight:bold}article>table th:last-child{color:#ed5505;font-size:16px}article>table th{background:#fff8f4}
 @media(max-width:480px){article>table{width:100%}header,section,footer{padding:14px}}
 </style>`;
+function MergeFields({
+  subject,
+  html,
+  values,
+  set,
+}: {
+  subject: string;
+  html: string;
+  values: Record<string, string>;
+  set: (v: Record<string, string>) => void;
+}) {
+  const keys = messageKeys(subject, html);
+  return keys.length ? (
+    <details className={css.mergeFields}>
+      <summary>Từ khóa động ({keys.length})</summary>
+      {keys.map((k) => (
+        <Field
+          key={k}
+          label={"{" + k + "}"}
+          value={Object.hasOwn(values, k) ? values[k] : ""}
+          set={(v) => set({ ...values, [k]: v })}
+        />
+      ))}
+    </details>
+  ) : null;
+}
 export function Preview({ item, close, payslip = false }: { payslip?: boolean; item: Template; close: () => void }) {
+  const [values, set] = useState<Record<string, string>>({});
+  const merged = mergeMail(item.subject, item.html, values);
   return (
     <Modal title="Xem trước" close={close}>
       <div className={css.preview} data-payslip={payslip}>
+        {!payslip && <MergeFields subject={item.subject} html={item.html} values={values} set={set} />}
         <strong>
           {payslip && <span>Tiêu đề: </span>}
-          {item.subject || item.name}
+          {merged.subject || item.name}
         </strong>
         <iframe
           title="Nội dung thư"
           sandbox=""
           srcDoc={
-            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\"><style>body{font:14px/1.5 Arial;overflow-wrap:anywhere}</style>" +
+            "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; img-src https: data:; style-src 'unsafe-inline'\"><style>body{font:14px/1.5 Arial;overflow-wrap:anywhere}</style>" +
             (payslip ? slipStyle : "") +
-            item.html
+            merged.html
           }
         />
       </div>
@@ -67,6 +97,8 @@ export function SendDialog({
   options: Accounts["options"];
   initial?: Template;
 }) {
+  const [values, assign] = useState<Record<string, string>>({});
+  const [object, choose] = useState(initial?.object);
   const [cc, openCC] = useState(false),
     [bcc, openBCC] = useState(false),
     [recipients, set] = useState({ to: "", cc: "", bcc: "" });
@@ -90,7 +122,7 @@ export function SendDialog({
       return fail("Địa chỉ email không hợp lệ");
     wait(true);
     try {
-      const res = await mailAction("send", { ...list, id: sender.id, subject, html });
+      const res = await mailAction("send", { ...list, id: sender.id, ...mergeMail(subject, html, values) });
       if (!res.ok) return fail(res.message);
       close();
       notify("Máy chủ đã chấp nhận email.");
@@ -142,6 +174,8 @@ export function SendDialog({
             onChange={(e) => {
               const t = templates.find((t) => t.id === e.target.value);
               if (t) {
+                assign({});
+                choose(t.object);
                 title(t.subject);
                 body(t.html);
               }
@@ -157,7 +191,8 @@ export function SendDialog({
               ))}
           </select>
         )}
-        <Composer value={html} set={body} />
+        <Composer object={object} value={html} set={body} />
+        <MergeFields subject={subject} html={html} values={values} set={assign} />
       </div>
       <footer>
         <button className={css.light} onClick={close}>
@@ -263,7 +298,12 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
                     set={(object) => set({ ...row, object })}
                   />
                   <Select label="Chủ đề" options={topics} value={row.topic} set={(topic) => set({ ...row, topic })} />
-                  <Composer object={row.object} label="Nội dung *" value={row.html} set={(html) => set({ ...row, html })} />
+                  <Composer
+                    object={row.object}
+                    label="Nội dung *"
+                    value={row.html}
+                    set={(html) => set({ ...row, html })}
+                  />
                 </>
               )}
             </Section>
@@ -352,7 +392,9 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
   const mock = {
     ...row,
     subject: sample(row.subject),
-    html: sample((row.heading || "") + row.html + "<p>Chi tiết phiếu lương · Dữ liệu minh họa</p>" + (row.footer || "")),
+    html: sample(
+      (row.heading || "") + row.html + "<p>Chi tiết phiếu lương · Dữ liệu minh họa</p>" + (row.footer || ""),
+    ),
   };
   const example = {
     ...mock,
@@ -386,7 +428,9 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
       <main className={css.main}>
         <div className={css.system}>
           <article>
-            <p>Tùy chỉnh nội dung các email hệ thống tự động gửi đi. Email chưa tùy chỉnh sẽ gửi với nội dung mặc định.</p>
+            <p>
+              Tùy chỉnh nội dung các email hệ thống tự động gửi đi. Email chưa tùy chỉnh sẽ gửi với nội dung mặc định.
+            </p>
             <small>Bảng lương　(1)</small>
             <a href={paths.system_mail + "/edit?key=wage.payslip"}>
               <EnvelopeSimple size={19} />
@@ -414,7 +458,10 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
             Khôi phục mặc định
           </button>
         )}
-        <button className={css.light} onClick={() => (sender ? compose(true) : fail("Chưa có tài khoản Email hệ thống."))}>
+        <button
+          className={css.light}
+          onClick={() => (sender ? compose(true) : fail("Chưa có tài khoản Email hệ thống."))}
+        >
           Gửi thử
         </button>
         <button className={css.light} onClick={() => show(true)}>
@@ -464,7 +511,8 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
               </div>
             </div>
             <p>
-              Chi tiết phiếu lương ở đây là dữ liệu minh họa. Khi gửi thật, nhân viên mở liên kết riêng để xem phiếu lương.
+              Chi tiết phiếu lương ở đây là dữ liệu minh họa. Khi gửi thật, nhân viên mở liên kết riêng để xem phiếu
+              lương.
             </p>
           </section>
         </article>

@@ -56,9 +56,30 @@ export async function mailAction(
       action === "remove" || action === "deleteTemplate" ? "DELETE" : action === "template" && id ? "PATCH" : "POST";
     return {
       ok: true as const,
-      ...(await call<{ id?: string; url?: string; queued?: boolean; warning?: string }>(endpoints[action], method, data)),
+      ...(await call<{ id?: string; url?: string; queued?: boolean; warning?: string }>(
+        endpoints[action],
+        method,
+        data,
+      )),
     };
   } catch (error) {
     return { ok: false as const, message: error instanceof Error ? error.message : "Không thể hoàn tất." };
   }
+}
+
+export async function mailResendSettings() {
+  return call<import("./mail-types").MailResendSettings & { history: import("./mail-types").ResendHistory }>(
+    "/mail-accounts/resend",
+  );
+}
+export async function saveResendSettings(dto: import("./mail-types").MailResendSettings) {
+  try {
+    await call("/mail-accounts/resend", "PATCH", dto);
+    return { ok: true, message: "Cập nhật thành công" };
+  } catch (e) {
+    return { ok: false, message: e instanceof Error ? e.message : "Không thể lưu cấu hình." };
+  }
+}
+export async function keywordFields() {
+  return call<[string, string][]>("/mail-accounts/keywords");
 }

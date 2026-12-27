@@ -76,3 +76,6 @@ export const stamp = (date?: string) =>
         .format(new Date(date))
         .replace(",", "")
     : "--";
+export type MailResendSettings = { enabled: boolean; attempts: number; delay: number; hours: number; batch: number };
+export type ResendHistory = { date: string; by: string; value: MailResendSettings }[];
+export const resendPath = "/settings/app-settings-integration-mail_resend";

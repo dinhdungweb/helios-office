@@ -2537,10 +2537,10 @@ modules:
         status: done
       - id: ST-08
         title: Tài khoản gửi email, SMTP và lịch sử gửi
-        api: ["GET /admin-settings/smtp", "PATCH /admin-settings/smtp", "POST /admin-settings/smtp/test", "GET /mail-accounts", "POST /mail-accounts", "POST /mail-accounts/verify", "POST /mail-accounts/send", "DELETE /mail-accounts/:id", "GET /mail-accounts/history", "POST /mail-accounts/history/:id/retry", "POST /mail-accounts/oauth", "POST /mail-accounts/callback"]
-        ui: [/apps/app-settings-integration-mail, /apps/app-settings-integration-mail/add, /apps/app-settings-integration-mail/edit, /apps/app-settings-integration-mail/list, /apps/app-settings-integration-mail_histories]
+        api: ["GET /mail-accounts/resend", "PATCH /mail-accounts/resend", "GET /admin-settings/smtp", "PATCH /admin-settings/smtp", "POST /admin-settings/smtp/test", "GET /mail-accounts", "POST /mail-accounts", "POST /mail-accounts/verify", "POST /mail-accounts/send", "DELETE /mail-accounts/:id", "GET /mail-accounts/history", "POST /mail-accounts/history/:id/retry", "POST /mail-accounts/oauth", "POST /mail-accounts/callback"]
+        ui: [/settings/app-settings-integration-mail_resend, /apps/app-settings-integration-mail, /apps/app-settings-integration-mail/add, /apps/app-settings-integration-mail/edit, /apps/app-settings-integration-mail/list, /apps/app-settings-integration-mail_histories]
         status: done
-        note: Tùy chỉnh tab riêng mỗi tài khoản, lọc lịch sử trước khi phân trang. Lịch sử cho quản trị viên gửi lại thư lỗi còn dữ liệu trong 24 giờ. Thư thử chỉ do chính người gửi thực hiện lại.
+        note: Cài đặt gửi lại thư lỗi, số lần, khoảng nghỉ tăng gấp đôi, thời hạn và giới hạn mỗi 10 phút. Tùy chỉnh tab riêng mỗi tài khoản, lọc lịch sử trước khi phân trang. Lịch sử cho quản trị viên gửi lại thư lỗi còn dữ liệu trong 24 giờ. Thư thử chỉ do chính người gửi thực hiện lại.
       - id: ST-09
         title: Tuỳ chọn giao diện của người dùng
         api: ["GET /user-preferences/:scope", "PATCH /user-preferences/:scope", "DELETE /user-preferences/:scope"]
@@ -2553,10 +2553,10 @@ modules:
         note: Có trang UI, chưa có API
       - id: ST-11
         title: Mẫu email / mẫu thông báo
-        api: ["GET /message-templates", "POST /message-templates", "PATCH /message-templates/:id", "DELETE /message-templates/:id"]
+        api: ["GET /mail-accounts/keywords", "GET /message-templates", "POST /message-templates", "PATCH /message-templates/:id", "DELETE /message-templates/:id"]
         ui: [/apps/app-settings-integration-mail_template, /apps/app-settings-integration-mail_template/add, /apps/app-settings-integration-mail_template/edit, /apps/app-settings-integration-mail_template/view, /apps/app-settings-integration-system_mail, /apps/app-settings-integration-system_mail/edit]
         status: partial
-        note: Tùy chỉnh tab theo đối tượng và bộ lọc mẫu. Đã có CRUD mẫu email, chèn mẫu khi gửi thử và tùy chỉnh thư phiếu lương theo ngôn ngữ. Dùng chung 5 mẫu mặc định cho trình sửa và worker, hỗ trợ chi nhánh và bản gốc tiếng Việt. Đã thêm tìm và chèn từ khóa theo 12 đối tượng. Chưa phủ hết từ khóa động theo tenant, tự điền của từng nghiệp vụ và mẫu các kênh khác.
+        note: Tùy chỉnh tab theo đối tượng và bộ lọc mẫu. Đã có CRUD mẫu email, chèn mẫu khi gửi thử và tùy chỉnh thư phiếu lương theo ngôn ngữ. Dùng chung 5 mẫu mặc định cho trình sửa và worker, hỗ trợ chi nhánh và bản gốc tiếng Việt. Trình soạn 25 nút, 2.183 từ khóa chuẩn của 12 đối tượng, trường nhân sự và khoản lương theo cấu hình, chữ ký theo tài khoản, nhập giá trị khi xem trước và gửi thử. Chưa có tự điền mọi nghiệp vụ CRM hay mẫu các kênh khác.
       - id: ST-12
         title: API key cho hệ thống bên thứ ba (Open API)
         api: ["GET /api-keys", "POST /api-keys", "DELETE /api-keys/:id"]

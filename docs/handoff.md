@@ -1,3 +1,7 @@
+## 27/12/2026 · ST-08, ST-11 · Soạn email và tự động gửi lại
+
+Phát hành cùng web, API và worker, không cần migration. Thay ghi chú cũ về tính năng còn thiếu bên dưới. Tự động gửi lại mặc định tắt. Quản trị mở Lịch sử gửi email → Cài đặt. Worker quét mỗi 10 phút sau khi bật, chỉ xử lý thư lỗi mới còn dữ liệu và quyền, không dùng lại mã xác thực. Không bật khi hậu kiểm. Mẫu có 25 nút và 12 nhóm khóa. Xem trước và gửi thử dùng giá trị nhập, thư phiếu lương giữ bộ trường nghiệp vụ thực. Không gán tự động dữ liệu CRM chưa tích hợp. Đã thử cục bộ qua SMTP giả. Đối chiếu kết quả qua Chrome trên bản phát hành.
+
 ## 25/12/2026 · ST-08, ST-11 · Tab email
 
 Phát hành web và API cùng nhau. Không cần migration. Dùng UserPreference theo tài khoản cho ba danh sách. Kiểm tra Menu Email → Tùy chỉnh, đăng nhập quản trị trên Chrome. Không dùng SMTP thật để thử. Chưa có mục Tự động gửi lại như Trial, giữ nguyên gửi lại thủ công theo quyền. Xem docs/progress-changelog.md.

@@ -33,9 +33,9 @@ async function withRedis<T>(fn: (redis: Redis) => Promise<T>) {
 }
 
 const key = (id: string) => QUEUE_PREFIX + ":mail-retry:" + id;
-export async function rememberMail(id: string, dto: SendMailDto, secrets: SettingsSecretService) {
+export async function rememberMail(id: string, dto: SendMailDto, secrets: SettingsSecretService, seconds = ttl) {
   const encrypted = secrets.encrypt(JSON.stringify(dto));
-  await withRedis((redis) => redis.set(key(id), JSON.stringify(encrypted), "EX", ttl, "NX"));
+  await withRedis((redis) => redis.set(key(id), JSON.stringify(encrypted), "EX", seconds, "NX"));
 }
 export async function takeMail(id: string, secrets: SettingsSecretService) {
   const encrypted = await withRedis((redis) => redis.getdel(key(id)));

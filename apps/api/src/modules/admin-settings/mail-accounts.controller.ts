@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { MailResendDto } from "./mail-resend";
+import { Body, Patch, Controller, Delete, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -22,6 +23,18 @@ export class MailAccountsController {
   @RequirePermissions()
   send(@Body() dto: SendMailDto, @CurrentUser() user: AuthenticatedUser) {
     return this.mail.send(dto, user);
+  }
+  @Get("resend")
+  resendSettings() {
+    return this.mail.resendSettings();
+  }
+  @Patch("resend")
+  updateResend(@Body() dto: MailResendDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.mail.configureResend(dto, user);
+  }
+  @Get("keywords")
+  keywords() {
+    return this.mail.keywords();
   }
   @Get("history")
   history(@Query("page") page: string, @Query("filter") filter: string, @CurrentUser() user: AuthenticatedUser) {
