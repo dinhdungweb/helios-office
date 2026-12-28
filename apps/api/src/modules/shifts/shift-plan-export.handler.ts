@@ -24,7 +24,7 @@ const join = (values: string[]) => [...new Set(values)].join(", ") || "--";
 
 function status({ active, withdrawnAt, approvalRequest }: Plan) {
   if (active) return "Đã duyệt";
-  if (withdrawnAt) return "Đã hoàn duyệt";
+  if (withdrawnAt) return STATUSES.pending;
   if (!approvalRequest) return "Ngừng áp dụng";
   return approvalRequest.needsAttention && approvalRequest.status !== "approved" ? "Cần xử lý quy trình" : STATUSES[approvalRequest.status];
 }

@@ -6,7 +6,7 @@ function setup() {
  const prisma={employee:{findMany:jest.fn().mockResolvedValue([{id:"qa"}])},department:{findMany:jest.fn().mockResolvedValue([{id:"dep"}])},jobPosition:{findMany:jest.fn().mockResolvedValue([{id:"pos"}])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([{id:"a",startMinute:480,endMinute:720}])},storedFile:{count:jest.fn().mockResolvedValue(0),findMany:jest.fn().mockResolvedValue([])},attendancePolicy:{findUnique:jest.fn().mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:null,shiftEditWindowDays:null})},attendancePeriod:{findFirst:jest.fn().mockResolvedValue(null)},shiftAssignmentPlan:{findFirst:jest.fn().mockResolvedValue(null),findUnique:jest.fn().mockResolvedValue(saved),create:jest.fn().mockResolvedValue(saved),updateMany:jest.fn().mockResolvedValue({count:1}),deleteMany:jest.fn().mockResolvedValue({count:1}),findUniqueOrThrow:jest.fn().mockResolvedValue(saved)},shiftPlanApprovalLink:{deleteMany:jest.fn().mockResolvedValue({count:1})},auditLog:{create:jest.fn().mockResolvedValue({})},$transaction:jest.fn()};
  prisma.$transaction.mockImplementation(async fn=>fn(prisma));
  const scopes={resolve:jest.fn().mockResolvedValue({level:"company"}),employeeWhere:()=>({})};const recalc={request:jest.fn().mockResolvedValue(null)};const periods={assertOpen:jest.fn().mockResolvedValue(undefined)};
- const approvals={requiresApproval:jest.fn().mockResolvedValue(false),start:jest.fn().mockResolvedValue([]),dispatch:jest.fn().mockResolvedValue(undefined),cancelForDelete:jest.fn().mockResolvedValue(undefined),restart:jest.fn().mockResolvedValue([]),withdraw:jest.fn().mockResolvedValue({})};
+ const approvals={requiresApproval:jest.fn().mockResolvedValue(false),start:jest.fn().mockResolvedValue([]),dispatch:jest.fn().mockResolvedValue(undefined),cancelForDelete:jest.fn().mockResolvedValue(undefined),restart:jest.fn().mockResolvedValue([]),approveOpenStep:jest.fn().mockResolvedValue(undefined),withdraw:jest.fn().mockResolvedValue({})};
  const service=new AssignmentPlansService(prisma as never,scopes as never,{contextFields:()=>({})} as never,recalc as never,periods as never,approvals as never);
  return {prisma,scopes,recalc,approvals,service};
 }
@@ -171,5 +171,33 @@ describe("AT-58 sửa phiếu theo Trial", () => {
     await service.withdraw(user, "p", version);
     expect(approvals.withdraw).toHaveBeenCalledWith(user, "p", updatedAt, "");
     expect(() => service.withdraw(user, "p", "x")).toThrow("Tải lại");
+  });
+
+  it("approves a withdrawn slip as it is, past the edit window, and puts it back in force", async () => {
+    const { service, prisma, approvals, recalc } = setup();
+    const plan = await prisma.shiftAssignmentPlan.findUnique();
+    prisma.attendancePolicy.findUnique.mockResolvedValue({ timezone: "Asia/Ho_Chi_Minh", shiftCreateAheadDays: null, shiftEditWindowDays: 0 } as never);
+    prisma.shiftAssignmentPlan.findUnique.mockResolvedValueOnce({ ...plan, active: false, createdAt: new Date(0), withdrawnAt: new Date() }).mockResolvedValueOnce({ ...plan, active: false, createdAt: new Date(0), withdrawnAt: new Date() });
+    await service.approve(user, "p", version);
+    expect(prisma.shiftAssignmentPlan.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ title: "QA", active: true, withdrawnAt: null }) }));
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "shift_plan.approve" }) });
+    expect(recalc.request).toHaveBeenCalled();
+    expect(approvals.approveOpenStep).not.toHaveBeenCalled();
+  });
+
+  it("sends a withdrawn slip through its workflow and decides the step of whoever approved", async () => {
+    const { service, prisma, approvals } = setup();
+    const plan = await prisma.shiftAssignmentPlan.findUnique();
+    const updatedAt = new Date(version);
+    prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({ ...plan, active: false, updatedAt, withdrawnAt: new Date(), approvalLink: { requestId: "r", request: { id: "r", status: "returned" } } } as never);
+    Object.assign(approvals, { resubmit: jest.fn().mockResolvedValue([]) });
+    await service.approve(user, "p", version, " Đồng ý ");
+    expect(approvals.approveOpenStep).toHaveBeenCalledWith(user, "r", "Đồng ý");
+  });
+
+  it("does not approve a slip that is applied, waiting on a workflow or never withdrawn", async () => {
+    await expect(setup().service.approve(user, "p", version)).rejects.toThrow("tải lại");
+    const { service } = await withRequest("pending");
+    await expect(service.approve(user, "p", version)).rejects.toThrow("tải lại");
   });
 });

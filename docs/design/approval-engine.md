@@ -137,7 +137,7 @@ Sau đó:
 
 1. Bỏ người đã nghỉ việc, tài khoản bị khoá.
 2. Thêm người được uỷ quyền nếu người duyệt đang vắng (5.8).
-3. Bỏ người tạo đơn nếu `selfApproval = skip`.
+3. Bỏ người tạo đơn nếu `selfApproval = skip`. Riêng phiếu phân ca (AT-58) luôn coi là `allow`.
 4. **Không còn ai**: thêm `substituteId` của node. Vẫn không có ai thì giao cho những người có quyền `permission.approvals.manage` và gắn cờ `needsAttention` để hiện ở trang cảnh báo duyệt (AP-24). Đơn không bao giờ bị kẹt mà không ai thấy.
 
 Danh sách người được giao lưu vào `ApprovalAssignee` cùng **nguồn** (`resolvedFrom`: `direct_manager`, `delegation`, `substitute`, `fallback_admin`…) để timeline giải thích được vì sao người đó phải duyệt.

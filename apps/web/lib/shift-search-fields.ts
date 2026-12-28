@@ -23,7 +23,7 @@ export const planSearchFields = (options?: SearchOptions): SearchField[] => [
   { key: "from", label: "Từ ngày", kind: "date" },
   { key: "to", label: "Đến ngày", kind: "date" },
   { key: "createdAt", label: "Ngày tạo", kind: "date" },
-  { key: "status", label: "Trạng thái", kind: "set", options: [...fromLabels(REQUEST_STATUS_LABEL), { value: "withdrawn", label: "Đã hoàn duyệt" }] },
+  { key: "status", label: "Trạng thái", kind: "set", options: fromLabels(REQUEST_STATUS_LABEL) },
   { key: "dueAt", label: "Thời hạn duyệt", kind: "date" },
   { key: "approverId", label: "Người duyệt", kind: "set", options: choices(options, "approverId") },
   { key: "creatorId", label: "Người tạo", kind: "set", options: choices(options, "creatorId") },

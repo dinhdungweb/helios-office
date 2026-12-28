@@ -17,7 +17,7 @@ const dateText = (date: Date) => date.toISOString().slice(0, 10);
 type ApprovalPayload = { previousUpdatedAt?: string; kind: string; category: string };
 
 export const planApprovalSelect = {
-  id: true, code: true, status: true, round: true, version: true, requesterId: true, needsAttention: true, decidedAt: true,
+  id: true, code: true, status: true, round: true, version: true, needsAttention: true, decidedAt: true,
   steps: { select: { id: true, name: true, status: true, round: true, dueAt: true, assignees: { select: { status: true, employee: { select: { id: true, fullName: true } } } } }, orderBy: { openedAt: "asc" as const } }
 } satisfies Prisma.RequestSelect;
 
@@ -26,6 +26,7 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
   readonly type = "shift_assignment_plan" as const;
   readonly internalOnly = true;
   readonly rejectWithoutReason = true;
+  readonly allowSelfApproval = true;
 
   constructor(private readonly prisma: PrismaService, private readonly registry: RequestTypeRegistry,
     private readonly engine: ApprovalEngineService, private readonly scopes: DataScopeService,
@@ -73,6 +74,15 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
     return this.engine.submit(tx, request, actor);
   }
 
+  // The person is on the open step: decide it. Used after approving a withdrawn slip sends it again.
+  async approveOpenStep(user: AuthenticatedUser, requestId: string, note: string) {
+    const actor = this.actor(user);
+    const step = await this.prisma.approvalStep.findFirst({
+      where: { requestId, status: "active", assignees: { some: { employeeId: actor.employeeId, status: "pending" } } }, select: { id: true, request: { select: { version: true } } }
+    });
+    if (step) await this.engine.decide(step.id, actor, "approve", note || undefined, step.request.version);
+  }
+
   dispatch(notices: Notice[], user: AuthenticatedUser) {
     return this.engine.dispatch(notices, this.actor(user));
   }
@@ -93,11 +103,11 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
 
   async present(request: Request, user: AuthenticatedUser) {
     const plan = await this.readablePlan(request.id, user);
-    return { payload: plan ? { shiftPlanId: plan.id, ...this.conditionRecord(request) } : {}, canDecide: Boolean(plan && request.requesterId !== user.account?.employeeId), canCancel: Boolean(plan && request.status !== "approved") };
+    return { payload: plan ? { shiftPlanId: plan.id, ...this.conditionRecord(request) } : {}, canDecide: Boolean(plan), canCancel: Boolean(plan && request.status !== "approved") };
   }
 
   async authorizeDecision(request: Request, context: HandlerContext) {
-    if (!context.actorSession || context.actorId === request.requesterId || !(await this.readablePlan(request.id, context.actorSession))) {
+    if (!context.actorSession || !(await this.readablePlan(request.id, context.actorSession))) {
       throw new ForbiddenException("Cần quyền phân ca trong toàn bộ phạm vi phiếu và là người duyệt được giao.");
     }
   }

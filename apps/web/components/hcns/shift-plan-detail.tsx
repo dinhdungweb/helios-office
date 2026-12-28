@@ -32,7 +32,7 @@ export function ShiftPlanDetail({ result, user, quick = false }: { result: Loade
   const config = plan.config;
   const approval = plan.approvalRequest;
   const rejected = isRejectedShiftPlan(plan);
-  const decision = shiftPlanDecision(approval, user?.account?.employeeId);
+  const decision = shiftPlanDecision(plan, user?.account?.employeeId);
   // Only the administrator or whoever decided this round takes the decision back.
   const canWithdraw = (plan.active && !approval) || ((rejected || (plan.active && approval?.status === "approved")) && (
     user?.account?.adminRole === "system_admin" || Boolean(approval?.steps.some((step) => step.round === approval.round &&

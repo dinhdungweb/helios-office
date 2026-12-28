@@ -418,6 +418,22 @@ describe("ApprovalEngineService", () => {
     await expect(engine.reopen(client as never, "req-1", { employeeId: "head" }, "Hoàn duyệt")).rejects.toThrow(ConflictException);
   });
 
+  it("gives the requester their own step only for types that allow it", async () => {
+    const own: FlowDefinition = {
+      nodes: [{ id: "start", type: "start" }, { id: "self", type: "approval", approvalConfig: { name: "HR", approverId: "staff", selfApproval: "skip" } }, { id: "ok", type: "approved" }],
+      edges: [{ source: "start", target: "self" }, { source: "self", target: "ok" }]
+    };
+    const usual = setup(own);
+    await usual.submit();
+    expect(usual.db.assignees.map(({ employeeId }) => employeeId)).not.toContain("staff");
+    const allowed = setup(own);
+    Object.assign(allowed.handler, { allowSelfApproval: true });
+    await allowed.submit();
+    expect(allowed.db.assignees.map(({ employeeId }) => employeeId)).toEqual(["staff"]);
+    await allowed.engine.decide(allowed.openStep().id, { employeeId: "staff" }, "approve");
+    expect(allowed.request().status).toBe("approved");
+  });
+
   it("knows whether submitting would stop at a person", async () => {
     const waits = setup();
     await expect(waits.engine.waitsForApproval(waits.client as never, waits.request() as Request)).resolves.toBe(true);

@@ -130,8 +130,7 @@ export class ApprovalEngineService {
     return { picked, version };
   }
 
-  // Whether submitting now would stop at a person. A workflow whose steps are all skipped (the
-  // approver is the requester) approves at once.
+  // Whether submitting now would stop at a person; a workflow without approval steps approves at once.
   async waitsForApproval(tx: Tx, request: Request) {
     const { version } = await this.workflowFor(tx, request);
     if (!version) return false;
@@ -509,6 +508,7 @@ export class ApprovalEngineService {
       this.org.fallbackAdminIds(tx)
     ]);
     const colleague = shiftConsentEmployee(request);
+    const selfApproval = this.registry.get(request.type)?.allowSelfApproval ? "allow" as const : undefined;
     const record = this.conditionRecord(request, org, last);
     const result = runFrom(sanitizeFlow(flow), fromNodeId, {
       record,
@@ -522,7 +522,7 @@ export class ApprovalEngineService {
           substituteValue: node.approvalConfig?.substituteId,
           requesterId: request.requesterId,
           requestType: request.type,
-          selfApproval: node.approvalConfig?.selfApproval ?? "skip",
+          selfApproval: selfApproval ?? node.approvalConfig?.selfApproval ?? "skip",
           escalateIfOnlySelf: isLastApproval,
           delegations,
           fallbackAdminIds

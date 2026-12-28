@@ -55,6 +55,11 @@ describe("AT-58 shift planning lists", () => {
     expect(result.counts).toMatchObject({ all: 2, individual: 1, mobile: 1 });
   });
 
+  it("finds withdrawn slips under Chờ duyệt", async () => {
+    const result = await setup(plans).plans(user, { filter: filter([{ field: "status", op: "in", value: ["pending"] }]) });
+    expect(result.items.map(({ id }) => id)).toEqual(["4", "2"]);
+  });
+
   it("matches the slip ID exactly, dates, people and empty values", async () => {
     const ids = async (condition: object) => (await setup(plans).plans(user, { filter: filter([condition]) })).items.map(({ id }) => id);
     expect(await ids({ field: "id", op: "eq", value: "2" })).toEqual(["2"]);

@@ -87,6 +87,8 @@ export interface RequestTypeHandler<P = Record<string, unknown>> {
   // Created and edited only through the type's own API (which checks permissions the generic
   // requests API does not know), e.g. personnel decisions (HR-19).
   internalOnly?: boolean;
+  // The requester decides their own step whatever the workflow's selfApproval says (AT-58, like Trial).
+  allowSelfApproval?: boolean;
   // Rejecting asks for an opinion but does not require one (AT-58, like Trial).
   rejectWithoutReason?: boolean;
   // Validates and normalises the payload (throws BadRequestException with a reason the user can act on).

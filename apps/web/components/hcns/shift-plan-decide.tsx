@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import ui from "@/components/attendance/timesheet.module.css";
 import { Button } from "@/components/ui/primitives";
 import { Check } from "@/lib/icons";
+import { assignmentApproveAction } from "@/lib/assignment-plan-actions";
 import { bulkApprovalAction } from "@/lib/request-actions";
 import type { PlanDecision } from "@/lib/shift-planning";
 import styles from "./shift-planning.module.css";
@@ -24,14 +25,23 @@ export function ShiftPlanDecide({ plans, onDone }: { plans: DecidablePlan[]; onD
   const direct = Boolean(onDone);
   useEffect(() => { if (direct) dialog.current?.showModal(); }, [direct]);
 
+  // Without a workflow step there is nothing that could keep a rejection.
+  const rejectable = plans.every(({ decision }) => "stepId" in decision);
   const decide = (action: "approve" | "reject") => {
     setReport([]);
     startTransition(async () => {
-      const titles = new Map(plans.map(({ title, decision }) => [decision.stepId, title]));
+      const steps = plans.flatMap(({ title, decision }) => "stepId" in decision ? [{ title, decision }] : []);
+      const titles = new Map(steps.map(({ title, decision }) => [decision.stepId, title]));
       const failures: string[] = [];
       let done = 0;
-      for (let start = 0; start < plans.length; start += BATCH) {
-        const result = await bulkApprovalAction(action, plans.slice(start, start + BATCH).map(({ decision }) => decision), note.trim() || undefined);
+      for (const { title, decision } of plans) {
+        if (!("planId" in decision)) continue;
+        const result = await assignmentApproveAction(decision.planId, decision.updatedAt, note.trim() || undefined);
+        if (result.ok) done += 1;
+        else failures.push(`${title}: ${result.error}`);
+      }
+      for (let start = 0; start < steps.length; start += BATCH) {
+        const result = await bulkApprovalAction(action, steps.slice(start, start + BATCH).map(({ decision }) => decision), note.trim() || undefined);
         if (!result.ok) { failures.push(result.error); break; }
         for (const item of result.data) {
           if (item.ok) done += 1;
@@ -55,7 +65,7 @@ export function ShiftPlanDecide({ plans, onDone }: { plans: DecidablePlan[]; onD
         {report.length > 0 && <ul role="alert">{report.map((line) => <li key={line}>{line}</li>)}</ul>}
         <div className={styles.actions}>
           <Button type="submit" variant="primary" disabled={pending}>Duyệt</Button>
-          <Button type="button" disabled={pending} onClick={() => decide("reject")}>Không duyệt</Button>
+          {rejectable && <Button type="button" disabled={pending} onClick={() => decide("reject")}>Không duyệt</Button>}
           <Button type="button" disabled={pending} onClick={() => dialog.current?.close()}>Hủy bỏ</Button>
         </div>
       </form>

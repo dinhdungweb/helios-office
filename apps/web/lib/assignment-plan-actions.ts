@@ -33,6 +33,19 @@ export async function uploadAssignmentFileAction(data: FormData) {
 }
 
 
+export async function assignmentApproveAction(id: string, updatedAt: string, note?: string) {
+  try {
+    await call(`/shift-assignment-plans/${encodeURIComponent(id)}/approve`, { updatedAt, note });
+    revalidatePath("/user/attendance/shift-schedule");
+    revalidatePath("/user/attendance/shift-schedule/plans");
+    revalidatePath(`/user/attendance/shift-schedule/plans/${id}`);
+    revalidatePath("/user/attendance/timesheet");
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Chưa duyệt được phiếu." };
+  }
+}
+
 export async function assignmentWithdrawAction(id: string, updatedAt: string) {
   try {
     await call(`/shift-assignment-plans/${encodeURIComponent(id)}/withdraw`, { updatedAt });

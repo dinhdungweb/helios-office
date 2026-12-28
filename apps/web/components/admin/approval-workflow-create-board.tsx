@@ -1438,12 +1438,14 @@ function ApprovalNodeSettingsModal({
   node,
   employees,
   catalogOptions,
+  selfApprovalFixed,
   onCancel,
   onSave
 }: {
   node: WorkflowCanvasNode;
   employees: EmployeeDirectoryRecord[];
   catalogOptions: ApprovalAudienceOption[];
+  selfApprovalFixed: boolean;
   onCancel: () => void;
   onSave: (config: ApprovalNodeConfig) => void;
 }) {
@@ -1517,11 +1519,12 @@ function ApprovalNodeSettingsModal({
               <label><input checked={(draft.approvalMode ?? "any") === "any"} name={`approval-mode-${node.id}`} type="radio" onChange={() => setField("approvalMode", "any")} /> Một người duyệt là đủ</label>
               <label><input checked={draft.approvalMode === "all"} name={`approval-mode-${node.id}`} type="radio" onChange={() => setField("approvalMode", "all")} /> Tất cả cùng duyệt</label>
             </fieldset>
-            <fieldset className="approval-node-overdue-options">
+            {/* Phiếu phân ca: người tạo luôn duyệt được nếu là người duyệt, như Trial. */}
+            {!selfApprovalFixed && <fieldset className="approval-node-overdue-options">
               <legend>Khi người duyệt cũng là người tạo đơn</legend>
               <label><input checked={(draft.selfApproval ?? "skip") === "skip"} name={`approval-self-${node.id}`} type="radio" onChange={() => setField("selfApproval", "skip")} /> Bỏ qua bước này (bước cuối thì chuyển lên cấp trên)</label>
               <label><input checked={draft.selfApproval === "allow"} name={`approval-self-${node.id}`} type="radio" onChange={() => setField("selfApproval", "allow")} /> Vẫn để người đó tự duyệt</label>
-            </fieldset>
+            </fieldset>}
             <FormCheckbox checked={draft.allowReturn ?? true} label="Cho phép trả lại đơn để người tạo bổ sung" onChange={(event) => setField("allowReturn", event.target.checked)} />
           </section>
 
@@ -3036,6 +3039,7 @@ export function ApprovalWorkflowCreateBoard({
           node={editingApprovalNode}
           onCancel={() => setEditingApprovalNodeId(null)}
           onSave={saveApprovalNodeConfig}
+          selfApprovalFixed={objectType === "shift_assignment_plan"}
         />
       ) : null}
       {editingCommunicationNode && (editingCommunicationNode.type === "notification" || editingCommunicationNode.type === "email") ? (

@@ -171,7 +171,7 @@ export class ShiftPlanningService {
       id: row.id, title: row.title, kind: row.kind, category: row.category, mode: row.mode,
       departmentId: ids(row.departments), positionId: ids(row.positions), jobTitleId: ids(row.jobTitles), employeeId: ids(row.people),
       from: row.from.toISOString().slice(0, 10), to: row.to?.toISOString().slice(0, 10), createdAt: day(row.createdAt),
-      status: row.active ? "approved" : row.withdrawnAt ? "withdrawn" : row.approvalRequest?.status,
+      status: row.active ? "approved" : row.withdrawnAt ? "pending" : row.approvalRequest?.status,
       interval: row.to ? Math.round((row.to.getTime() - row.from.getTime()) / 86400000) : undefined,
       dueAt: dueDay(row.approvalRequest, day), source: row.config.source ?? "normal",
       approverId: ids(row.approvers), creatorId: row.createdById,
@@ -189,7 +189,7 @@ export class ShiftPlanningService {
     const direction = (query.direction ?? (query.sort ? "asc" : "desc")) === "asc" ? 1 : -1;
     const sorted = found.filter((row) => (!query.kind || row.kind === query.kind) && (!query.status || awaitingApproval(row)))
       .sort((left, right) => {
-        const value = (row: typeof left) => sort === "active" ? row.active ? "active" : row.approvalRequest?.status ?? "inactive" : row[sort];
+        const value = (row: typeof left) => sort === "active" ? row.active ? "active" : row.withdrawnAt ? "pending" : row.approvalRequest?.status ?? "inactive" : row[sort];
         const comparable = (row: typeof left) => {
           const field = value(row);
           return field instanceof Date ? field.toISOString() : String(field ?? "");

@@ -121,8 +121,19 @@ export class AssignmentPlansService {
     return this.approvals.withdraw(user, id, new Date(updatedAt), reason.trim());
   }
 
+  // A withdrawn slip no workflow is waiting on: approving puts what it holds back in force, or sends
+  // it through the workflow there is now and decides the step this person was given.
+  async approve(user: AuthenticatedUser, id: string, updatedAt: string, note = "") {
+    const plan = await this.find(user, id);
+    if (plan.active || !plan.withdrawnAt || (plan.approvalRequest && plan.approvalRequest.status !== "returned")) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
+    const saved = await this.save(user, plan.title, structuredClone(plan.config), id, updatedAt, { approving: true });
+    const { active, approvalRequestId } = await this.find(user, id);
+    if (!active && approvalRequestId) await this.approvals.approveOpenStep(user, approvalRequestId, note.trim());
+    return saved;
+  }
+
   async save(user: AuthenticatedUser, title: string, value: unknown, id?: string, expectedUpdatedAt?: string,
-    { source, openedFileIds }: { source?: "import"; openedFileIds?: string[] } = {}) {
+    { source, openedFileIds, approving = false }: { source?: "import"; openedFileIds?: string[]; approving?: boolean } = {}) {
     if (typeof title !== "string" || !title.trim() || title.length > 180) throw new BadRequestException("Nhập tiêu đề phân ca (tối đa 180 ký tự).");
     const config = validatePlan(value);
     if (config.mode === "fixed" && config.kind !== "mobile") {
@@ -199,7 +210,7 @@ export class AssignmentPlansService {
     const locked = await this.prisma.attendancePeriod.findFirst({ where: { status: "locked", month: { gte: from.slice(0, 7), ...(until ? { lte: until.slice(0, 7) } : {}) } } });
     if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt. Không thể thay đổi lịch trong kỳ.`);
     if (policy?.shiftCreateAheadDays != null && (!config.to || config.to > addDays(config.from, policy.shiftCreateAheadDays))) throw new BadRequestException("Lịch vượt giới hạn xếp ca trước của chính sách. Chọn ngày kết thúc trong giới hạn.");
-    if (old && policy?.shiftEditWindowDays != null && today > addDays(localDate(old.createdAt.getTime(), policy.timezone), policy.shiftEditWindowDays)) throw new BadRequestException("Đã hết thời hạn sửa phân ca.");
+    if (old && !approving && policy?.shiftEditWindowDays != null && today > addDays(localDate(old.createdAt.getTime(), policy.timezone), policy.shiftEditWindowDays)) throw new BadRequestException("Đã hết thời hạn sửa phân ca.");
     await this.periods.assertOpen([from, until ?? today].filter(date => date >= from));
     // Plan and audit are atomic; version protects a form opened before another update.
     const outcome = await this.prisma.$transaction(async tx => {
@@ -239,7 +250,7 @@ export class AssignmentPlansService {
         ? await tx.shiftAssignmentPlan.findUniqueOrThrow({ where: { id: old.id } })
         : await tx.shiftAssignmentPlan.create({ data: { ...data, active: !needsApproval, createdById: user.account!.id } });
       await tx.auditLog.create({ data: {
-        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: old ? "shift_plan.update" : "shift_plan.create", entityType: "ShiftAssignmentPlan", entityId: saved.id,
+        ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: approving && !needsApproval ? "shift_plan.approve" : old ? "shift_plan.update" : "shift_plan.create", entityType: "ShiftAssignmentPlan", entityId: saved.id,
         beforeValue: old ? { title: old.title, config: old.config } : Prisma.DbNull,
         afterValue: { title: saved.title, config: saved.config, pendingApproval: needsApproval }
       } });

@@ -11,6 +11,10 @@ class WithdrawAssignmentPlanDto {
   @IsString() @MaxLength(40) updatedAt!: string;
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
+class ApproveAssignmentPlanDto {
+  @IsString() @MaxLength(40) updatedAt!: string;
+  @IsOptional() @IsString() @MaxLength(2000) note?: string;
+}
 class DeleteAssignmentPlanDto {
   @IsString() @MaxLength(40) updatedAt!: string;
 }
@@ -40,6 +44,10 @@ export class AssignmentPlansController {
     return this.plans.withdraw(user, id, body.updatedAt, body.reason);
   }
 
+  @Post(":id/approve") approve(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: ApproveAssignmentPlanDto) {
+    return this.plans.approve(user, id, body.updatedAt, body.note);
+  }
+
   @Delete(":id") remove(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: DeleteAssignmentPlanDto) {
     return this.plans.remove(user, id, body.updatedAt);
   }
@@ -47,6 +55,6 @@ export class AssignmentPlansController {
   @Get(":id") find(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) { return this.plans.find(user, id); }
   @Post() save(@CurrentUser() user: AuthenticatedUser, @Body() body: SaveAssignmentPlanDto) {
     if (!user.account) throw new BadRequestException("Tài khoản chưa sẵn sàng.");
-    return this.plans.save(user, body.title, body.config, body.id, body.updatedAt, body);
+    return this.plans.save(user, body.title, body.config, body.id, body.updatedAt, { source: body.source, openedFileIds: body.openedFileIds });
   }
 }

@@ -19,7 +19,7 @@ export const PLAN_MODES = { weekly: "Lặp theo tuần", fixed: "Theo ngày cố
 export type SearchOptions = Record<string, { id: string; name: string }[]>;
 export type PlanningPage<T> = { items: T[]; total: number; page: number; pageCount: number; limit: number; options?: SearchOptions };
 export type PlanApproval = {
-  id: string; code: string; status: RequestStatus; round: number; version: number; requesterId: string; needsAttention: boolean; decidedAt: string | null;
+  id: string; code: string; status: RequestStatus; round: number; version: number; needsAttention: boolean; decidedAt: string | null;
   steps: { id: string; name: string; status: string; round: number; assignees: { status: string; employee: { id: string; fullName: string } }[] }[];
 };
 
@@ -53,7 +53,7 @@ export function registrationsByDate(entries: Registration[]) {
 
 export function shiftPlanStatus({ active, approvalRequest, withdrawnAt }: Pick<PlanRow, "active" | "approvalRequest" | "withdrawnAt">) {
   if (active) return { label: "Đã duyệt", tone: "success" };
-  if (withdrawnAt) return { label: "Đã hoàn duyệt", tone: "warning" };
+  if (withdrawnAt) return { label: REQUEST_STATUS_LABEL.pending, tone: REQUEST_STATUS_TONE.pending };
   if (approvalRequest?.status === "approved") return { label: "Đã thay thế", tone: "neutral" };
   if (approvalRequest?.needsAttention) return { label: "Cần xử lý quy trình", tone: "warning" };
   if (approvalRequest) return { label: REQUEST_STATUS_LABEL[approvalRequest.status], tone: REQUEST_STATUS_TONE[approvalRequest.status] };
@@ -85,11 +85,15 @@ export function isRejectedShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequ
   return !plan.active && plan.approvalRequest?.status === "rejected";
 }
 
-export type PlanDecision = { stepId: string; version: number };
+// A step of the workflow, or a withdrawn slip no workflow is waiting on.
+export type PlanDecision = { stepId: string; version: number } | { planId: string; updatedAt: string };
 
-// The step this person may decide now; nobody decides a slip they sent themselves.
-export function shiftPlanDecision(approval: PlanApproval | null, employeeId?: string | null): PlanDecision | null {
-  if (!approval || !employeeId || approval.status !== "pending" || approval.requesterId === employeeId) return null;
+// What this person may decide on the slip now.
+export function shiftPlanDecision(plan: Pick<PlanRow, "id" | "active" | "updatedAt" | "withdrawnAt" | "approvalRequest">, employeeId?: string | null): PlanDecision | null {
+  if (plan.active) return null;
+  if (plan.withdrawnAt) return { planId: plan.id, updatedAt: plan.updatedAt };
+  const approval = plan.approvalRequest;
+  if (!approval || !employeeId || approval.status !== "pending") return null;
   const step = approval.steps.find(({ status, round, assignees }) => status === "active" && round === approval.round &&
     assignees.some((assignee) => assignee.status === "pending" && assignee.employee.id === employeeId));
   return step ? { stepId: step.id, version: approval.version } : null;
