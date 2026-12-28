@@ -2779,8 +2779,9 @@ tr:hover .more,
   :global(.user-shell):has(.main[data-history="true"]) :global(.user-title-cluster) {flex:0 0 38px}
   .historySearch:global(.user-top-search) {margin-left:0;flex-basis:min(260px,calc(100vw - 130px));min-width:0}
   .main[data-history="true"] .tools {overflow-x:auto;scrollbar-width:none}
-  .main[data-history="true"] .tools > span {max-width:120px}
-  .main[data-history="true"] .tools:has(:global(.list-pagination-picker)) > span {flex:none}
+  .main[data-history="true"] .tools:has(:global(.list-pagination-picker)) > span {flex:none;max-width:120px}
+  .main[data-history="true"] .tools > span:has(+ i + .resendLink) {min-width:120px}
+  .main[data-history="true"] .tools > span + i:has(+ .resendLink) {min-width:var(--space-7)}
   .main[data-history="true"] .tools :global(.icon-button) {flex:none}
   .historyControls > .menu {position:fixed;top:156px;left:min(86px,100vw - 244px)}
   .historyControls > .menu:has(>span) {left:min(130px,100vw - 244px)}

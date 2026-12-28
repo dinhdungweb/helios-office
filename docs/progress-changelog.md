@@ -1,3 +1,9 @@
+## 29/12/2026 · ST-08 · Vị trí Cài đặt trên thanh lịch sử email
+
+Thay đổi cách co bộ đếm khi danh sách có dữ liệu một trang và người xem có quyền Cài đặt. Giữ tối thiểu 120 px cho bộ đếm và 12 px cho khoảng đệm linh hoạt. Vẫn cuộn ngang riêng thanh công cụ. Giữ nguyên bố cục có phân trang, quyền và cấu hình gửi lại.
+
+Trong cùng hồ sơ Chrome HELIOSOFFICIAL, đối chiếu 1Office Trial lọc theo QA và bản build Helios với dữ liệu giả ở 390, 420, 430, 768 và 1366 px. Nút khớp cả vị trí và kích thước ở 15/15 cặp trên Email đã gửi, Thành công và Gửi bị lỗi. Ở 390 px, góc trái trên tại (340, 117,5) và kích thước 73,84375 × 32 px. Phần bên phải vượt khung gần 24 px như Trial. Đã cuộn ngang để thấy trọn nút và mở trang Tự động gửi lại email lỗi từ cả ba tab QA. Không thay cài đặt hoặc gửi thư. Phiên production chuyển về đăng nhập khi kiểm tra trước phát hành.
+
 ## 28/12/2026 · ST-08 · Lịch sử email sau tìm kiếm
 
 Đã kiểm tra bản 06b89cd trên production và 1Office Trial cùng hồ sơ Chrome HELIOSOFFICIAL. Email đã gửi, Thành công và Gửi bị lỗi khớp tên, thứ tự, độ rộng từng cột, khung cuộn, vị trí bảng và ô tìm kiếm ở 390×844, 768×1024, 1024×768, 1280×720, 1366×768, 1440×900, 1600×900, 1920×1080, 2560×1440. Ở 390 px đã mở được bộ lọc và menu tab trên cả ba trang. Giữ Cài đặt trong khung nhìn khi không có phân trang. Trial cắt một phần nút ở chiều rộng này. Danh sách gốc có 925 và 4 dòng nên số đếm, độ dài nhãn và phân trang khác nhau.
