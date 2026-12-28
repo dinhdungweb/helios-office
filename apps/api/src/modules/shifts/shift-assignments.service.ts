@@ -7,7 +7,7 @@ import {canReadTemplateHrFilters} from "../attendance/attendance-template-hr-fil
 import {loadTemplateSubjects} from "../attendance/attendance-template-filter-facts";
 import { ScheduleSummaryService } from "./schedule-summary.service";
 import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "../attendance/attendance-template-access";
-import { effectivePlanDay, planScopeContains } from "./assignment-plan";
+import { effectivePlanDay, planScopeContains, type PlanConfig } from "./assignment-plan";
 import { loadAssignmentPlans } from "./assignment-plan-loader";
 import { planPersonSelect } from "./assignment-plan";
 import { BadRequestException, Injectable, NotFoundException, Optional } from "@nestjs/common";
@@ -22,7 +22,7 @@ import { addDays, localDate } from "../attendance/engine/zoned-time";
 import { parseCalendarDate } from "./holidays.service";
 import { planBulkCells, previewBulk, type BulkCell, type BulkRule } from "./shift-bulk";
 import { patternDays } from "./shift-patterns.service";
-import { datesBetween, resolveDayShift } from "./shift-resolver";
+import { dayOffMark, datesBetween, resolveDayShift } from "./shift-resolver";
 import { requiredMinutesFor } from "./shift-rules";
 import { MAX_BULK_DAYS, type AssignShiftsDto, type CalendarAssignmentsDto, type BulkAssignDto, type ClearAssignmentsDto, type MyScheduleQueryDto, type ScheduleQueryDto } from "./shift-assignments.dto";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
@@ -137,10 +137,12 @@ export class ShiftAssignmentsService {
             workWeekdays: policy?.workWeekdays ?? [1, 2, 3, 4, 5],
             holiday
           });
-          // Trial shows "L" instead of the usual shift on a holiday, unless the person was scheduled to work it.
-          // Display only: the attendance engine still needs the shift to pay the holiday.
-          const holidayName = holiday && holiday.type !== "compensatory_workday" && resolved.source !== "assignment" ? holiday.name : null;
-          return { date, ...(holidayName ? { holiday: holidayName } : {}), ...resolved, shiftIds: plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : []), plan: plan ? { ...plan, canEdit: !!writeScope && planScopeContains(writeScope, plans.find(p => p.id === plan.planId)!.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] }) } : null, assignmentId: plan ? null : assignment?.id ?? null, note: plan?.title ?? assignment?.note ?? null };
+          const shiftIds = plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : []);
+          const planConfig = plan && plans.find((row) => row.id === plan.planId)?.config as PlanConfig | undefined;
+          // Scheduled for that very day: "Ca kíp", a support shift, or a shift set on the single date.
+          const setForDay = planConfig ? planConfig.category === "rotating" || planConfig.kind === "mobile" : resolved.source === "assignment";
+          const mark = setForDay ? null : dayOffMark(holiday, shiftIds.length > 0 || plan?.kind === "auto");
+          return { date, ...(holiday && mark !== null ? { holiday: { name: holiday.name, mark } } : {}), ...resolved, shiftIds, plan: plan ? { ...plan, canEdit: !!writeScope && planScopeContains(writeScope, plans.find(p => p.id === plan.planId)!.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] }) } : null, assignmentId: plan ? null : assignment?.id ?? null, note: plan?.title ?? assignment?.note ?? null };
         })
       }))
     };

@@ -32,7 +32,7 @@ function dayLabel(date: string) {
 }
 
 function ShiftBadge({ cell, shift }: { cell: ScheduleCell; shift: ScheduleShift | undefined }) {
-  if (cell.holiday) return <span className={styles.code}>L</span>;
+  if (cell.holiday) return <span className={cell.holiday.mark === "L" ? styles.code : styles.off}>{cell.holiday.mark}</span>;
   if (cell.plan?.kind === "auto") return <span className={styles.off}>TĐ</span>;
   if (!cell.shiftId || !shift) return <span className={styles.off}>{cell.plan?.kind === "cancel" ? "NTh" : "N"}</span>;
   return <span className={styles.code} style={{ "--shift-color": shift.color ?? "var(--color-text-primary)" } as CSSProperties}>{shift.code}</span>;
@@ -164,8 +164,8 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
             <td className="timesheet-sticky timesheet-col-index">{index + 1}</td><td className="timesheet-sticky timesheet-col-code" title={employee.code}>{employee.code}</td>
             <th className="timesheet-sticky timesheet-col-name" scope="row" title={employee.fullName}>{employee.fullName}</th>
             <td className="timesheet-sticky timesheet-col-department" title={employee.department.name}>{employee.department.name}</td><td className="timesheet-col-position" title={employee.position?.name}>{employee.position?.name ?? "—"}</td>
-            {employee.days.map((cell) => { const shift = cell.holiday ? undefined : cellShift(cell); const active = employed(employee, cell.date); return <td key={cell.date} className={`timesheet-cell${["T7", "CN"].includes(dayLabel(cell.date).weekday) ? " is-weekend" : ""}${active && cell.holiday ? ` ${styles.holiday}` : ""}`}>
-              {active ? <button type="button" aria-label={`${employee.fullName}, ngày ${dateText(cell.date)}: ${cell.holiday ? `Nghỉ lễ ${cell.holiday}` : cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.code ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Nghỉ")}`} title={cell.holiday ?? `${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.name ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Ngày nghỉ")} · ${SOURCE_LABELS[cell.source]}`} onClick={(event) => {
+            {employee.days.map((cell) => { const shift = cell.holiday ? undefined : cellShift(cell); const active = employed(employee, cell.date); return <td key={cell.date} className={`timesheet-cell${["T7", "CN"].includes(dayLabel(cell.date).weekday) ? " is-weekend" : ""}${active && cell.holiday?.mark === "L" ? ` ${styles.holiday}` : ""}`}>
+              {active ? <button type="button" aria-label={`${employee.fullName}, ngày ${dateText(cell.date)}: ${cell.holiday ? `Không có ca làm việc, ${cell.holiday.name}` : cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.code ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Nghỉ")}`} title={cell.holiday?.name ?? `${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.name ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Ngày nghỉ")} · ${SOURCE_LABELS[cell.source]}`} onClick={(event) => {
                 const rect = event.currentTarget.getBoundingClientRect(); setOpened({ employeeId: employee.id, date: cell.date, x: rect.left, y: rect.bottom + 4 });
               }}><ShiftBadge cell={cell} shift={shift} /></button> : <span />}
             </td>; })}

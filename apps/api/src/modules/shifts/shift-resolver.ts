@@ -30,6 +30,15 @@ export function resolveDayShift(input: {
   return { shiftId: null, source: "none" };
 }
 
+// What Trial's shift schedule shows instead of the shift on a full day off: "L" on a public holiday,
+// "N" on a company day off that counts as work, blank on one that does not; null keeps the shift.
+// Display only: the attendance engine still needs the shift to pay the day.
+export function dayOffMark(holiday: { type: HolidayType; paid: boolean } | null | undefined, hasShift: boolean): "L" | "N" | "" | null {
+  if (holiday?.type === "holiday") return "L";
+  if (holiday?.type === "company_off" && hasShift) return holiday.paid ? "N" : "";
+  return null;
+}
+
 // Every calendar date from `from` to `to`, inclusive.
 export function datesBetween(from: string, to: string) {
   const dates: string[] = [];

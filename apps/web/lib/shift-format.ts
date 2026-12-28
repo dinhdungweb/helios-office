@@ -184,8 +184,8 @@ export type ScheduleCell = {
   date: string;
   shiftId: string | null;
   source: ScheduleSource;
-  // Holiday name when the day shows "L" instead of the usual shift.
-  holiday?: string;
+  // Day off shown instead of the shift, as on Trial: "L" public holiday, "N" paid company day off, "" unpaid one.
+  holiday?: { name: string; mark: "L" | "N" | "" };
   assignmentId: string | null;
   note: string | null;
 };

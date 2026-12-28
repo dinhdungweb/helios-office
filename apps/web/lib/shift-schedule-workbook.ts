@@ -11,7 +11,7 @@ export function scheduleFileName(from: string, to: string) {
 }
 
 function cellText(cell: ScheduleCell, codes: Map<string, string>) {
-  if (cell.holiday) return "L";
+  if (cell.holiday) return cell.holiday.mark || null;
   if (cell.plan?.kind === "auto") return "TĐ";
   const shifts = (cell.shiftIds ?? (cell.shiftId ? [cell.shiftId] : [])).flatMap((id) => codes.get(id) ?? []);
   if (shifts.length) return shifts.join("\n");

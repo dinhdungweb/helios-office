@@ -71,11 +71,11 @@ describe("ShiftAssignmentsService (AT-07)", () => {
     prisma.holiday.findMany.mockResolvedValue([event("2026-10-23", "holiday"), event("2026-10-24", "holiday"), event("2026-10-22", "compensatory_workday")]);
 
     const grid = await service.schedule(user, { from: "2026-10-22", to: "2026-10-24" });
-    const marks = grid.employees.map((employee) => employee.days.map((cell: { holiday?: string; shiftId: string | null }) => [cell.holiday, cell.shiftId]));
+    const marks = grid.employees.map((employee) => employee.days.map((cell: { holiday?: { name: string; mark: string }; shiftId: string | null }) => [cell.holiday?.mark, cell.shiftId]));
 
     expect(marks).toEqual([
-      [[undefined, "hc"], ["QA holiday", "hc"], [undefined, "hc"]],
-      [[undefined, "night"], ["QA holiday", "night"], ["QA holiday", null]]
+      [[undefined, "hc"], ["L", "hc"], [undefined, "hc"]],
+      [[undefined, "night"], ["L", "night"], ["L", null]]
     ]);
   });
 
@@ -201,5 +201,25 @@ describe("AT-31 saved plans in the schedule grid",()=>{
     const manager={...user,account:{...user.account!,effectivePermissionKeys:["permission.attendance-timesheets.manage"]}};
     const result=await service.schedule(manager,{from:"2026-10-23",to:"2026-10-23"});expect(result.employees[0].days[0]).toMatchObject({shiftId:"a",shiftIds:["a","b"],note:"QA two shifts",plan:{canEdit:true}});
     const readonly=await service.schedule(user,{from:"2026-10-23",to:"2026-10-23"});expect(readonly.employees[0].days[0].plan?.canEdit).toBe(false);
+  });
+
+  it.each([
+    ["regular", "holiday", true, "L"],
+    ["regular", "company_off", true, "N"],
+    ["regular", "company_off", false, ""],
+    ["rotating", "holiday", true, undefined],
+    ["rotating", "company_off", false, undefined]
+  ])("shows a %s plan on a %s day (paid: %s) as Trial does", async (category, type, paid, mark) => {
+    const { service, prisma } = setup();
+    const plan = { id: "plan", title: "QA", scope: { level: "department", departmentIds: ["d-sales"], employeeIds: [] }, updatedAt: new Date("2026-10-22"), config: { kind: "individual", category, mode: "range", from: "2026-10-22", to: "2026-10-23", cycle: 1, conditions: [], rows: [{ employeeIds: ["e1"], date: "2026-10-22", slots: { "2026-10-22": ["a"], "2026-10-23": ["a"] } }], fileIds: [] } };
+    Object.assign(prisma, { shiftAssignmentPlan: { findMany: jest.fn().mockResolvedValue([plan]) } });
+    prisma.holiday.findMany.mockResolvedValue([{ id: "h", date: day("2026-10-23"), name: "QA nghỉ", type, paid, annual: false, exceptional: false, createdAt: day("2026-01-01"), startMinute: null, endMinute: null, departmentIds: [], positionIds: [], jobTitleIds: [] }]);
+    prisma.employee.findMany.mockResolvedValue([{ id: "e1", code: "QA", fullName: "QA", departmentId: "d-sales", startDate: new Date("2026-01-01"), endDate: null, department: { id: "d-sales", name: "Kinh doanh", defaultShiftId: null } }]);
+
+    const [before, off] = (await service.schedule(user, { from: "2026-10-22", to: "2026-10-23" })).employees[0].days as Array<{ holiday?: unknown; shiftIds: string[] }>;
+
+    expect(before.holiday).toBeUndefined();
+    expect(off.holiday).toEqual(mark === undefined ? undefined : { name: "QA nghỉ", mark });
+    expect(off.shiftIds).toEqual(["a"]);
   });
 });
