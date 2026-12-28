@@ -75,8 +75,10 @@ export function canDeleteShiftPlan(plan: Pick<PlanRow, "active" | "approvalReque
   return !plan.active && plan.approvalRequest?.status !== "approved";
 }
 
+// Phiếu đã duyệt phải hoàn duyệt trước khi sửa, như Trial.
 export function canEditShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest" | "withdrawnAt">) {
-  return plan.active || Boolean(plan.approvalRequest && ["draft", "returned"].includes(plan.approvalRequest.status)) || Boolean(plan.withdrawnAt && !plan.approvalRequest);
+  if (plan.active) return false;
+  return plan.approvalRequest ? ["draft", "returned"].includes(plan.approvalRequest.status) : Boolean(plan.withdrawnAt);
 }
 
 export function planningHref(path: string, query: URLSearchParams, changes: Record<string, string | number | undefined>): Route {

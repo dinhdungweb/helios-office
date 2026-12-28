@@ -140,7 +140,9 @@ export class AssignmentPlansService {
     const returned = !!old && !old.active && Boolean(old.approvalRequest && ["draft", "returned"].includes(old.approvalRequest.status));
     const withdrawn = !!old && !old.active && !old.approvalRequestId && Boolean(old.withdrawnAt);
     const reopen = returned || withdrawn;
-    if (old && !old.active && !reopen) throw new ConflictException("Phiếu đang chờ duyệt hoặc đã được thay thế.");
+    // Like Trial: an approved slip is changed by withdrawing it first.
+    if (old?.active) throw new ConflictException("Phiếu đã duyệt không sửa được. Hãy hoàn duyệt phiếu trước.");
+    if (old && !reopen) throw new ConflictException("Phiếu đang chờ duyệt hoặc đã được thay thế.");
     if (old && expectedUpdatedAt !== old.updatedAt.toISOString()) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const options = await this.options(user);
@@ -203,15 +205,9 @@ export class AssignmentPlansService {
       const locked = await tx.attendancePeriod.findFirst({ where: { status: "locked", month: { gte: from.slice(0, 7), ...(until ? { lte: until.slice(0, 7) } : {}) } } });
       if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt.`);
       const needsApproval = returned || await this.approvals.requiresApproval(tx);
-      if (old) {
-        const parallel = await tx.shiftAssignmentPlan.findFirst({
-          where: { supersedesId: old.id, approvalLink: { request: { status: { in: ["pending", "draft", "returned"] } } } }, select: { id: true }
-        });
-        if (parallel) throw new ConflictException("Phiếu này đã có bản sửa đang trình duyệt. Xử lý bản đó trước.");
-      }
-
-      const previous = reopen && old?.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: old.supersedesId } }) : null;
-      if (reopen && old?.supersedesId && (!previous?.active || !planScopeContains(scope, previous.scope as unknown as typeof scope))) {
+      // Revisions made before editing required a withdrawal still replace their original.
+      const previous = old?.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: old.supersedesId } }) : null;
+      if (old?.supersedesId && (!previous?.active || !planScopeContains(scope, previous.scope as unknown as typeof scope))) {
         throw new ConflictException("Phiếu đang áp dụng đã thay đổi hoặc ngoài phạm vi của bạn.");
       }
       if (previous && !needsApproval) {
@@ -226,22 +222,21 @@ export class AssignmentPlansService {
         ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: "shift.create_from_mobile_plan", entityType: "Shift", entityId: ""
       });
       const data = { title: title.trim(), config: config as unknown as Prisma.InputJsonValue, scope: scope as unknown as Prisma.InputJsonValue, from: db(config.from), to: config.to ? db(config.to) : null };
-      const makeRevision = !reopen && (needsApproval || Boolean(old?.approvalRequestId));
-      if (reopen && previous && !needsApproval) {
+      if (previous && !needsApproval) {
+        // Only one version may apply.
         const replaced = await tx.shiftAssignmentPlan.updateMany({ where: { id: previous.id, active: true, updatedAt: previous.updatedAt }, data: { active: false, updatedAt: previous.updatedAt } });
         if (!replaced.count) throw new ConflictException("Phiếu đang áp dụng đã thay đổi.");
       }
       if (old) {
         const changed = await tx.shiftAssignmentPlan.updateMany({
-          where: { id: old.id, active: old.active, updatedAt: old.updatedAt },
-          data: reopen ? { ...data, active: !needsApproval, withdrawnAt: null } :
-            needsApproval ? { updatedAt: old.updatedAt } : makeRevision ? { active: false, updatedAt: old.updatedAt } : data
+          where: { id: old.id, active: false, updatedAt: old.updatedAt },
+          data: { ...data, active: !needsApproval, withdrawnAt: null }
         });
         if (changed.count !== 1) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
       }
-      const saved = old && !makeRevision
+      const saved = old
         ? await tx.shiftAssignmentPlan.findUniqueOrThrow({ where: { id: old.id } })
-        : await tx.shiftAssignmentPlan.create({ data: { ...data, active: !needsApproval, supersedesId: old?.id, createdById: user.account!.id } });
+        : await tx.shiftAssignmentPlan.create({ data: { ...data, active: !needsApproval, createdById: user.account!.id } });
       await tx.auditLog.create({ data: {
         ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: old ? "shift_plan.update" : "shift_plan.create", entityType: "ShiftAssignmentPlan", entityId: saved.id,
         beforeValue: old ? { title: old.title, config: old.config } : Prisma.DbNull,
@@ -249,7 +244,7 @@ export class AssignmentPlansService {
       } });
       const notices = !needsApproval ? [] : returned && old?.approvalRequestId
         ? await this.approvals.resubmit(tx, saved, old.approvalRequestId, user, previous?.updatedAt)
-        : await this.approvals.start(tx, saved, user, reopen ? previous?.updatedAt : old?.updatedAt);
+        : await this.approvals.start(tx, saved, user, previous?.updatedAt);
       return { id: saved.id, needsApproval, notices, previous };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     if (outcome.needsApproval) {

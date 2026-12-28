@@ -16,7 +16,7 @@ describe("AT-31 plans persistence",()=>{
  it("rejects out-of-scope people before writing",async()=>{const {service,prisma}=setup();prisma.employee.findMany.mockResolvedValue([]);await expect(service.save(user,"QA",config)).rejects.toThrow("phạm vi");expect(prisma.$transaction).not.toHaveBeenCalled();});
  it("rejects archived shifts and foreign attachments",async()=>{const a=setup();a.prisma.shift.findMany.mockResolvedValue([]);await expect(a.service.save(user,"QA",config)).rejects.toThrow("hoạt động");const b=setup();await expect(b.service.save(user,"QA",{...config,fileIds:["foreign"]})).rejects.toThrow("Đính kèm");});
  it("rejects overlapping shifts and locked periods",async()=>{const a=setup();a.prisma.shift.findMany.mockResolvedValue([{id:"a",startMinute:480,endMinute:720},{id:"b",startMinute:660,endMinute:900}]);await expect(a.service.save(user,"QA",{...config,rows:[{...config.rows[0],slots:{fixed:["a","b"]}}]})).rejects.toThrow("trùng giờ");const b=setup();b.prisma.attendancePeriod.findFirst.mockResolvedValue({month:"2026-12"} as never);await expect(b.service.save(user,"QA",config)).rejects.toThrow("chốt");});
- it("refuses a stale edit and checks version again inside transaction",async()=>{const a=setup();await expect(a.service.save(user,"QA",config,"p","2026-12-04T00:00:00.000Z")).rejects.toThrow("Tải lại");const b=setup();b.prisma.shiftAssignmentPlan.updateMany.mockResolvedValue({count:0});await expect(b.service.save(user,"QA",config,"p","2026-12-05T00:00:00.000Z")).rejects.toThrow("Tải lại");expect(b.prisma.auditLog.create).not.toHaveBeenCalled();});
+ it("refuses a stale edit and checks version again inside transaction",async()=>{const a=setup();a.prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({...await a.prisma.shiftAssignmentPlan.findUnique(),active:false,withdrawnAt:new Date()});await expect(a.service.save(user,"QA",config,"p","2026-12-04T00:00:00.000Z")).rejects.toThrow("Tải lại");const b=setup();b.prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({...await b.prisma.shiftAssignmentPlan.findUnique(),active:false,withdrawnAt:new Date()});b.prisma.shiftAssignmentPlan.updateMany.mockResolvedValue({count:0});await expect(b.service.save(user,"QA",config,"p","2026-12-05T00:00:00.000Z")).rejects.toThrow("Tải lại");expect(b.prisma.auditLog.create).not.toHaveBeenCalled();});
  it("honors the existing create-ahead policy for an open end",async()=>{const {service,prisma}=setup();prisma.attendancePolicy.findUnique.mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:14,shiftEditWindowDays:null} as never);await expect(service.save(user,"QA",{...config,mode:"weekly",to:null,rows:[{...config.rows[0],slots:{mon:["a"]}}]})).rejects.toThrow("giới hạn");});
 });
 
@@ -117,7 +117,29 @@ describe("AT-58 Thêm tài liệu và Loại phân ca", () => {
   it("stops a form that would drop a file added after it was opened", async () => {
     const { service, prisma } = setup();
     const plan = await prisma.shiftAssignmentPlan.findUnique();
-    prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({ ...plan, config: { ...config, fileIds: ["late"] } });
+    prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({ ...plan, active: false, withdrawnAt: new Date(), config: { ...config, fileIds: ["late"] } });
     await expect(service.save(user, "QA", { ...config }, "p", "2026-12-05T00:00:00.000Z", { openedFileIds: [] })).rejects.toThrow("tài liệu");
+  });
+});
+
+describe("AT-58 sửa phiếu theo Trial", () => {
+  const version = "2026-12-05T00:00:00.000Z";
+
+  it("refuses an approved slip until it is withdrawn, with or without a workflow", async () => {
+    for (const workflow of [true, false]) {
+      const { service, prisma, approvals } = setup();
+      approvals.requiresApproval.mockResolvedValue(workflow);
+      await expect(service.save(user, "QA", { ...config }, "p", version)).rejects.toThrow("hoàn duyệt");
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    }
+  });
+
+  it("edits a withdrawn slip in place instead of creating a second one", async () => {
+    const { service, prisma } = setup();
+    const plan = await prisma.shiftAssignmentPlan.findUnique();
+    prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({ ...plan, active: false, withdrawnAt: new Date() });
+    await service.save(user, "QA", { ...config }, "p", version);
+    expect(prisma.shiftAssignmentPlan.updateMany).toHaveBeenCalledWith({ where: { id: "p", active: false, updatedAt: plan.updatedAt }, data: expect.objectContaining({ active: true, withdrawnAt: null }) });
+    expect(prisma.shiftAssignmentPlan.create).not.toHaveBeenCalled();
   });
 });

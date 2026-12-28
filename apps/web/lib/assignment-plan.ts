@@ -4,7 +4,7 @@ export type AssignmentConfig = { kind: "groups" | "individual" | "mobile"; categ
 export const ATTACHMENT_TYPES = ".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp";
 export type AssignmentFile = { id: string; fileName: string; size: number };
 export type AssignmentOptions = { employees: Array<{ id: string; code: string; attendanceCode?: string | null; fullName: string; department: { id: string; name: string }; position: { id: string; name: string } | null }>; departments: Array<{ id: string; code?: string; name: string }>; positions: Array<{ id: string; name: string }>; jobTitles: Array<{ id: string; name: string }> };
-export type AssignmentSaved = { id: string; title: string; updatedAt: string; config: AssignmentConfig; files: AssignmentFile[] };
+export type AssignmentSaved = { active: boolean; id: string; title: string; updatedAt: string; config: AssignmentConfig; files: AssignmentFile[] };
 export const ASSIGNMENT_FIELDS = [
   { value: "departmentId", label: "Phòng ban", type: "departments" }, { value: "positionId", label: "Vị trí", type: "positions" }, { value: "jobTitleId", label: "Chức vụ", type: "jobTitles" }, { value: "managerId", label: "Quản lý trực tiếp", type: "employees" },
   { value: "code", label: "Mã NS", type: "text" }, { value: "attendanceCode", label: "Mã chấm công", type: "text" }, { value: "fullName", label: "Họ và tên", type: "text" }, { value: "status", label: "Trạng thái", type: "status" }, { value: "employeeType", label: "Loại nhân sự", type: "text" },

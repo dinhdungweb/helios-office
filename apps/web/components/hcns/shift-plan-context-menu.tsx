@@ -97,7 +97,7 @@ export function ShiftPlanContextMenu({ plan, x, y, origin, onClose }: { plan: Se
       {group.map((action) => {
         const { label, Icon } = ACTIONS[action];
         if (action === "withdraw" || action === "delete") return <button key={action} type="button" role="menuitem" onClick={() => setStage(action)}><Icon size={16} />{label}</button>;
-        if (action === "edit" && !plan.editable) return <button key={action} type="button" role="menuitem" disabled><Icon size={16} />{label}</button>;
+        if (action === "edit" && !plan.editable) return <button key={action} type="button" role="menuitem" disabled title={plan.active ? "Hoàn duyệt phiếu trước khi sửa" : undefined}><Icon size={16} />{label}</button>;
         if (action === "files") return <TemplateActionSubmenu key={action} label={label} Icon={Icon}>
           <button type="button" role="menuitem" onClick={() => picker.current?.click()}><FileDownload size={16} />Tải lên trực tiếp</button>
           <button type="button" role="menuitem" onClick={() => setStage("files")}><CloudUpload size={16} />Chọn từ drive khác</button>
