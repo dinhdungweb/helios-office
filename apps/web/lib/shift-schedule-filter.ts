@@ -10,6 +10,12 @@ const OPS: Record<string, string[]> = {
 const KINDS: Record<string, "text" | "set" | "date"> = { templateId: "set", today: "date", code: "text", fullName: "text", departmentId: "set", positionId: "set", jobTitleId: "set", shiftId: "set" };
 const fold = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
+// Trial finds people by any part of the name, accents optional, or of the code.
+export function findPeople<T extends { fullName: string; code: string }>(people: T[], query: string) {
+  const text = fold(query.trim());
+  return people.filter(({ fullName, code }) => fold(fullName).includes(text) || fold(code).includes(text));
+}
+
 export function parseScheduleFilter(raw: string | null | undefined): ScheduleCondition[][] {
   try {
     const data: unknown = JSON.parse(raw ?? "[]");

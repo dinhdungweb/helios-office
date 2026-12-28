@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import ui from "@/components/attendance/timesheet.module.css";
-import { Button } from "@/components/ui/primitives";
-import { Check } from "@/lib/icons";
+import { IconButton } from "@/components/ui/primitives";
+import { Check, X } from "@/lib/icons";
 import { assignmentApproveAction } from "@/lib/assignment-plan-actions";
 import { bulkApprovalAction } from "@/lib/request-actions";
 import type { PlanDecision } from "@/lib/shift-planning";
@@ -58,15 +58,17 @@ export function ShiftPlanDecide({ plans, onDone }: { plans: DecidablePlan[]; onD
     {!direct && <button type="button" className={ui.action} onClick={() => { setNote(""); setReport([]); dialog.current?.showModal(); }}><Check size={15} aria-hidden="true" />Duyệt</button>}
     <dialog ref={dialog} className={styles.dialog} aria-labelledby="decide-plan-title" onClose={onDone}
       onCancel={(event) => { if (pending) event.preventDefault(); }}>
-      <form className={styles.detail} onSubmit={(event) => { event.preventDefault(); decide("approve"); }}>
-        <h2 id="decide-plan-title">Duyệt Phân ca làm việc</h2>
-        <p>Duyệt {plans.length} phân ca làm việc đã chọn</p>
-        <input className="form-input" aria-label="Ý kiến" placeholder="Thêm ý kiến hoặc để trống" maxLength={2000} value={note} disabled={pending} onChange={(event) => setNote(event.target.value)} />
-        {report.length > 0 && <ul role="alert">{report.map((line) => <li key={line}>{line}</li>)}</ul>}
-        <div className={styles.actions}>
-          <Button type="submit" variant="primary" disabled={pending}>Duyệt</Button>
-          {rejectable && <Button type="button" disabled={pending} onClick={() => decide("reject")}>Không duyệt</Button>}
-          <Button type="button" disabled={pending} onClick={() => dialog.current?.close()}>Hủy bỏ</Button>
+      <form onSubmit={(event) => { event.preventDefault(); decide("approve"); }}>
+        <header className={styles.dialogHeader}><h2 id="decide-plan-title">Duyệt Phân ca làm việc</h2>
+          <IconButton type="button" label="Đóng" disabled={pending} onClick={() => dialog.current?.close()}><X size={16} aria-hidden="true" /></IconButton></header>
+        <div className={styles.dialogBody}>
+          <p>Duyệt {plans.length} phân ca làm việc đã chọn</p>
+          <input className="form-input" aria-label="Ý kiến" placeholder="Thêm ý kiến hoặc để trống" autoFocus maxLength={2000} value={note} disabled={pending} onChange={(event) => setNote(event.target.value)} />
+          {report.length > 0 && <ul role="alert" className={styles.dialogErrors}>{report.map((line) => <li key={line}>{line}</li>)}</ul>}
+        </div>
+        <div className={styles.dialogFooter}>
+          <button type="submit" className="primary-button" disabled={pending}>DUYỆT</button>
+          {rejectable && <button type="button" className="secondary-button" disabled={pending} onClick={() => decide("reject")}>KHÔNG DUYỆT</button>}
         </div>
       </form>
     </dialog>

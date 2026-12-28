@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { matchesSchedule, parseScheduleFilter, scheduleTemplateIds } from "./shift-schedule-filter.ts";
+import { findPeople, matchesSchedule, parseScheduleFilter, scheduleTemplateIds } from "./shift-schedule-filter.ts";
 
 const row = { code: "NV1", fullName: "Đỗ Thị An", departmentId: "hr", positionId: undefined, shiftId: ["HC", "CA1"] };
 const matches = (...groups) => matchesSchedule(row, parseScheduleFilter(JSON.stringify(groups)));
@@ -37,4 +37,13 @@ test("AT-58 Ngày hiện tại compares today for the whole roster", () => {
   assert.equal(today("this_month"), true);
   assert.equal(today("prev_month"), false);
   assert.equal(today("eq"), true);
+});
+
+test("AT-58 person picker finds by part of the name without accents or by code", () => {
+  const people = [{ code: "SRG-035", fullName: "Đặng Đình Dũng" }, { code: "NV2", fullName: "Nguyễn Ân Trường" }];
+  const found = (query) => findPeople(people, query).map(({ code }) => code);
+  assert.deepEqual(found("dinh dung"), ["SRG-035"]);
+  assert.deepEqual(found(" nguyen an "), ["NV2"]);
+  assert.deepEqual(found("srg-0"), ["SRG-035"]);
+  assert.deepEqual(found("zzqqxx"), []);
 });

@@ -633,6 +633,33 @@
   margin-block: var(--space-7);
 }
 
+.confirmDialog { width: min(330px, calc(100vw - var(--space-8) * 2)); }
+
+.dialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-7);
+  min-height: 46px;
+  padding-inline: var(--space-8);
+  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+.dialogBody {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+
+.dialogBody > :is(p, ul) { margin: 0; overflow-wrap: anywhere; }
+.dialogBody > .dialogErrors { padding-inline-start: var(--space-8); color: var(--color-danger); }
+
+.confirmActions {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-5);
+}
+
 .dialogFooter,
 .formFooter {
   display: flex;

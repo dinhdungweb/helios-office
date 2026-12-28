@@ -88,8 +88,8 @@ export function ShiftPlanContextMenu({ plan, x, y, origin, onClose }: { plan: Se
   }, [stage, onClose, origin]);
 
   if (stage === "approve" && plan.decision) return <ShiftPlanDecide plans={[{ title: plan.title, decision: plan.decision }]} onDone={finish} />;
-  if (stage === "withdraw") return <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} rejected={plan.rejected} onDone={finish} />;
-  if (stage === "delete") return <ShiftPlanDelete id={plan.id} title={plan.title} updatedAt={plan.updatedAt} onDone={finish} />;
+  if (stage === "withdraw") return <ShiftPlanWithdraw id={plan.id} updatedAt={plan.updatedAt} onDone={finish} />;
+  if (stage === "delete") return <ShiftPlanDelete id={plan.id} updatedAt={plan.updatedAt} onDone={finish} />;
   if (stage === "files") return <ShiftPlanAddFiles plan={plan} files={picked} onDone={finish} />;
   if (stage === "configure") return <RowActionConfiguration title="Tùy chỉnh tác vụ chuột phải Phân ca làm việc" groups={groups} defaults={DEFAULTS} actions={ACTIONS} endpoint={ENDPOINT} onDone={setGroups} onClose={finish} />;
 

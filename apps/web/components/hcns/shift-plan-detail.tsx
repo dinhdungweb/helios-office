@@ -86,8 +86,8 @@ export function ShiftPlanDetail({ result, user, quick = false }: { result: Loade
       </nav>
       <div className={styles.actions} role="group" aria-label="Thao tác phiếu phân ca">
         {decision && <ShiftPlanDecide plans={[{ title: plan.title, decision }]} />}
-        {canWithdraw && <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} rejected={rejected} />}
-        {canDeleteShiftPlan(plan) && <ShiftPlanDelete id={plan.id} title={plan.title} updatedAt={plan.updatedAt} redirectToList={!quick} />}
+        {canWithdraw && <ShiftPlanWithdraw id={plan.id} updatedAt={plan.updatedAt} />}
+        {canDeleteShiftPlan(plan) && <ShiftPlanDelete id={plan.id} updatedAt={plan.updatedAt} redirectToList={!quick} />}
         {canEditShiftPlan(plan)
           ? <Link className={ui.action} href={`/user/attendance/shift-schedule/new?id=${plan.id}`}><PencilSimple size={15} />Sửa</Link>
           : <button type="button" className={ui.action} disabled title={plan.active || rejected ? "Hoàn duyệt phiếu trước khi sửa" : undefined}><PencilSimple size={15} />Sửa</button>}
