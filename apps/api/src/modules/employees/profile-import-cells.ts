@@ -1,9 +1,10 @@
+import {defaultReceipts,receiptMappings,type ReceiptConfig} from "./receipt-config";
 import { normalizePiiNumber } from "../../common/pii/pii-cipher.service";
 import { BadRequestException } from "@nestjs/common";
 import { isEmail } from "class-validator";
 import { dateCell, textCell } from "../../common/import-export/spreadsheet";
 import type { SheetRow } from "../../common/import-export/import-export.types";
-import { labels, originalKeys, receipts } from "./profile-import-fields";
+import { labels, originalKeys } from "./profile-import-fields";
 
 export type Cells = Record<string, string>;
 export function reject(label: string): never {
@@ -67,10 +68,14 @@ const positive = new Set([
   "previousExperienceYears",
   "minimumWage",
 ]);
-export function parseCells(input: SheetRow["values"]) {
+export function parseCells(input: SheetRow["values"],config:ReceiptConfig=defaultReceipts) {
+  const receipts=config.items.map(item=>[item.code,item.name] as const);
+  const active=new Map(receiptMappings(config).map(field=>[field.key,field.label]));
   const cells: Cells = {};
   for (const [key, cell] of Object.entries(input)) {
-    const label = labels.get(key);
+    const receipt=/^onboarding(Item|Date|File)/.test(key);
+    const label = receipt ? active.get(key) : labels.get(key);
+    if(receipt&&!label)reject("Danh mục tiếp nhận đã thay đổi. Kiểm tra lại cột nhập.");
     if (!label || originalKeys.has(key) || cell == null) continue;
     let value = textCell(cell);
     if (!value) continue;
@@ -129,6 +134,9 @@ export function parseCells(input: SheetRow["values"]) {
       if (cells["onboardingItem" + id] === "Không") reject("Không thể ghi ngày hoặc tệp cho mục chưa tiếp nhận.");
       cells["onboardingItem" + id] = "Có";
     }
+  if(config.autoComplete && cells.onboardingStatus==="complete"){
+    for(const [id] of receipts)cells["onboardingItem"+id]="Có";
+  }
   return cells;
 }
 export function groupCells(c: Cells, group: string): Cells | undefined {

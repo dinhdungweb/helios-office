@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { FormCheckbox, FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
+import { FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
 import { FormInput, FormTextarea, IconButton } from "@/components/ui/primitives";
 import { FieldHint } from "@/components/ui/field-hint";
 import { CaretDown, Plus, X } from "@/lib/icons";
@@ -202,20 +202,6 @@ export function HealthFields({profile}: {profile: Profile}) {
     {Object.entries({birthCount:"Lần sinh", dueDate:"Ngày dự sinh", bloodPressure:"Huyết áp", heartRate:"Nhịp tim",
       height:"Chiều cao",weight:"Cân nặng",bloodType:"Nhóm máu"}).map(([key,label]) =>
       <Field key={key} name={key} label={label} value={profileText(profile,key)} type={key==="dueDate"?"date":"text"} wide={key==="bloodType"} />)}
-  </div>;
-}
-
-// Preserve the IDs assigned by the original create form, irrespective of display order.
-const documents = [[22,"Ảnh 3×4"],[1,"Ảnh cá nhân"],[2,"Bản sao giấy khai sinh"],
-  [4,"Bằng cấp, trình độ chuyên môn"],[5,"Bảo hiểm xã hội"],[10,"CMT/Căn cước/HC"],
-  [14,"Giấy khám sức khỏe"],[19,"Sơ yếu lý lịch"],[20,"Tạo tài khoản email"]] as const;
-
-export function OnboardingFields({profile}: {profile: Profile}) {
-  return <div className={css.checklist}>
-    <Field name="onboardingStatus" label="Tình trạng hồ sơ" required value={profileText(profile,"onboardingStatus") || "incomplete"}
-      options={list({complete:"Đã nộp đủ", incomplete:"Nộp còn thiếu"})} />
-    {documents.map(([id,label]) => <FormCheckbox key={id} name={"onboardingItem"+id}
-      defaultChecked={profile["onboardingItem"+id]===true} label={label}/>)}
   </div>;
 }
 

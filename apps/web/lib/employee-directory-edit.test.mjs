@@ -76,3 +76,10 @@ test("HR-04 identity, uploads and salary drafts stay out of the profile action",
     assert.throws(()=>readProfileChanges(form({profileChanges:value})),/không hợp lệ/);
   }
 });
+
+test("HR-46 keeps manual exceptions, active dates and explicit clears on the profile and quick form",()=>{
+ const before=form({onboardingStatus:"incomplete",onboardingItem22:"false",onboardingItem101:"false"});
+ const next=form({onboardingStatus:"complete",onboardingItem22:"false",onboardingItem101:"true",onboardingDate101:"2026-12-28"});
+ assert.deepEqual(readProfileChanges(profileEditorChanges(before,next)),{onboardingStatus:"complete",onboardingItem22:false,onboardingItem101:true,onboardingDate101:"2026-12-28"});
+ assert.deepEqual(readProfileChanges(profileEditorChanges(next,before)),{onboardingStatus:"incomplete",onboardingItem101:false,onboardingDate101:null});
+});

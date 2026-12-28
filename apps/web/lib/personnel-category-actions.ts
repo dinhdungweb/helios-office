@@ -4,7 +4,7 @@ import {getSessionAccessToken} from "@/lib/auth-session";
 import type {CategoryKind,CategoryItem,CategoryImportBatch,CategoryHistory,CategoryHistoryQuery} from "@/lib/personnel-category-types";
 
 // HR-24/HR-40: Trial Cài đặt hồ sơ catalogs (Trình độ học vấn, Loại chứng chỉ, Lương tối thiểu vùng).
-const paths:Record<CategoryKind,string>={degree:"/employee-education-levels",certificate:"/employee-certificate-types",salary_areas:"/employee-minimum-wage-regions"};
+const paths:Record<CategoryKind,string>={receives:"/employee-receipts",degree:"/employee-education-levels",certificate:"/employee-certificate-types",salary_areas:"/employee-minimum-wage-regions"};
 type Result<T>={ok:true;data:T}|{ok:false;error:string};
 async function request<T>(path:string,method="GET",body?:unknown):Promise<Result<T>>{
  try{
@@ -26,3 +26,14 @@ export async function getCategoryHistoryAction(kind:CategoryKind,id:string,query
 }
 export async function importCategoryAction(kind:CategoryKind,fields:number[],rows:{cells:string[]}[],columns:string[]){return request<{job:string;total:number;success:number}>(paths[kind]+"/import","POST",{fields,rows,columns});}
 export async function getCategoryImportHistoryAction(kind:CategoryKind,job?:string){return request<{labels:string[];batches:CategoryImportBatch[]}>(paths[kind]+"/import-history"+(job?"?job="+encodeURIComponent(job):""));}
+
+type ReceiptPolicy = {autoComplete:boolean;version:number};
+export async function getReceiptsAction(){
+ return request<{items:{code:number;name:string;attachment:boolean;createdAt:string}[];policy:ReceiptPolicy;canManage:boolean}>(paths.receives);
+}
+export async function setReceiptPolicyAction(version:number,autoComplete:boolean){
+ return request<ReceiptPolicy>(paths.receives+"/policy","PATCH",{version,autoComplete});
+}
+export async function deleteReceiptsAction(items:{id:string;version:number}[]){
+ return request<{count:number}>(paths.receives+"/delete-selected","POST",{items});
+}

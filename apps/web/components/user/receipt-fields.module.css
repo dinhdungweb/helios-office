@@ -1,0 +1,139 @@
+.fields,
+.compact {
+  width: min(100%, 742px);
+  display: grid;
+  gap: var(--space-6);
+}
+.row {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+.row > label {
+  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--color-text-secondary);
+}
+.upload {
+  position: relative;
+  display: grid;
+  cursor: pointer;
+  overflow: hidden;
+}
+.upload input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.upload:focus-within {
+  outline: 2px solid currentColor;
+}
+.filename {
+  width: 100%;
+  text-align: right;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
+}
+.date {
+  width: min(235px, 100%);
+}
+.compact .date {
+  width: min(170px, 100%);
+}
+.dialog[open] {
+  width: min(582px, 96vw);
+  max-height: 94dvh;
+}
+.body {
+  padding: var(--space-9);
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  max-height: calc(94dvh - 145px);
+  overflow: auto;
+}
+.body p[role="alert"] {
+  color: var(--color-danger);
+}
+.meta {
+  display: flex;
+  gap: var(--space-5);
+  align-items: center;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.meta time {
+  margin-left: auto;
+  font-size: var(--font-size-sm);
+}
+
+.status,
+.date {
+  position: relative;
+}
+.status {
+  margin-block: var(--space-4);
+}
+.status > span {
+  position: absolute;
+  top: 0;
+  transform: translateY(-50%);
+  left: 10px;
+  padding-inline: 4px;
+  z-index: 1;
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+.status em {
+  font-style: normal;
+  color: var(--color-danger);
+}
+.status :global(.leave-control),
+.date :global(.leave-control) {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 11px;
+  font: inherit;
+  border-radius: var(--radius-xs);
+}
+.date :global(.form-date-picker) {
+  width: 100%;
+  min-width: 0;
+}
+.date:has(.clear) :global(.form-date-button) {
+  padding-right: 32px;
+}
+.date:has(.clear) :global(.form-date-button svg:last-child) {
+  display: none;
+}
+.clear {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  right: 4px;
+  top: 10px;
+  width: 28px;
+  height: 28px;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: var(--color-text-secondary);
+}
+.row > label {
+  font-size: inherit;
+}
+.received.received,
+.received.received svg {
+  color: var(--color-success, #069855);
+}

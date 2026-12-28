@@ -20,12 +20,12 @@ export const imageFields = [
   "onboardingFile19",
   "onboardingFile22",
 ];
-export function selectProfileImages(row: SheetRow, skip: boolean, limit: number) {
+export function selectProfileImages(row: SheetRow, skip: boolean, limit: number, allowed=imageFields) {
   const accepted: SheetImage[] = [],
     skipped: string[] = [];
   const groups = new Map<string, SheetImage[]>();
   for (const image of row.images ?? []) {
-    if (!imageFields.includes(image.field)) throw new BadRequestException("Cột ảnh không hợp lệ.");
+    if (!allowed.includes(image.field)) throw new BadRequestException("Cột ảnh không hợp lệ.");
     const group = groups.get(image.field) ?? [];
     group.push(image);
     groups.set(image.field, group);

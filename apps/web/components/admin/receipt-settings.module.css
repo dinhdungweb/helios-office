@@ -1,0 +1,36 @@
+.setting {
+  display: flex;
+  gap: var(--space-7);
+  padding: var(--space-9);
+  align-items: flex-start;
+}
+.setting p {
+  color: var(--color-text-secondary);
+  margin: var(--space-4) 0;
+}
+.setting button {
+  border: none;
+  border-radius: 12px;
+  background: var(--color-text-secondary);
+  padding: 2px;
+  flex: 0 0 36px;
+  cursor: pointer;
+}
+.setting button:before {
+  display: block;
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: var(--color-surface-muted);
+  border-radius: 50%;
+}
+.setting button[aria-checked="true"] {
+  background: var(--color-success, #069855);
+}
+.setting button[aria-checked="true"]:before {
+  transform: translateX(16px);
+}
+.setting button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}

@@ -34,6 +34,8 @@ export type PersonnelSettingsItem =
   | "contract-types"
   | "contract-templates"
   | "minimum-wage-regions"
+  | "employee-profile-general"
+  | "employee-receipts"
   | "certificate-types"
   | "education-levels"
   | "employee-labels"
@@ -60,7 +62,7 @@ const generalItems = [
 ] as const;
 
 const objectItems = [
-  { key: "profile", label: "Hồ sơ nhân sự", children:[{key:"certificate-types",label:"Loại chứng chỉ",href:"/admin/settings/certificate-types"},{key:"minimum-wage-regions",label:"Lương tối thiểu vùng",href:"/admin/settings/minimum-wage-regions"},{key:"education-levels",label:"Trình độ học vấn",href:"/admin/settings/education-levels"}] },
+  { key: "profile", label: "Hồ sơ nhân sự", children:[{key:"employee-profile-general",label:"Cài đặt chung",href:"/admin/settings/employee-profile-general"},{key:"employee-receipts",label:"Thủ tục tiếp nhận",href:"/admin/settings/employee-receipts"},{key:"certificate-types",label:"Loại chứng chỉ",href:"/admin/settings/certificate-types"},{key:"minimum-wage-regions",label:"Lương tối thiểu vùng",href:"/admin/settings/minimum-wage-regions"},{key:"education-levels",label:"Trình độ học vấn",href:"/admin/settings/education-levels"}] },
   { key: "contract", label: "Hợp đồng lao động", children: [
     { key: "contract-general", label: "Cài đặt chung", href: "/admin/settings/contract-general" },
     { key: "contract-types", label: "Loại hợp đồng lao động", href: "/admin/settings/contract-types" },

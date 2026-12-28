@@ -51,6 +51,7 @@ export type EmployeeDirectoryRecord = {
   permissionGroupId?: string | null;
   profileData?: Record<string, unknown> | null;
   documents?: Array<{
+    receiptFields?:string[];
     id: string;
     fieldName: string;
     fileName: string;

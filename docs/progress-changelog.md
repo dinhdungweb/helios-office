@@ -1,3 +1,11 @@
+## 28/12/2026 · HR-46 · Tiếp nhận hồ sơ từ danh mục đến Thông tin chung
+
+Trên Chrome HELIOSOFFICIAL đã xem 1Office Trial ở Hồ sơ nhân sự → Cài đặt chung, Thủ tục tiếp nhận, Tạo mới → Tiếp nhận, Sửa → Tiếp nhận, ghép cột import, thẻ Tiến trình tiếp nhận hồ sơ và hộp thoại Cập nhật thủ tục tiếp nhận. Có 9 thủ tục hoạt động, 2 thủ tục cho phép tệp, tổng cộng 20 trường ghép riêng. Đã thử đổi tình trạng và bỏ dấu nhận trên biểu mẫu, không lưu thay đổi trên Trial.
+
+Trên HOFF cùng hồ sơ Chrome đã tạo một thủ tục QA có đính kèm, bật và tắt tự động, kiểm tra ba trường ghép cột của mục mới. Đã tạo nhân sự QA kèm PDF, kiểm tra liên kết trên thẻ, cập nhật nhanh ngày 28/12 và bỏ chọn một mục khi Đã nộp đủ, tải lại, vào Sửa để đánh dấu lại rồi đối chiếu tổng quan. Biểu mẫu dùng ô cao 48 px và nhãn nổi. Thẻ dùng dấu kiểm, tên thủ tục, ngày nhận và liên kết tệp. Hồ sơ cũ giữ nguyên cờ theo mã cố định.
+
+Đã chạy hai bảng Excel tổng hợp bằng ExcelJS qua bộ đọc, xác thực và ghi import trên PostgreSQL riêng. Khi tắt tự động, chỉ mục có ngày được đánh dấu. Khi bật, cả 10 mục hoạt động kể cả mục QA được đánh dấu. Đã thử đổi tên, vô hiệu hóa, import danh mục 3 dòng có 1 dòng trùng, xem lịch sử, xóa nhiều dòng và hoàn tác giao dịch nếu có thủ tục đang dùng. Phần thử Excel dùng trực tiếp bộ xử lý của API. Chưa chạy xuyên suốt hàng đợi import qua trình duyệt hay ghi file lên Trial.
+
 ## 28/12/2026 · ST-08 · Kiểm tra nhận thư và lịch sử gửi lại
 
 - Chrome HELIOSOFFICIAL, Trial và Helios production, giờ Việt Nam. Gmail nhận đúng nội dung Helios lúc 12h13m29 và Trial lúc 12h14m06, mỗi thư sau khoảng 4 giây. Mỗi bên có đúng một thư nhận, DKIM đạt. Lỗi được tạo bằng máy chủ .invalid riêng, không sửa máy chủ thật.

@@ -1,3 +1,4 @@
+import {receiptConfig,receiptMappings,receiptKey,type ReceiptConfig} from "./receipt-config";
 import { ProfileImageImport, imageFields, selectProfileImages } from "./profile-import-images";
 import type { SheetImage } from "../../common/import-export/sheet-images";
 import { isDeepStrictEqual } from "node:util";
@@ -62,13 +63,23 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
   constructor(private readonly prisma: PrismaService, private readonly registry: ImportExportRegistry, private readonly scopes: DataScopeService, private readonly fields: EmployeeFieldsService, private readonly pii: PiiCipherService, private readonly writer?: ProfileImportWriter, private readonly images?:ProfileImageImport) {}
   onModuleInit() { this.registry.registerImport(this); }
 
+  private async receiptSettings(db:Prisma.TransactionClient,context?:TransferContext){
+    const config=await receiptConfig(db);
+    if(context?.options?.receiptConfig && !isDeepStrictEqual(context.options.receiptConfig,config))
+      throw new ConflictException("Cấu hình tiếp nhận đã thay đổi. Kiểm tra lại file.");
+    return config;
+  }
+  private receiptImages(config:ReceiptConfig){
+    return [...imageFields.filter(k=>!k.startsWith("onboardingFile")),...config.items.filter(i=>i.attachment).map(i=>"onboardingFile"+i.code)];
+  }
   async mappingFieldsFor(user: AuthenticatedUser) {
     const catalog = await this.fields.list(user);
     if (!catalog.canWriteValues) throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm để import trường tùy chỉnh.");
     const admin = user.account?.adminRole === "system_admin";
     const grants = admin ? [] : await this.scopes.grantsFor(user.account!.id, [...CONTRACT_MANAGE_KEYS,...SALARY_MANAGE_PERMISSIONS]);
     const can = (keys: readonly string[]) => admin || grants.some(g => keys.includes(g.key));
-    const standard = standardFields.filter(f => (!contractKeys.includes(f.key)||can(CONTRACT_MANAGE_KEYS)) && (!salaryKeys.includes(f.key)||can(SALARY_MANAGE_PERMISSIONS)));
+    const config=await this.receiptSettings(this.prisma);
+    const standard = [...standardFields.filter(f=>!receiptKey.test(f.key)),...receiptMappings(config)].filter(f => (!contractKeys.includes(f.key)||can(CONTRACT_MANAGE_KEYS)) && (!salaryKeys.includes(f.key)||can(SALARY_MANAGE_PERMISSIONS)));
     const custom = catalog.items.filter(importable).map(field => ({key:"custom:"+field.id,label:field.name,initial:field.required}));
     return [...standard,...custom,...otherFields];
   }
@@ -90,7 +101,8 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     const [catalog, sensitiveScope] = await Promise.all([this.fields.list(user), this.scopes.resolve(user, SENSITIVE_MANAGE_PERMISSIONS)]);
     if (!catalog.canWriteValues) throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm.");
     const profileRights=await importRights(this.scopes,user,mapping.mapping.map(pair=>pair.field));
-    return { ...mapping,...(input.supplementOnly===true?{supplementOnly:true}:{}),imageFields,skipImageConflicts:input.skipImageConflicts===true, profileRights, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
+    const config=await this.receiptSettings(this.prisma);
+    return { ...mapping,receiptConfig:config,...(input.supplementOnly===true?{supplementOnly:true}:{}),imageFields:this.receiptImages(config),skipImageConflicts:input.skipImageConflicts===true, profileRights, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
   }
 
   async validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<SealedRow>[]> {
@@ -98,6 +110,8 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     const access = await this.access(context);
     const definitions = (await this.fields.list(access.user)).items.filter(field => field.active);
     this.checkDefinitions(context, definitions);
+    const config=await this.receiptSettings(this.prisma,context);
+    const acceptedImages=this.receiptImages(config);
     const catalogs = await this.catalogs(this.prisma);
     const mappedFields = new Set((context.options!.mapping as MappingOptions["mapping"]).map(pair => pair.field));
     const references = await this.fields.importReferences(access.user, referenceTypesOf(definitions.filter(field => mappedFields.has(`custom:${field.id}`)))) as ImportReferences;
@@ -136,10 +150,10 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         if (attendanceCode && await this.prisma.employee.count({ where: { attendanceCode: { equals: attendanceCode, mode: "insensitive" }, ...(current ? { id: { not: current.id } } : {}) } })) throw new ConflictException("Mã chấm công đã được sử dụng.");
         checkRights(this.scopes,access.rights,context,department.id);
         if(current)checkRights(this.scopes,access.rights,context,current.departmentId);
-        const {accepted:pictures,skipped}=selectProfileImages(row,context.options?.skipImageConflicts===true,this.images?.limit??10485760);
+        const {accepted:pictures,skipped}=selectProfileImages(row,context.options?.skipImageConflicts===true,this.images?.limit??10485760,acceptedImages);
         const keys=pictures.map(p=>p.field);
         if(keys.some(k=>!mappedFields.has(k)))throw new BadRequestException("Chưa ghép cột ảnh.");
-        const cells=parseCells(Object.fromEntries(Object.entries(row.values).filter(([k])=>!skipped.includes(k))));
+        const cells=parseCells(Object.fromEntries(Object.entries(row.values).filter(([k])=>!skipped.includes(k))),config);
         // In supplement mode the code is a lookup key only. Blank names leave contracts untouched.
         if (context.options?.supplementOnly === true && !cells.contractName) delete cells.contractCode;
         for(const key of keys){
@@ -176,10 +190,14 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         for(const p of pictures)preview[p.field]="Ảnh nhúng ("+p.cell+")";
         for(const k of skipped)preview[k]="Bỏ qua ô chồng ảnh";
         const mapped = (context.options!.mapping as MappingOptions["mapping"]).map(pair => pair.field);
+        // Also track inferred ticks when a date, attachment or complete status was mapped alone.
+        for (const key of Object.keys(cells)) {
+          if (key.startsWith("onboardingItem") && !mapped.includes(key)) mapped.push(key);
+        }
         const changed = current ? mapped.filter(key => {
           if(skipped.includes(key))return false;
           if(keys.includes(key)){before[key]=before[key]?"Đã có ảnh":null;return true;}
-          if(imageFields.includes(key)&&!extra?.cells[key])return false;
+          if(acceptedImages.includes(key)&&!extra?.cells[key])return false;
           if(extra && Object.hasOwn(extra.cells,key))return extra.plan.changed.includes(key);
           if (key === "department") return current.departmentId !== department.id;
           if (key === "position") return current.positionId !== profile.positionId;
@@ -231,6 +249,8 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
       return await this.prisma.$transaction(async tx => {
         await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(35352026)::text`;
         await tx.$queryRaw`SELECT "id" FROM "EmployeeField" ORDER BY "id" FOR SHARE`;
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(46281226)::text`;
+        await this.receiptSettings(tx,context);
         this.checkDefinitions(context, (await tx.employeeField.findMany({ where: { active: true } })).map(field => this.fields.decode(field)));
         const ids = payloads.flatMap(({ payload }) => payload.employeeId ? [payload.employeeId] : []).sort();
         if (ids.length) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Employee" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`);

@@ -1,3 +1,4 @@
+import {getReceiptsAction} from "@/lib/personnel-category-actions";
 import { PersonnelProfileCreateBoard } from "@/components/user/personnel-profile-create-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { getEmployeeCreateData } from "@/lib/employee-profile-api";
@@ -10,7 +11,7 @@ export default async function PersonnelProfileCreatePage() {
 
   return (
     <UserFrame activeModule="hcns-employees" showSearch title="Tạo mới hồ sơ nhân sự">
-      <PersonnelProfileCreateBoard data={data} salaryComponents={salaryComponents.ok ? salaryComponents.data : []} contractTypes={contractTypes} canSetSalary={canSetSalary} />
+      <PersonnelProfileCreateBoard receipts={await getReceiptsAction()} data={data} salaryComponents={salaryComponents.ok ? salaryComponents.data : []} contractTypes={contractTypes} canSetSalary={canSetSalary} />
     </UserFrame>
   );
 }

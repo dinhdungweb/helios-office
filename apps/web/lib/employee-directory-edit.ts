@@ -69,9 +69,14 @@ export function profileEditorChanges(initial: FormData, current: FormData) {
     patch[key] = after.trim() || null;
     if (key === "email") patch.personalEmail = patch.email;
   }
-  for (let index = 1; index <= 22; index++) {
-    const key = "onboardingItem" + index;
-    if (initial.has(key) !== current.has(key)) patch[key] = current.has(key);
+  for (const key of new Set([...initial.keys(),...current.keys()])) {
+    const after = current.get(key);
+    if (/^onboardingItem\d+$/.test(key)) {
+      if (initial.get(key)!==after || patch.onboardingStatus==="complete")
+        patch[key] = after === "true" || after === "on";
+    } else if (/^onboardingDate\d+$/.test(key) && (initial.get(key)||null)!==(after||null)) {
+      patch[key] = after || null;
+    }
   }
   for (const key of ["partyHistory", "relatedObjects"]) {
     const after = current.get(key);
@@ -96,8 +101,10 @@ export function readProfileChanges(data: FormData): Record<string, unknown> | un
   for (const [key, value] of Object.entries(patch)) {
     if (profileKeys.includes(key) || key === "personalEmail") {
       if (value !== null && typeof value !== "string") throw invalid;
-    } else if (/^onboardingItem([1-9]|1[0-9]|2[0-2])$/.test(key)) {
+    } else if (/^onboardingItem([1-9]|1[0-9]|2[0-2]|[1-9]\d{2,9})$/.test(key)) {
       if (typeof value !== "boolean") throw invalid;
+    } else if (/^onboardingDate([1-9]|1[0-9]|2[0-2]|[1-9]\d{2,9})$/.test(key)) {
+      if (value !== null && (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))) throw invalid;
     } else if (key === "partyHistory" || key === "relatedObjects") {
       if (!Array.isArray(value)) throw invalid;
     } else throw invalid;

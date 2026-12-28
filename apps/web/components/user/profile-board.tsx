@@ -64,9 +64,9 @@ type ProfileInfoRow = {
   variant?: "phone";
 };
 
-type ChecklistItem = {
-  label: string;
-};
+import {getReceiptsAction} from "@/lib/personnel-category-actions";
+import {ReceiptQuick} from "./receipt-fields";
+import receiptCss from "./receipt-fields.module.css";
 
 function ProfileStatusBadge({ children }: { children: ReactNode }) {
   return (
@@ -185,28 +185,6 @@ function profileTabHref(tabKey: ProfileTabItem["key"], employee?: EmployeeDirect
 
   return `/user?${params.toString()}`;
 }
-
-const checklistItems: ChecklistItem[] = [
-  { label: "Ảnh cá nhân" },
-  { label: "Bản sao giấy khai sinh" },
-  { label: "Bản sao sổ hộ khẩu" },
-  { label: "Bằng cấp, trình độ chuyên môn" },
-  { label: "Bảo hiểm xã hội" },
-  { label: "Cam kết chính thức" },
-  { label: "Cam kết làm việc" },
-  { label: "Cam kết tài sản" },
-  { label: "Cam kết thử việc" },
-  { label: "CMT/Căn cước/HC" },
-  { label: "Cơ cấu lương" },
-  { label: "Đánh giá thử việc" },
-  { label: "Hợp đồng lao động" },
-  { label: "Information security agreement" },
-  { label: "Quyết định bổ nhiệm" },
-  { label: "Quyết định chấm dứt HĐLĐ" },
-  { label: "Sơ yếu lý lịch" },
-  { label: "Tạo tài khoản email" },
-  { label: "Thư mời làm việc" }
-];
 
 const awarenessRows: AwarenessRow[] = [
   { label: "Ngày công", total: "676.01 công", average: "21.8" },
@@ -418,22 +396,30 @@ function WorkHistoryPanel({ employee }: { employee?: EmployeeDirectoryRecord }) 
   );
 }
 
-function OnboardingPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
-  return (
-    <ProfilePanel title="Tiến trình tiếp nhận hồ sơ" id="profile-onboarding">
-      <div className="profile-checklist" role="list" aria-label="Hồ sơ đã tiếp nhận">
-        {checklistItems.map((item, index) => {
-          const completed = employee?.profileData?.[`onboardingItem${index + 1}`] === true;
-          return (
-          <div className="profile-check-row" role="listitem" key={item.label}>
-            {completed ? <Check size={17} weight="regular" aria-hidden="true" /> : <span aria-hidden="true">—</span>}
-            <span>{item.label}</span>
-          </div>
-          );
+async function OnboardingPanel({ employee,canEdit }: { employee?: EmployeeDirectoryRecord;canEdit:boolean }) {
+  const receipts=await getReceiptsAction();
+  const title="Tiến trình tiếp nhận hồ sơ";
+  return <ProfilePanel title={title} id="profile-onboarding" action={<div className="employee-profile-panel-actions">
+    {canEdit&&employee&&receipts.ok&&<ReceiptQuick employee={employee} receipts={receipts}/>}
+    <CollapseButton label={title} />
+  </div>}>
+    <div className="profile-checklist" role="list" aria-label="Hồ sơ đã tiếp nhận">
+      {!receipts.ok?<p role="alert">{receipts.error}</p>:!receipts.data.items.length?<span>Chưa có thủ tục tiếp nhận.</span>:
+        [...receipts.data.items].sort((a,b)=>a.name.localeCompare(b.name,"en",{sensitivity:"base"})).map(({code,name,attachment})=>{
+          const flag=employee?.profileData?.["onboardingItem"+code];
+          const done=flag===true||flag==="on";
+          const date=employee?.profileData?.["onboardingDate"+code];
+          return <div key={code} className={"profile-check-row "+(done?receiptCss.received:"")} role="listitem" aria-label={name+(done?" đã nhận":" chưa nhận")} title={done?"Đã nhận":"Chưa nhận"}>
+            <Check size={17} weight="regular" aria-hidden="true"/>
+            <span className={receiptCss.meta}>{name}
+              {done&&typeof date==="string"&&<time dateTime={date}>{date.split("-").reverse().join("/")}</time>}
+              {done&&attachment&&employee?.documents?.filter(doc=>doc.fieldName==="onboardingFile"+code||doc.receiptFields?.includes("onboardingFile"+code)).map(doc=>
+                <a key={doc.id} href={"/api/employees/"+employee.id+"/documents/"+doc.id}>{doc.fileName}</a>)}
+            </span>
+          </div>;
         })}
-      </div>
-    </ProfilePanel>
-  );
+    </div>
+  </ProfilePanel>;
 }
 
 function AwarenessPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
@@ -981,10 +967,11 @@ type SalaryPanelData = { components: SalaryComponent[]; history: SalaryHistory |
 type WorkHistoryData = { history: WorkHistory | null; error?: string };
 
 function ProfileOverviewContent({
-  employee,
+  canEdit,employee,
   rewards,
   disciplines,
 }: {
+  canEdit:boolean;
   employee?: EmployeeDirectoryRecord;
   rewards?: EmployeeRewardsResult;
   disciplines?: EmployeeDisciplinesResult;
@@ -997,7 +984,7 @@ function ProfileOverviewContent({
       </div>
 
       <div className="employee-profile-column">
-        <OnboardingPanel employee={employee} />
+        <OnboardingPanel canEdit={canEdit} employee={employee} />
         <DebtPanel employee={employee} />
         <HealthPanel employee={employee} />
       </div>
@@ -1530,7 +1517,7 @@ export function ProfileBoard({
       ) : null}
       {resolvedActiveTab === "furlough" && employee ? <ProfileFurloughContent employee={employee} /> : null}
       {resolvedActiveTab === "overview" ? (
-        <ProfileOverviewContent employee={employee} rewards={rewards} disciplines={disciplines} />
+        <ProfileOverviewContent canEdit={Boolean(!selfService && (employmentAccess || isAdminView))} employee={employee} rewards={rewards} disciplines={disciplines} />
       ) : null}
     </main>
   );

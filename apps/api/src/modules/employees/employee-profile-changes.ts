@@ -1,3 +1,4 @@
+import {applyReceipts,validReceiptDate} from "./receipt-config";
 import { BadRequestException, ConflictException, ForbiddenException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { isEmail, isISO8601 } from "class-validator";
@@ -22,10 +23,11 @@ const textFields = new Set([
 const partyFields = new Set(["cardNumber", "type", "fromDate", "toDate", "joinPlace", "transferPlace"]);
 const relationFields = new Set(["kind", "targetId"]);
 const dateFields = new Set(["birthDate", "dueDate", "fromDate", "toDate"]);
-const onboardingFlag = /^onboardingItem(?:[1-9]|1\d|2[0-2])$/;
+const onboardingFlag = /^onboardingItem(?:[1-9]|1\d|2[0-2]|[1-9]\d{2,9})$/;
+const receiptDate = /^onboardingDate(?:[1-9]|1\d|2[0-2]|[1-9]\d{2,9})$/;
 
 export function isEditableProfileField(key: string) {
-  return textFields.has(key) || onboardingFlag.test(key) || key === "partyHistory" || key === "relatedObjects";
+  return textFields.has(key) || onboardingFlag.test(key) || receiptDate.test(key) || key === "partyHistory" || key === "relatedObjects";
 }
 
 function visibleText(value: unknown) {
@@ -41,6 +43,8 @@ export function projectEditableProfileData(data: unknown): Record<string, unknow
     if (!isEditableProfileField(key)) continue;
     if (onboardingFlag.test(key)) {
       if (typeof value === "boolean" || value === "on") result[key] = value === "on" || value;
+    } else if (receiptDate.test(key)) {
+      if(validReceiptDate(value))result[key]=value;
     } else if (textFields.has(key)) {
       if (visibleText(value) || typeof value === "number") result[key] = String(value);
     } else if (Array.isArray(value)) {
@@ -96,6 +100,7 @@ export function parseEmployeeProfileChanges(value: unknown) {
   const changes: Record<string, Prisma.InputJsonValue | null> = {};
   for (const [key, raw] of Object.entries(value)) {
     if (textFields.has(key)) changes[key] = raw === null ? null : textValue(key, raw);
+    else if (receiptDate.test(key) && (raw===null || (typeof raw==="string"&&validReceiptDate(raw)))) changes[key]=raw;
     else if (onboardingFlag.test(key) && (typeof raw === "boolean" || raw === null)) changes[key] = raw;
     else if (key === "partyHistory" || key === "relatedObjects") {
       changes[key] = raw === null ? null : rows(raw, key === "relatedObjects");
@@ -190,6 +195,9 @@ export async function replaceEmployeeProfileData(
       if (value && typeof value === "object") pending.push(value);
     }
   }
+  const receiptChanges=Object.fromEntries(Object.entries(profile).filter(([key,value])=>key.startsWith("onboarding")&&current[key]!==value));
+  for(const [key,value] of Object.entries(current))if(key.startsWith("onboarding")&&!(key in profile))profile[key]=value;
+  await applyReceipts(tx,profile,receiptChanges);
   await checkSalaryForm(current.salaryForm, profile, authorize);
   if (profile.salaryForm === null) delete profile.salaryForm;
   return profile as Prisma.InputJsonObject;
@@ -216,5 +224,6 @@ export async function mergeEmployeeProfileChanges(
     if (value === null) delete profile[key];
     else profile[key] = value;
   }
+  await applyReceipts(tx,profile,changes);
   return profile;
 }

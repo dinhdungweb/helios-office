@@ -24,7 +24,7 @@ import { uploadPersonnelFile } from "@/lib/personnel-file-actions";
 import { RequestCloudPicker } from "./request-cloud-picker";
 import {
   Contacts, EditSection, EndDate, HealthFields, JobFields, JobSettings, Notes,
-  OnboardingFields, PartyFields, PersonalFields, type EditOptions
+  PartyFields, PersonalFields, type EditOptions
 } from "./personnel-edit-fields";
 import {
   makePersonnelRecordDrafts, PersonnelEditRecords, PersonnelTaxCode, savePersonnelRecords, validatePersonnelRecords
@@ -36,7 +36,9 @@ const tabs = [
   "Sơ yếu lý lịch", "Công việc", "Chứng chỉ", "Công tác đảng", "Phúc lợi",
   "Sức khỏe", "Tiếp nhận", "Thôi việc", "Đính kèm", "Đối tượng liên quan"
 ];
+import {ReceiptFields,type ReceiptResult,uploadReceipts} from "./receipt-fields";
 type Props = {
+  receipts: ReceiptResult;
   employee: EmployeeDirectoryRecord;
   options: EditOptions;
   canLinkAccount: boolean;
@@ -111,7 +113,7 @@ function Notice({message, onClose}: {message:string; onClose:()=>void}) {
   </ModalDialog>;
 }
 
-export function PersonnelProfileEditBoard({employee,options,canLinkAccount,records,salary,salaryComponents,welfare,returnHref,detailHref}: Props) {
+export function PersonnelProfileEditBoard({receipts,employee,options,canLinkAccount,records,salary,salaryComponents,welfare,returnHref,detailHref}: Props) {
   const router = useRouter();
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
@@ -237,6 +239,8 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
       const personalResult=await savePersonnelRecords(employee.id,records,drafts);
       if (!personalResult.ok) return stop(personalResult.error,personalResult.reloadRequired);
       saved ||= personalResult.saved;
+      const receiptError=await uploadReceipts(employee.id,current);
+      if(receiptError)return stop(receiptError,true);
       for (const file of files) {
         const data = new FormData();
         data.set("file",file);
@@ -299,7 +303,7 @@ export function PersonnelProfileEditBoard({employee,options,canLinkAccount,recor
     <PartyFields key="party" profile={profile}/>,
     <Welfare key="welfare" result={welfare}/>,
     <HealthFields key="health" profile={profile}/>,
-    <OnboardingFields key="onboarding" profile={profile}/>,
+    <ReceiptFields key="onboarding" receipts={receipts} employee={employee}/>,
     <EndDate key="termination" employee={employee} status={status}/>,
     <Attachments key="files" employee={employee} files={files} setFiles={setFiles}/>,
     <PersonnelEditRelated key="related" profile={profile} managers={options.managers}/>

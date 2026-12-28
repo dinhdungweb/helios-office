@@ -1,4 +1,5 @@
 "use client";
+import {ReceiptFields,type ReceiptResult} from "./receipt-fields";
 import {MinimumWageRegionSelect} from "./minimum-wage-region-select";
 import {CertificateTypeSelect} from "./certificate-type-select";
 import {EducationLevelSelect} from "./education-level-select";
@@ -288,30 +289,6 @@ function RepeatableRows({
   );
 }
 
-const onboardingItems = [
-  "Ảnh cá nhân",
-  "Bản sao giấy khai sinh",
-  "Bản sao sổ hộ khẩu",
-  "Bằng cấp, trình độ chuyên môn",
-  "Bảo hiểm xã hội",
-  "Cam kết chính thức",
-  "Cam kết làm việc",
-  "Cam kết tài sản",
-  "Cam kết thử việc",
-  "CMT/Căn cước/HC",
-  "Cơ cấu lương",
-  "Đánh giá thử việc",
-  "Đề xuất điều chỉnh chức vụ, thu nhập",
-  "Giấy khám sức khỏe",
-  "Hợp đồng lao động",
-  "Information security agreement",
-  "Quyết định bổ nhiệm",
-  "Quyết định chấm dứt HĐLĐ",
-  "Sơ yếu lý lịch",
-  "Tạo tài khoản email",
-  "Thư mời làm việc"
-] as const;
-
 function HealthTab() {
   return (
     <div className="personnel-create-grid personnel-create-grid--health">
@@ -322,16 +299,6 @@ function HealthTab() {
       <TextField label="" name="height" placeholder="Chiều cao" />
       <TextField label="" name="weight" placeholder="Cân nặng" />
       <TextField className="is-wide" label="" name="bloodType" placeholder="Nhóm máu" />
-    </div>
-  );
-}
-
-function OnboardingTab() {
-  return (
-    <div className="personnel-create-onboarding-list">
-      {onboardingItems.map((item, index) => (
-        <FormCheckbox key={item} name={`onboardingItem${index + 1}`} label={item} />
-      ))}
     </div>
   );
 }
@@ -460,7 +427,7 @@ function ContractTab({
   );
 }
 
-export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contractTypes = [], canSetSalary = false }: { data: EmployeeCreateData; salaryComponents?: SalaryComponent[]; contractTypes?: ContractType[]; canSetSalary?: boolean }) {
+export function PersonnelProfileCreateBoard({ receipts, data, salaryComponents = [], contractTypes = [], canSetSalary = false }: { receipts:ReceiptResult; data: EmployeeCreateData; salaryComponents?: SalaryComponent[]; contractTypes?: ContractType[]; canSetSalary?: boolean }) {
   // CT-08: the contract types of the catalog; the code is sent (the API also accepts the id).
   const contractTypeOptions = contractTypes.filter((type) => type.status === "active").map((type) => ({ value: type.code, label: type.name, description: type.durationMonths ? `${type.durationMonths} tháng` : "Không xác định thời hạn" }));
   const [state, formAction, isPending] = useActionState(createEmployeeProfileAction, initialState);
@@ -771,7 +738,7 @@ export function PersonnelProfileCreateBoard({ data, salaryComponents = [], contr
         </fieldset>
 
         <fieldset className="personnel-create-tab-panel" hidden={activeTab !== "onboarding"}>
-          <OnboardingTab />
+          <ReceiptFields receipts={receipts}/>
         </fieldset>
 
         <fieldset className="personnel-create-tab-panel" hidden={activeTab !== "attachments"}>

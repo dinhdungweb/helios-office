@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import {getReceiptsAction} from "@/lib/personnel-category-actions";
 import { PersonnelProfileEditBoard } from "@/components/user/personnel-profile-edit-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
@@ -51,7 +52,7 @@ export default async function PersonnelProfileEditPage({ searchParams }: {
   const components = salary.ok && salary.data.permissions.canManage ? await getSalaryComponents() : null;
   return (
     <UserFrame activeModule="hcns-employees" title="Sửa hồ sơ nhân sự">
-      <PersonnelProfileEditBoard
+      <PersonnelProfileEditBoard receipts={await getReceiptsAction()}
         key={employee.id}
         employee={employee}
         options={{ ...options, accounts: accounts ?? [], workplaces }}

@@ -45,7 +45,7 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
   const [pairs, setPairs] = useState(initial.map((field, i) => ({ id: i + 1, field, column: columns[i]?.value??"" })));
   const nextId = useRef(initial.length+1);
   const [fromRow, setFromRow] = useState("2"), [toRow, setToRow] = useState("2");
-  const imageColumns=new Set([...pairs,...groups.flatMap(g=>g.rows)].filter(p=>["avatar","identityFront","identityBack","passportImage","onboardingFile19","onboardingFile22","other:family:front","other:family:back"].includes(p.field)).map(p=>p.column));
+  const imageColumns=new Set([...pairs,...groups.flatMap(g=>g.rows)].filter(p=>["avatar","identityFront","identityBack","passportImage","other:family:front","other:family:back"].includes(p.field)||p.field.startsWith("onboardingFile")).map(p=>p.column));
   const selectedPictures=fileInfo?.pictures.filter(p=>p.row>=Number(fromRow)&&(!toRow||p.row<=Number(toRow))&&imageColumns.has(p.column))??[];
   const collisions=selectedPictures.filter(p=>p.count>1);
   const [fileName, setFileName] = useState(""), [error, setError] = useState("");
@@ -91,7 +91,7 @@ export function PersonnelImportForm({ options, initialJob }: { options: Personne
         setSuggested(supplementMapping(info.headers,mainFields));
         const keys=[...initial];
         if(matched("Mã chấm công").length===1)keys.push("attendanceCode");
-        for(const field of ["avatar","identityFront","identityBack","passportImage","onboardingFile19","onboardingFile22"]){
+        for(const field of ["avatar","identityFront","identityBack","passportImage",...mainFields.filter(f=>f.key.startsWith("onboardingFile")).map(f=>f.key)]){
           const hits=matched(mainFields.find(f=>f.key===field)?.label??"");
           if(hits.length!==1||!info.pictures.some(p=>p.column===hits[0]))continue;
           const numberKey=field.startsWith("identity")?"identityNumber":field==="passportImage"?"passportNumber":null;

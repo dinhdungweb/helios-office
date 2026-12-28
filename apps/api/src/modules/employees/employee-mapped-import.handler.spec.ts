@@ -14,6 +14,8 @@ describe("HR-35 mapped employee import", () => {
   const key = `custom:${definition.id}`, charKey = `custom:${stringField.id}`;
   const existing = { id: "qa-person", code: "QA_A", fullName: "QA Import A", title: "Original free-text title", departmentId: "qa-dept", positionId: null, jobTitleId: null, managerId: null, startDate: new Date("2026-01-01"), attendanceCode: null, updatedAt: new Date("2026-12-12T00:00:00Z") };
   const db = {
+    employeeReceipt: { findMany: async () => [] },
+    employeeReceiptPolicy: { findUniqueOrThrow: async () => ({autoComplete:true}) },
     userAccount: { findUnique: jest.fn() }, employee: { findMany: jest.fn(), findUnique: jest.fn(), count: jest.fn(), update: jest.fn(), create: jest.fn() },
     employeeField: { findMany: jest.fn() }, auditLog: { create: jest.fn() },
     department: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([{ id: "qa-dept", code: "QA", name: "QA department", status: "active" }]) }, jobPosition: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) }, jobTitle: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },

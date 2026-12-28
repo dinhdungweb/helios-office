@@ -32,6 +32,8 @@ function setup() {
     }
   };
   const tx = {
+    employeeReceipt: { findMany: jest.fn().mockResolvedValue([{code:22}]) },
+    employeeReceiptPolicy: { findUniqueOrThrow: jest.fn().mockResolvedValue({autoComplete:true}) },
     $queryRaw: jest.fn().mockResolvedValue([current]),
     employee: {
       update: jest.fn().mockImplementation(({ data }) => ({ ...before, profileData: data.profileData })),

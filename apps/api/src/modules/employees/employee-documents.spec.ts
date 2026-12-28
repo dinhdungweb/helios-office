@@ -19,6 +19,7 @@ let deletedObjects: string[];
 let outOfScope: Set<string>;
 
 const prisma = {
+  $executeRaw: jest.fn().mockResolvedValue(0),
   storedFile: {
     findUnique: async ({ where }: { where: { id: string } }) => {
       const file = files.get(where.id);

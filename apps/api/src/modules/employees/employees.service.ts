@@ -1,3 +1,4 @@
+import {applyReceipts,receiptKey} from "./receipt-config";
 import {validateEmployeeMinimumWageRegion,lockEmployeeMinimumWageRegion} from "./employee-minimum-wage-region";
 import {EMPLOYMENT_FACT_RELATIONS,employmentSnapshot} from "./employee-employment-facts";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from "@nestjs/common";
@@ -68,6 +69,7 @@ const employeeInclude = {
   documents: {
     select: {
       id: true,
+      fileId: true,
       fieldName: true,
       fileName: true,
       mimeType: true,
@@ -260,6 +262,15 @@ export class EmployeesService {
     }
 
     const document = await this.prisma.$transaction(async (tx) => {
+      if(dto.fieldName.startsWith("onboarding")){
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(46281226)::text`;
+        const match=receiptKey.exec(dto.fieldName);
+        const item=match?.[1]==="File"&&await tx.employeeReceipt.findFirst({where:{code:Number(match[2]),active:true,attachment:true}});
+        if(!item)throw new BadRequestException("Thủ tục không hỗ trợ đính kèm.");
+        const [row]=await tx.$queryRaw<{profileData:Prisma.JsonObject}[]>`SELECT "profileData" FROM "Employee" WHERE "id"=${employeeId} FOR UPDATE`;
+        if(row?.profileData?.["onboardingItem"+item.code]!==true)throw new BadRequestException("Hãy đánh dấu đã nhận trước khi tải tệp.");
+        await tx.employee.update({where:{id:employeeId},data:{profileData:{...row.profileData,[dto.fieldName]:file.id} as Prisma.InputJsonObject}});
+      }
       const created = await tx.employeeDocument.create({
         data: { employeeId, fieldName: dto.fieldName, fileName: file.fileName, mimeType: file.mimeType, size: file.size, fileId: file.id },
         select: { id: true, fieldName: true, fileName: true, mimeType: true, size: true, createdAt: true }
@@ -288,6 +299,15 @@ export class EmployeesService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      if(document.fileId)await tx.$executeRaw`
+        UPDATE "Employee" SET "profileData" = "profileData" - ARRAY(
+          SELECT key FROM jsonb_each("profileData")
+          WHERE key ~ '^onboardingFile[0-9]+$' AND value=to_jsonb(${document.fileId}::text)
+        ), "updatedAt"=NOW()
+        WHERE id=${employeeId} AND jsonb_typeof("profileData")='object' AND EXISTS (
+          SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof("profileData")='object' THEN "profileData" ELSE '{}'::jsonb END)
+          WHERE key ~ '^onboardingFile[0-9]+$' AND value=to_jsonb(${document.fileId}::text)
+        )`;
       await tx.employeeDocument.delete({ where: { id: document.id } });
       if (document.file) {
         await tx.storedFile.update({ where: { id: document.file.id }, data: { status: "deleted", deletedAt: new Date() } });
@@ -411,6 +431,7 @@ export class EmployeesService {
 
         const imported = profileSplit ? await this.profileImport.apply(tx, employee, profileSplit) : null;
         if (imported) {
+          await applyReceipts(tx,imported.profileData,imported.profileData);
           employee = await tx.employee.update({ where: { id: employee.id }, data: { profileData: imported.profileData as Prisma.InputJsonValue }, include: employeeInclude });
         }
 
@@ -2146,8 +2167,13 @@ export class EmployeesService {
   }
 
   private resolveEmployee(employee: EmployeeWithDepartment) {
+    const receiptFiles=Object.entries(employee.profileData??{}).filter(([key])=>/^onboardingFile[0-9]+$/.test(key));
+    const documents=employee.documents?.map(({fileId,...doc})=>{
+      const receiptFields=fileId?receiptFiles.filter(([,value])=>value===fileId).map(([key])=>key):[];
+      return receiptFields.length?{...doc,receiptFields}:doc;
+    });
     return {
-      ...redactDeep(employee),
+      ...redactDeep({...employee,documents}),
       isDigitalContract: employee.isDigitalContract??(employee.profileData as {isDigitalContract?:unknown}|null)?.isDigitalContract===true,
       wageAssignment:undefined,
       minimumWageRegionId:employee.wageAssignment?.region.id??null,

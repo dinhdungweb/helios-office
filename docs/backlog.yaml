@@ -711,6 +711,15 @@ modules:
         depends: [HR-18, HR-22, HR-34, HR-43, HR-44]
 
 
+      - id: HR-46
+        title: Thủ tục tiếp nhận hồ sơ, danh mục, trạng thái, ngày và tệp
+        phase: 9
+        status: done
+        note: "28/12 Đã kiểm tra Trial và HOFF local với danh mục dùng chung, tùy chọn tự đánh dấu, tạo và sửa hồ sơ, ngày nhận, tệp, import và cập nhật nhanh. Không suy diễn dấu nhận cho các hồ sơ cũ."
+        depends: [HR-02, HR-03, HR-04, HR-41]
+        ui: ["/admin/settings/employee-receipts", "/admin/settings/employee-receipts/import", "/admin/settings/employee-profile-general"]
+        api: ["GET /employee-receipts", "PATCH /employee-receipts/policy", "POST /employee-receipts", "PATCH /employee-receipts/:id", "DELETE /employee-receipts/:id", "GET /employee-receipts/:id/history", "POST /employee-receipts/delete-selected", "POST /employee-receipts/import", "GET /employee-receipts/import-history"]
+
   # ---------------------------------------------------------------------------
   - code: CT
     name: Hợp đồng lao động

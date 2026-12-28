@@ -1,5 +1,5 @@
-export type CategoryKind="degree"|"certificate"|"salary_areas";
-export type CategoryItem={id:string;name:string;active:boolean;version:number;creatorName?:string|null;createdAt?:string;amount?:string;sortOrder?:number;system?:boolean;updaterName?:string|null;updatedAt?:string|null};
+export type CategoryKind="receives"|"degree"|"certificate"|"salary_areas";
+export type CategoryItem={code?:number;attachment?:boolean;id:string;name:string;active:boolean;version:number;creatorName?:string|null;createdAt?:string;amount?:string;sortOrder?:number;system?:boolean;updaterName?:string|null;updatedAt?:string|null};
 export type CategoryHistoryQuery={from?:string;to?:string;action?:"create"|"update"|"delete"|"status";page?:number};
 export type SettingDifference = { label: string; before: string; after: string; changed: boolean };
 export type CategoryHistory = {

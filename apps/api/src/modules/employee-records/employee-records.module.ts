@@ -1,3 +1,5 @@
+import {ReceiptCatalogController} from "./receipt-catalog.controller";
+import {ReceiptCatalogService} from "./receipt-catalog.service";
 import { ImportedHistoryController } from "../employees/imported-history.controller";
 import {MinimumWageRegionsController} from "./minimum-wage-regions.controller";
 import {MinimumWageRegionsService} from "./minimum-wage-regions.service";
@@ -24,12 +26,12 @@ import { ProfileDataImportService } from "./profile-data-import.service";
   imports: [AuthModule, SalaryProfilesModule],
   controllers: [
     ImportedHistoryController,
-    MinimumWageRegionsController, EmployeeRecordsController, CertificateTypesController, CertificateIssuersController,
+    MinimumWageRegionsController, EmployeeRecordsController, ReceiptCatalogController, CertificateTypesController, CertificateIssuersController,
     EducationLevelsController, EmployeeLabelsController, EmployeeLabelSelectionController
   ],
   providers: [
     MinimumWageRegionsService, EmployeeRecordsService, EmployeeRecordFilePolicies, ProfileDataImportService,
-    CertificateTypesService, CertificateIssuersService, EducationLevelsService, EmployeeLabelsService
+    ReceiptCatalogService, CertificateTypesService, CertificateIssuersService, EducationLevelsService, EmployeeLabelsService
   ],
   exports: [EmployeeRecordsService, ProfileDataImportService]
 })

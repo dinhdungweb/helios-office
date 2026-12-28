@@ -1,3 +1,9 @@
+## 28/12/2026 · HR-46 · Thủ tục tiếp nhận hồ sơ
+
+Khi phát hành, chạy migration `20261228121000_hr46_receipts` trước rồi cập nhật API, worker import và web cùng phiên bản. Danh mục ban đầu có 12 thủ tục, 9 hoạt động. Mã mới từ 100 để tránh ghi nhầm dữ liệu của các mã cũ. Bật tự đánh dấu theo cấu hình quan sát trên Trial. Không cập nhật hồi tố hồ sơ đang có. Nếu cần ẩn mục đã có dữ liệu, chuyển sang Không hoạt động.
+
+Đã thử trên Chrome và PostgreSQL cục bộ riêng. Không sửa dữ liệu Trial hoặc production. Chưa kiểm chứng cách Trial xử lý xóa thủ tục đã dùng, thứ tự ưu tiên khi cùng nhập Đã nộp đủ và một cột Không, hoặc tải tệp thật lên Trial. HOFF chặn xóa mục đã dùng, ưu tiên tự đánh dấu khi import nếu bật tùy chọn. Cho phép bỏ chọn thủ công sau khi tự đánh dấu trên form.
+
 ## 28/12/2026 · ST-08 · Gửi thật và tự động gửi lại
 
 Chrome HELIOSOFFICIAL xác nhận Gmail nhận đúng một thư QA từ mỗi hệ thống. Đã tắt gửi lại trên Trial và production lúc 12h42 sau hơn 23 phút. Helios đã khôi phục 3 lần, 15 phút, 24 giờ, 50 thư. Trial chỉ ghi Có → Không và bốn dấu -- khi tắt. Khi mở nháp trên Trial sau khi tắt còn hiện 1 lần, 5 phút, 6 giờ, 20 thư. Không tự bật lại ngoài thời gian được duyệt.

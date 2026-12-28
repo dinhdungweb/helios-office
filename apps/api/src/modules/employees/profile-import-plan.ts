@@ -200,7 +200,7 @@ export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, t
   for (const cert of related.certificates)
     if (cert["đính kèm"])
       await validateRecordFiles(db, actor.user, id ?? "", "employee_certificate", [cert["đính kèm"]]);
-  for (const key of ["onboardingFile19", "onboardingFile22"])
+  for (const key of Object.keys(c).filter(key=>/^onboardingFile[1-9]\d*$/.test(key)))
     if (c[key]) {
       if (
         !id ||

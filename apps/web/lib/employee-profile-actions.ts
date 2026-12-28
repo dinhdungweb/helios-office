@@ -54,9 +54,8 @@ function readProfileData(formData: FormData, rows: (group: string) => Row[]) {
           : value;
   }
 
-  for (let index = 1; index <= 21; index += 1) {
-    const key = `onboardingItem${index}`;
-    profileData[key] = formData.has(key);
+  for (const key of Object.keys(profileData)) {
+    if (/^onboardingItem\d+$/.test(key)) profileData[key] = profileData[key] === "true";
   }
 
   // Not personal numbers: kept with the profile as they are.

@@ -3238,3 +3238,22 @@ model ContractWarning {
   deliveredOn String?
   matches Json @default("{}")
 }
+
+// HR-46: code is the immutable suffix of onboardingItem/Date/File in Employee.profileData.
+model EmployeeReceipt {
+  id String @id @default(uuid())
+  code Int @unique @default(autoincrement())
+  name String @unique
+  attachment Boolean @default(false)
+  active Boolean @default(true)
+  version Int @default(1)
+  createdById String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model EmployeeReceiptPolicy {
+  id String @id
+  autoComplete Boolean @default(true)
+  version Int @default(1)
+}
