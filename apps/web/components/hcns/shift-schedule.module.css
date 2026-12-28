@@ -104,6 +104,11 @@
   }
 }
 
+.board > .recordBar { justify-content: flex-start; padding-block: 0; }
+.board > .recordBar :global(.list-pagination-trigger) { color: inherit; }
+.board > .recordBar :global(.list-pagination-trigger span) { font-size: inherit; }
+.board .tableArea .tableWrap:focus-visible { outline: none; }
+
 /* Like Trial, the grid runs down to the bottom edge of the window and scrolls inside
    that box. The viewport height itself is set on .user-workspace in globals.css. */
 @media (min-width: 901px) {

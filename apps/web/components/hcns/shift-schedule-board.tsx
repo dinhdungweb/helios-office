@@ -12,10 +12,13 @@ import { exportCsv } from "@/lib/csv-export";
 import ui from "@/components/attendance/timesheet.module.css";
 import styles from "./shift-schedule.module.css";
 import planning from "./shift-planning.module.css";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ListPagination } from "@/components/ui/list-pagination";
 import { StateBlock } from "@/components/ui/primitives";
 import { addCalendarDays, type ScheduleCell, type ScheduleData, type ScheduleShift, type ShiftPatternData } from "@/lib/shift-format";
 
+// Trial shows 50 people per page and restarts TT on each one.
+const PAGE_SIZE = 50;
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
 const SOURCE_LABELS: Record<ScheduleCell["source"], string> = {
   assignment: "Xếp riêng",
@@ -40,6 +43,8 @@ type BoardProps = { data: ScheduleData; departmentId: string; patterns: ShiftPat
 // AT-07/31: the grid is a read view like Trial; assignment starts at the topbar + menu.
 export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, templateId, templates }: BoardProps) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [opened, setOpened] = useState<{ employeeId: string; date: string; x: number; y: number } | null>(null);
 
   const grid = data.source === "api" ? data.grid : null;
@@ -64,6 +69,17 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
   };
   const holidays = new Map(grid.holidays.map((holiday) => [holiday.date, holiday]));
   const employees = grid.employees.filter((employee) => (!departmentId || employee.department.id === departmentId) && `${employee.fullName} ${employee.code}`.toLocaleLowerCase("vi").includes(q.trim().toLocaleLowerCase("vi")));
+  const pageCount = Math.max(1, Math.ceil(employees.length / PAGE_SIZE));
+  const page = Math.min(Math.max(Math.trunc(Number(searchParams.get("page"))) || 1, 1), pageCount);
+  const firstRow = (page - 1) * PAGE_SIZE;
+  const pageEmployees = employees.slice(firstRow, firstRow + PAGE_SIZE);
+  // Everyone is already loaded, so only the address changes: no refetch, and Back still works.
+  const goToPage = (target: number) => {
+    const next = new URLSearchParams(searchParams);
+    if (target > 1) next.set("page", String(target)); else next.delete("page");
+    setOpened(null);
+    window.history.pushState(null, "", next.size ? `${pathname}?${next}` : pathname);
+  };
   const dates = Array.from({ length: Math.round((Date.parse(grid.to) - Date.parse(grid.from)) / 86400000) + 1 }, (_, index) => addCalendarDays(grid.from, index));
   const employed = (employee: typeof employees[number], date: string) => (!employee.startDate || date >= employee.startDate) && (!employee.endDate || date <= employee.endDate);
   const href = (from: string, target: "week" | "month" = view, template = templateId, department = departmentId) =>
@@ -111,9 +127,9 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
         </div>
         <div className={ui.mobileSearch}><ScheduleSearch from={grid.from} view={view} templateId={templateId} department={departmentId} q={q} departments={departments} /></div>
       </div>
-      <div className={`${planning.pageNav} ${planning.recordTools}`}><span>Hiển thị {employees.length ? `1 - ${employees.length}` : "0"} / {employees.length} bản ghi</span></div>
+      <div className={`${planning.pageNav} ${planning.recordTools} ${styles.recordBar}`}><span>Hiển thị {employees.length ? `${firstRow + 1} - ${firstRow + pageEmployees.length}` : "0"} / {employees.length} bản ghi</span>{pageCount > 1 && <ListPagination ariaLabel="Chọn trang phân ca" currentPage={page} pageCount={pageCount} onPageChange={goToPage} />}</div>
       <div className={`${planning.tableArea} ${styles.tableArea}`}>
-        <div className={`timesheet-table-shell ${planning.tableWrap} ${styles.tableWrap}`} tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">
+        <div key={page} className={`timesheet-table-shell ${planning.tableWrap} ${styles.tableWrap}`} tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">
           <table className={`timesheet-table ${styles.table}`} style={{ "--schedule-days": dates.length } as CSSProperties}>
             <colgroup>
               <col className={styles.indexColumn} />
@@ -137,7 +153,7 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
               {dates.map((date) => <th key={date} className={`timesheet-day-head${["T7", "CN"].includes(dayLabel(date).weekday) ? " is-weekend" : ""}`} scope="col" aria-label={dateText(date)} title={holidays.get(date)?.name}>{date.slice(8)}</th>)}
               {summaryColumns.map(({ key, group, label }) => <th key={key} scope="col" aria-label={`${group} · ${label}`}>{label}</th>)}
             </tr>
-          </thead><tbody>{employees.map((employee, index) => <tr key={employee.id}>
+          </thead><tbody>{pageEmployees.map((employee, index) => <tr key={employee.id}>
             <td className="timesheet-sticky timesheet-col-index">{index + 1}</td><td className="timesheet-sticky timesheet-col-code" title={employee.code}>{employee.code}</td>
             <th className="timesheet-sticky timesheet-col-name" scope="row" title={employee.fullName}>{employee.fullName}</th>
             <td className="timesheet-sticky timesheet-col-department" title={employee.department.name}>{employee.department.name}</td><td className="timesheet-col-position" title={employee.position?.name}>{employee.position?.name ?? "—"}</td>
