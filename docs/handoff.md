@@ -1,3 +1,11 @@
+## 28/12/2026 · CORE-31 · Kiểm tra cache production trên 5 phân hệ
+
+Đã kiểm tra production 06b89cd trên Chrome sau đăng nhập ở Nhân sự, Chấm công, Phân ca, Đơn từ và Tiền lương. Điều hướng và tải lại bình thường đạt cả 5. Tài nguyên của 89 đường dẫn khớp bản đang chạy. Xem progress-changelog. Chưa kiểm tra giữ nguyên tab của 5 phân hệ xuyên hai lần phát hành. Không thay đổi cấu hình hoặc dữ liệu nghiệp vụ.
+
+## 28/12/2026 · CORE-31 / AU-14 · Hậu kiểm production sau khi sửa cache
+
+Production DEPLOY_OK 4e479cd lúc 18:35:46 +07. Cấu hình riêng của VPS trong /opt/helios-office-test/https-routes.conf bỏ qua cache_one trừ /_next/static/ bằng proxy_cache_bypass và proxy_no_cache. Giữ quy tắc này khi dựng lại máy chủ. Bản sao trước thay đổi ở deploy/core31-4e479cd.rMRdQb/https-routes.conf. nginx -t và reload đạt. Không thay cấu hình chung. Xem hậu kiểm Chrome ở progress-changelog.
+
 ## 28/12/2026 · CORE-31 / AU-14 · Cache sau triển khai
 
 Nhánh fix/CORE-31-deployment-cache đã thử hai bản web trên Chrome cục bộ. Chưa đẩy bản sửa cache lên main. Không có migration hoặc thay đổi cấu hình Keycloak. Sau phát hành cần xác nhận reverse proxy trả no-store và chuyển POST /api/auth/forgot-password đến web. Tab đã mở từ trước lần cài bản sửa đầu tiên chưa có cơ chế tự phục hồi, có thể cần mở lại trang. Khi các biểu mẫu khác gặp mã thao tác cũ, người dùng cần nhập lại dữ liệu sau khi trang tự tải.

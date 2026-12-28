@@ -10,6 +10,18 @@ Trong cùng hồ sơ Chrome HELIOSOFFICIAL, đối chiếu 1Office Trial lọc t
 
 Với từ khóa QA ST08 2812, Trial tính lại kích thước theo kết quả. Helios nay đo ô sau khi phông tải xong, giới hạn phần tối thiểu 400 px và tính cả chỗ dành cho thanh cuộn dọc thực tế khi lọc. Kiểm tra QA riêng bằng bốn dòng giả, một thành công và ba lỗi. Với cùng tiêu đề và cửa sổ 1366 px, ba cột Tiêu đề lần lượt rộng 202,578125, 157,046875 và 202,578125 px trên cả hai hệ thống. Các cột chứa địa chỉ, người gửi, thời gian khác nhau có thể rộng khác nhau. Đã kiểm tra danh sách trống, 27 tổ hợp mặc định, hai trang dùng chung bảng và 6 lượt truy cập bị từ chối. Không gửi thư hoặc thay đổi dữ liệu production và Trial.
 
+## 28/12/2026 · CORE-31 · Kiểm tra cache production trên 5 phân hệ
+
+Đối chiếu production 06b89cd qua HTTPS với manifest và nội dung tệp của bản web đang chạy. Kiểm tra 89 đường dẫn gồm Nhân sự 19, Chấm công 27, Phân ca 9 (gồm cài đặt ca), Đơn từ 15 và Tiền lương 19 (gồm cài đặt lương). Không đường dẫn nào nằm trong danh sách dựng sẵn. Cả 150 tệp JS và 35 tệp CSS riêng biệt trong manifest tham chiếu phía trình duyệt đều trả 200, giống từng byte và có chỉ thị immutable. Nginx bỏ qua cache ngoài /_next/static/. Không thấy lỗi thiếu Server Action hoặc tải chunk trong log web từ lúc khởi động đến khi kiểm tra.
+
+Chưa đăng nhập, cả HTML và RSC của năm trang chính trả 307 về đăng nhập. Sau khi đăng nhập bằng Chrome HELIOSOFFICIAL, đã mở từng trang, chuyển bộ lọc hoặc màn hình rồi tải lại bình thường hai lượt. Nhân sự chuyển từ tất cả 19 sang đang làm việc 14 rồi trở về 19. Chấm công tháng 12 mở chi tiết và về bảng 19 người. Phân ca tháng 12 từ 14 dòng sang 1 kế hoạch rồi quay lại. Đơn từ từ chờ duyệt 0 sang tất cả 8 rồi quay lại. Tiền lương thu gọn và mở nhóm tháng, nhấp đúp tên kỳ 06/2026 mở chi tiết, tải lại và trở về danh sách. Bấm đơn được chặn theo thiết kế trong PayrollCycleTable.
+
+Số dòng và tiêu đề ổn định khi tải lại. Chrome không báo lỗi hoặc cảnh báo ở 5 tab. Nhật ký các đường dẫn kiểm tra trong khoảng 22h18–22h22 ghi nhận 118 GET RSC và 43 POST trả 200, một GET chuyển hướng 307 khi mở trực tiếp kỳ lương rồi nhận 200, không có 4xx hay 5xx. Không xóa cache, không sửa dữ liệu nghiệp vụ và không triển khai thêm. Chưa thử giữ năm trang mở qua hai phiên bản khác nhau.
+
+## 28/12/2026 · CORE-31 / AU-14 · Hậu kiểm production sau khi sửa cache
+
+Web, API và worker cùng chạy 4e479cd. Trên Chrome production, truy cập thẳng và đi từ Đăng nhập đều gặp POST cũ 404 sau deploy vì Nginx kế thừa cache_one. Từ 18:37 đã bỏ qua cache cho nội dung động của riêng office.sunrockgroup.vn. Kiểm tra với cùng hồ sơ Chrome, không xoá cache, không thêm tham số URL. Cả hai lần gửi từ mã QA đã xoá đều nhận thông báo chuẩn, POST /api/auth/forgot-password trả HTTP 200 lúc 18:37:57 và 18:38:10. Không gửi thư thật. Bốn trang đăng nhập trả no-store cả HTML và RSC, JavaScript có mã băm vẫn immutable. Không phát hiện lỗi Server Action mới trong khoảng kiểm tra. Đã giữ nguyên tab Chrome production từ 18:38:53 trên 4e479cd qua lần chuyển lên 06b89cd lúc 19:27:24. Gửi thành công lúc 19:27:58, nhật ký ghi đúng một POST 200 và không có GET tải lại xen giữa. Web, API và worker đồng bộ, health ok.
+
 ## 28/12/2026 · CORE-31 / AU-14 · Phục hồi sau khi đổi phiên bản web
 
 Đã xác nhận lỗi trước khi sửa trên Chrome production. Biểu mẫu Quên mật khẩu gửi mã Server Action của bản trước, máy chủ báo không tìm thấy mã. Trang cũ có s-maxage=31536000. Bản sửa dựng HTML và RSC theo yêu cầu, giữ bộ nhớ đệm cho tài nguyên có tên kèm mã băm. Biểu mẫu gọi POST /api/auth/forgot-password cùng nguồn và dùng lại xử lý AU-14. Khi Next.js báo mã thao tác không tồn tại hoặc lỗi nạp chunk, mỗi tab chỉ tự tải lại một lần trong 30 giây. Không tự gửi lại thao tác ghi.
