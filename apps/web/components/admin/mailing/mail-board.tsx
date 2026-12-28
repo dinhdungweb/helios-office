@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
 import {
@@ -306,6 +306,11 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
   const indexes = history
     ? historyLayout.layout.ids
     : labels.map((_, i) => i).filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
+  const totalWidth = indexes.reduce((n, j) => n + sizes[j], 0);
+  const standardTracks =
+    history &&
+    indexes.length === historyLayout.defaults.length &&
+    indexes.every((i) => historyLayout.defaults.includes(i));
   const verify = async () => {
     if (!row) return;
     wait(true);
@@ -459,7 +464,18 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
           <colgroup>
             <col style={{ width: 50 }} />
             {indexes.map((i) => (
-              <col key={i} style={{ width: (sizes[i] / indexes.reduce((n, j) => n + sizes[j], 0)) * 100 + "%" }} />
+              <col
+                key={i}
+                className={standardTracks ? css.historyTrack : undefined}
+                style={
+                  standardTracks
+                    ? ({
+                        "--track-width": sizes[i] + "px",
+                        "--track-share": (sizes[i] / totalWidth) * 100 + "%",
+                      } as CSSProperties)
+                    : { width: (sizes[i] / totalWidth) * 100 + "%" }
+                }
+              />
             ))}
           </colgroup>
           <thead>

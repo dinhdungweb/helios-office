@@ -2650,7 +2650,11 @@ tr:hover .more,
 /* ST-08 – Lịch sử gửi email */
 .main[data-history="true"] .tabs {padding-left:12px;}
 .main[data-history="true"] .tabs > button:first-child {width:30px;flex:none}
-.main[data-history="true"] .tabStrip {height:51px;align-self:center}
+.main[data-history="true"] .tabStrip {height:51px;align-self:center;position:relative;top:0.5px}
+.historyTrack {width:var(--track-width)}
+@media (width > 1920px) {
+  .historyTrack {width:var(--track-share)}
+}
 .main[data-history="true"] .tabStrip a {white-space:nowrap;flex:none}
 .main[data-history="true"] .tools {gap:12px;padding:0 16px}
 .main[data-history="true"] .tools > span {margin-right:8px}

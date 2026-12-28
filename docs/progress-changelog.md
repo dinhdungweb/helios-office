@@ -1,3 +1,9 @@
+## 28/12/2026 · ST-08 · Hậu kiểm ba thẻ lịch sử gửi trên production
+
+Chrome HELIOSOFFICIAL tại chiều rộng 1920 px. Bản 16f4a6c có 4 thư, 2 thành công và 2 lỗi. Đã mở ba thẻ, hộp tìm kiếm 582 × 500, cài đặt danh sách và chọn cột. Mỗi thư lỗi có một lần trước, lọc 12h40 chỉ ra B2 và lọc Lỗi ra hai thư. API chỉ đọc xác nhận hai lịch sử, lọc số lần gửi lại và sắp xếp. Web, API và worker cùng phiên bản. Không gửi lại thư hay lưu tùy chọn của quản trị viên.
+
+Đã đo trực tiếp Trial và Helios. Tiêu đề bảng tại (86, 173), cao 44,5 px. Cột cuối trên bản 16f4a6c lệch tối đa 0,078125 px do cộng sai số làm tròn và dải thẻ cao hơn mẫu 0,5 px. Dùng độ rộng gốc cho bộ cột mặc định, giữ tỉ lệ khi đổi bộ cột hoặc cửa sổ rộng hơn 1920 px. Đo lại trên Chrome QA cùng chiều rộng, cả 27 cột khớp số đo Trial và thẻ đầu tại (132, 59.5).
+
 ## 28/12/2026 · CORE-31 / ST-08 · Khôi phục đường dẫn chạy API và worker
 
 Khi phát hành ST-08 cùng thay đổi AT-58, VPS từ chối bản fdbab19 do thiếu điểm vào API. Đã tái hiện trên d17295f, xác nhận main.js và worker.js được tạo ở dist/api/src trước sửa. Thêm cấu hình biên dịch riêng cho Nest, kiểm tra lại hai tệp trực tiếp dưới dist bằng node --check. Tiếp tục chạy kiểm thử bao gồm Excel phân ca. Chrome QA đã xác nhận cả hai tài khoản hạn chế đều không nhận hàng dữ liệu và ô tìm kiếm. Sắp xếp tiêu đề 107 thư trên giao diện qua ba trang 50/50/7, không mất dòng ở ranh giới trang.
