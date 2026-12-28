@@ -1,3 +1,7 @@
+## 28/12/2026 · CORE-31 / ST-08 · Khôi phục đường dẫn chạy API và worker
+
+Khi phát hành ST-08 cùng thay đổi AT-58, VPS từ chối bản fdbab19 do thiếu điểm vào API. Đã tái hiện trên d17295f, xác nhận main.js và worker.js được tạo ở dist/api/src trước sửa. Thêm cấu hình biên dịch riêng cho Nest, kiểm tra lại hai tệp trực tiếp dưới dist bằng node --check. Tiếp tục chạy kiểm thử bao gồm Excel phân ca. Chrome QA đã xác nhận cả hai tài khoản hạn chế đều không nhận hàng dữ liệu và ô tìm kiếm. Sắp xếp tiêu đề 107 thư trên giao diện qua ba trang 50/50/7, không mất dòng ở ranh giới trang.
+
 ## 28/12/2026 · HR-46 · Màu chữ trên thẻ Tiến trình tiếp nhận hồ sơ
 
 Trên Chrome HELIOSOFFICIAL, tên thủ tục trên Trial dùng màu xám #83868C. Trước khi sửa, HOFF production đổi tên mục đã nhận sang xanh và mã giao diện dùng cùng dấu tích cho cả hai trạng thái. Đã bỏ màu ghi đè và dùng dấu tích cho mục đã nhận, dấu trừ cho mục chưa nhận. Bản xem thử cục bộ trên cùng Chrome hiển thị hai mục đã nhận và một mục chưa nhận với cùng màu chữ gốc, ngày nhận vẫn hiện. Đã gỡ trang thử, không ghi dữ liệu hồ sơ.

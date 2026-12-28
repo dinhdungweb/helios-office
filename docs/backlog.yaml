@@ -192,7 +192,7 @@ modules:
       - id: CORE-31
         title: Tự động kiểm thử, build và deploy production từ nhánh main
         status: done
-        note: "2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. 08/12 bổ sung2test (tổng25): chỉ cho UNIQUE INDEX trên bảng mới trong cùng migration; vẫn chặn bảng cũ. Controller4945e5d đã kiểm hash/cài riêng trước migration payroll. Xem infra/deploy/README.md và báo cáo CORE31."
+        note: "28/12/2026 giữ cố định dist/main.js và dist/worker.js khi kiểm thử tham chiếu mã ngoài API. 2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. 08/12 bổ sung2test (tổng25): chỉ cho UNIQUE INDEX trên bảng mới trong cùng migration; vẫn chặn bảng cũ. Controller4945e5d đã kiểm hash/cài riêng trước migration payroll. Xem infra/deploy/README.md và báo cáo CORE31."
 
   # ---------------------------------------------------------------------------
   - code: AU

@@ -1,3 +1,7 @@
+## 28/12/2026 · CORE-31 / ST-08 · Khôi phục đường dẫn chạy API và worker
+
+Bản dựng trên VPS báo thiếu apps/api/dist/main.js. Kiểm thử AT-58 tham chiếu tệp Excel trong web làm Nest thay đổi gốc đầu ra thành dist/api/src. Dùng apps/api/tsconfig.build.json giới hạn gốc src cho Nest, tách tệp kiểm thử khỏi gói chạy. Giữ nguyên tsconfig.json để typecheck và Jest kiểm tra cả spec. Không đổi quy trình chuyển phiên bản hay cấu hình SMTP.
+
 ## 28/12/2026 · ST-08 · Ba thẻ lịch sử gửi email
 
 Cập nhật đồng thời web và API, không có migration. Cấu hình cột và kiểu xem theo từng thẻ, lối tắt tìm kiếm theo tài khoản. Nhật ký cũ thiếu loại tài khoản dùng Hệ thống theo nguồn gửi tập trung. Tên gửi đi và mã SMTP chỉ hiện khi có trong nhật ký. Chỉ ghép các lần trước khi có liên kết với lần gửi đầu hoặc công việc trong hàng đợi. Giữ quyền quản lý, không bật gửi lại. Hậu kiểm ba thẻ bằng bộ lọc, menu và lỗi QA có sẵn.
