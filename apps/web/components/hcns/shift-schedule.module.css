@@ -9,8 +9,8 @@
   --date-width: 48px;
   --total-width: 90px;
   --header-height: 35px;
-  width: calc(var(--index-width) + var(--code-width) + var(--name-width) + var(--department-width) + var(--position-width) + var(--date-width) * var(--schedule-days) + var(--total-width) * 10);
-  table-layout: fixed;
+  /* Like Trial, a day column grows to show the whole shift code; the pinned columns keep their widths below. */
+  width: max-content;
 }
 
 .indexColumn { width: var(--index-width); }
@@ -20,6 +20,12 @@
 .positionColumn { width: var(--position-width); }
 .dateColumn { width: var(--date-width); }
 .totalColumn { width: var(--total-width); }
+
+.board .table :global(.timesheet-col-index) { min-width: var(--index-width); max-width: var(--index-width); }
+.board .table :global(.timesheet-col-code) { min-width: var(--code-width); max-width: var(--code-width); }
+.board .table :global(.timesheet-col-name) { min-width: var(--name-width); max-width: var(--name-width); }
+.board .table :global(.timesheet-col-department) { min-width: var(--department-width); max-width: var(--department-width); }
+.board .table :global(.timesheet-col-position) { min-width: var(--position-width); max-width: var(--position-width); }
 
 .board .table thead th {
   height: var(--header-height);
@@ -49,12 +55,8 @@
 }
 
 .board .table :global(.timesheet-cell) { overflow: hidden; }
-.board .table :global(.timesheet-cell) .code {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  align-content: center;
-}
+.board .table :global(.timesheet-cell) button { padding-inline: 16px; }
+.board .table :global(.timesheet-cell) .code { padding: 0; }
 .personButton { display: block; width: 100%; border: 0; padding: 0; background: transparent; font: inherit; text-align: left; color: inherit; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
 .code { color: var(--shift-color); }
 .off { color: var(--color-text-secondary); }

@@ -137,7 +137,7 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
       <div className={`${planning.pageNav} ${planning.recordTools} ${styles.recordBar}`}><span>Hiển thị {employees.length ? `${firstRow + 1} - ${firstRow + pageEmployees.length}` : "0"} / {employees.length} bản ghi</span>{pageCount > 1 && <ListPagination ariaLabel="Chọn trang phân ca" currentPage={page} pageCount={pageCount} onPageChange={goToPage} />}</div>
       <div className={`${planning.tableArea} ${styles.tableArea}`}>
         <div key={page} className={`timesheet-table-shell ${planning.tableWrap} ${styles.tableWrap}`} tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">
-          <table className={`timesheet-table ${styles.table}`} style={{ "--schedule-days": dates.length } as CSSProperties}>
+          <table className={`timesheet-table ${styles.table}`}>
             <colgroup>
               <col className={styles.indexColumn} />
               <col className={styles.codeColumn} />
