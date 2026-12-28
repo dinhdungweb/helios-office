@@ -9,11 +9,35 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { PlanningQuery, PlanListQuery, RegistrationListQuery } from "./shift-planning.controller";
 import { planScopeContains, type PlanConfig } from "./assignment-plan";
+import { matchesReport, parseReportFilter, type ReportFields } from "../leave/leave-report-filter";
+import { localDate } from "../attendance/engine/zoned-time";
 import { planApprovalSelect } from "./shift-plan-approval.service";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
 
 const collator = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
 const statuses: RequestStatus[] = ["pending", "approved", "returned", "rejected", "cancelled"];
+
+// AT-58: the "Tìm kiếm" panel of both lists, with the condition names Trial offers.
+export const PLAN_FILTER_FIELDS: ReportFields = {
+  id: "text", title: "text", kind: "set", category: "set", departmentId: "set", positionId: "set", jobTitleId: "set",
+  employeeId: "set", mode: "set", from: "date", to: "date", createdAt: "date", status: "set", approverId: "set",
+  creatorId: "set", autoAttendance: "set", fileCount: "number", today: "date"
+};
+export const REGISTRATION_FILTER_FIELDS: ReportFields = {
+  fullName: "text", departmentId: "set", positionId: "set", shiftId: "set", status: "set", today: "date"
+};
+const TIMEZONE = "Asia/Ho_Chi_Minh";
+
+// "Chưa Duyệt" on Trial: everything not approved yet, rejected and withdrawn slips included.
+function awaitingApproval(row: { active: boolean; withdrawnAt: Date | null; approvalRequest: { status: RequestStatus } | null }) {
+  if (row.active) return false;
+  return Boolean(row.withdrawnAt) || Boolean(row.approvalRequest && row.approvalRequest.status !== "approved");
+}
+
+function optionList(items: { id: string; name: string }[]) {
+  return [...new Map(items.map(({ id, name }) => [id, { id, name }])).values()].sort((left, right) => collator.compare(left.name, right.name));
+}
+
 const person = {
   id: true, code: true, fullName: true,
   department: { select: { id: true, name: true } },
@@ -59,9 +83,9 @@ export class ShiftPlanningService {
   }
 
   async plans(user: AuthenticatedUser, query: PlanListQuery) {
+    const filter = parseReportFilter(query.filter, PLAN_FILTER_FIELDS);
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const rows = await this.prisma.shiftAssignmentPlan.findMany({
-      where: query.q?.trim() ? { title: { contains: query.q.trim(), mode: "insensitive" } } : {},
       select: { id: true, title: true, active: true, from: true, to: true, createdAt: true, updatedAt: true, createdById: true, config: true, scope: true, withdrawnAt: true, approvalLink: { select: { request: { select: planApprovalSelect } } } }
     });
     const visible = rows.flatMap(({ config: value, scope: savedScope, approvalLink, ...row }) => {
@@ -71,16 +95,81 @@ export class ShiftPlanningService {
       if (config.sourceRequestId) return [];
       return [{ ...row, approvalRequest: approvalLink?.request ?? null, kind: config.kind, category: config.category, mode: config.mode, config }];
     });
+
+    const conditionIds = (config: PlanConfig, kind: string) => config.conditions.flat()
+      .filter(({ field, operator }) => field === kind && operator === "in").flatMap(({ values }) => values);
+    const employeeIds = [...new Set(visible.flatMap(({ config }) => config.rows.flatMap((row) => row.employeeIds)))];
+    const departmentIds = [...new Set(visible.flatMap(({ config }) => [
+      ...conditionIds(config, "departmentId"), ...config.rows.flatMap(({ departmentId }) => departmentId ? [departmentId] : [])
+    ]))];
+    const positionIds = [...new Set(visible.flatMap(({ config }) => [
+      ...conditionIds(config, "positionId"), ...config.rows.flatMap(({ positionId }) => positionId ? [positionId] : [])
+    ]))];
+    const titleIds = [...new Set(visible.flatMap(({ config }) => conditionIds(config, "jobTitleId")))];
+    const creators = [...new Set(visible.map(({ createdById }) => createdById))];
+    const named = { select: { id: true, name: true } } as const;
+    const [employees, departments, positions, jobTitles, accounts] = await Promise.all([
+      this.prisma.employee.findMany({ where: { AND: [{ id: { in: employeeIds } }, this.scopes.employeeWhere(scope)] }, select: { id: true, fullName: true, code: true, department: named, position: named, jobTitle: named } }),
+      this.prisma.department.findMany({ where: { id: { in: scope.level === "company" ? departmentIds : departmentIds.filter((id) => scope.departmentIds.includes(id)) } }, select: { id: true, name: true } }),
+      this.prisma.jobPosition.findMany({ where: { id: { in: positionIds } }, select: { id: true, name: true } }),
+      this.prisma.jobTitle.findMany({ where: { id: { in: titleIds } }, select: { id: true, name: true } }),
+      this.prisma.userAccount.findMany({ where: { id: { in: creators } }, select: { id: true, displayName: true } })
+    ]);
+    const byId = (items: { id: string; name: string }[]) => new Map(items.map((item) => [item.id, item]));
+    const departmentsById = byId(departments);
+    const positionsById = byId(positions);
+    const titlesById = byId(jobTitles);
+    const creatorsById = new Map(accounts.map(({ id, displayName }) => [id, displayName]));
+    const roster = new Map(employees.map((employee) => [employee.id, employee]));
+    const present = <T>(values: (T | null | undefined)[]) => values.filter((value): value is T => Boolean(value));
+    const names = (items: { name: string }[]) => [...new Set(items.map(({ name }) => name))].sort(collator.compare);
+    const ids = (items: { id: string }[]) => [...new Set(items.map(({ id }) => id).filter(Boolean))];
+
+    const described = visible.map((row) => {
+      const { config } = row;
+      const people = present([...new Set(config.rows.flatMap(({ employeeIds }) => employeeIds))].map((id) => roster.get(id)));
+      return {
+        ...row,
+        people,
+        departments: present([
+          ...conditionIds(config, "departmentId").map((id) => departmentsById.get(id)),
+          ...config.rows.map(({ departmentId, departmentName }) => departmentId ? departmentsById.get(departmentId) ?? (departmentName ? { id: "", name: departmentName } : null) : null),
+          ...people.map(({ department }) => department)
+        ]),
+        positions: present([
+          ...conditionIds(config, "positionId").map((id) => positionsById.get(id)),
+          ...config.rows.map(({ positionId, positionName }) => positionId ? positionsById.get(positionId) ?? (positionName ? { id: "", name: positionName } : null) : null),
+          ...people.map(({ position }) => position)
+        ]),
+        jobTitles: present([...conditionIds(config, "jobTitleId").map((id) => titlesById.get(id)), ...people.map(({ jobTitle }) => jobTitle)]),
+        approvers: (row.approvalRequest?.steps ?? []).filter(({ round }) => round === row.approvalRequest?.round)
+          .flatMap(({ assignees }) => assignees.map(({ employee }) => employee)),
+        autoAttendance: config.kind === "mobile" ? config.rows.some(({ autoAttendance }) => autoAttendance) : null
+      };
+    });
+
+    const day = (value: Date) => localDate(value.getTime(), TIMEZONE);
+    const today = localDate(Date.now(), TIMEZONE);
+    const search = query.q?.trim().toLocaleLowerCase("vi");
+    const found = described.filter((row) => (!search || row.title.toLocaleLowerCase("vi").includes(search)) && matchesReport({
+      id: row.id, title: row.title, kind: row.kind, category: row.category, mode: row.mode,
+      departmentId: ids(row.departments), positionId: ids(row.positions), jobTitleId: ids(row.jobTitles), employeeId: ids(row.people),
+      from: row.from.toISOString().slice(0, 10), to: row.to?.toISOString().slice(0, 10), createdAt: day(row.createdAt),
+      status: row.active ? "approved" : row.withdrawnAt ? "withdrawn" : row.approvalRequest?.status,
+      approverId: ids(row.approvers), creatorId: row.createdById,
+      autoAttendance: row.autoAttendance === null ? null : row.autoAttendance ? "yes" : "no",
+      fileCount: row.config.fileIds?.length ?? 0
+    }, filter, today, PLAN_FILTER_FIELDS));
     const counts = {
-      all: visible.length,
-      groups: visible.filter((row) => row.kind === "groups").length,
-      individual: visible.filter((row) => row.kind === "individual").length,
-      mobile: visible.filter((row) => row.kind === "mobile").length,
-      pending: visible.filter((row) => row.approvalRequest?.status === "pending").length
+      all: found.length,
+      groups: found.filter((row) => row.kind === "groups").length,
+      individual: found.filter((row) => row.kind === "individual").length,
+      mobile: found.filter((row) => row.kind === "mobile").length,
+      pending: found.filter(awaitingApproval).length
     };
     const sort = query.sort ?? "createdAt";
     const direction = (query.direction ?? (query.sort ? "asc" : "desc")) === "asc" ? 1 : -1;
-    const sorted = visible.filter((row) => (!query.kind || row.kind === query.kind) && (!query.status || row.approvalRequest?.status === query.status))
+    const sorted = found.filter((row) => (!query.kind || row.kind === query.kind) && (!query.status || awaitingApproval(row)))
       .sort((left, right) => {
         const value = (row: typeof left) => sort === "active" ? row.active ? "active" : row.approvalRequest?.status ?? "inactive" : row[sort];
         const comparable = (row: typeof left) => {
@@ -90,61 +179,33 @@ export class ShiftPlanningService {
         return direction * collator.compare(comparable(left), comparable(right)) || left.id.localeCompare(right.id);
       });
     const page = paginate(sorted, query);
-    const employeeIds = [...new Set(page.items.flatMap(({ config }) => config.rows.flatMap((row) => row.employeeIds)))];
-    const conditionIds = (config: PlanConfig, kind: string) => config.conditions.flat()
-      .filter(({ field, operator }) => field === kind && operator === "in").flatMap(({ values }) => values);
-    const departmentIds = [...new Set(page.items.flatMap(({ config }) => [
-      ...conditionIds(config, "departmentId"), ...config.rows.flatMap(({ departmentId }) => departmentId ? [departmentId] : [])
-    ]))];
-    const positionIds = [...new Set(page.items.flatMap(({ config }) => [
-      ...conditionIds(config, "positionId"), ...config.rows.flatMap(({ positionId }) => positionId ? [positionId] : [])
-    ]))];
-    const titleIds = [...new Set(page.items.flatMap(({ config }) => conditionIds(config, "jobTitleId")))];
-    const creators = [...new Set(page.items.map(({ createdById }) => createdById))];
-    const [employees, departments, positions, jobTitles, accounts] = await Promise.all([
-      this.prisma.employee.findMany({ where: { AND: [{ id: { in: employeeIds } }, this.scopes.employeeWhere(scope)] }, select: { id: true, fullName: true, code: true, department: { select: { name: true } }, position: { select: { name: true } }, jobTitle: { select: { name: true } } } }),
-      this.prisma.department.findMany({ where: { id: { in: scope.level === "company" ? departmentIds : departmentIds.filter((id) => scope.departmentIds.includes(id)) } }, select: { id: true, name: true } }),
-      this.prisma.jobPosition.findMany({ where: { id: { in: positionIds } }, select: { id: true, name: true } }),
-      this.prisma.jobTitle.findMany({ where: { id: { in: titleIds } }, select: { id: true, name: true } }),
-      this.prisma.userAccount.findMany({ where: { id: { in: creators } }, select: { id: true, displayName: true } })
-    ]);
-    const names = (items: { id: string; name: string }[]) => new Map(items.map(({ id, name }) => [id, name]));
-    const departmentNames = names(departments);
-    const positionNames = names(positions);
-    const titleNames = names(jobTitles);
-    const creatorsById = new Map(accounts.map(({ id, displayName }) => [id, displayName]));
-    const roster = new Map(employees.map((employee) => [employee.id, employee]));
-    const distinct = (values: (string | null | undefined)[]) =>
-      [...new Set(values.filter((value): value is string => Boolean(value)))].sort(collator.compare);
 
     return {
       ...page,
       counts,
-      items: page.items.map(({ config, createdById, ...row }) => {
-        const assigned = config.rows.flatMap(({ employeeIds }) => employeeIds.map((id) => roster.get(id)));
-        return {
-          ...row,
-          creator: creatorsById.get(createdById) ?? null,
-          fileCount: config.fileIds?.length ?? 0,
-          autoAttendance: config.kind === "mobile" ? config.rows.some(({ autoAttendance }) => autoAttendance) : null,
-          people: distinct(assigned.map((person) => person && `${person.code} · ${person.fullName}`)),
-          departments: distinct([
-            ...conditionIds(config, "departmentId").map((id) => departmentNames.get(id)),
-            ...config.rows.map(({ departmentId, departmentName }) => departmentId ? departmentNames.get(departmentId) ?? departmentName : null),
-            ...assigned.map((person) => person?.department.name)
-          ]),
-          positions: distinct([
-            ...conditionIds(config, "positionId").map((id) => positionNames.get(id)),
-            ...config.rows.map(({ positionId, positionName }) => positionId ? positionNames.get(positionId) ?? positionName : null),
-            ...assigned.map((person) => person?.position?.name)
-          ]),
-          jobTitles: distinct([...conditionIds(config, "jobTitleId").map((id) => titleNames.get(id)), ...assigned.map((person) => person?.jobTitle?.name)])
-        };
-      })
+      // Choices for the search panel: only what appears on slips this person may see.
+      options: {
+        departmentId: optionList(described.flatMap((row) => row.departments.filter(({ id }) => id))),
+        positionId: optionList(described.flatMap((row) => row.positions.filter(({ id }) => id))),
+        jobTitleId: optionList(described.flatMap((row) => row.jobTitles)),
+        employeeId: optionList(described.flatMap((row) => row.people.map(({ id, code, fullName }) => ({ id, name: `${code} · ${fullName}` })))),
+        approverId: optionList(described.flatMap((row) => row.approvers.map(({ id, fullName }) => ({ id, name: fullName })))),
+        creatorId: optionList(accounts.flatMap(({ id, displayName }) => displayName ? [{ id, name: displayName }] : []))
+      },
+      items: page.items.map(({ config, createdById, approvers: _approvers, ...row }) => ({
+        ...row,
+        creator: creatorsById.get(createdById) ?? null,
+        fileCount: config.fileIds?.length ?? 0,
+        people: names(row.people.map(({ code, fullName }) => ({ name: `${code} · ${fullName}` }))),
+        departments: names(row.departments),
+        positions: names(row.positions),
+        jobTitles: names(row.jobTitles)
+      }))
     };
   }
 
   async registrations(user: AuthenticatedUser, query: RegistrationListQuery) {
+    const filter = parseReportFilter(query.filter, REGISTRATION_FILTER_FIELDS);
     const scope = await this.scopes.resolve(user, ATTENDANCE_READ_PERMISSIONS);
     const from = new Date(query.month + "-01T00:00:00Z");
     const next = new Date(from);
@@ -179,7 +240,20 @@ export class ShiftPlanningService {
       return employee.code;
     };
     const direction = query.direction === "desc" ? -1 : 1;
-    const rows = [...employees.values()].sort((a, b) => direction * collator.compare(sortValue(a.employee), sortValue(b.employee)) || collator.compare(a.employee.code, b.employee.code) || a.employee.id.localeCompare(b.employee.id));
-    return paginate(rows, query);
+    const all = [...employees.values()];
+    const today = localDate(Date.now(), TIMEZONE);
+    const found = filter.length ? all.filter(({ employee, entries }) => matchesReport({
+      fullName: employee.fullName, departmentId: employee.department.id, positionId: employee.position?.id,
+      shiftId: entries.map(({ shiftId }) => shiftId), status: entries.map(({ status }) => status)
+    }, filter, today, REGISTRATION_FILTER_FIELDS)) : all;
+    const rows = found.sort((a, b) => direction * collator.compare(sortValue(a.employee), sortValue(b.employee)) || collator.compare(a.employee.code, b.employee.code) || a.employee.id.localeCompare(b.employee.id));
+    return {
+      ...paginate(rows, query),
+      options: {
+        departmentId: optionList(all.map(({ employee }) => employee.department)),
+        positionId: optionList(all.flatMap(({ employee }) => employee.position ? [employee.position] : [])),
+        shiftId: optionList(all.flatMap(({ entries }) => entries.map(({ shiftId, code, name }) => ({ id: shiftId, name: code === name ? name : `${code} · ${name}` }))))
+      }
+    };
   }
 }

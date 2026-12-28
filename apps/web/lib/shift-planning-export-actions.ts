@@ -6,9 +6,10 @@ import { registrationsByDate, type PlanList, type PlanningPage, type Registratio
 import { formatDate, REQUEST_STATUS_LABEL } from "./request-format";
 import { addCalendarDays, monthRange } from "./shift-format";
 
-export async function shiftPlanningExportAction(kind: "plans" | "registrations", query: string, columnKeys: string[], all: boolean) {
+export async function shiftPlanningExportAction(kind: "plans" | "registrations", query: string, columnKeys: string[]) {
   const params = new URLSearchParams(query);
-  if (all) { params.set("export", "all"); params.delete("page"); }
+  params.set("export", "all");
+  params.delete("page");
   if (kind === "plans") {
     const { data, error } = await fetchPlanning<PlanList>("plans", params);
     if (!data) return { error };

@@ -12,3 +12,11 @@
 }
 @media(prefers-reduced-motion:no-preference){.slide{animation:enter .18s ease-out}}
 @keyframes enter{from{transform:translateX(100%)}to{transform:translateX(0)}}
+
+/* AT-58: a list whose table runs down to the window's bottom edge. */
+@media(min-width:961px){
+ .fill{display:flex;flex:1;flex-direction:column;min-height:0}
+ .fill.split{display:grid;align-items:stretch;grid-template-rows:minmax(0,1fr)}
+ .fill>.list{display:flex;flex:1;flex-direction:column;min-height:0}
+ .fill .separator,.fill .side{height:auto}
+}

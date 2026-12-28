@@ -1,43 +1,71 @@
 "use client";
 
-import { createContext, useContext, useRef, useEffect, useState, type ReactNode } from "react";
-import { exportCsv } from "@/lib/csv-export";
+import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Export } from "@/lib/icons";
 import ui from "@/components/attendance/timesheet.module.css";
+import { downloadPlanningWorkbook } from "@/lib/shift-planning-workbook";
 import { ShiftPlanBulkActions, type BulkPlan } from "./shift-plan-bulk";
+import { ShiftPlanContextMenu } from "./shift-plan-context-menu";
 import styles from "./shift-planning.module.css";
 
-type Selection = { ids: string[]; selected: Set<string>; change: (ids: string[]) => void };
+export type SelectablePlan = BulkPlan & { editable: boolean; cells: (string | number)[] };
+type Selection = { rows: SelectablePlan[]; headers: string[]; ids: string[]; selected: Set<string>; change: (ids: string[]) => void };
 const PlanSelection = createContext<Selection | null>(null);
 
-export function ShiftPlanSelection({ rows, headers, children }: {
-  rows: (BulkPlan & { cells: (string | number)[] })[];
-  headers: string[];
-  children: ReactNode;
-}) {
+export function ShiftPlanSelection({ rows, headers, children }: { rows: SelectablePlan[]; headers: string[]; children: ReactNode }) {
   const [selected, setSelected] = useState<string[]>([]);
   const ids = rows.map(({ id }) => id);
-  const selectedRows = rows.filter(({ id }) => selected.includes(id));
 
-  return <PlanSelection.Provider value={{ ids, selected: new Set(selected), change: setSelected }}>
-    {selectedRows.length > 0 && <div className={styles.selectionBar}>
-      <span role="status">Đã chọn {selectedRows.length} phiếu</span>
-      <button type="button" className={ui.action} onClick={() => exportCsv<BulkPlan & { cells: (string | number)[] }>({
-        filename: "phan-ca-da-chon.csv",
-        rows: selectedRows,
-        columns: headers.map((header, index) => ({ header, value: (row) => row.cells[index] }))
-      })}><Export size={15} aria-hidden="true" />Xuất phiếu đã chọn</button>
-      <ShiftPlanBulkActions plans={selectedRows} />
-      <button type="button" className={ui.action} onClick={() => setSelected([])}>Bỏ chọn</button>
-    </div>}
+  return <PlanSelection.Provider value={{ rows, headers, ids, selected: new Set(selected.filter((id) => ids.includes(id))), change: setSelected }}>
     {children}
   </PlanSelection.Provider>;
+}
+
+// Like Trial, the actions for the ticked slips take the place of the tabs.
+export function ShiftPlanHeading({ children }: { children: ReactNode }) {
+  const state = useContext(PlanSelection);
+  const [error, setError] = useState("");
+  const chosen = state?.rows.filter(({ id }) => state.selected.has(id)) ?? [];
+  if (!state || !chosen.length) return children;
+  return <div className={styles.selectionBar} role="group" aria-label="Thao tác phiếu đã chọn">
+    <ShiftPlanBulkActions plans={chosen} />
+    <button type="button" className={ui.action} onClick={() => {
+      setError("");
+      void downloadPlanningWorkbook({ headers: state.headers, rows: chosen.map(({ cells }) => cells), sheetName: "Phân ca làm việc", fileName: "phan-ca-lam-viec.xlsx" })
+        .catch(() => setError("Chưa xuất được tệp. Vui lòng thử lại."));
+    }}><Export size={15} aria-hidden="true" />Export</button>
+    {error && <span role="alert">{error}</span>}
+  </div>;
+}
+
+export function ShiftPlanCount({ children }: { children: ReactNode }) {
+  const count = useContext(PlanSelection)?.selected.size ?? 0;
+  return <span role="status">{count ? <>Đã chọn <strong className={styles.selectedCount}>{count}</strong> bản ghi</> : children}</span>;
+}
+
+export function ShiftPlanRows({ children }: { children: ReactNode }) {
+  const state = useContext(PlanSelection);
+  const [menu, setMenu] = useState<{ plan: SelectablePlan; x: number; y: number; origin: HTMLElement | null } | null>(null);
+  const open = (event: MouseEvent<HTMLDivElement>) => {
+    const row = (event.target as Element).closest<HTMLElement>("tr[data-plan]");
+    const plan = state?.rows.find(({ id }) => id === row?.dataset.plan);
+    if (!row || !plan) return;
+    event.preventDefault();
+    const origin = row.querySelector<HTMLElement>("th a");
+    const box = row.getBoundingClientRect();
+    // The keyboard's menu key reports no pointer position.
+    setMenu({ plan, x: event.clientX || box.left + 60, y: event.clientY || box.bottom, origin });
+  };
+  return <div className={styles.tableArea} onContextMenu={open}>
+    {children}
+    {menu && <ShiftPlanContextMenu key={`${menu.plan.id}-${menu.x}-${menu.y}`} {...menu} onClose={() => setMenu(null)} />}
+  </div>;
 }
 
 export function ShiftPlanCheckbox({ id, title }: { id?: string; title?: string }) {
   const state = useContext(PlanSelection);
   const input = useRef<HTMLInputElement>(null);
-  const count = state?.ids.filter((key) => state.selected.has(key)).length ?? 0;
+  const count = state?.selected.size ?? 0;
   useEffect(() => {
     if (input.current) input.current.indeterminate = !id && count > 0 && count < (state?.ids.length ?? 0);
   }, [id, count, state?.ids.length]);

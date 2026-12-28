@@ -1,4 +1,5 @@
-import { ScheduleSearch } from "@/components/hcns/shift-schedule-controls";
+import { ShiftSearch } from "@/components/hcns/shift-search";
+import { SCHEDULE_SHORTCUTS, scheduleSearchFields } from "@/lib/shift-search-fields";
 import styles from "@/components/hcns/shift-schedule.module.css";
 import { ShiftScheduleBoard } from "@/components/hcns/shift-schedule-board";
 import { UserFrame } from "@/components/user/user-frame";
@@ -8,7 +9,7 @@ import { fetchPlanning } from "@/lib/shift-planning-api";
 import { addCalendarDays, mondayOf, monthRange } from "@/lib/shift-format";
 
 type ShiftSchedulePageProps = {
-  searchParams?: Promise<{ from?: string; department?: string; view?: string; q?: string; template?: string }>;
+  searchParams?: Promise<{ from?: string; department?: string; view?: string; q?: string; template?: string; filter?: string }>;
 };
 
 function todayInVietnam() {
@@ -31,12 +32,22 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   const templates = options.data ?? [];
   const selectedTemplate = templates.find(({ id }) => id === templateId);
   const canManage = user?.account?.adminRole === "system_admin" || Boolean(user?.account?.effectivePermissionKeys?.includes("permission.attendance-timesheets.manage"));
-  const departments = data.source === "api" ? [...new Map(data.grid.employees.map((employee) => [employee.department.id, employee.department])).values()] : [];
+  const employees = data.source === "api" ? data.grid.employees : [];
+  const optionsOf = (items: Array<{ id: string; name: string } | null | undefined>) =>
+    [...new Map(items.flatMap((item) => item ? [[item.id, item] as const] : [])).values()].sort((left, right) => left.name.localeCompare(right.name, "vi"));
+  const fields = scheduleSearchFields({
+    departmentId: optionsOf(employees.map(({ department }) => department)),
+    positionId: optionsOf(employees.map(({ position }) => position)),
+    jobTitleId: optionsOf(employees.map(({ jobTitle }) => jobTitle)),
+    shiftId: data.source === "api" ? optionsOf(data.grid.shifts.map(({ id, code, name }) => ({ id, name: code === name ? name : `${code} · ${name}` }))) : []
+  });
+  const searchKey = [range.from, view, templateId, params?.department, params?.q, params?.filter].join("|");
+  const search = <ShiftSearch key={searchKey} path="/user/attendance/shift-schedule" label="Tìm nhân sự phân ca" fields={fields} shortcuts={SCHEDULE_SHORTCUTS} month={range.from.slice(0, 7)} />;
 
   return (
-    <UserFrame activeModule="attendance" sidebarItem="schedule" moduleQuickCreateKeys={canManage ? ["attendance-shift-assignment"] : []} title={selectedTemplate ? `Bảng phân ca · ${selectedTemplate.name}` : "Bảng phân ca"} search={<ScheduleSearch key={`${range.from}-${params?.department ?? ""}-${params?.q ?? ""}`} from={range.from} view={view} templateId={templateId} department={params?.department ?? ""} q={params?.q ?? ""} departments={departments} />}>
+    <UserFrame activeModule="attendance" sidebarItem="schedule" moduleQuickCreateKeys={canManage ? ["attendance-shift-assignment"] : []} title={selectedTemplate ? `Bảng phân ca ${selectedTemplate.name}` : "Bảng phân ca"} search={search}>
       <main className={`${styles.page} shift-schedule-page`} aria-label="Phân ca">
-        <ShiftScheduleBoard key={`${range.from}-${view}-${params?.department ?? ""}-${params?.q ?? ""}`} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} templateId={templateId} templates={templates} q={params?.q ?? ""} canManage={canManage} />
+        <ShiftScheduleBoard key={searchKey} filter={params?.filter ?? ""} search={search} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} templateId={templateId} templates={templates} q={params?.q ?? ""} canManage={canManage} />
       </main>
     </UserFrame>
   );

@@ -5,8 +5,8 @@ import type { Route } from "next";
 import { X } from "@/lib/icons";
 import css from "./template-panel.module.css";
 
-export function TemplatePanel({ split, closeHref, children, detail }: {
-  split: boolean; closeHref: Route; children: ReactNode; detail?: ReactNode;
+export function TemplatePanel({ split, closeHref, children, detail, fill = false, label = "Xem nhanh bảng chấm công" }: {
+  fill?: boolean; label?: string; split: boolean; closeHref: Route; children: ReactNode; detail?: ReactNode;
 }) {
   const [width, setWidth] = useState(43.25);
   const root = useRef<HTMLDivElement>(null);
@@ -25,7 +25,7 @@ export function TemplatePanel({ split, closeHref, children, detail }: {
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [open]);
-  return <div ref={root} className={open && split ? css.split : css.plain}
+  return <div ref={root} className={`${open && split ? css.split : css.plain}${fill ? ` ${css.fill}` : ""}`}
     style={open && split ? { gridTemplateColumns: width + "% 8px minmax(0,1fr)" } : undefined}>
     <div className={css.list}>{children}</div>
     {open && split && <div role="separator" tabIndex={0} className={css.separator} aria-orientation="vertical"
@@ -40,7 +40,7 @@ export function TemplatePanel({ split, closeHref, children, detail }: {
         e.preventDefault();
         setWidth(Math.max(24,Math.min(72,width+(e.key==="ArrowRight"?2:-2))));
       }}/>}
-    {open && <aside className={split ? css.side : css.slide} aria-label="Xem nhanh bảng chấm công">
+    {open && <aside className={split ? css.side : css.slide} aria-label={label}>
       <Link ref={close} className={css.close} aria-label="Đóng khung chi tiết" href={closeHref} replace scroll={false}><X size={16}/></Link>
       {detail}
     </aside>}

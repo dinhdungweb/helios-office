@@ -17,21 +17,22 @@ import type { LeaveReportOptions } from "@/lib/leave-report-format";
 import { LEAVE_REPORT_FIELDS } from "@/lib/leave-report-format";
 import styles from "./attendance-machines.module.css";
 
-type Condition = {
+export type SearchCondition = {
   relativeTo?:string;sign?:string;offset?:string;
   field: string;
   op: string;
   value?: string | string[];
   to?: string;
 };
-type Shortcut = { name: string; href: string };
+type Condition = SearchCondition;
+export type Shortcut = { name: string; href: string };
 const SCOPE = "/api/user-preferences/attendance.leave.shortcuts";
 const FIELDS = LEAVE_REPORT_FIELDS;
 const EMPTY = [
   ["empty", "để trống"],
   ["not_empty", "không trống"],
 ];
-const OPS: Record<string, string[][]> = {
+export const OPS: Record<string, string[][]> = {
   relative:[["gte","lớn hơn hoặc bằng"],["lte","nhỏ hơn hoặc bằng"],["gt","lớn hơn"],["lt","nhỏ hơn"],["eq","bằng"]],
   set: [["in", "thuộc"], ["not_in", "không thuộc"], ...EMPTY],
   text: [
@@ -98,7 +99,7 @@ function readGroups(raw: string | null): Condition[][] {
     return [[]];
   }
 }
-function ChoiceMenu({
+export function ChoiceMenu({
   label,
   entries,
   onSelect,
@@ -205,7 +206,7 @@ function ChoiceMenu({
     </div>
   );
 }
-function MultiChoice({
+export function MultiChoice({
   value,
   options,
   onChange,
@@ -294,12 +295,16 @@ function MultiChoice({
     </div>
   );
 }
-function SaveShortcut({
+export function SaveShortcut({
   href,
   onClose,
+  scope = SCOPE,
+  event = "leave-shortcuts",
 }: {
   href: string;
   onClose: () => void;
+  scope?: string;
+  event?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
@@ -312,11 +317,11 @@ function SaveShortcut({
     setBusy(true);
     setError("");
     try {
-      const old = (await fetch(SCOPE).then((r) =>
+      const old = (await fetch(scope).then((r) =>
         r.ok ? r.json() : null,
       )) as { value?: Shortcut[] } | null;
       const list = Array.isArray(old?.value) ? old.value : [];
-      const result = await fetch(SCOPE, {
+      const result = await fetch(scope, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -327,7 +332,7 @@ function SaveShortcut({
         }),
       });
       if (!result.ok) throw new Error();
-      window.dispatchEvent(new Event("leave-shortcuts"));
+      window.dispatchEvent(new Event(event));
       onClose();
     } catch {
       setError("Không lưu được lối tắt. Thử lại.");

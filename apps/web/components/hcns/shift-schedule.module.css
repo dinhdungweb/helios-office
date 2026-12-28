@@ -35,7 +35,8 @@
 }
 
 .board .table thead tr:nth-child(2) th { top: var(--header-height); }
-.board .table thead :global(th.is-weekend) { background: var(--color-surface-strong); }
+.board .table :global(.is-weekend) { background: #eee; }
+.board .table :global(.is-weekend).sunday { background: #e4e4e4; }
 .board .table :global(.timesheet-col-code) { left: var(--index-width); }
 .board .table :global(.timesheet-col-name) { left: calc(var(--index-width) + var(--code-width)); }
 .board .table :global(.timesheet-col-department) { left: calc(var(--index-width) + var(--code-width) + var(--name-width)); }

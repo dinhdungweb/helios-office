@@ -40,9 +40,9 @@ export function ShiftPlanBulkActions({ plans }: { plans: BulkPlan[] }) {
 
   return <>
     {applying.length > 0 && <button type="button" className={ui.action} disabled={pending}
-      onClick={() => { setReason(""); setReport([]); withdrawDialog.current?.showModal(); }}>Hoàn duyệt ({applying.length})</button>}
+      onClick={() => { setReason(""); setReport([]); withdrawDialog.current?.showModal(); }}>Hoàn duyệt</button>}
     {removable.length > 0 && <button type="button" className={ui.action} disabled={pending}
-      onClick={() => { setReport([]); deleteDialog.current?.showModal(); }}><Trash size={15} aria-hidden="true" />Xóa ({removable.length})</button>}
+      onClick={() => { setReport([]); deleteDialog.current?.showModal(); }}><Trash size={15} aria-hidden="true" />Xóa</button>}
 
     <dialog ref={withdrawDialog} className={styles.dialog} aria-labelledby="bulk-withdraw-title"
       onCancel={(event) => { if (pending) event.preventDefault(); }}>

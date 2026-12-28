@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import type { AssignmentConfig } from "./assignment-plan";
 import { REQUEST_STATUS_LABEL, REQUEST_STATUS_TONE, type RequestStatus } from "./request-format";
 
@@ -14,7 +15,8 @@ export const PLAN_KINDS = {
 export const PLAN_CATEGORIES = { regular: "Hành chính", rotating: "Ca kíp" };
 export const PLAN_MODES = { weekly: "Lặp theo tuần", fixed: "Theo ngày cố định", cycle: "Lặp theo chu kỳ ngày", range: "Theo khoảng ngày" };
 
-export type PlanningPage<T> = { items: T[]; total: number; page: number; pageCount: number; limit: number };
+export type SearchOptions = Record<string, { id: string; name: string }[]>;
+export type PlanningPage<T> = { items: T[]; total: number; page: number; pageCount: number; limit: number; options?: SearchOptions };
 export type PlanApproval = {
   id: string; code: string; status: RequestStatus; round: number; needsAttention: boolean; decidedAt: string | null;
   steps: { name: string; status: string; round: number; assignees: { status: string; employee: { id: string; fullName: string } }[] }[];
@@ -49,7 +51,7 @@ export function registrationsByDate(entries: Registration[]) {
 }
 
 export function shiftPlanStatus({ active, approvalRequest, withdrawnAt }: Pick<PlanRow, "active" | "approvalRequest" | "withdrawnAt">) {
-  if (active) return { label: approvalRequest ? "Đã duyệt · Đang áp dụng" : "Đang áp dụng", tone: "success" };
+  if (active) return { label: "Đã duyệt", tone: "success" };
   if (withdrawnAt) return { label: "Đã hoàn duyệt", tone: "warning" };
   if (approvalRequest?.status === "approved") return { label: "Đã thay thế", tone: "neutral" };
   if (approvalRequest?.needsAttention) return { label: "Cần xử lý quy trình", tone: "warning" };
@@ -74,4 +76,13 @@ export function canDeleteShiftPlan(plan: Pick<PlanRow, "active" | "approvalReque
 
 export function canEditShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest" | "withdrawnAt">) {
   return plan.active || Boolean(plan.approvalRequest && ["draft", "returned"].includes(plan.approvalRequest.status)) || Boolean(plan.withdrawnAt && !plan.approvalRequest);
+}
+
+export function planningHref(path: string, query: URLSearchParams, changes: Record<string, string | number | undefined>): Route {
+  const params = new URLSearchParams(query);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) params.set(key, String(value));
+    else params.delete(key);
+  }
+  return (params.size ? `${path}?${params}` : path) as Route;
 }

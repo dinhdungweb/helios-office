@@ -1,22 +1,26 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import ui from "@/components/attendance/timesheet.module.css";
 import { Button } from "@/components/ui/primitives";
 import { assignmentWithdrawAction } from "@/lib/assignment-plan-actions";
 import styles from "./shift-planning.module.css";
 
-export function ShiftPlanWithdraw({ id, title, updatedAt }: { id: string; title: string; updatedAt: string }) {
+export function ShiftPlanWithdraw({ id, title, updatedAt, onDone }: { id: string; title: string; updatedAt: string; onDone?: () => void }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
+  // Opened from a menu: no button of its own, and the caller hears when the dialog closes.
+  const direct = Boolean(onDone);
+  useEffect(() => { if (direct) dialog.current?.showModal(); }, [direct]);
+
   return <>
-    <button type="button" className={ui.action} onClick={() => { setReason(""); setError(""); dialog.current?.showModal(); }}>Hoàn duyệt</button>
-    <dialog ref={dialog} className={styles.dialog} aria-labelledby="withdraw-plan-title"
+    {!direct && <button type="button" className={ui.action} onClick={() => { setReason(""); setError(""); dialog.current?.showModal(); }}>Hoàn duyệt</button>}
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="withdraw-plan-title" onClose={onDone}
       onCancel={(event) => { if (pending) event.preventDefault(); }}>
       <form className={styles.detail} onSubmit={(event) => {
         event.preventDefault();

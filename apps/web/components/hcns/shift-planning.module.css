@@ -112,6 +112,10 @@
   color: var(--color-text-secondary);
 }
 
+.tabBar { min-height: 50px; }
+.tabBar > :first-child { min-width: 0; }
+.tabBar nav { min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+
 .tabs {
   display: flex;
   flex: 1 1 auto;
@@ -144,6 +148,7 @@
 
 .tab[aria-current] {
   border-color: var(--color-accent-primary);
+  color: var(--color-accent-primary);
 }
 
 .tabCount {
@@ -258,9 +263,27 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8);
-  padding: var(--space-4) var(--space-8);
-  background: var(--color-surface-muted);
-  border-block-end: 1px solid var(--color-border-subtle);
+}
+
+.selectedCount { color: var(--color-accent-primary); }
+
+.filterButton { position: relative; }
+.filterButton[data-active]::after {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-danger);
+  content: "";
+}
+
+.exportFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-7);
+  padding: var(--space-8);
 }
 
 .planTable .selectionColumn {
@@ -289,8 +312,12 @@
 }
 
 .workflowStep {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 100%;
   overflow: hidden;
+  vertical-align: middle;
   padding: var(--space-1) var(--space-5);
   border-radius: var(--radius-xs);
   background: var(--color-surface-strong);
@@ -306,45 +333,14 @@
 .workflowStep[data-tone="danger"] { background: var(--color-danger-soft); }
 .workflowStep:hover { text-decoration: underline; }
 
-.rowEdit {
-  position: absolute;
-  inset-inline-end: var(--space-4);
-  top: 50%;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  transform: translateY(-50%);
-  border-radius: var(--radius-xs);
-  background: var(--color-surface-muted);
-  visibility: hidden;
-}
-
-.rowDelete {
-  position: absolute;
-  inset-inline-end: calc(var(--space-4) + 32px);
-  top: 50%;
-  display: grid;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  transform: translateY(-50%);
-  border-radius: var(--radius-xs);
-  background: var(--color-surface-muted);
-  visibility: hidden;
-}
-
-.planTable tbody tr:hover .rowEdit,
-.planTable tbody tr:focus-within .rowEdit,
-.planTable tbody tr:hover .rowDelete,
-.planTable tbody tr:focus-within .rowDelete { visibility: visible; }
-.planTable .planTitle { padding-inline-end: 68px; }
 
 
 .planTable thead th,
 .periodTable thead th {
   background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
 }
+.planTable th[aria-sort] a { color: inherit; }
 
 .planTable tbody .planTitle {
   font-weight: var(--font-weight-normal, 400);
@@ -384,7 +380,6 @@
   --employee-name-width: 145px;
   --calendar-header-height: 35px;
   width: max-content;
-  table-layout: fixed;
 }
 
 .periodTable :is(th, td) {
@@ -443,7 +438,6 @@
 .periodTable .day {
   width: 48px;
   min-width: 48px;
-  max-width: 48px;
   padding: 0 var(--space-2);
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -457,17 +451,14 @@
   height: var(--calendar-header-height);
 }
 
-.periodTable thead .weekend {
-  background: var(--color-surface-strong);
-}
-
 .periodTable thead tr:nth-child(2) .day {
   top: var(--calendar-header-height);
 }
 
-.periodTable .weekend {
-  background: var(--color-surface-strong);
-}
+.table .weekend.weekend,
+.table tbody tr:hover > .weekend { background: #eee; }
+.table .sunday.sunday,
+.table tbody tr:hover > .sunday { background: #e4e4e4; }
 
 .periodTable tbody th { font-weight: var(--font-weight-normal, 400); }
 
@@ -480,16 +471,12 @@
   display: block;
   width: 100%;
   min-height: 38px;
-  max-width: 114px;
-  padding-inline: var(--space-4);
-  overflow: hidden;
+  padding-inline: var(--space-5);
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
   color: var(--color-accent-primary-strong);
   font: inherit;
-  font-weight: var(--font-weight-strong);
-  text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -501,10 +488,7 @@
 }
 
 .cellButton[data-tone="success"] {
-  color: var(--color-text-primary);
-  text-decoration: underline;
-  text-decoration-color: var(--color-success);
-  text-underline-offset: var(--space-3);
+  color: var(--color-success);
 }
 
 .status {
@@ -525,6 +509,7 @@
 .muted {
   color: var(--color-text-tertiary);
 }
+.periodTable .muted { color: var(--color-text-secondary); }
 
 .sectionHeading {
   padding: var(--space-7) var(--space-8);
@@ -809,7 +794,7 @@
   border: 0;
   border-radius: var(--radius-xs);
   background: transparent;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   font: inherit;
   font-size: var(--font-size-sm);
   cursor: pointer;
@@ -818,3 +803,38 @@
 .monthToolbar :global(.form-month-picker-trigger:hover) {
   background: var(--color-surface-strong);
 }
+
+/* AT-58: Trial tints the status text as well as its background. */
+.planTable [data-tone="success"] { color: var(--color-success); }
+.planTable [data-tone="warning"] { color: var(--color-warning); }
+.planTable [data-tone="danger"] { color: var(--color-danger); }
+
+.planTable tbody tr:has(.rowCheckbox:checked) > :is(th, td),
+.planTable tbody tr[data-preview] > :is(th, td) { background: var(--color-surface-strong); }
+
+.periodTable tbody .rowNumber {
+  background: var(--color-surface-strong);
+  font-weight: var(--font-weight-strong);
+}
+
+.condition label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.quickView .viewBar { padding-inline-end: 48px; }
+@container (max-width: 960px) {
+  .quickView .detailLayout { grid-template-columns: 1fr; }
+}
+
+/* Like Trial, the list runs down to the window's bottom edge and scrolls inside that box.
+   .user-workspace gets its viewport height in globals.css. */
+@media (min-width: 901px) {
+  .fullHeight { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .fullHeight :is(.toolbar, .viewBar, .pageNav) { flex-shrink: 0; }
+  .fullHeight .tableArea { flex: 1 0 240px; min-height: 0; padding-block-end: 0; }
+  .fullHeight .tableArea > .tableWrap { height: 100%; max-height: none; border: 0; border-radius: 0; }
+  .fullHeight .tableArea > .tableWrap:focus-visible { outline: none; }
+}
+
+/* The conditions scroll between the panel's heading and its buttons. */
+.searchPanel.searchPanel { display: flex; flex-direction: column; overflow: hidden; }
+.searchPanel > :is(header, footer) { flex-shrink: 0; }
+.searchPanel > div { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; }

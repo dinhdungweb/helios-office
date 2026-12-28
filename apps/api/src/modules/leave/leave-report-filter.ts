@@ -1,5 +1,6 @@
 import { BadRequestException } from "@nestjs/common";
-export const REPORT_FIELDS: Record<string, "text" | "set" | "number" | "date"> =
+export type ReportFields = Record<string, "text" | "set" | "number" | "date">;
+export const REPORT_FIELDS: ReportFields =
   {
     code: "text",
     fullName: "text",
@@ -62,7 +63,10 @@ const OPS: Record<string, string[]> = {
     "none",
   ],
 };
-export function parseReportFilter(raw?: string): ReportCondition[][] {
+export function parseReportFilter(
+  raw?: string,
+  fields: ReportFields = REPORT_FIELDS,
+): ReportCondition[][] {
   if (!raw) return [];
   let data: unknown;
   try {
@@ -82,7 +86,7 @@ export function parseReportFilter(raw?: string): ReportCondition[][] {
           (c) =>
             !c ||
             typeof c.field !== "string" ||
-            !Object.hasOwn(REPORT_FIELDS, c.field) ||
+            !Object.hasOwn(fields, c.field) ||
             (c.relativeTo !== undefined
               ? c.field !== "today" ||
                 !["periodStart", "periodEnd"].includes(c.relativeTo) ||
@@ -90,7 +94,7 @@ export function parseReportFilter(raw?: string): ReportCondition[][] {
                 !["+", "-"].includes(c.sign) ||
                 typeof c.offset !== "string" ||
                 !/^\d{1,5}$/.test(c.offset)
-              : !OPS[REPORT_FIELDS[c.field]].includes(c.op)) ||
+              : !OPS[fields[c.field]].includes(c.op)) ||
             (["before_today", "after_today"].includes(c.op) &&
               c.value !== undefined &&
               (typeof c.value !== "string" || !/^\d{0,5}$/.test(c.value))) ||
@@ -129,6 +133,7 @@ export function matchesReport(
   row: object,
   groups: ReportCondition[][],
   today: string,
+  fields: ReportFields = REPORT_FIELDS,
 ): boolean {
   const nonempty = groups.filter((g) => g.length);
   return (
@@ -154,8 +159,10 @@ export function matchesReport(
         }
         const raw = c.field === "today" ? today : reportValue(row, c.field);
         if (c.op === "none") return true;
-        if (c.op === "empty") return raw == null || raw === "";
-        if (c.op === "not_empty") return raw != null && raw !== "";
+        const blank =
+          raw == null || raw === "" || (Array.isArray(raw) && !raw.length);
+        if (c.op === "empty") return blank;
+        if (c.op === "not_empty") return !blank;
         const values = Array.isArray(c.value)
           ? c.value
           : c.value
@@ -170,11 +177,13 @@ export function matchesReport(
         )
           return true;
         const b = values[0] ?? "";
-        if (REPORT_FIELDS[c.field] === "set") {
-          const found = values.includes(String(raw ?? ""));
+        if (fields[c.field] === "set") {
+          const found = Array.isArray(raw)
+            ? raw.some((v) => values.includes(String(v)))
+            : values.includes(String(raw ?? ""));
           return c.op === "not_in" ? !found : found;
         }
-        if (REPORT_FIELDS[c.field] === "number") {
+        if (fields[c.field] === "number") {
           const x = Number(raw),
             y = Number(b);
           if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
@@ -192,7 +201,7 @@ export function matchesReport(
                       ? x <= y
                       : x >= y && x <= Number(c.to || b);
         }
-        if (REPORT_FIELDS[c.field] === "date") {
+        if (fields[c.field] === "date") {
           const d = String(raw ?? "");
           const bounds = datePeriod(c.op, today);
           if (bounds) return d >= bounds[0] && d <= bounds[1];

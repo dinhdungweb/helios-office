@@ -18,6 +18,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { AttendancePeriodService } from "../attendance/attendance-period.service";
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
+import { boardProgress } from "../attendance/attendance-coverage";
 import { addDays, localDate } from "../attendance/engine/zoned-time";
 import { parseCalendarDate } from "./holidays.service";
 import { planBulkCells, previewBulk, type BulkCell, type BulkRule } from "./shift-bulk";
@@ -85,7 +86,7 @@ export class ShiftAssignmentsService {
             { status: { not: EmployeeStatus.resigned } }
           ]
         },
-        select: { ...planPersonSelect, position: { select: { id: true, name: true } }, department: { select: { id: true, name: true, defaultShiftId: true, parent: { select: { name: true } } } } },
+        select: { ...planPersonSelect, jobTitle: { select: { id: true, name: true } }, position: { select: { id: true, name: true } }, department: { select: { id: true, name: true, defaultShiftId: true, parent: { select: { name: true } } } } },
         orderBy: [{ department: { name: "asc" } }, { code: "asc" }]
       }),
       this.prisma.shiftAssignment.findMany({
@@ -122,6 +123,7 @@ export class ShiftAssignmentsService {
         code: employee.code,
         fullName: employee.fullName,
         position: employee.position ?? null,
+        jobTitle: employee.jobTitle ?? null,
         startDate: employee.startDate ? localDate(employee.startDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null,
         endDate: employee.endDate ? localDate(employee.endDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null,
         department: { id: employee.department.id, name: employee.department.name, parentName: employee.department.parent?.name ?? null },
@@ -147,8 +149,12 @@ export class ShiftAssignmentsService {
       }))
     };
     if (!this.summaries) return grid;
-    const summaries = await this.summaries.load(query.from, query.to, grid.employees, grid.shifts, policy?.workWeekdays ?? [1, 2, 3, 4, 5], template?.standardRules);
-    return { ...grid, employees: grid.employees.map((employee) => ({ ...employee, summary: summaries.get(employee.id) })) };
+    const [summaries, progress] = await Promise.all([
+      this.summaries.load(query.from, query.to, grid.employees, grid.shifts, policy?.workWeekdays ?? [1, 2, 3, 4, 5], template?.standardRules),
+      // "Tiến trình tính công" under the board's heading, counted like the timesheet does.
+      boardProgress(this.prisma, { id: { in: employees.map(({ id }) => id) } }, query.from, query.to, today, policy?.timezone ?? "Asia/Ho_Chi_Minh")
+    ]);
+    return { ...grid, progress, employees: grid.employees.map((employee) => ({ ...employee, summary: summaries.get(employee.id) })) };
   }
 
   async assign(user: AuthenticatedUser, dto: AssignShiftsDto) {

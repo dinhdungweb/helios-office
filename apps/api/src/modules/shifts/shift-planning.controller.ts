@@ -13,6 +13,7 @@ const toNumber = ({ value }: { value: unknown }) => typeof value === "string" &&
 
 class PlanningQuery {
   @IsOptional() @IsString() @MaxLength(160) q?: string;
+  @IsOptional() @IsString() @MaxLength(24000) filter?: string;
   @IsOptional() @IsIn(["all"]) export?: "all";
   @IsOptional() @Transform(toNumber) @IsInt() @Min(1) @Max(1000000) page?: number;
   @IsOptional() @IsIn(["asc", "desc"]) direction?: "asc" | "desc";
