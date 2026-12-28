@@ -205,10 +205,12 @@ export function ReceiptQuick({ employee, receipts }: Props & { employee: Employe
                 });
               }}
             >
-              <fieldset disabled={saving} className={css.body}>
-                <ReceiptFields compact employee={employee} receipts={receipts} />
-                {error && <p role="alert">{error}</p>}
-              </fieldset>
+              <div className={css.body}>
+                <fieldset disabled={saving}>
+                  <ReceiptFields compact employee={employee} receipts={receipts} />
+                  {error && <p role="alert">{error}</p>}
+                </fieldset>
+              </div>
               <div className="account-dialog-actions">
                 <button className="primary-button" disabled={saving}>
                   CẬP NHẬT

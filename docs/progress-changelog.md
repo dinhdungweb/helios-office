@@ -1,3 +1,9 @@
+## 28/12/2026 · HR-46 · Khoảng cách trong hộp thoại Cập nhật thủ tục tiếp nhận
+
+Đã mở thẻ Tiến trình tiếp nhận hồ sơ trên 1Office Trial bằng Chrome HELIOSOFFICIAL, thử đánh dấu để hiện ô ngày rồi hủy. HOFF dùng lề nội dung 16 px và chân hộp thoại 8 px có đường phân cách như Trial. Chỉ danh sách cuộn khi thiếu chiều cao. Giữ nguyên thứ tự nút và cách lưu của HOFF.
+
+Đã kiểm tra cùng Chrome bằng bản xem thử cục bộ của thành phần thật với 9 thủ tục mẫu, 2 mục hỗ trợ tệp. Khi chọn Đã nộp đủ, cả 9 ô ngày hiển thị vừa với cửa sổ 809 × 775. Ở 390 × 620, đã cuộn tới Ảnh 3x4, bỏ chọn, chọn lại và kiểm tra hai nút vẫn ở chân hộp thoại. Đã hủy và gỡ trang thử. Chưa kiểm tra bản sửa trên production.
+
 ## 28/12/2026 · ST-08 · Lịch sử gửi email
 
 Trên cùng Chrome HELIOSOFFICIAL đã mở Email đã gửi, Thành công và Gửi bị lỗi trên 1Office Trial (923, 795, 128) và production trước sửa (4, 2, 2). Đối chiếu thứ tự, độ rộng và căn lề 10, 8 và 9 cột dữ liệu, thanh công cụ, hộp tìm kiếm nâng cao, menu sắp xếp, chọn cột, kiểu xem và nội dung lỗi khi tự gửi lại. Bổ sung lọc theo ô, thời gian Việt Nam, điều kiện VÀ/HOẶC, lối tắt và sắp xếp trước phân trang. Trên Trial khi bấm phút gửi của thư QA kết quả trống và bấm số lần gửi lại vẫn hiện toàn bộ thư lỗi. Helios lọc theo đúng phút và số lần trong nhật ký. Không ghi tùy chọn vào tài khoản Trial.

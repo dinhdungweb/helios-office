@@ -51,16 +51,50 @@
   width: min(170px, 100%);
 }
 .dialog[open] {
+  display: flex;
+  flex-direction: column;
   width: min(582px, 96vw);
   max-height: 94dvh;
 }
+.dialog :global(.account-dialog-header) {
+  padding: var(--space-7) var(--space-8);
+}
+.dialog > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
 .body {
-  padding: var(--space-9);
+  padding: var(--space-8);
+  overflow: auto;
+}
+.body > fieldset {
+  padding: 0;
   margin: 0;
   border: 0;
   min-width: 0;
-  max-height: calc(94dvh - 145px);
-  overflow: auto;
+}
+.compact {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+}
+.compact .status {
+  margin-block: var(--space-4) var(--space-7);
+}
+@media (max-width: 440px) {
+  .compact .date {
+    width: 100%;
+  }
+  .compact .row {
+    row-gap: var(--space-5);
+    padding-block: var(--space-4);
+  }
+}
+.dialog :global(.account-dialog-actions) {
+  flex-shrink: 0;
+  padding: var(--space-5);
+  gap: var(--space-7);
+  border-top: 1px solid var(--color-border-subtle);
 }
 .body p[role="alert"] {
   color: var(--color-danger);
