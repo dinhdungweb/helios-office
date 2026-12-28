@@ -1216,6 +1216,8 @@ tr:hover .more,
 }
 .grid[data-area="mail_histories"] {
   overflow-y: scroll;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
 }
 .grid[data-area="mail_histories"]::-webkit-scrollbar {
   width: 6px;
@@ -1226,10 +1228,8 @@ tr:hover .more,
   border-radius: 3px;
 }
 .grid[data-area="mail_histories"] table {
-  min-width: 2103.25px;
-}
-.grid[data-area="mail_histories"]:is([data-filter="sent"], [data-filter="failed"]) table {
-  min-width: 1828px;
+  min-width: 0;
+  table-layout: auto;
 }
 .grid[data-area="mail_histories"] :is(th, td) {
   padding: 8px 16px;
@@ -1243,7 +1243,9 @@ tr:hover .more,
   line-height: 16px;
 }
 .grid[data-area="mail_histories"] :is(td, th):first-child {
-  padding-left: 16px;
+  width: 50px;
+  min-width: 50px;
+  padding-inline: 16px;
 }
 .dialog:has(.preview[data-payslip="true"]) {
   width: min(760px, 96vw);
@@ -2651,10 +2653,6 @@ tr:hover .more,
 .main[data-history="true"] .tabs {padding-left:12px;}
 .main[data-history="true"] .tabs > button:first-child {width:30px;flex:none}
 .main[data-history="true"] .tabStrip {height:51px;align-self:center;position:relative;top:0.5px}
-.historyTrack {width:var(--track-width)}
-@media (width > 1920px) {
-  .historyTrack {width:var(--track-share)}
-}
 .main[data-history="true"] .tabStrip a {white-space:nowrap;flex:none}
 .main[data-history="true"] .tools {gap:12px;padding:0 16px}
 .main[data-history="true"] .tools > span {margin-right:8px}
@@ -2690,7 +2688,7 @@ tr:hover .more,
 .historySearch > button {height:30px;min-width:22px}
 .historySearch > input {font:inherit;color:var(--ink)}
 .historySearch > input:focus-visible {outline:none}
-.advanced {display:flex;flex-direction:column;position:absolute;z-index:300;top:100%;right:0;width:min(582px,calc(100vw - 32px));height:min(500px,calc(100dvh - 64px));background:var(--paper);box-shadow:var(--pop-shadow);border-radius:8px;color:var(--ink);overflow:hidden;text-align:left;white-space:normal}
+.advanced {display:flex;flex-direction:column;position:fixed;z-index:300;top:48.6px;right:304px;width:min(582px,98vw);height:min(500px,calc(100dvh - 64px));background:var(--paper);box-shadow:var(--pop-shadow);border-radius:8px;color:var(--ink);overflow:hidden;text-align:left;white-space:normal}
 .advanced > header,.advanced > footer {display:flex;align-items:center;flex:none;padding:0 16px;height:49px;border-bottom:1px solid var(--edge);justify-content:space-between;font-weight:500}
 .advanced > header button {color:var(--color-primary);width:24px;height:24px}
 .advanced > main {padding:20px 16px;overflow:auto;flex:1;min-height:0}
@@ -2722,15 +2720,61 @@ tr:hover .more,
 .advanced main:has(.multi > section) {padding-bottom:180px}
 .ruleAdd {display:flex;gap:4px}
 .ruleAdd select,.ruleAdd button {appearance:none;background:var(--wash);font-size:12px;padding:4px 7px;width:max-content;field-sizing:content}
-@media(max-width:990px){
- .advanced {position:fixed;top:55px;right:12px}
- .main[data-history="true"] .tools {gap:5px}
-}
 @media(max-width:610px){
  .historyControls > .menu > .menu {left:15px;top:100%}
- .historySearch {display:flex;min-width:70px}
- .historySearch > input {width:50px}
- .main[data-history="true"] .tools > span{font-size:12px}
  .historyPreview {width:90%}
  .grid[data-split=true]{margin-right:0}
 }
+
+/* Keep the mail rail and list in separate columns, including on narrow screens. */
+:global(.user-shell):has(.main[data-history="true"]) {
+  grid-template-columns:70px minmax(0,1fr);
+  padding-bottom:0;
+  min-height:100dvh;
+  overflow-x:clip;
+}
+:global(.user-workspace):has(.main[data-history="true"]) {grid-column:2;overflow:visible}
+:global(.user-shell):has(.main[data-history="true"]) .rail {display:flex}
+:global(.user-shell):has(.main[data-history="true"]) :is(:global(.user-mobile-launcher),:global(.user-mobile-nav)) {display:none}
+:global(.user-shell):has(.main[data-history="true"]) :global(.user-topbar) {padding:0 16px;gap:15px}
+:global(.user-shell):has(.main[data-history="true"]) :global(.user-top-actions) {width:253px;gap:0;justify-content:space-between}
+:global(.user-shell):has(.main[data-history="true"]) :global(.user-title-cluster) {min-width:22px}
+:global(.user-shell):has(.main[data-history="true"]) :global(.desktop-only-action) {display:inline-flex}
+.historySearch:global(.user-top-search) {display:flex;width:260px;flex:0 0 260px;height:38px}
+.historySearch .datePair :global(.form-date-button) {display:flex;justify-content:space-between;height:48px;border:1px solid var(--mail-line);padding:0 12px;color:var(--muted)}
+.datePair :global(.form-date-button) svg:first-child {order:1}
+.datePair :global(.form-date-button) svg:last-child {display:none}
+.main[data-history="true"] .grid {margin-left:16px}
+.main[data-history="true"] .tabs {gap:20px}
+.main[data-history="true"] .tabStrip {flex:1;overflow:visible;align-items:center}
+.main[data-history="true"] .tabStrip > a {height:100%;max-width:calc(100% - 48px);overflow:hidden}
+.main[data-history="true"] .tabStrip > .measureTab {position:absolute;left:0;visibility:hidden;width:max-content;max-width:none}
+.moreTabs {position:relative;flex:none}
+.moreTabs > button {height:28px;width:28px;border-radius:50%;color:var(--muted)}
+.moreTabs > button:is(:hover,[aria-expanded="true"]) {background:var(--wash);color:var(--ink)}
+.moreTabs > .menu {position:fixed;top:100px;right:0;width:min(280px,96vw);max-height:calc(100dvh - 116px);overflow:auto;gap:0}
+.main[data-history="true"] .moreTabs > .menu a {min-height:44px;white-space:normal;overflow-wrap:anywhere;border:0;color:var(--ink);font-weight:400;padding:0 8px}
+.main[data-history="true"] .moreTabs > .menu a:hover {color:var(--color-primary)}
+.historySearch .datePair :global(.form-menu-floating) {position:fixed;inset:auto;z-index:90;overflow:auto;overscroll-behavior:contain}
+@media(max-width:886px){
+  .advanced {right:0}
+}
+.main[data-history="true"] .tools {flex-wrap:nowrap;height:46px;font-size:14px}
+.main[data-history="true"] .tools > span {white-space:normal;line-height:18px}
+.main[data-history="true"] .resendLink {height:32px;flex:none;position:relative;top:.5px;width:73.84375px}
+@media(max-width:685px){
+  :global(.user-shell):has(.main[data-history="true"]) :global(.user-title-cluster h1) {display:none}
+  :global(.user-shell):has(.main[data-history="true"]) :global(.user-top-actions) {flex:1;min-width:0;justify-content:flex-start;gap:10px}
+  :global(.user-shell):has(.main[data-history="true"]) :global(.user-title-cluster) {flex:0 0 38px}
+  .historySearch:global(.user-top-search) {margin-left:0;flex-basis:min(260px,calc(100vw - 155px));min-width:0}
+  .main[data-history="true"] .tools {overflow-x:auto;scrollbar-width:none}
+  .main[data-history="true"] .tools > span {flex:none;max-width:120px}
+  .main[data-history="true"] .tools :global(.icon-button) {flex:none}
+  .historyControls > .menu {position:fixed;top:156px;left:min(86px,100vw - 244px)}
+  .historyControls > .menu:has(>span) {left:min(130px,100vw - 244px)}
+  .main[data-history="true"] :global(.list-pagination-menu) {position:fixed;top:156px;left:min(304px,100vw - 126px)}
+  :global(.user-shell):has(.main[data-history="true"]) :global(.user-topbar) {overflow-x:auto;scrollbar-width:none}
+}
+:global(.user-topbar):has(.advanced) {z-index:200}
+.main[data-history="true"] .historyControls > button:first-child svg,
+.historySearch > button[aria-expanded] svg {transform:rotate(90deg)}

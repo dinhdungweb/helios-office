@@ -1,3 +1,11 @@
+## 28/12/2026 · ST-08 · Chiều rộng bảng và menu lịch sử gửi email
+
+Đã mở Email đã gửi, Thành công và Gửi bị lỗi trên Chrome HELIOSOFFICIAL, đối chiếu production với 1Office Trial ở 390×844, 768×1024, 1024×768, 1280×720, 1366×768, 1440×900, 1600×900, 1920×1080 và 2560×1440. Trước khi sửa, thanh bên có thể che vùng làm việc, ô tìm kiếm bị ẩn và hai bảng còn dùng kích thước của màn hình 1920 khi mở trên laptop.
+
+Bảng lấy kích thước tối thiểu lúc mở và phân phối lại phần dư khi kéo cửa sổ. Giữ thanh bên 70 px, đặt góc bảng tại (86, 173), thu gọn các tab phụ và giữ tab hiện tại. Trên điện thoại, cho cuộn ngang thanh công cụ để vẫn tới được phân trang và Cài đặt, giữ nút lọc trong màn hình. Giới hạn thay đổi ở lịch sử. Giữ nguyên cấu hình gửi, quyền và dữ liệu.
+
+Đối chiếu QA bằng 104 nhật ký giả. So độ rộng từng cột khi đổi kích thước ở cả 27 tổ hợp và mở riêng ở 1920, 2560. Kiểm tra menu tab, tìm kiếm nâng cao, chuyển trang, danh sách tài khoản gửi và email mẫu. Hai người dùng thiếu quyền quản trị đều bị chặn ở ba tab. Không gửi hoặc thử lại thư. Có ba bài kiểm thử bố cục trong history-layout.test.mjs.
+
 ## 28/12/2026 · AU-14/15 · Đặt lại mật khẩu HOffice qua email
 
 Trên Chrome HELIOSOFFICIAL đã đối chiếu khung đổi mật khẩu HOFF. Đường dẫn đăng nhập 1Office Trial quay về trang chủ vì còn phiên đăng nhập. Không đăng xuất hoặc yêu cầu gửi thư thật. Giao diện mới sử dụng khung đăng nhập, CSS và phông Inter Tight của HOFF. Giữ bước xác nhận của Keycloak và tùy chọn đăng xuất phiên khác. Thư HTML và văn bản thuần hiển thị thời hạn từ máy chủ.

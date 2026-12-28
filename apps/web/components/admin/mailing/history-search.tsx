@@ -359,6 +359,7 @@ export function HistorySearch({ filter, raw, people }: { filter: string; raw?: s
                               <div className={css.datePair}>
                                 {(r.op === "range" ? [0, 1] : [0]).map((k) => (
                                   <FormDatePicker
+                                    floating
                                     key={k}
                                     ariaLabel={k ? "Đến ngày" : "Gửi lúc"}
                                     placeholder="dd/mm/yyyy"

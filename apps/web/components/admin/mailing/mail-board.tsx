@@ -1,5 +1,5 @@
 "use client";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
 import {
@@ -39,6 +39,7 @@ import {
   type Sender,
 } from "./mail-types";
 import type { MailParams } from "./mail-page";
+import { historyTracks } from "./history-layout";
 import { HistoryControls, useHistoryLayout, mailColumns, HistoryPreview } from "./history-controls";
 import { historyUrl, readView, propertyUrl, sortFields, historyFields } from "./history-view";
 import { ListPagination } from "@/components/ui/list-pagination";
@@ -188,6 +189,13 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
   const view = readView(params.view);
   const [detail, inspect] = useState("");
   const currentLog = history?.logs.find((l) => l.id === detail);
+  const [openingWidth, setOpeningWidth] = useState(0);
+  useEffect(() => {
+    if (area !== "mail_histories") return;
+    const width = window.innerWidth;
+    const frame = requestAnimationFrame(() => setOpeningWidth(width));
+    return () => cancelAnimationFrame(frame);
+  }, [area]);
   const once = useRef(false);
   useEffect(() => {
     if (params.code && params.state && !once.current) {
@@ -307,10 +315,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
     ? historyLayout.layout.ids
     : labels.map((_, i) => i).filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
   const totalWidth = indexes.reduce((n, j) => n + sizes[j], 0);
-  const standardTracks =
-    history &&
-    indexes.length === historyLayout.defaults.length &&
-    indexes.every((i) => historyLayout.defaults.includes(i));
+  const tracks = history ? historyTracks(indexes, sizes, totalWidth, openingWidth) : [];
   const verify = async () => {
     if (!row) return;
     wait(true);
@@ -461,23 +466,14 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
         onScroll={() => popup(null)}
       >
         <table>
-          <colgroup>
-            <col style={{ width: 50 }} />
-            {indexes.map((i) => (
-              <col
-                key={i}
-                className={standardTracks ? css.historyTrack : undefined}
-                style={
-                  standardTracks
-                    ? ({
-                        "--track-width": sizes[i] + "px",
-                        "--track-share": (sizes[i] / totalWidth) * 100 + "%",
-                      } as CSSProperties)
-                    : { width: (sizes[i] / totalWidth) * 100 + "%" }
-                }
-              />
-            ))}
-          </colgroup>
+          {!history && (
+            <colgroup>
+              <col style={{ width: 50 }} />
+              {indexes.map((i) => (
+                <col key={i} style={{ width: (sizes[i] / totalWidth) * 100 + "%" }} />
+              ))}
+            </colgroup>
+          )}
           <thead>
             <tr>
               <th>
@@ -488,8 +484,8 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
                   onChange={() => select(all ? [] : visible.map((r) => r.id))}
                 />
               </th>
-              {indexes.map((i) => (
-                <th key={i} data-field={labels[i]}>
+              {indexes.map((i, k) => (
+                <th key={i} data-field={labels[i]} style={tracks[k]}>
                   {history ? (
                     (() => {
                       const field = sortFields.find((k) => historyFields[k] === labels[i]);

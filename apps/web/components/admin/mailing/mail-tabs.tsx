@@ -1,7 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { cloneElement, type ReactElement, useEffect, useRef, useState } from "react";
 import { FormCheckbox, FormSwitch } from "@/components/ui/form-controls";
-import { FileText, Lock, List, MagicWand, PencilSimple, Trash, X } from "@/lib/icons";
+import { CaretDown, FileText, Lock, List, MagicWand, PencilSimple, Trash, X } from "@/lib/icons";
 import { Field, Modal, Section, Select } from "./mail-form";
 import {
   paths as basePaths,
@@ -240,7 +240,11 @@ export function MailTabs({
         <button aria-label="Menu Email" aria-expanded={open} onClick={() => toggle(!open)}>
           <List size={16} />
         </button>
-        <div className={css.tabStrip}>{entries.filter((_, i) => tabs[i].enabled)}</div>
+        {history ? (
+          <HistoryTabs entries={entries.filter((_, i) => tabs[i].enabled)} active={active} />
+        ) : (
+          <div className={css.tabStrip}>{entries.filter((_, i) => tabs[i].enabled)}</div>
+        )}
         {open && (
           <div className={css.menu}>
             {entries.filter((_, i) => tabs[i].enabled)}
@@ -627,5 +631,72 @@ function MultiChoice({
         ))}
       </div>
     </details>
+  );
+}
+
+function HistoryTabs({ entries, active }: { entries: ReactElement<{ className?: string }>[]; active: string }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const [visible, show] = useState<number[]>(() => entries.map((_, i) => i));
+  const [expanded, expand] = useState(false);
+  const selected = Math.max(
+    0,
+    entries.findIndex((entry) => entry.key === active),
+  );
+  useEffect(() => {
+    const node = strip.current;
+    if (!node) return;
+    const links = Array.from(node.querySelectorAll<HTMLElement>(":scope > a"));
+    const observer = new ResizeObserver(() => {
+      const widths = links.map((a) => a.getBoundingClientRect().width);
+      const gap = parseFloat(getComputedStyle(node).columnGap);
+      const available = node.clientWidth;
+      const fits = widths.reduce((sum, w) => sum + gap + w, -gap) <= available;
+      let room = available - (fits ? 0 : 28 + gap) - (widths[selected] ?? 0);
+      const next = [selected];
+      for (const [i, w] of widths.entries()) {
+        if (i === selected) continue;
+        if (!fits && room < gap + w) break;
+        room -= gap + w;
+        next.push(i);
+      }
+      show(next);
+      if (fits) expand(false);
+    });
+    observer.observe(node);
+    links.forEach((link) => observer.observe(link));
+    return () => observer.disconnect();
+  }, [selected, entries.length]);
+  useEffect(() => {
+    if (!expanded) return;
+    const close = (event: PointerEvent) => {
+      if (!strip.current?.contains(event.target as Node)) expand(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        expand(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [expanded]);
+  const hidden = entries.filter((_, i) => !visible.includes(i));
+  return (
+    <div className={css.tabStrip} ref={strip}>
+      {entries.map((entry, i) => (visible.includes(i) ? entry : cloneElement(entry, { className: css.measureTab })))}
+      {hidden.length > 0 && (
+        <div className={css.moreTabs}>
+          <button ref={button} aria-label="Các tab khác" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+            <CaretDown size={16} />
+          </button>
+          {expanded && <div className={css.menu}>{hidden}</div>}
+        </div>
+      )}
+    </div>
   );
 }
