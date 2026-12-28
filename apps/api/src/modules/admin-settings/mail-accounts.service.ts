@@ -1,4 +1,5 @@
-import { MailResendDto, readResend, resendKey } from "./mail-resend";
+import { resolveEffectivePermissionKeys } from "../account-access/account-access.utils";
+import { MailResendDto, readResend, resendKey, ResendFilterDto, resendActivityWhere } from "./mail-resend";
 import { mailHistoryTab } from "./mail-history-tabs";
 import { slipDefaults } from "./payslip-defaults";
 import { expiredMail, rememberMail, takeMail, retryQueuedMail } from "./mail-retry";
@@ -251,11 +252,11 @@ export class MailAccountsService {
     if (!ok) throw new BadRequestException("Không thể kết nối. Kiểm tra máy chủ, cổng và thông tin đăng nhập.");
     return { ok };
   }
-  async resendSettings() {
+  async resendSettings(filter: ResendFilterDto = {}) {
     const [config, logs] = await Promise.all([
       readResend(this.db),
       this.db.auditLog.findMany({
-        where: { entityType: "MailResendSettings", entityId: resendKey, action: "mail.resend.updated" },
+        where: resendActivityWhere(filter),
         select: { createdAt: true, afterValue: true, actorAccount: { select: { displayName: true } } },
         orderBy: { createdAt: "desc" },
         take: 100,
@@ -325,9 +326,33 @@ export class MailAccountsService {
     if (!actorId) throw expiredMail();
     const account = await this.db.userAccount.findUnique({
       where: { id: actorId },
-      select: { id: true, adminRole: true, accountStatus: true, displayName: true },
+      select: {
+        id: true,
+        adminRole: true,
+        accountStatus: true,
+        displayName: true,
+        permissionGroup: { select: { status: true, permissions: true } },
+        customPermissionsEnabled: true,
+        customPermissions: true,
+        customRevokedPermissions: true,
+      },
     });
-    if (!account || account.accountStatus !== "active" || account.adminRole !== "system_admin") throw expiredMail();
+    if (!account || account.accountStatus !== "active") throw expiredMail();
+    if (account.adminRole !== "system_admin") {
+      // Re-evaluate the original sender's current grant before consuming the encrypted message.
+      const catalog = await this.db.permissionDefinition.findMany({ select: { key: true } });
+      const keys = resolveEffectivePermissionKeys(
+        {
+          accountStatus: account.accountStatus,
+          permissionGroupStatus: account.permissionGroup?.status,
+          groupPermissionKeys: account.permissionGroup?.permissions,
+          customPermissionKeys: account.customPermissionsEnabled ? account.customPermissions : [],
+          revokedPermissionKeys: account.customPermissionsEnabled ? account.customRevokedPermissions : [],
+        },
+        catalog.length ? catalog.map((p) => p.key) : ["system.accounts.manage"],
+      );
+      if (!keys.includes("system.accounts.manage")) throw expiredMail();
+    }
     const sender = (await this.rows()).find((s) => s.id === senderId && s.fromEmail === from);
     if (!sender) throw expiredMail();
     const dto = await takeMail(logId, this.secrets);
@@ -365,6 +390,10 @@ export class MailAccountsService {
     } catch {
       /* Do not return provider details. */
     }
+    const reason =
+      accepted && !ok
+        ? "Máy chủ chỉ nhận một phần địa chỉ. Không gửi lại để tránh trùng thư."
+        : "Máy chủ không chấp nhận thư hoặc không thể kết nối";
     const logId = randomUUID();
     // No retry after partial acceptance. Retain encrypted failed test mail for the original manager only.
     const policy = !ok && !accepted && canRetry ? await readResend(this.db).catch(() => null) : null;
@@ -394,14 +423,15 @@ export class MailAccountsService {
           preview: text.slice(0, 200),
           retryable,
           ...chain,
-          reason: ok ? "" : "Máy chủ không chấp nhận thư hoặc không thể kết nối",
+          reason: ok ? "" : reason,
           provider: row.provider,
           object: "Gửi thử",
           by: account?.displayName ?? "",
         },
       },
     });
-    if (!ok && !chain) throw new BadRequestException("Gửi bị lỗi. Kiểm tra kết nối và địa chỉ nhận.");
+    if (!ok && !chain)
+      throw new BadRequestException(accepted ? reason : "Gửi bị lỗi. Kiểm tra kết nối và địa chỉ nhận.");
     return { ok };
   }
   async retry(id: string, user: AuthenticatedUser) {

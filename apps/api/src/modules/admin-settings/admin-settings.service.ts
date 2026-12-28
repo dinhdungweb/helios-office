@@ -1091,6 +1091,8 @@ export class AdminSettingsService {
       ...(payload.basic ? { html:undefined } : {})
     });
 
+    // SMTP can accept only part of the envelope. Do not replay it to accepted recipients.
+    if (info.rejected?.length) return { sent: false as const, reason: info.accepted?.length ? "smtp_partial" : "smtp_rejected" };
     return { sent: true as const, messageId: info.messageId };
   }
 

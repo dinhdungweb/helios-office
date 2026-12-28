@@ -607,7 +607,6 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
           sender={sender}
           options={data.options}
           close={() => send(undefined)}
-          templates={items}
           notify={notify}
         />
       )}

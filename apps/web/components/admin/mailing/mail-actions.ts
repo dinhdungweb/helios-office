@@ -67,9 +67,13 @@ export async function mailAction(
   }
 }
 
-export async function mailResendSettings() {
+export async function mailResendSettings(filters?: { from: string; to: string; action: string }) {
+  const params = new URLSearchParams();
+  if (filters?.from) params.set("from", filters.from);
+  if (filters?.to) params.set("to", filters.to);
+  if (filters?.action) params.set("action", filters.action);
   return call<import("./mail-types").MailResendSettings & { history: import("./mail-types").ResendHistory }>(
-    "/mail-accounts/resend",
+    "/mail-accounts/resend" + (params.size ? "?" + params.toString() : ""),
   );
 }
 export async function saveResendSettings(dto: import("./mail-types").MailResendSettings) {

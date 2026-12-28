@@ -47,7 +47,7 @@ export class SendMailDto {
   @IsArray() @ArrayNotEmpty() @ArrayMaxSize(50) @IsEmail({}, { each: true }) to: string[];
   @IsArray() @ArrayMaxSize(50) @IsEmail({}, { each: true }) cc: string[];
   @IsArray() @ArrayMaxSize(50) @IsEmail({}, { each: true }) bcc: string[];
-  @IsString() @MaxLength(350) @Matches(/^[^\r\n]*$/) subject: string;
+  @IsString() @MaxLength(350) @Matches(/^[^\r\n]*$/) @Matches(/\S/, { message: "Tiêu đề chưa nhập" }) subject: string;
   @IsString() @MaxLength(50000) html: string;
 }
 export class MailTemplateDto {

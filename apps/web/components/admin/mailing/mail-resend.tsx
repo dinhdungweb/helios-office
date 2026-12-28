@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
-import { CaretDown, Clock, FileText } from "@/lib/icons";
-import { FormSwitch } from "@/components/ui/form-controls";
+import { useState, useRef, useEffect } from "react";
+import { CaretDown, Clock, FileText, FunnelSimple } from "@/lib/icons";
+import { FormSwitch, FormDatePicker } from "@/components/ui/form-controls";
 import { Modal, Select } from "./mail-form";
 import { mailResendSettings, saveResendSettings } from "./mail-actions";
 import { paths, stamp, type ResendHistory, type MailResendSettings } from "./mail-types";
@@ -31,6 +31,144 @@ const rows = [
     "email",
   ],
 ] as const;
+const emptyRange = { from: "", to: "", action: "" };
+function ResendActivity({ initial, close }: { initial: ResendHistory; close: () => void }) {
+  const [history, view] = useState(initial),
+    [open, toggle] = useState(false),
+    [applied, apply] = useState(emptyRange),
+    [range, set] = useState(emptyRange);
+  const [error, fail] = useState(""),
+    [busy, wait] = useState(false);
+  const panel = useRef<HTMLDivElement>(null),
+    trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(e: PointerEvent) {
+      if (e.target instanceof Node && !panel.current?.contains(e.target) && !trigger.current?.contains(e.target))
+        toggle(false);
+    }
+    function escape(e: KeyboardEvent) {
+      if (e.key === "Escape" && !e.defaultPrevented && !panel.current?.querySelector('[aria-expanded="true"]')) {
+        e.preventDefault();
+        toggle(false);
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  async function filter() {
+    if (busy) return;
+    if (range.from && range.to && range.from > range.to) return fail("Từ ngày phải trước hoặc bằng Đến ngày.");
+    wait(true);
+    try {
+      const data = await mailResendSettings(range);
+      view(data.history);
+      apply(range);
+      toggle(false);
+      trigger.current?.focus();
+    } catch {
+      fail("Không thể tải lịch sử hoạt động.");
+    } finally {
+      wait(false);
+    }
+  }
+  const actions = ["Bật tự động gửi lại", "Tắt tự động gửi lại"];
+  const active = Object.values(applied).some(Boolean);
+  return (
+    <Modal
+      title="Tự động gửi lại"
+      close={close}
+      headerAction={
+        <button
+          type="button"
+          aria-label="Lọc lịch sử hoạt động"
+          ref={trigger}
+          className={css.activityTrigger}
+          data-active={active}
+          aria-expanded={open}
+          onClick={() => {
+            set(applied);
+            fail("");
+            toggle(!open);
+          }}
+        >
+          <FunnelSimple size={16} />
+        </button>
+      }
+    >
+      {open && (
+        <div className={css.activityFilter} role="group" aria-label="Lọc lịch sử hoạt động" ref={panel}>
+          <div>
+            {(["from", "to"] as const).map((key, i) => (
+              <FormDatePicker
+                key={key}
+                floating
+                placeholder={i ? "Đến ngày" : "Từ ngày"}
+                ariaLabel={i ? "Đến ngày" : "Từ ngày"}
+                value={range[key]}
+                onValueChange={(v) => set({ ...range, [key]: v })}
+              />
+            ))}
+          </div>
+          <Select
+            label="Tác vụ"
+            value={range.action === "enabled" ? actions[0] : range.action === "disabled" ? actions[1] : ""}
+            clearable
+            options={actions}
+            set={(v) => set({ ...range, action: !v ? "" : v === actions[0] ? "enabled" : "disabled" })}
+          />
+          {error && <span role="alert">{error}</span>}
+          <div>
+            {Object.values(range).some(Boolean) && (
+              <button
+                type="button"
+                onClick={() => {
+                  set(emptyRange);
+                  fail("");
+                }}
+              >
+                Xóa lọc
+              </button>
+            )}
+            <button type="button" disabled={busy} className={css.primary} onClick={filter}>
+              Áp dụng
+            </button>
+          </div>
+        </div>
+      )}
+      <div className={css.resendHistory}>
+        {!history.length && (
+          <p>
+            <FileText size={30} />
+            Không có lịch sử hoạt động nào
+          </p>
+        )}
+        {history.map(({ by, date, value }, index) => (
+          <p key={index}>
+            <strong>{by}</strong> · {stamp(date)}
+            <br />
+            {value.enabled ? "Bật" : "Tắt"} tự động gửi lại
+            {value.enabled &&
+              " · " +
+                value.attempts +
+                " lần · " +
+                value.delay +
+                " phút · " +
+                value.hours +
+                " giờ · " +
+                value.batch +
+                " email"}
+          </p>
+        ))}
+      </div>
+    </Modal>
+  );
+}
 export function ResendForm({ initial }: { initial: MailResendSettings & { history: ResendHistory } }) {
   const [value, set] = useState<MailResendSettings>({
     enabled: initial.enabled,
@@ -39,8 +177,7 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
     hours: initial.hours,
     batch: initial.batch,
   });
-  const [history, view] = useState<ResendHistory>(),
-    [filter, search] = useState("");
+  const [history, view] = useState<ResendHistory>();
   const [message, notify] = useState(""),
     [busy, wait] = useState(false);
   function change(update: Partial<MailResendSettings>) {
@@ -84,7 +221,6 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
           <button
             type="button"
             onClick={async () => {
-              search("");
               try {
                 view((await mailResendSettings()).history);
               } catch {
@@ -94,47 +230,7 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
           >
             <Clock size={15} /> Lịch sử hoạt động
           </button>
-          {history && (
-            <Modal title="Tự động gửi lại" close={() => view(undefined)}>
-              <div className={css.resendHistory}>
-                {!!history.length && (
-                  <input
-                    type="search"
-                    placeholder="Tìm kiếm"
-                    aria-label="Tìm kiếm lịch sử"
-                    value={filter}
-                    onChange={(e) => search(e.target.value)}
-                  />
-                )}
-                {!history.length && (
-                  <p>
-                    <FileText size={30} />
-                    Không có lịch sử hoạt động nào
-                  </p>
-                )}
-                {history
-                  .filter((r) => (r.by + " " + stamp(r.date)).toLowerCase().includes(filter.toLowerCase()))
-                  .map(({ by, date, value }, index) => (
-                    <p key={index}>
-                      <strong>{by}</strong> · {stamp(date)}
-                      <br />
-                      {value.enabled ? "Bật" : "Tắt"} tự động gửi lại
-                      {value.enabled
-                        ? " · " +
-                          value.attempts +
-                          " lần · " +
-                          value.delay +
-                          " phút · " +
-                          value.hours +
-                          " giờ · " +
-                          value.batch +
-                          " email"
-                        : ""}
-                    </p>
-                  ))}
-              </div>
-            </Modal>
-          )}
+          {history && <ResendActivity initial={history} close={() => view(undefined)} />}
         </div>
         <div className={css.resendPage}>
           <details open>
@@ -146,7 +242,7 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
               <div>
                 Tự động gửi lại email lỗi
                 <i>
-                  Khi bật, hệ thống tự gửi lại email mới bị lỗi còn đủ điều kiện. Xem lý do trong{" "}
+                  Khi bật, hệ thống tự gửi lại email mới bị lỗi đủ điều kiện. Xem lý do dừng gửi lại trong{" "}
                   <a href={paths.mail_histories}>Lịch sử gửi email</a>.
                 </i>
               </div>

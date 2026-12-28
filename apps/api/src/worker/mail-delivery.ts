@@ -87,11 +87,13 @@ export async function logDelivery(
   const from = smtp?.payload as { fromEmail?: string; provider?: string } | null;
   const reason = result.sent
     ? ""
-    : result.reason === "smtp_disabled"
-      ? "SMTP đã tắt"
-      : result.reason?.startsWith("smtp_incomplete")
-        ? "Thiếu cấu hình SMTP"
-        : "Không gửi được thư";
+    : result.reason === "smtp_partial"
+      ? "Máy chủ chỉ nhận một phần địa chỉ. Không gửi lại để tránh trùng thư."
+      : result.reason === "smtp_disabled"
+        ? "SMTP đã tắt"
+        : result.reason?.startsWith("smtp_incomplete")
+          ? "Thiếu cấu hình SMTP"
+          : "Không gửi được thư";
   let resends = 0;
   if (ref && ref.attempt > 1 && !result.sent) {
     const previous = await db.auditLog.findFirst({
@@ -121,7 +123,10 @@ export async function logDelivery(
         provider: from?.provider || "",
         to: [to].flat().join(", "),
         reason,
-        ...(!result.sent && ref && !/otp|reset|password|verification|two.factor/i.test(event)
+        ...(!result.sent &&
+        result.reason !== "smtp_partial" &&
+        ref &&
+        !/otp|reset|password|verification|two.factor/i.test(event)
           ? { queueId: ref.id, queueTime: ref.time, queueAttempt: ref.attempt, retryable: true, resends }
           : {}),
       },

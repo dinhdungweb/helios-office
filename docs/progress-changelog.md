@@ -1,3 +1,29 @@
+## 28/12/2026 · ST-08 · Gửi email và tự động gửi lại
+
+Chrome HELIOSOFFICIAL mở danh sách tài khoản, Gửi thử, Lịch sử gửi email, Gửi bị lỗi và Cài đặt trên 1Office Trial. Đối chiếu production c85636b và Helios QA. Trial không gửi thư, không lưu cấu hình, kiểm tra lại công tắc tắt. Tài khoản Trial 13155 (người dùng 8129) giữ nhóm 1117, trường loại tài khoản BASIC bị vô hiệu hóa. Đặt mật khẩu tạm, không gửi email. Dùng phiên trình duyệt tách biệt vì cả ba hồ sơ Chrome đều có phiên Trial. Tài khoản bị chặn ở danh sách gửi, thêm, mẫu, lịch sử và cài đặt. Đã khóa lại và kiểm tra đúng bản ghi trong danh sách khóa. Chưa xác minh tính phí thực tế, gói cao hơn hay thời điểm chạy nội bộ của Trial.
+
+Gửi thử dùng thanh công cụ thư viện chung, gợi ý danh bạ và thẻ địa chỉ, có thể đóng mở CC/BCC. Các trường bị ẩn không được gửi. Đối chiếu trên Chrome hai thông báo thiếu dữ liệu, khung 582 × 692 px, khi bật CC/BCC ở 1920 × 791 khung 588 × 775,17 px. Bốn trường gửi lại và nút Cập nhật khớp vị trí ở 1920 × 791, 1440 × 900, 1366 × 768, 1280 × 720 và 1024 × 768. Giữ chân trang trong bề rộng nhìn thấy thay vì tràn ở 1024 px. Bộ lọc lịch sử có Từ ngày, Đến ngày và Tác vụ. Trial trống, không có giá trị tác vụ để đối chiếu nên Helios dùng bật/tắt theo nhật ký hiện có. Lọc trên máy chủ trước khi lấy 100 bản ghi mới nhất.
+
+QA riêng với PostgreSQL, Redis, SMTP giả, ba vai trò và tài khoản quản lý qua nhóm. Lưu 5 lần, tải lại, lọc, tắt. Thử gửi thành công với CC và BCC, kiểm tra không lộ BCC. Gửi lại thủ công một lần rồi vô hiệu hóa thao tác. Thử hai lượt quét cùng thời điểm, giãn lần tiếp theo, thành công sau lỗi, bỏ qua thư cũ và thư nhận một phần, dừng khi tắt, kiểm tra thu hồi quyền. BullMQ thử cả failed và completed có sent=false. Không gửi ra ngoài, không ghi cấu hình production. Build web và API, 2.749 kiểm thử API, 221 UI policy và 3 kiểm thử thư viện đạt.
+
+## 28/12/2026 · ST-11 · Hậu kiểm production c85636b trên Chrome HELIOSOFFICIAL
+
+Mở trang tạo mẫu trên production và 1Office Trial trong cùng hồ sơ, vào Thư viện mẫu. So Mẫu sẵn từ Helios Office với Mẫu của tôi ở Trial. Thay đổi kích thước khi đọc trên Helios và mở lại từng mẫu ở từng kích thước trên Trial. Không lưu hay gửi thư. Đã khôi phục kích thước Chrome.
+
+| Vùng hiển thị | Vùng đọc Helios (15 thẻ) | Vùng đọc Trial (24 thẻ) | Vị trí Y nút Helios / Trial |
+| --- | ---: | ---: | ---: |
+| 1920 × 847 | 316 | 428 | 130 / 130 |
+| 1440 × 900 | 407 | 568 | 130 / 130 |
+| 1366 × 768 | 428 | 589 | 130 / 130 |
+| 1280 × 720 | 428 | 665 | 130 / 9 |
+| 1024 × 768 | 519 | 713 | 130 / 9 |
+| 1024 × 550 | 495 | 495 | 9 / 9 |
+| 1280 × 460 | 405 | 405 | 9 / 9 |
+
+Số đo theo px CSS. Khi lọc “sinh nhật” ở năm kích thước đầu, hai bên cùng có một thẻ, khung ngoài 168 px, iframe 150 px, chiều cao cuộn 203 px trên vùng 166 px. Nút “Chọn mẫu này” có tọa độ (194,96875 px, 130 px), kích thước 136,390625 × 36 px. Lọc “vận tải” ở 1920 × 847, 1280 × 720, 1024 × 768 cho cùng khung 189 px, iframe 150 px và nút tại (353,40625 px, 130 px).
+
+Lọc “thư” có bốn thẻ ở cả hai bên. Ở 1024 × 768, thẻ thứ tư Helios có tiêu đề xuống hai dòng cao 42 px, làm hàng thứ hai cao 88 px so với 67 px của Trial. Vì vậy vùng đọc cao 225 và 204 px, nút cùng tại (221 px, 130 px). Khi lưới cao hết cửa sổ, nút cùng cách mép trên 9 px. Chiều cao vùng đọc khớp quy tắc bố cục theo số hàng, chiều cao hàng và giới hạn cửa sổ. Giữ nguyên bản đã triển khai.
+
 ## 28/12/2026 · ST-11 · Đối chiếu khung đọc thư viện sau khi đăng nhập lại Trial
 
 Chrome HELIOSOFFICIAL, mở trực tiếp Trial, tab production đã tải và QA tách biệt. Đối chiếu trên cùng số hàng vì có 24 thẻ Trial và 15 thẻ Mẫu sẵn Helios. QA dùng 24 bản ghi giả cùng phân bố xuống dòng, không sao chép nội dung hoặc dữ liệu cá nhân từ Trial. Thử bộ lọc sinh nhật, bỏ lọc, mở lại, Escape, quay lại, chèn mẫu và thay đổi kích thước khi khung đang mở. Không lưu hoặc gửi thư trên Trial hay production.

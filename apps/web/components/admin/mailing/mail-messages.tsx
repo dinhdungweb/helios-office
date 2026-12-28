@@ -1,11 +1,12 @@
 "use client";
+import { RecipientField, recipientList, checkEnvelope } from "./mail-recipients";
 import { messageKeys, mergeMail } from "./mail-merge";
 import { MailKeywords } from "./mail-keywords";
 import { useState, useRef, useEffect } from "react";
 import { mailAction, previewPersonnel } from "./mail-actions";
 import { paths, type Sender, type Template, type Accounts } from "./mail-types";
 import { Alert, Composer, Field, Modal, Section, Select } from "./mail-form";
-import { EnvelopeSimple, MagnifyingGlass, SlidersHorizontal } from "@/lib/icons";
+import { EnvelopeSimple, SlidersHorizontal } from "@/lib/icons";
 import css from "./mail.module.css";
 
 import { objects, topics, objectGroups, mailPreviewHead } from "./mail-library";
@@ -152,14 +153,12 @@ export function Preview({ item, close, payslip = false }: { payslip?: boolean; i
 }
 export function SendDialog({
   sender,
-  templates,
   close,
   notify,
   options,
   initial,
 }: {
   sender: Sender;
-  templates: Template[];
   close: () => void;
   notify: (v: string) => void;
   options: Accounts["options"];
@@ -174,23 +173,19 @@ export function SendDialog({
     [html, body] = useState(initial?.html || ""),
     [busy, wait] = useState(false),
     [error, fail] = useState("");
-  const addresses = (v: string) =>
-    v
-      .split(/[;,\s]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
   const submit = async () => {
-    const list = { to: addresses(recipients.to), cc: addresses(recipients.cc), bcc: addresses(recipients.bcc) };
-    if (!list.to.length) return fail("Tới chưa nhập");
-    if (
-      Object.values(list)
-        .flat()
-        .some((v) => !/^\S+@[^@\s]+\.\S+$/.test(v))
-    )
-      return fail("Địa chỉ email không hợp lệ");
+    if (busy) return;
+    const list = {
+      to: recipientList(recipients.to),
+      cc: cc ? recipientList(recipients.cc) : [],
+      bcc: bcc ? recipientList(recipients.bcc) : [],
+    };
+    const message = mergeMail(subject, html, values);
+    const errors = checkEnvelope(message.subject, list);
+    if (errors.length) return fail(errors.join("\n"));
     wait(true);
     try {
-      const res = await mailAction("send", { ...list, id: sender.id, ...mergeMail(subject, html, values) });
+      const res = await mailAction("send", { ...list, id: sender.id, ...message });
       if (!res.ok) return fail(res.message);
       close();
       notify("Máy chủ đã chấp nhận email.");
@@ -199,66 +194,31 @@ export function SendDialog({
     }
   };
   const address = (key: keyof typeof recipients, label: string) => (
-    <div className={css.field} data-filled={!!recipients[key]}>
-      <input
-        aria-label={label}
-        list="mail-directory"
-        value={recipients[key]}
-        onChange={(e) => set({ ...recipients, [key]: e.target.value })}
-      />
-      <span>
-        {label}
-        {key === "to" && <b> *</b>}
-      </span>
-      <MagnifyingGlass size={18} />
-    </div>
+    <RecipientField
+      key={key}
+      label={label}
+      required={key === "to"}
+      options={options}
+      value={recipients[key]}
+      set={(v) => set((prev) => ({ ...prev, [key]: v }))}
+    />
   );
   return (
     <Modal title="Gửi email" close={close}>
       <div className={css.sendFields}>
-        <Field label="Từ" required value={sender.fromEmail} disabled set={() => {}} />
+        <Field label="Từ:" required value={sender.fromEmail} disabled set={() => {}} />
         <div className={css.to}>
           {address("to", "Tới")}
-          {!cc && <button onClick={() => openCC(true)}>CC</button>}
-          {!bcc && <button onClick={() => openBCC(true)}>BCC</button>}
+          <button type="button" title="Thêm người nhận CC" aria-expanded={cc} onClick={() => openCC(!cc)}>
+            CC
+          </button>
+          <button type="button" title="Thêm người nhận BCC" aria-expanded={bcc} onClick={() => openBCC(!bcc)}>
+            BCC
+          </button>
         </div>
-        <datalist id="mail-directory">
-          {options
-            .filter((o) => o.email)
-            .map((o) => (
-              <option key={o.id} value={o.email}>
-                {o.name}
-              </option>
-            ))}
-        </datalist>
         {cc && address("cc", "CC")}
         {bcc && address("bcc", "BCC")}
-        <Field label="Chủ đề" value={subject} set={title} />
-        {templates.some((t) => !t.id.startsWith("wage.")) && (
-          <select
-            aria-label="Chèn email mẫu"
-            className={css.insert}
-            value=""
-            onChange={(e) => {
-              const t = templates.find((t) => t.id === e.target.value);
-              if (t) {
-                assign({});
-                choose(t.object);
-                if (t.subject.trim()) title(t.subject);
-                body(t.html);
-              }
-            }}
-          >
-            <option value="">Chèn email mẫu</option>
-            {templates
-              .filter((t) => !t.id.startsWith("wage."))
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-          </select>
-        )}
+        <Field label="Chủ đề" required value={subject} set={title} />
         <Composer
           object={object}
           value={html}
@@ -620,14 +580,7 @@ export function SystemMail({ list, templates, data }: { list: boolean; templates
       )}
       {preview && <Preview payslip item={example} close={() => show(false)} />}
       {send && sender && (
-        <SendDialog
-          initial={mock}
-          sender={sender}
-          options={data.options}
-          close={() => compose(false)}
-          templates={[]}
-          notify={fail}
-        />
+        <SendDialog initial={mock} sender={sender} options={data.options} close={() => compose(false)} notify={fail} />
       )}
       {reset && (
         <Modal title="Xác nhận" small close={() => confirm(false)}>

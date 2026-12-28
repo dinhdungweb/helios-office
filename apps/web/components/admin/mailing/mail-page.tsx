@@ -12,7 +12,7 @@ export async function MailPage({ area, mode, params }: { area: Area; mode: Mode;
   const admin = !(result instanceof Error) && result.admin;
   const system = area === "system_mail";
   const [templates, history] = await Promise.all([
-    admin && (system || area === "mail_template" || (area === "mail" && mode === "list")) ? mailTemplates() : [],
+    admin && (system || area === "mail_template") ? mailTemplates() : [],
     admin && area === "mail_histories" ? mailHistory(page, filter) : null,
   ]);
   const denied = !admin && (area !== "mail" || mode !== "list");

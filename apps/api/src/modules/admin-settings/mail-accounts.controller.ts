@@ -1,4 +1,4 @@
-import { MailResendDto } from "./mail-resend";
+import { MailResendDto, ResendFilterDto } from "./mail-resend";
 import { Body, Patch, Controller, Delete, Get, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { AuthenticatedUser } from "../auth/auth.types";
@@ -25,8 +25,8 @@ export class MailAccountsController {
     return this.mail.send(dto, user);
   }
   @Get("resend")
-  resendSettings() {
-    return this.mail.resendSettings();
+  resendSettings(@Query() filter: ResendFilterDto) {
+    return this.mail.resendSettings(filter);
   }
   @Patch("resend")
   updateResend(@Body() dto: MailResendDto, @CurrentUser() user: AuthenticatedUser) {

@@ -1,4 +1,5 @@
-import { IsBoolean, IsIn } from "class-validator";
+import { BadRequestException } from "@nestjs/common";
+import { IsBoolean, IsIn, IsOptional, Matches } from "class-validator";
 import type { Prisma } from "@prisma/client";
 export const resendKey = "mail-resend";
 export class MailResendDto {
@@ -41,4 +42,33 @@ export function retryDecision(
   if (count >= policy.attempts) return "limit";
   if (now - first >= policy.hours * 3600000) return "expired";
   return now - created >= policy.delay * 60000 * 2 ** count ? "due" : "wait";
+}
+
+export class ResendFilterDto {
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) from?: string;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) to?: string;
+  @IsOptional() @IsIn(["enabled", "disabled"]) action?: "enabled" | "disabled";
+}
+export function resendActivityWhere({ from, to, action }: ResendFilterDto): Prisma.AuditLogWhereInput {
+  const day = (s: string) => {
+    const start = new Date(s + "T00:00:00+07:00");
+    if (!Number.isFinite(start.getTime()) || new Date(start.getTime() + 7 * 3600000).toISOString().slice(0, 10) !== s)
+      throw new BadRequestException("Ngày không hợp lệ.");
+    return start.getTime();
+  };
+  if (from && to && from > to) throw new BadRequestException("Từ ngày phải trước hoặc bằng Đến ngày.");
+  return {
+    entityType: "MailResendSettings",
+    entityId: resendKey,
+    action: "mail.resend.updated",
+    ...(from || to
+      ? {
+          createdAt: {
+            ...(from ? { gte: new Date(day(from)) } : {}),
+            ...(to ? { lt: new Date(day(to) + 86400000) } : {}),
+          },
+        }
+      : {}),
+    ...(action ? { afterValue: { path: ["enabled"], equals: action === "enabled" } } : {}),
+  };
 }

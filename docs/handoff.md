@@ -1,3 +1,7 @@
+## 28/12/2026 · ST-08 · Gửi thử và gửi lại
+
+Không cần migration, phát hành web, API và worker cùng nhau. Đã khóa lại QA 13155, giữ nhóm 1117 và gói BASIC vì Trial khóa trường loại tài khoản. Không lưu cấu hình gửi lại trên Trial hay production. Nghiệm thu SMTP giả và quét bằng đồng hồ QA. Chưa có máy chủ gửi và hộp thư thử thực nhận do chủ hệ thống cung cấp. Nhật ký Trial không có lựa chọn tác vụ để kiểm chứng giá trị. Xem phạm vi và số đo trong progress-changelog.
+
 ## 28/12/2026 · ST-11 · Khung đọc và nút chọn của thư viện
 
 Production 393b661 đã kiểm tra 15 mẫu. Sau khi đăng nhập Trial, so lại cùng tiêu đề và số hàng. Vùng đọc phụ thuộc lưới thẻ phía dưới. Thử với dữ liệu có cùng số dòng xuống hàng trước khi kết luận có sai khác. Không cố định chiều cao theo 24 mẫu của Trial. Khung cho cuộn với một kết quả, cao tối đa bằng cửa sổ khi có nhiều hàng. Phông Inter Tight Regular của thư viện gộp Latin và tiếng Việt để giữ khoảng cách cặp chữ, có giấy phép kèm trong apps/web/public/fonts/inter-tight. Bản sửa chỉ liên quan web, không đổi dữ liệu, bộ lọc HTML, quyền hoặc gửi thư.
