@@ -16,6 +16,13 @@ const clock = new Intl.DateTimeFormat("vi-VN", {
 export function ContractHistoryDetail({ entry, close }: {
   entry: CategoryHistory["entries"][number]; close: () => void;
 }) {
+  return <SettingsHistoryDetail entry={entry} close={close} object="Hợp đồng lao động" section="Hợp đồng lao động" />;
+}
+
+export function SettingsHistoryDetail({ entry, close, object, section, compact = false }: {
+  entry: Pick<CategoryHistory["entries"][number], "action" | "createdAt" | "actor" | "details">;
+  close: () => void; object: string; section: string; compact?: boolean;
+}) {
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(0);
@@ -26,7 +33,7 @@ export function ContractHistoryDetail({ entry, close }: {
     return () => element?.close();
   }, []);
   return createPortal(<ModalDialog ref={dialog} className={css.detail} title="Chi tiết"
-    data-full={index === 1} onCloseRequest={close} onCancel={event => {
+    data-compact={compact} data-full={!compact && index === 1} onCloseRequest={close} onCancel={event => {
       event.preventDefault();
       event.stopPropagation();
       close();
@@ -34,7 +41,7 @@ export function ContractHistoryDetail({ entry, close }: {
     <div className={css.body}>
       <dl className={css.info}>
         <div><dt>Tác vụ</dt><dd>{entry.action === "create" ? "Tạo mới" : "Sửa"}</dd></div>
-        <div><dt>Đối tượng</dt><dd>Hợp đồng lao động <CaretRight size={12} aria-hidden/> Hợp đồng lao động</dd></div>
+        <div><dt>Đối tượng</dt><dd>{object} <CaretRight size={12} aria-hidden/> {section}</dd></div>
         <div><dt>Người tạo</dt><dd className={css.actor}>{entry.actor ?? "Hệ thống"}</dd></div>
         <div><dt>Ngày tạo</dt><dd><time dateTime={entry.createdAt}>{clock.format(new Date(entry.createdAt))}</time></dd></div>
       </dl>

@@ -164,7 +164,7 @@ describe("ST-08 failed mail", () => {
     afterValue: { retryable: true },
   };
   const auditLog = { findFirst: jest.fn(), findMany: jest.fn(), count: jest.fn().mockResolvedValue(0) };
-  const service = new MailAccountsService({ auditLog } as never, secrets, {} as never, {} as never);
+  const service = new MailAccountsService({ auditLog, $queryRaw: async () => [] } as never, secrets, {} as never, {} as never);
   it("denies a non-manager before reading, and a different manager before loading the payload", async () => {
     await expect(
       service.retry("delivery", { account: { id: "a", effectivePermissionKeys: [] } } as never),

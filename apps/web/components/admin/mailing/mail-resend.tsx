@@ -1,6 +1,7 @@
 "use client";
 import { useState, useRef, useEffect } from "react";
-import { CaretDown, Clock, FileText, FunnelSimple } from "@/lib/icons";
+import { SettingsHistoryDetail } from "../contract-history-detail";
+import { ArrowSquareOut, PencilSimple, CaretDown, Clock, FileText, FunnelSimple } from "@/lib/icons";
 import { FormSwitch, FormDatePicker } from "@/components/ui/form-controls";
 import { Modal, Select } from "./mail-form";
 import { mailResendSettings, saveResendSettings } from "./mail-actions";
@@ -31,8 +32,22 @@ const rows = [
     "email",
   ],
 ] as const;
+function changesFor({ before, value }: ResendHistory[number]) {
+  const fields = [["enabled", "Tự động gửi lại email lỗi", "", [], ""], ...rows] as const;
+  return fields.map(([key, label, , , unit]) => {
+    const format = (settings?: MailResendSettings | null) => {
+      const v = settings?.[key];
+      if (v == null) return "--";
+      return typeof v === "boolean" ? (v ? "Có" : "Không") : v + " " + unit;
+    };
+    const from = format(before),
+      to = format(value);
+    return { label, before: from, after: to, changed: from !== to };
+  });
+}
 const emptyRange = { from: "", to: "", action: "" };
 function ResendActivity({ initial, close }: { initial: ResendHistory; close: () => void }) {
+  const [detail, inspect] = useState<ResendHistory[number]>();
   const [history, view] = useState(initial),
     [open, toggle] = useState(false),
     [applied, apply] = useState(emptyRange),
@@ -120,7 +135,12 @@ function ResendActivity({ initial, close }: { initial: ResendHistory; close: () 
             value={range.action === "enabled" ? actions[0] : range.action === "disabled" ? actions[1] : ""}
             clearable
             options={actions}
-            set={(v) => set({ ...range, action: !v ? "" : v === actions[0] ? "enabled" : "disabled" })}
+            set={(v) =>
+              set({
+                ...range,
+                action: !v ? "" : v === actions[0] ? "enabled" : "disabled",
+              })
+            }
           />
           {error && <span role="alert">{error}</span>}
           <div>
@@ -148,24 +168,47 @@ function ResendActivity({ initial, close }: { initial: ResendHistory; close: () 
             Không có lịch sử hoạt động nào
           </p>
         )}
-        {history.map(({ by, date, value }, index) => (
-          <p key={index}>
-            <strong>{by}</strong> · {stamp(date)}
-            <br />
-            {value.enabled ? "Bật" : "Tắt"} tự động gửi lại
-            {value.enabled &&
-              " · " +
-                value.attempts +
-                " lần · " +
-                value.delay +
-                " phút · " +
-                value.hours +
-                " giờ · " +
-                value.batch +
-                " email"}
-          </p>
-        ))}
+        {history.map((entry, index) => {
+          const changed = changesFor(entry)
+            .filter((d) => d.changed)
+            .map((d) => d.label);
+          const summary =
+            changed.slice(0, 3).join(", ") + (changed.length > 3 ? " +" + (changed.length - 3) + " trường khác" : "");
+          return (
+            <article key={entry.date + index} className={css.logEntry}>
+              <span aria-hidden>
+                <PencilSimple size={14} />
+              </span>
+              <div>
+                <strong>{entry.by}</strong> đã sửa
+                <button type="button" aria-label="Chi tiết" title="Chi tiết" onClick={() => inspect(entry)}>
+                  <ArrowSquareOut size={14} />
+                </button>
+                <time dateTime={entry.date}>
+                  <Clock size={12} />
+                  {stamp(entry.date)}
+                </time>
+                <span aria-hidden>{entry.by.trim().slice(0, 1).toUpperCase()}</span>
+                <div>{summary ? "Đổi: " + summary : "Không có thay đổi"}</div>
+              </div>
+            </article>
+          );
+        })}
       </div>
+      {detail && (
+        <SettingsHistoryDetail
+          compact
+          object="Lịch sử gửi email"
+          section="Tự động gửi lại"
+          entry={{
+            action: "update",
+            actor: detail.by,
+            createdAt: detail.date,
+            details: changesFor(detail),
+          }}
+          close={() => inspect(undefined)}
+        />
+      )}
     </Modal>
   );
 }

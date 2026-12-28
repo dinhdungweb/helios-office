@@ -1,3 +1,10 @@
+## 28/12/2026 · ST-08 · Kiểm tra nhận thư và lịch sử gửi lại
+
+- Chrome HELIOSOFFICIAL, Trial và Helios production, giờ Việt Nam. Gmail nhận đúng nội dung Helios lúc 12h13m29 và Trial lúc 12h14m06, mỗi thư sau khoảng 4 giây. Mỗi bên có đúng một thư nhận, DKIM đạt. Lỗi được tạo bằng máy chủ .invalid riêng, không sửa máy chủ thật.
+- Bật khoảng 12h18m50, tắt lúc 12h42m08. Giới hạn một lần, chờ 5 phút, trong 6 giờ, 20 thư mỗi lượt. Helios quét lúc 12h20, 12h30, 12h40. Hai lỗi lúc 12h18m56 và 12h25m21 được thử lại lần lượt lúc 12h30 và 12h40. Trial B2 lỗi lúc 12h25m20, có một lần thử lại lúc 12h41m02. A1 lúc 12h19 và lỗi trước giờ bật không đổi. Không suy ra chu kỳ từ một lần gửi lại.
+- Đo cột ở 1920 px cho Email đã gửi, Thành công, Gửi bị lỗi. Gửi bị lỗi có Số lần gửi lại. Chỉ tính lần cuối với chuỗi thư thử tự động đã ghi kết quả mới, giữ kiểm toán từng lần. Không ẩn lỗi của thư chỉ mới xếp hàng. Bổ sung hướng dẫn và log kỹ thuật đã lọc khi xem Lý do, thời gian chính xác đến mili giây. Không lưu phản hồi SMTP thô, địa chỉ BCC hay mật khẩu trong thông tin chẩn đoán.
+- Chi tiết lịch sử gửi lại có tab Thay đổi và Toàn bộ cài đặt, đủ năm trường cũ và mới. Dùng chữ cái tên tài khoản và giữ bộ lọc Bật/Tắt của Helios. Chrome QA kiểm tra hai lớp hộp thoại, Escape, bộ lọc, mã EDNS và hai vai trò bị chặn đọc/sửa cấu hình. SMTP giả lập, PostgreSQL và Redis tách biệt kiểm tra thư đến sau khi SMTP hoạt động lại, lỗi tiếp diễn, giới hạn một lần và bộ đếm ở ba tab.
+
 ## 28/12/2026 · AT-26 · Nghỉ giữa kỳ và công chuẩn ngoài nhóm
 
 Trên Chrome HELIOSOFFICIAL, tạo mẫu Trial 594 riêng cho tháng 12/2026. Tính lại tới 100% sau khi đổi nhóm. Mã 2544 nghỉ từ 10/12 chỉ có ô ngày 01–09. Mã này và mã 2543 đang làm cùng cho 0 ngoài nhóm, 0 khi chọn tổng số ca được phân, 26 khi khớp nhóm `=TOTAL_DAY-TOTAL_SUNDAY-1`. QA Import A cho 26 trong nhóm, 9 theo số ca và 9 ngoài nhóm. QA Author cho 1 theo số ca và ngoài nhóm. QA Probation đã nghỉ cho 0 ở cả hai cách. Đã tắt mẫu và mở lại bảng toàn công ty trên Trial.

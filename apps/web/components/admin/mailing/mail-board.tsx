@@ -23,6 +23,7 @@ import {
 } from "@/lib/icons";
 import { Alert, Modal, SenderEditor, accountPayload } from "./mail-form";
 import { SendDialog, SystemMail, TemplateEditor, Preview } from "./mail-messages";
+import { MailFailure } from "./mail-failure";
 import { MailTabs, useMailTabs } from "./mail-tabs";
 import { mailAction } from "./mail-actions";
 import {
@@ -131,7 +132,7 @@ const columns = {
 const widths = {
   mail: [173, 220, 234, 392, 382, 267, 117],
   mail_template: [146, 420, 402, 238, 292, 279],
-  mail_histories: [88, 274, 400, 400, 105, 91, 104, 235, 82, 140],
+  mail_histories: [87.78, 273.92, 400, 400, 104.59, 196.91, 103.98, 264.55, 81.89, 139.63],
 };
 async function download(headers: string[], rows: string[][]) {
   const { Workbook } = await import("exceljs");
@@ -234,6 +235,18 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
       <TemplateEditor source={template} copy={mode === "add"} view={mode === "view"} />
     );
   }
+  const historyLayout = area === "mail_histories" && filter === "failed"
+    ? {
+        fields: [0, 1, 2, 7, 10, 4, 5, 8, 9],
+        sizes: [93.98, 274.45, 402.03, 328.52, 109.34, 111.98, 218.89, 91.23, 147.56],
+      }
+    : area === "mail_histories" && filter === "sent"
+      ? { fields: [0, 1, 2, 3, 4, 5, 7, 9], sizes: [109.16, 310.45, 419.61, 419.61, 127.45, 164.05, 72.89, 154.78] }
+      : null;
+  const historyLabels = [...columns.mail_histories, "Số lần gửi lại"];
+  const labels = historyLayout ? historyLayout.fields.map((i) => historyLabels[i]) : columns[area];
+  const sizes = historyLayout?.sizes ?? widths[area];
+  const reasonIndex = labels.indexOf("Lý do");
   const choices = new Map(data.options.map((o) => [o.id, o.name]));
   const rows = mail
     ? data.accounts.map((r) => ({
@@ -252,21 +265,25 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
       ? items
           .filter(layout.match)
           .map((r) => ({ id: r.id, cols: [r.by || "", r.name, r.subject, r.object, r.topic, stamp(r.createdAt)] }))
-      : (history?.logs || []).map(({ id, createdAt, action, afterValue: v }) => ({
-          id,
-          cols: [
+      : (history?.logs || []).map(({ id, createdAt, action, afterValue: v }) => {
+          const values = [
             v.object,
             v.to,
             v.subject,
             v.preview || "",
             v.provider,
             v.from,
-            action === "mail.sent" ? "Thành công" : "Gửi bị lỗi",
+            action === "mail.sent" ? "Thành công" : "Lỗi",
             v.reason || "",
             v.by || "",
             stamp(createdAt),
-          ],
-        }));
+            Number(v.resends) > 0 ? String(v.resends) : "--",
+          ];
+          return { id, cols: historyLayout ? historyLayout.fields.map((i) => values[i]) : values.slice(0, labels.length) };
+        });
+  const failures = new Map(
+    history?.logs.filter((l) => l.action === "mail.failed" && l.afterValue.reason).map((l) => [l.id, l]),
+  );
   const filtered = rows.filter((r) => r.cols.join(" ").toLowerCase().includes(query.toLowerCase()));
   if (sort.index !== -1)
     filtered.sort(
@@ -287,7 +304,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
   };
   const row = data.accounts.find((a) => a.id === menu?.id),
     model = items.find((t) => t.id === menu?.id);
-  const indexes = columns[area]
+  const indexes = labels
     .map((_, i) => i)
     .filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
   const verify = async () => {
@@ -368,7 +385,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
                 }}
               />
             )}
-            {columns[area].map((l, i) =>
+            {labels.map((l, i) =>
               data.admin || [0, 1, 3].includes(i) ? (
                 <label key={l}>
                   <input
@@ -411,7 +428,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
             disabled={!filtered.length}
             onClick={() =>
               void download(
-                indexes.map((i) => columns[area][i]),
+                indexes.map((i) => labels[i]),
                 filtered
                   .filter((r) => !checked.length || checked.includes(r.id))
                   .map((r) => indexes.map((i) => r.cols[i] || "")),
@@ -422,14 +439,14 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
           </button>
         )}
       </div>
-      <div className={css.grid} data-area={area} onScroll={() => popup(null)}>
+      <div className={css.grid} data-area={area} data-filter={filter} onScroll={() => popup(null)}>
         <table>
           <colgroup>
             <col style={{ width: 50 }} />
             {indexes.map((i) => (
               <col
                 key={i}
-                style={{ width: (widths[area][i] / indexes.reduce((n, j) => n + widths[area][j], 0)) * 100 + "%" }}
+                style={{ width: (sizes[i] / indexes.reduce((n, j) => n + sizes[j], 0)) * 100 + "%" }}
               />
             ))}
           </colgroup>
@@ -446,7 +463,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
               {indexes.map((i) => (
                 <th key={i}>
                   <button onClick={() => order({ index: i, dir: sort.index === i ? -sort.dir : 1 })}>
-                    {columns[area][i]}
+                    {labels[i]}
                     {sort.index === i ? (sort.dir > 0 ? " ↑" : " ↓") : ""}
                   </button>
                 </th>
@@ -476,8 +493,8 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
                   />
                 </td>
                 {indexes.map((i) => (
-                  <td key={i} title={r.cols[i]}>
-                    {r.cols[i] || "--"}
+                  <td key={i} title={i === reasonIndex && failures.has(r.id) ? undefined : r.cols[i]}>
+                    {i === reasonIndex && failures.has(r.id) ? <MailFailure log={failures.get(r.id)!} /> : r.cols[i] || "--"}
                     {(!history || history.logs.some((l) => l.id === r.id && l.action === "mail.failed")) &&
                       i === indexes.at(-1) && (
                         <button

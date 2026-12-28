@@ -36,6 +36,10 @@ export const setting = (key: string, title: string, payload: unknown) => ({
   controls: [] as string[],
 });
 const key = "mail-senders";
+const connectionErrors = new Set([
+  "EDNS", "ENOTFOUND", "EAI_AGAIN", "ECONNECTION", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH",
+]);
+const reportableErrors = new Set([...connectionErrors, "EAUTH", "ETLS", "ETIMEDOUT", "ESOCKET", "EENVELOPE", "EMESSAGE"]);
 function find(rows: Sender[], id: string) {
   const r = rows.find((row) => row.id === id);
   if (!r) throw new NotFoundException("Không tìm thấy tài khoản gửi.");
@@ -257,7 +261,7 @@ export class MailAccountsService {
       readResend(this.db),
       this.db.auditLog.findMany({
         where: resendActivityWhere(filter),
-        select: { createdAt: true, afterValue: true, actorAccount: { select: { displayName: true } } },
+        select: { createdAt: true, beforeValue: true, afterValue: true, actorAccount: { select: { displayName: true } } },
         orderBy: { createdAt: "desc" },
         take: 100,
       }),
@@ -267,6 +271,7 @@ export class MailAccountsService {
       history: logs.map((log) => ({
         date: log.createdAt,
         by: log.actorAccount?.displayName || "Hệ thống",
+        before: log.beforeValue,
         value: log.afterValue,
       })),
     };
@@ -374,6 +379,7 @@ export class MailAccountsService {
       text = html.replace(/<[^>]+>/g, " ").trim();
     let ok = false,
       accepted = false;
+    let smtpCode: string | undefined;
     try {
       const smtp = await transport(row, this.secrets);
       const result = await smtp.sendMail({
@@ -387,13 +393,18 @@ export class MailAccountsService {
       });
       accepted = result.accepted.length > 0;
       ok = accepted && !result.rejected.length;
-    } catch {
-      /* Do not return provider details. */
+    } catch (error) {
+      // SMTP error messages may contain private addresses or credentials.
+      const code = (error as { code?: unknown } | null)?.code;
+      if (typeof code === "string" && reportableErrors.has(code)) smtpCode = code;
     }
+    const connectionFailed = smtpCode && connectionErrors.has(smtpCode);
     const reason =
       accepted && !ok
         ? "Máy chủ chỉ nhận một phần địa chỉ. Không gửi lại để tránh trùng thư."
-        : "Máy chủ không chấp nhận thư hoặc không thể kết nối";
+        : connectionFailed
+          ? "Không kết nối được tới máy chủ gửi thư"
+          : "Máy chủ không chấp nhận thư hoặc không thể kết nối";
     const logId = randomUUID();
     // No retry after partial acceptance. Retain encrypted failed test mail for the original manager only.
     const policy = !ok && !accepted && canRetry ? await readResend(this.db).catch(() => null) : null;
@@ -423,6 +434,7 @@ export class MailAccountsService {
           preview: text.slice(0, 200),
           retryable,
           ...chain,
+          ...(smtpCode ? { smtpCode } : {}),
           reason: ok ? "" : reason,
           provider: row.provider,
           object: "Gửi thử",
@@ -464,14 +476,26 @@ export class MailAccountsService {
     return { queued: !!meta.queueId };
   }
   async history(page: number, filter: string, user: AuthenticatedUser) {
-    const where = { entityType: "MailDelivery" };
+    // A synchronous test replay writes its replacement before the automatic marker.
+    // Retain both audit events but count only the latest attempt, before filtering/paging.
+    // A queue retry only schedules a job, so it cannot prove a replacement was written.
+    const custom = filter?.startsWith("tab-");
+    if (custom && (!manager(user) || !user.account?.id)) throw new ForbiddenException();
+    const replaced = await this.db.$queryRaw<{ id: string }[]>`
+      SELECT d.id FROM "AuditLog" r
+      JOIN "AuditLog" d ON d.id = r."entityId"
+      WHERE r."entityType" = 'MailRetry' AND r.action = 'mail.resend.automatic'
+        AND d."entityType" = 'MailDelivery' AND d.action = 'mail.failed'
+        AND d."afterValue"->>'object' = 'Gửi thử' AND d."afterValue"->>'queueId' IS NULL`;
+    const where = {
+      entityType: "MailDelivery",
+      ...(replaced.length ? { id: { notIn: replaced.map((r) => r.id) } } : {}),
+    };
     let selection: Prisma.AuditLogWhereInput = {
       ...where,
       ...(["sent", "failed"].includes(filter) ? { action: "mail." + filter } : {}),
     };
-    const custom = filter?.startsWith("tab-");
-    if (custom) {
-      if (!manager(user) || !user.account?.id) throw new ForbiddenException();
+    if (custom && user.account) {
       const pref = await this.db.userPreference.findUnique({
         where: { accountId_scope: { accountId: user.account.id, scope: "mail.tabs.mail_histories" } },
         select: { value: true },

@@ -100,3 +100,7 @@
   .info dt { margin-bottom: 2px; }
   .tabs { gap: 12px; padding: 0 4px; }
 }
+
+.detail[data-compact=true] .scroll th:first-child { width: 52%; }
+.detail[data-compact=true] .scroll th:nth-child(2) { width: 23%; }
+.detail[data-compact=true] .tabs button { height: 49px; }

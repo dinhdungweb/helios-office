@@ -1,3 +1,9 @@
+## 28/12/2026 · ST-08 · Gửi thật và tự động gửi lại
+
+Chrome HELIOSOFFICIAL xác nhận Gmail nhận đúng một thư QA từ mỗi hệ thống. Đã tắt gửi lại trên Trial và production lúc 12h42 sau hơn 23 phút. Helios đã khôi phục 3 lần, 15 phút, 24 giờ, 50 thư. Trial chỉ ghi Có → Không và bốn dấu -- khi tắt. Khi mở nháp trên Trial sau khi tắt còn hiện 1 lần, 5 phút, 6 giờ, 20 thư. Không tự bật lại ngoài thời gian được duyệt.
+
+Helios quét đủ ba mốc cách 10 phút, mỗi thư thử lại một lần. Trial chỉ có B2 ghi nhận một lượt vào 12h41, chưa xác định được chu kỳ thực hay vì sao A1 không được chọn. Giữ lịch quét hiện tại. QA local đã thử cả khi SMTP phục hồi và khi tiếp tục lỗi. Khi hậu kiểm dùng ba tab lịch sử cùng chi tiết thay đổi cài đặt. Không cần migration. Chỉ các lỗi mới có mã SMTP đã lọc.
+
 ## 28/12/2026 · AT-26 · Công chuẩn ngoài nhóm
 
 Bản sửa API trên nhánh `fix/AT-26-unmatched-standards`, không cần migration. Trial 594 đã chuyển sang Không hoạt động. Khi có nhóm công chuẩn nhưng không khớp, chỉ đếm các ca được phân trực tiếp hoặc theo kế hoạch trong thời gian làm việc. Công thức theo lịch của nhóm khớp dùng đủ kỳ. Mẫu không có nhóm vẫn dùng cấu hình chung.
