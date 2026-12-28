@@ -5,7 +5,7 @@ import styles from "@/components/hcns/shift-schedule.module.css";
 import { ShiftScheduleBoard } from "@/components/hcns/shift-schedule-board";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { getScheduleData, getShiftPatterns } from "@/lib/shift-api";
+import { getScheduleData } from "@/lib/shift-api";
 import { fetchPlanning } from "@/lib/shift-planning-api";
 import { addCalendarDays, mondayOf, monthRange } from "@/lib/shift-format";
 
@@ -26,8 +26,8 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   const view = params?.view === "week" ? "week" : "month";
   const range = view === "month" ? monthRange(requested) : { from: mondayOf(requested), to: addCalendarDays(mondayOf(requested), 6) };
   const templateId = typeof params?.template === "string" ? params.template.slice(0, 100) : "";
-  const [data, patterns, user, options] = await Promise.all([
-    getScheduleData(range.from, range.to, templateId, scheduleTemplateIds(parseScheduleFilter(params?.filter))), getShiftPatterns(), getCurrentSessionUserOrSignOut(),
+  const [data, user, options] = await Promise.all([
+    getScheduleData(range.from, range.to, templateId, scheduleTemplateIds(parseScheduleFilter(params?.filter))), getCurrentSessionUserOrSignOut(),
     fetchPlanning<{ id: string; name: string }[]>("templates", new URLSearchParams())
   ]);
   const templates = options.data ?? [];
@@ -49,7 +49,7 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   return (
     <UserFrame activeModule="attendance" sidebarItem="schedule" moduleQuickCreateKeys={canManage ? ["attendance-shift-assignment"] : []} title={selectedTemplate ? `Bảng phân ca ${selectedTemplate.name}` : "Bảng phân ca"} search={search}>
       <main className={`${styles.page} shift-schedule-page`} aria-label="Phân ca">
-        <ShiftScheduleBoard key={searchKey} filter={params?.filter ?? ""} search={search} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} templateId={templateId} templates={templates} q={params?.q ?? ""} today={todayInVietnam()} canManage={canManage} />
+        <ShiftScheduleBoard key={searchKey} filter={params?.filter ?? ""} search={search} data={data} departmentId={params?.department ?? ""} view={view} templateId={templateId} templates={templates} q={params?.q ?? ""} today={todayInVietnam()} canManage={canManage} />
       </main>
     </UserFrame>
   );

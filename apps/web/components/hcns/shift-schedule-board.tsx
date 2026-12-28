@@ -17,7 +17,7 @@ import planning from "./shift-planning.module.css";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ListPagination } from "@/components/ui/list-pagination";
 import { StateBlock } from "@/components/ui/primitives";
-import { addCalendarDays, type ScheduleCell, type ScheduleData, type ScheduleShift, type ShiftPatternData } from "@/lib/shift-format";
+import { addCalendarDays, type ScheduleCell, type ScheduleData, type ScheduleShift } from "@/lib/shift-format";
 
 // Trial shows 50 people per page and restarts TT on each one.
 const PAGE_SIZE = 50;
@@ -47,7 +47,7 @@ function ShiftBadge({ cell, shift }: { cell: ScheduleCell; shift: ScheduleShift 
   return <span className={styles.code} style={{ "--shift-color": shift.color ?? "var(--color-text-primary)" } as CSSProperties}>{shift.code}</span>;
 }
 
-type BoardProps = { data: ScheduleData; departmentId: string; patterns: ShiftPatternData; view: "week" | "month"; q: string; canManage: boolean; templateId?: string; templates: { id: string; name: string }[]; filter: string; search: ReactNode; today: string };
+type BoardProps = { data: ScheduleData; departmentId: string; view: "week" | "month"; q: string; canManage: boolean; templateId?: string; templates: { id: string; name: string }[]; filter: string; search: ReactNode; today: string };
 
 // AT-07/31: the grid is a read view like Trial; assignment starts at the topbar + menu.
 export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, templateId, templates, filter, search, today }: BoardProps) {

@@ -9,10 +9,8 @@ import type {
   ReminderRun,
   ScheduleData,
   ScheduleGrid,
-  ShiftPatternData,
   StandardRuleRecord,
   StandardWorkdayData,
-  ShiftPatternRecord,
   ShiftRecord,
   ShiftSettingsData
 } from "@/lib/shift-format";
@@ -93,14 +91,6 @@ export async function getScheduleData(from: string, to: string, templateId?: str
         ? "Tài khoản của bạn chưa có quyền xem lịch ca. Liên hệ HR hoặc quản trị viên nếu bạn cần xếp ca cho phòng ban."
         : missingTemplate ? "Mẫu bảng công đã ngừng hoạt động hoặc bạn không có quyền xem." : "Không tải được lịch ca. Thử tải lại trang hoặc liên hệ quản trị viên."
     };
-  }
-}
-
-export async function getShiftPatterns(): Promise<ShiftPatternData> {
-  try {
-    return { source: "api", patterns: await requestJson<ShiftPatternRecord[]>("/shift-patterns") };
-  } catch (error) {
-    return { source: "unavailable", error: error instanceof Error ? error.message : "Không tải được mẫu xếp ca." };
   }
 }
 

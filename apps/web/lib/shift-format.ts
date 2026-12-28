@@ -235,16 +235,6 @@ export function mondayOf(date: string) {
   return addCalendarDays(date, weekday === 0 ? -6 : 1 - weekday);
 }
 
-// AT-08 repeating patterns and bulk scheduling.
-export type ShiftPatternRecord = {
-  id: string;
-  name: string;
-  // Shift id per day of the cycle; null = day off.
-  days: Array<string | null>;
-  description: string | null;
-  status: "active" | "archived";
-};
-
 // AT-25: standard work units for a group of departments × positions.
 export type StandardMode = "schedule" | "auto" | "fixed";
 
@@ -274,30 +264,6 @@ export function daysWithoutSundays(month: string) {
   for (let day = 1; day <= days; day += 1) if (new Date(Date.UTC(year, monthNumber - 1, day)).getUTCDay() === 0) sundays += 1;
   return days - sundays;
 }
-
-export type ShiftPatternData = { source: "api"; patterns: ShiftPatternRecord[] } | { source: "unavailable"; error: string };
-
-export type BulkAssignInput = {
-  employeeIds: string[];
-  departmentIds: string[];
-  from: string;
-  to: string;
-  mode: "shift" | "pattern";
-  shiftId?: string | null;
-  weekdays?: number[];
-  patternId?: string;
-  overwrite: boolean;
-};
-
-export type BulkAssignSummary = {
-  cells: number;
-  create: number;
-  overwrite: number;
-  unchanged: number;
-  employees: number;
-  written: number;
-  saved: boolean;
-};
 
 // First and last day of the month holding `date`.
 export function monthRange(date: string) {

@@ -890,8 +890,8 @@ modules:
         title: Xếp ca hàng loạt / theo lịch lặp
         api: ["POST /shift-assignments/bulk", "GET /shift-patterns", "POST /shift-patterns", "PATCH /shift-patterns/:id", "DELETE /shift-patterns/:id"]
         ui: /user/attendance/shift-schedule
-        status: done
-        note: "Một ca vào các thứ đã chọn hoặc mẫu lặp N ngày (tạo ở Cài đặt ca) cho người / cả phòng ban trong phạm vi, tối đa 366 ngày; bắt buộc xem trước số ô mới / ghi đè / không đổi; tuỳ chọn giữ ô đã xếp riêng. Lịch ca xem theo tháng như Phân ca 1Office. Thử trình duyệt 2026-10-22 (mẫu 14 ngày, xem trước, lưu, lưới tháng đúng mẫu, dọn). Cập nhật UI: Xếp hàng loạt/theo lịch lặp giữ API và preview bắt buộc. 05/12/2026 chuyển ngày/ca/mẫu sang component chung; Safari local chọn1QA, preview23ô, đổiT2 làm lưu bị khóa cho tới preview mới, mở lịch/HỦY BỎ, không lưu hàng loạt. Mặc định bảng tháng; chưa quan sát được UI ghi/lặp của Trial trong phiên này. Xem docs/test-reports/2026-12-05-admin-shift-schedule-trial-ui.md."
+        status: skipped
+        note: "28/12/2026: gỡ giao diện Mẫu xếp ca lặp và Xếp ca hàng loạt vì 1Office Trial không có; thay bằng phiếu phân ca Lặp theo tuần / Lặp theo chu kỳ ngày (AT-31, AT-58). API và bảng dữ liệu giữ nguyên. Trước đó: Một ca vào các thứ đã chọn hoặc mẫu lặp N ngày (tạo ở Cài đặt ca) cho người / cả phòng ban trong phạm vi, tối đa 366 ngày; bắt buộc xem trước số ô mới / ghi đè / không đổi; tuỳ chọn giữ ô đã xếp riêng. Lịch ca xem theo tháng như Phân ca 1Office. Thử trình duyệt 2026-10-22 (mẫu 14 ngày, xem trước, lưu, lưới tháng đúng mẫu, dọn). Cập nhật UI: Xếp hàng loạt/theo lịch lặp giữ API và preview bắt buộc. 05/12/2026 chuyển ngày/ca/mẫu sang component chung; Safari local chọn1QA, preview23ô, đổiT2 làm lưu bị khóa cho tới preview mới, mở lịch/HỦY BỎ, không lưu hàng loạt. Mặc định bảng tháng; chưa quan sát được UI ghi/lặp của Trial trong phiên này. Xem docs/test-reports/2026-12-05-admin-shift-schedule-trial-ui.md."
         depends: [AT-07]
       - id: AT-09
         title: Lịch ca của tôi

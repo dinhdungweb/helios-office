@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import { timeToMinute, type AttendancePolicy, type MidShiftOvertimeMode, type BulkAssignInput, type BulkAssignSummary, type RecalcJob, type StandardRulePayload } from "@/lib/shift-format";
+import { timeToMinute, type AttendancePolicy, type MidShiftOvertimeMode, type RecalcJob, type StandardRulePayload } from "@/lib/shift-format";
 
 export type ShiftActionResult = { ok: true } | { ok: false; error: string };
 export type ShiftDataResult<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -251,21 +251,6 @@ export async function clearAssignmentsAction(employeeIds: string[], dates: strin
 export async function setDepartmentDefaultShiftAction(departmentId: string, shiftId: string | null) {
   const result = await send(`/departments/${encodeURIComponent(departmentId)}/default-shift`, "PUT", { shiftId });
   if (result.ok) revalidatePath("/user/attendance/shift-schedule");
-  return result;
-}
-
-// AT-08: patterns (one form for create and edit; an empty patternId means create) and bulk scheduling.
-export async function saveShiftPatternAction(patternId: string, payload: { name: string; days: Array<string | null>; description: string | null }) {
-  return patternId ? send(`/shift-patterns/${encodeURIComponent(patternId)}`, "PATCH", payload) : send("/shift-patterns", "POST", payload);
-}
-
-export async function deleteShiftPatternAction(patternId: string) {
-  return send(`/shift-patterns/${encodeURIComponent(patternId)}`, "DELETE");
-}
-
-export async function bulkAssignAction(input: BulkAssignInput, preview: boolean) {
-  const result = await request<BulkAssignSummary>("/shift-assignments/bulk", "POST", { ...input, preview });
-  if (result.ok && !preview) revalidatePath("/user/attendance/shift-schedule");
   return result;
 }
 
