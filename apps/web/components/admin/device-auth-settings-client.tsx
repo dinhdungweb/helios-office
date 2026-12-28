@@ -9,6 +9,7 @@ import {
   updateDeviceAuthPolicyAction,
   updateDeviceAuthStatusAction
 } from "@/lib/device-auth-actions";
+import { devicePlatform } from "@/lib/device-platform";
 import type { DeviceAuthData, DeviceAuthPolicy, DeviceAuthRequest, DeviceAuthStatus } from "@/lib/device-auth-api";
 import {
   Bell,
@@ -61,12 +62,6 @@ const columnOptions: Array<{ key: ColumnKey; label: string }> = [
 ];
 
 const defaultVisibleColumns = new Set<ColumnKey>(columnOptions.map((column) => column.key));
-
-// Device ids start with their platform; web browsers register themselves since DV-05.
-function getPlatform(request: DeviceAuthRequest): "ios" | "android" | "web" {
-  const id = request.deviceId.toLowerCase();
-  return id.startsWith("web") ? "web" : id.startsWith("ios") ? "ios" : "android";
-}
 
 function todayApprovalNote(status: DeviceAuthStatus) {
   if (status === "approved") {
@@ -298,7 +293,7 @@ function DeviceRequestTable({
           return false;
         }
 
-        if (platformFilter !== "all" && getPlatform(request) !== platformFilter) {
+        if (platformFilter !== "all" && devicePlatform(request) !== platformFilter) {
           return false;
         }
 

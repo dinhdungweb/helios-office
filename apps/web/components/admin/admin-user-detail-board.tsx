@@ -11,6 +11,7 @@ import type { LoginHistoryEntry } from "@/lib/login-activity-api";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import {
   Apple,
+  GlobeHemisphereWest,
   Lock,
   PlayStore,
   ShieldCheck,
@@ -24,6 +25,7 @@ import type {
   PermissionGroup
 } from "@/lib/account-access-api";
 import type { DeviceAuthRequest } from "@/lib/device-auth-api";
+import { devicePlatform } from "@/lib/device-platform";
 
 type DetailField = {
   label: string;
@@ -32,15 +34,10 @@ type DetailField = {
 
 type DeviceRow = {
   id: string;
-  device: string;
-  ip?: string;
+  device: "ios" | "android" | "web";
   status: "verified" | "pending" | "locked";
   state: string;
   deviceId: string;
-  token?: string;
-  loginAt?: string;
-  logoutAt?: string;
-  requestedAt?: string;
 };
 
 const statusLabels: Record<ManagedUserAccount["status"], string> = {
@@ -57,74 +54,29 @@ function groupNameFor(account: ManagedUserAccount, groups: PermissionGroup[]) {
   return account.groupId ? groups.find((group) => group.id === account.groupId)?.name ?? "--" : "--";
 }
 
-function tokenSeed(account: ManagedUserAccount, index: number) {
-  const compactId = account.id.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-  const seed = compactId || accountLogin(account).toUpperCase();
-
-  return `${seed.slice(0, 12)}${index}OU_VTMe_5QSvzgLVzQPFlxXAVfCoZaTf-hS5avCKMwoDFcHSHtBcrobrhuYKYTm8VEdHRMqe_Ot-Orczye1w98P`;
-}
-
-function deviceKind(deviceName: string) {
-  return deviceName.toLowerCase().includes("iphone") || deviceName.toLowerCase().includes("ios") ? "ios" : "android";
-}
-
 function deviceState(status: DeviceAuthRequest["status"]) {
   switch (status) {
     case "approved":
       return "Đã xác thực";
     case "locked":
       return "Đã khóa";
+    case "rejected":
+      return "Đã từ chối";
     default:
       return "Chưa xác thực";
   }
 }
 
+// The employee code identifies the person; names are not unique.
 function buildDeviceRows(account: ManagedUserAccount, requests: DeviceAuthRequest[]): DeviceRow[] {
-  const matches = requests.filter(
-    (request) =>
-      request.employeeCode === account.employeeCode ||
-      request.employeeName.toLowerCase() === account.name.toLowerCase()
-  );
+  if (!account.employeeCode) return [];
 
-  if (matches.length > 0) {
-    return matches.slice(0, 2).map((request) => ({
-      id: request.id,
-      device: deviceKind(request.deviceName),
-      status: request.status === "approved" ? "verified" : request.status === "locked" ? "locked" : "pending",
-      state: deviceState(request.status),
-      deviceId: request.deviceId,
-      loginAt: request.lastUsedAt ?? "--",
-      logoutAt: "--",
-      requestedAt: request.submittedAt
-    }));
-  }
-
-  return [
-    {
-      id: `${account.id}-phone-1`,
-      device: "ios",
-      status: "pending",
-      state: "Chưa xác thực",
-      deviceId: "45589579-819D-4D0D-B4A8-7AA21B513DDA"
-    },
-    {
-      id: `${account.id}-phone-2`,
-      device: "ios",
-      status: "verified",
-      state: "Đã xác thực",
-      deviceId: "34DF52DC-DBEB-471D-9194-149B145BF600"
-    }
-  ];
-}
-
-function buildTokenRows(account: ManagedUserAccount, devices: DeviceRow[]) {
-  return devices.map((device, index) => ({
-    ...device,
-    ip: index === 0 ? "116.96.44.108" : "42.115.81.251",
-    token: tokenSeed(account, index + 1),
-    loginAt: device.loginAt ?? (index === 0 ? "17:52:51 17/10/2025" : "11:09:31 30/06/2026"),
-    logoutAt: device.logoutAt ?? "--",
-    requestedAt: device.requestedAt ?? "--"
+  return requests.filter((request) => request.employeeCode === account.employeeCode).map((request) => ({
+    id: request.id,
+    device: devicePlatform(request),
+    status: request.status === "approved" ? "verified" : request.status === "pending" ? "pending" : "locked",
+    state: deviceState(request.status),
+    deviceId: request.deviceId
   }));
 }
 
@@ -178,7 +130,7 @@ function TableToolbar({ count }: { count: number }) {
 }
 
 function DeviceIcon({ device }: { device: string }) {
-  const DeviceGlyph = device === "ios" ? Apple : PlayStore;
+  const DeviceGlyph = device === "ios" ? Apple : device === "web" ? GlobeHemisphereWest : PlayStore;
 
   return (
     <span className="admin-account-device-icon" aria-hidden="true">
@@ -202,13 +154,13 @@ export function AdminUserDetailBoard({
   account: ManagedUserAccount;
   activity: AccountActivityPage | null;
   data: AccountAccessData;
-  deviceRequests: DeviceAuthRequest[];
+  /** null when the device list could not be loaded. */
+  deviceRequests: DeviceAuthRequest[] | null;
   effectiveGrants: EffectivePermissionGrant[] | null;
   loginHistory: LoginHistoryEntry[] | null;
 }) {
   const groupName = groupNameFor(account, data.groups);
-  const deviceRows = buildDeviceRows(account, deviceRequests);
-  const tokenRows = buildTokenRows(account, deviceRows);
+  const deviceRows = buildDeviceRows(account, deviceRequests ?? []);
   const accountFields: DetailField[] = [
     { label: "Tài khoản", value: account.customPermissionKeys.length > 0 ? `${accountLogin(account)} ★` : accountLogin(account) },
     { label: "Nhóm", value: groupName },
@@ -259,42 +211,51 @@ export function AdminUserDetailBoard({
             <FieldGrid fields={employeeFields} />
           </DetailPanel>
 
-          <DetailPanel title="Danh sách điện thoại xác thực">
-            <TableToolbar count={deviceRows.length} />
-            <div className="admin-account-table-shell" tabIndex={0} aria-label="Danh sách điện thoại xác thực có thể cuộn ngang">
-              <table className="admin-account-device-table">
-                <thead>
-                  <tr>
-                    <th scope="col">
-                      <span className="sr-only">Chọn</span>
-                    </th>
-                    <th scope="col">Thiết bị</th>
-                    <th scope="col">Trạng thái</th>
-                    <th scope="col">Tình trạng</th>
-                    <th scope="col">ID thiết bị</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {deviceRows.map((device) => (
-                    <tr key={device.id}>
-                      <td>
-                        <FormCheckbox className="admin-account-table-checkbox" label={<span className="sr-only">Chọn thiết bị {device.deviceId}</span>} />
-                      </td>
-                      <td>
-                        <span className="admin-account-device-name">
-                          <DeviceIcon device={device.device} />
-                          {device.device}
-                        </span>
-                      </td>
-                      <td><DeviceStatusDot status={device.status} /></td>
-                      <td><span className={`admin-account-device-state is-${device.status}`}>{device.state}</span></td>
-                      <td>{device.deviceId}</td>
+          {/* Like 1Office, only when there is a device. Its "Danh sách token nhận thông báo" comes with push
+              notifications (MB-02): until then no account has a token. */}
+          {deviceRequests === null ? (
+            <DetailPanel title="Danh sách điện thoại xác thực">
+              <p className="login-activity-empty">Không tải được danh sách thiết bị.</p>
+            </DetailPanel>
+          ) : null}
+          {deviceRows.length > 0 ? (
+            <DetailPanel title="Danh sách điện thoại xác thực">
+              <TableToolbar count={deviceRows.length} />
+              <div className="admin-account-table-shell" tabIndex={0} aria-label="Danh sách điện thoại xác thực có thể cuộn ngang">
+                <table className="admin-account-device-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">
+                        <span className="sr-only">Chọn</span>
+                      </th>
+                      <th scope="col">Thiết bị</th>
+                      <th scope="col">Trạng thái</th>
+                      <th scope="col">Tình trạng</th>
+                      <th scope="col">ID thiết bị</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </DetailPanel>
+                  </thead>
+                  <tbody>
+                    {deviceRows.map((device) => (
+                      <tr key={device.id}>
+                        <td>
+                          <FormCheckbox className="admin-account-table-checkbox" label={<span className="sr-only">Chọn thiết bị {device.deviceId}</span>} />
+                        </td>
+                        <td>
+                          <span className="admin-account-device-name">
+                            <DeviceIcon device={device.device} />
+                            {device.device}
+                          </span>
+                        </td>
+                        <td><DeviceStatusDot status={device.status} /></td>
+                        <td><span className={`admin-account-device-state is-${device.status}`}>{device.state}</span></td>
+                        <td>{device.deviceId}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </DetailPanel>
+          ) : null}
 
           <DetailPanel title="Lịch sử đăng nhập">
             {loginHistory === null ? (
@@ -302,43 +263,6 @@ export function AdminUserDetailBoard({
             ) : (
               <LoginHistoryTable entries={loginHistory} label="Lịch sử đăng nhập có thể cuộn ngang" />
             )}
-          </DetailPanel>
-
-          <DetailPanel title="Danh sách token nhận thông báo">
-            <TableToolbar count={tokenRows.length} />
-            <div className="admin-account-table-shell" tabIndex={0} aria-label="Danh sách token nhận thông báo có thể cuộn ngang">
-              <table className="admin-account-token-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Thiết bị</th>
-                    <th scope="col">IP</th>
-                    <th scope="col">ID thiết bị</th>
-                    <th scope="col">Token</th>
-                    <th scope="col">Đăng nhập</th>
-                    <th scope="col">Đăng xuất</th>
-                    <th scope="col">Ngày yêu cầu</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {tokenRows.map((device) => (
-                    <tr key={`${device.id}-token`}>
-                      <td>
-                        <span className="admin-account-device-name">
-                          <DeviceIcon device={device.device} />
-                          {device.device}
-                        </span>
-                      </td>
-                      <td>{device.ip}</td>
-                      <td>{device.deviceId}</td>
-                      <td><span className="admin-account-token-value">{device.token}</span></td>
-                      <td>{device.loginAt}</td>
-                      <td>{device.logoutAt}</td>
-                      <td>{device.requestedAt}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </DetailPanel>
 
           <DetailPanel title="Chi tiết quyền" className="admin-account-permission-panel">

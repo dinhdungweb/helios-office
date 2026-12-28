@@ -40,7 +40,7 @@ export default async function AdminUserDetailPage({ params }: AdminUserDetailPag
         account={account}
         activity={activity}
         data={accountAccessData}
-        deviceRequests={deviceAuthData.requests}
+        deviceRequests={deviceAuthData.source === "api" ? deviceAuthData.requests : null}
         effectiveGrants={effectiveGrants}
         loginHistory={loginHistory}
       />

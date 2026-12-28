@@ -27,3 +27,11 @@ Khung Lịch sử hoạt động ở trang chi tiết tài khoản hiện 5 dòn
 - Bài kiểm tra mới: câu chữ, bỏ dòng không đổi, phân trang 95 dòng không sót không lặp, chặn con trỏ của tài khoản khác, dựng lại quyền, chỉ tin IP khi có mã dịch vụ.
 - Chạy API trên database QA local: 12 nhật ký ra 13 dòng, 2 trang, không lặp.
 - Chrome, trang tạm với API giả: danh sách, Xem thêm, hộp Chi tiết quyền được phân, đóng bằng Escape.
+
+## Bổ sung: thiết bị xác thực và token nhận thông báo
+
+- Trial: tài khoản không có thiết bị (QA 8129) không có hai khung này; tài khoản có thiết bị hiện đủ mọi thiết bị.
+- Trước đây Helios hiện 2 thiết bị và 2 token giả cho mọi tài khoản, chỉ lấy tối đa 2 thiết bị thật và ghép cả theo họ tên, nên người trùng tên có thể thấy thiết bị của nhau.
+- Nay chỉ lấy thiết bị thật theo mã nhân sự, hiện đủ, phân biệt ios, android, web; không có thì ẩn khung, lỗi tải thì báo lỗi. Yêu cầu bị từ chối hiện "Đã từ chối".
+- Bỏ bảng token vì Helios chưa có đăng ký thông báo đẩy (MB-02).
+- Khác Trial: chấm Trạng thái ở Helios theo tình trạng xác thực, không phải đang đăng nhập.

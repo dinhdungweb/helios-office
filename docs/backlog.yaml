@@ -216,7 +216,7 @@ modules:
         title: Danh sách và chi tiết tài khoản
         api: ["GET /account-access/accounts", "GET /account-access/accounts/:id", "GET /account-access/unprovisioned-employees", "GET /account-access/accounts/:id/activity", "GET /account-access/accounts/:id/activity/:auditId/permissions"]
         status: done
-        note: "28/12 Lịch sử hoạt động ở trang chi tiết đọc nhật ký thật theo Trial (câu chữ, 10 dòng và Xem thêm, IP, trình duyệt, Phân quyền: Chi tiết), bỏ dữ liệu mẫu. Web chuyển tiếp IP và trình duyệt của người dùng cho các thao tác tài khoản; các phân hệ khác vẫn ghi IP nội bộ. Còn dữ liệu mẫu trong trang: Danh sách điện thoại xác thực khi chưa có yêu cầu, Danh sách token nhận thông báo."
+        note: "28/12 Lịch sử hoạt động ở trang chi tiết đọc nhật ký thật theo Trial (câu chữ, 10 dòng và Xem thêm, IP, trình duyệt, Phân quyền: Chi tiết), bỏ dữ liệu mẫu. Web chuyển tiếp IP và trình duyệt của người dùng cho các thao tác tài khoản; các phân hệ khác vẫn ghi IP nội bộ. Danh sách điện thoại xác thực chỉ hiện thiết bị thật của đúng mã nhân sự, không có thì ẩn khung như Trial; bỏ bảng token giả, bảng thật làm cùng MB-02."
       - id: AU-05
         title: Tạo và sửa tài khoản
         api: ["POST /account-access/accounts", "PATCH /account-access/accounts/:id"]
@@ -2590,6 +2590,7 @@ modules:
         title: Đăng ký web push
         api: ["POST /push-subscriptions", "DELETE /push-subscriptions/:id"]
         status: todo
+        note: "Gồm khung Danh sách token nhận thông báo ở trang chi tiết tài khoản, theo Trial: Thiết bị, IP, ID thiết bị, Token, Đăng nhập, Đăng xuất, Ngày yêu cầu; chưa có token thì ẩn khung."
         depends: [MB-03]
       - id: MB-03
         title: PWA manifest, service worker, offline cơ bản
