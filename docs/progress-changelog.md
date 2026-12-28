@@ -13,6 +13,7 @@ GitNexus báo HIGH cho bảy luồng từ POST. Đã kiểm tra mã gọi trực
 Bảng lấy kích thước tối thiểu lúc mở và phân phối lại phần dư khi kéo cửa sổ. Giữ thanh bên 70 px, đặt góc bảng tại (86, 173), thu gọn các tab phụ và giữ tab hiện tại. Trên điện thoại, cho cuộn ngang thanh công cụ để vẫn tới được phân trang và Cài đặt, giữ nút lọc trong màn hình. Giới hạn thay đổi ở lịch sử. Giữ nguyên cấu hình gửi, quyền và dữ liệu.
 
 Đối chiếu QA bằng 104 nhật ký giả. So độ rộng từng cột khi đổi kích thước ở cả 27 tổ hợp và mở riêng ở 1920, 2560. Kiểm tra menu tab, tìm kiếm nâng cao, chuyển trang, danh sách tài khoản gửi và email mẫu. Hai người dùng thiếu quyền quản trị đều bị chặn ở ba tab. Không gửi hoặc thử lại thư. Có ba bài kiểm thử bố cục trong history-layout.test.mjs.
+Sau khi lên bản 4e479cd đã đo lại trên production và Trial. Từng cột cùng tọa độ bảng trùng cả 27 lượt. Chuyển thẻ qua menu, mở bộ lọc và cài đặt danh sách thành công. Với 4 nhật ký production và 923 nhật ký Trial, số đếm và phân trang khác nhau. Ở 390 px ô tìm kiếm còn ngắn 25 px. Chỉnh riêng CSS để đủ 260 px và cho số bản ghi xuống dòng khi không có phân trang.
 
 ## 28/12/2026 · AU-14/15 · Đặt lại mật khẩu HOffice qua email
 
