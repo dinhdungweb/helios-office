@@ -187,6 +187,45 @@ describe("template persistence and derived columns",()=>{
   report=await service.report(user,"t",{month:"2026-12"});
   expect(report.items[0].formulaValues).toEqual({TOTAL_MINUTES:480});
  });
+ it.each([
+  {department:"d",assigned:false,expected:26},
+  {department:"outside",assigned:false,expected:0},
+  {department:"outside",assigned:true,expected:3}
+ ])("Trial 594: mid-month exit, group $department, assigned $assigned gives $expected standard days",async({department,assigned,expected})=>{
+  const {service,prisma,calculation}=setup();
+  const rule={mode:"custom",expression:"=TOTAL_DAY - TOTAL_SUNDAY-1",departmentIds:[department],positionIds:[]};
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,literalCells:true,standardRules:[rule]});
+  const [employee]=await prisma.employee.findMany();
+  prisma.employee.findMany.mockResolvedValue([{...employee,endDate:new Date("2026-12-17")}]);
+  calculation.getPolicy.mockResolvedValue({defaultShiftId:"s",workWeekdays:[1,2,3,4,5],timesheetDisplay:"shift_units"});
+  const slot={employeeIds:["e"],date:"2026-12-16",slots:{fixed:["half","other"]}};
+  const plan={id:"p",updatedAt:new Date(),scope:{level:"company"},config:{from:"2026-12-01",mode:"fixed",conditions:[],rows:[slot]}};
+  Object.assign(prisma,{
+   department:{findMany:jest.fn().mockResolvedValue([{id:department,name:"QA"}])},
+   shift:{findMany:jest.fn().mockResolvedValue(["s","half","other"].map(id=>({id,type:"flexible",workUnits:id==="s"?1:0.5,requiredMinutes:id==="s"?480:240})))},
+   shiftAssignmentPlan:{findMany:jest.fn().mockResolvedValue(assigned?[plan]:[])},
+   shiftAssignment:{findMany:jest.fn().mockResolvedValue(assigned?[15,17,18].map(day=>({date:new Date("2026-12-"+day),employeeId:"e",shiftId:day===15?null:"s"})):[])}
+  });
+  const report=await service.report(user,"t",{month:"2026-12"});
+  expect(report.items[0].aggregates.standardUnits).toBe(expected);
+  if(department==="outside")expect(report.items[0].aggregates.standardHours).toBe(assigned?16:0);
+ });
+ it("does not turn 13 default weekdays into STANDARD_WORKDAY for an unmatched leaver",async()=>{
+  const {service,prisma,calculation}=setup();
+  const [employee]=await prisma.employee.findMany();
+  prisma.employee.findMany.mockResolvedValue([{...employee,endDate:new Date("2026-12-17")}]);
+  calculation.getPolicy.mockResolvedValue({defaultShiftId:"s",workWeekdays:[1,2,3,4,5],timesheetDisplay:"shift_units"});
+  Object.assign(prisma,{shift:{findMany:jest.fn().mockResolvedValue([{id:"s",type:"flexible",workUnits:1,requiredMinutes:480}])}});
+  const formulaRows=[{scope:"MONTH",kind:"column",key:"QA_STANDARD",label:"QA",expression:"=STANDARD_WORKDAY",result:"number",company:true,personal:true,description:""}];
+  const base={...fixture,literalCells:true,displayColumns:["scheduledShiftCount"],formulaRows};
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...base,standardRules:[{mode:"custom",expression:"=TOTAL_DAY-TOTAL_SUNDAY-1",departmentIds:["other"],positionIds:[]}]});
+  const report=await service.report(user,"t",{month:"2026-12"});
+  expect(report.items[0].aggregates).toMatchObject({scheduledShiftCount:13,standardUnits:0,standardHours:0});
+  expect(report.items[0].formulaValues).toMatchObject({QA_STANDARD:0});
+  prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...base,standardRules:[]});
+  const legacy=await service.report(user,"t",{month:"2026-12"});
+  expect(legacy.items[0].aggregates.standardUnits).toBe(13);
+ });
  it("counts actual scheduled shifts for the selected people, including an explicit day off",async()=>{
   const {service,prisma,calculation}=setup();
   prisma.attendanceTemplate.findFirst.mockResolvedValueOnce({...fixture,standardRules:[{mode:"scheduled_shifts",expression:"",departmentIds:[],positionIds:[]}]});

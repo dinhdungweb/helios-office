@@ -1,3 +1,9 @@
+## 28/12/2026 · AT-26 · Công chuẩn ngoài nhóm
+
+Bản sửa API trên nhánh `fix/AT-26-unmatched-standards`, không cần migration. Trial 594 đã chuyển sang Không hoạt động. Khi có nhóm công chuẩn nhưng không khớp, chỉ đếm các ca được phân trực tiếp hoặc theo kế hoạch trong thời gian làm việc. Công thức theo lịch của nhóm khớp dùng đủ kỳ. Mẫu không có nhóm vẫn dùng cấu hình chung.
+
+Đã đọc production tháng 12 trong giao dịch chỉ đọc. Một dòng ngoài nhóm đang có 13 công chuẩn từ lịch mặc định, không có ca phân, dự kiến về 0 sau phát hành. 18 dòng còn lại khớp 26. Sau phát hành kiểm tra lại bảng chưa chốt và giá trị STANDARD_WORKDAY. Không tính lại kỳ đã chốt.
+
 ## 28/12/2026 · ST-08 · Gửi thử và gửi lại
 
 Không cần migration, phát hành web, API và worker cùng nhau. Đã khóa lại QA 13155, giữ nhóm 1117 và gói BASIC vì Trial khóa trường loại tài khoản. Không lưu cấu hình gửi lại trên Trial hay production. Nghiệm thu SMTP giả và quét bằng đồng hồ QA. Chưa có máy chủ gửi và hộp thư thử thực nhận do chủ hệ thống cung cấp. Nhật ký Trial không có lựa chọn tác vụ để kiểm chứng giá trị. Xem phạm vi và số đo trong progress-changelog.

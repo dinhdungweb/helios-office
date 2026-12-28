@@ -1,3 +1,9 @@
+## 28/12/2026 · AT-26 · Nghỉ giữa kỳ và công chuẩn ngoài nhóm
+
+Trên Chrome HELIOSOFFICIAL, tạo mẫu Trial 594 riêng cho tháng 12/2026. Tính lại tới 100% sau khi đổi nhóm. Mã 2544 nghỉ từ 10/12 chỉ có ô ngày 01–09. Mã này và mã 2543 đang làm cùng cho 0 ngoài nhóm, 0 khi chọn tổng số ca được phân, 26 khi khớp nhóm `=TOTAL_DAY-TOTAL_SUNDAY-1`. QA Import A cho 26 trong nhóm, 9 theo số ca và 9 ngoài nhóm. QA Author cho 1 theo số ca và ngoài nhóm. QA Probation đã nghỉ cho 0 ở cả hai cách. Đã tắt mẫu và mở lại bảng toàn công ty trên Trial.
+
+Áp dụng kết quả cho HOFF bằng cách tách ca phân khỏi ca mặc định khi không khớp nhóm. Đối chiếu qua kiểm thử dịch vụ bảng công và phân ca, gồm nhiều ca, ca nửa ngày, ngày nghỉ, mốc làm việc cuối, ca sau nghỉ, công thức tháng và mẫu không có quy tắc. Không thay đổi dữ liệu ngày. Trial không có cấu hình ca mặc định HOFF giống hệt để thử trực tiếp. Không sửa UI hoặc dữ liệu production.
+
 ## 28/12/2026 · ST-08 · Gửi email và tự động gửi lại
 
 Chrome HELIOSOFFICIAL mở danh sách tài khoản, Gửi thử, Lịch sử gửi email, Gửi bị lỗi và Cài đặt trên 1Office Trial. Đối chiếu production c85636b và Helios QA. Trial không gửi thư, không lưu cấu hình, kiểm tra lại công tắc tắt. Tài khoản Trial 13155 (người dùng 8129) giữ nhóm 1117, trường loại tài khoản BASIC bị vô hiệu hóa. Đặt mật khẩu tạm, không gửi email. Dùng phiên trình duyệt tách biệt vì cả ba hồ sơ Chrome đều có phiên Trial. Tài khoản bị chặn ở danh sách gửi, thêm, mẫu, lịch sử và cài đặt. Đã khóa lại và kiểm tra đúng bản ghi trong danh sách khóa. Chưa xác minh tính phí thực tế, gói cao hơn hay thời điểm chạy nội bộ của Trial.

@@ -617,6 +617,10 @@ export class AttendanceTemplateService {
     const ids=people.map(p=>p.id);
     const columns=template.displayColumns??[];
     const hasOvertime=results.some(hasTemplateOvertime);
+    // Scoped groups can leave people unmatched even when no formula reads TOTAL_SHIFT.
+    const needsSchedule=!!file||hasOvertime||split.includes("shift_type")||formulas.length>0||columns.includes("scheduledShiftCount")
+      ||!standardRules.some(rule=>!rule.departmentIds.length&&!rule.positionIds.length)
+      ||standardRules.some(rule=>rule.mode==="scheduled_shifts"||/\bTOTAL_SHIFT\b/i.test(rule.expression));
     const needsLeave=!!file||hasOvertime||columns.includes("daysOff")||columns.includes("dates")||columns.includes("annualLeaveUnits")||columns.includes("compensatoryUnits")||formulas.length>0;
     const annualNeeded=furloughKeys.some(key=>monthKeys.has(key));
     const needsWorkplaces=ids.length&&monthKeys.has("WORK_PLACE_ALL")&&!formulas.some(f=>f.scope==="MONTH"&&f.key==="WORK_PLACE_ALL");
@@ -649,7 +653,7 @@ export class AttendanceTemplateService {
     const detail=await loadDetails(this.prisma,ids,from,to<today?to:today,timezone,details,gapsEnabled);
     const [historyRows,shiftRows,annualRows,splitContracts,payProfiles,jobTitles,priorOvertime]=await Promise.all([
       split.length&&ids.length?this.prisma.employeeWorkHistory.findMany({where:{employeeId:{in:ids},effectiveDate:{gt:new Date(from)}},orderBy:[{effectiveDate:"asc"},{createdAt:"asc"}],select:{employeeId:true,kind:true,effectiveDate:true,before:true,after:true}}):[],
-      (file||hasOvertime||split.includes("shift_type")||standardRules.length===0||formulas.length>0||standardRules.some(rule=>rule.mode==="scheduled_shifts"||/\bTOTAL_SHIFT\b/i.test(rule.expression))||columns.includes("scheduledShiftCount")||display==="work_total"||columns.includes("overtimeUnits")||template.overtimeDailyLimit&&template.overtimeDailyLimit!=="default")&&ids.length?this.prisma.shift.findMany():[],
+      (needsSchedule||display==="work_total"||columns.includes("overtimeUnits")||template.overtimeDailyLimit&&template.overtimeDailyLimit!=="default")&&ids.length?this.prisma.shift.findMany():[],
       template.overtimeAnnualLimit&&ids.length&&from<=today?this.prisma.attendanceDay.findMany({where:{employeeId:{in:ids},workDate:{gte:new Date(from.slice(0,4)+"-01-01"),lte:new Date(to<today?to:today)},overtimeMinutes:{gt:0}},select:{employeeId:true,workDate:true,overtimeMinutes:true}}):[],
       ids.length&&split.some(mode=>mode==="contract"||mode==="work_form")?this.prisma.contract.findMany({where:{employeeId:{in:ids},startDate:{lte:new Date(to)},status:{in:["active","superseded","terminated"]}},select:{id:true,type:true,contractTypeId:true,employeeId:true,startDate:true,endDate:true,terminatedAt:true,workMode:true,appendices:{select:{effectiveFrom:true,effectiveTo:true,changes:true}}}}):[],
       ids.length&&(salaryNeeded||split.some(mode=>mode==="position_salary"||mode==="allowance"))?this.prisma.salaryProfile.findMany({where:{employeeId:{in:ids},effectiveFrom:{lte:new Date(to)},OR:[{effectiveTo:null},{effectiveTo:{gte:new Date(from)}}]},select:{employeeId:true,sourceType:true,sourceId:true,effectiveFrom:true,effectiveTo:true,insuranceSalary:salaryNeeded,lines:{select:{amount:true,component:{select:{id:true,kind:true,code:true,taxable:true}}}}},orderBy:[{effectiveFrom:"desc"},{createdAt:"desc"},{id:"desc"}]}):[],
@@ -690,7 +694,6 @@ export class AttendanceTemplateService {
       if(!partIds.length||resolved.some(shift=>!shift))return null;
       return {minutes:resolved.reduce((sum,shift)=>sum+requiredMinutesFor(shift!),0),units:resolved.reduce((sum,shift)=>sum+Number(shift!.workUnits),0)};
     };
-    const needsSchedule=!!file||hasOvertime||split.includes("shift_type")||standardRules.length===0||formulas.length>0||columns.includes("scheduledShiftCount")||standardRules.some(rule=>rule.mode==="scheduled_shifts"||/\bTOTAL_SHIFT\b/i.test(rule.expression));
     const [assignments,holidays,plans]=needsSchedule?await Promise.all([
       this.prisma.shiftAssignment.findMany({where:{employeeId:{in:people.map(p=>p.id)},date:{gte:new Date(from),lte:new Date(to)}},select:{id:true,employeeId:true,date:true,shiftId:true,note:true,updatedAt:true}}),
       calendarRows(this.prisma,from,to),loadAssignmentPlans(this.prisma,from,to)
@@ -716,20 +719,34 @@ export class AttendanceTemplateService {
         return [date,dayMap(holidays,{departmentId:state.department.id,positionId:state.position?.id,jobTitleId:state.jobTitle?.id}).get(date)];
       }));
       const planValues=new Map<string,ReturnType<typeof factsForPlan>>();
+      let assignedCount=0,assignedMinutes:number|null=0;
       const scheduledByDate=new Map(dates.map(date=>{
         if(!needsSchedule||!policy||date<localDate(employee.startDate.getTime(),timezone)||(employee.endDate&&date>localDate(employee.endDate.getTime(),timezone)))return [date,[] as string[]] as const;
         const state=states.get(date)!;
         const assignment=byAssignment.get(employee.id+":"+date),plan=effectivePlanDay(plans,{...employee,departmentId:state.department.id,positionId:state.position?.id??null,jobTitleId:state.jobTitle?.id??null},date,today,assignment,timezone);
         const resolved=resolveDayShift({date,assignment:plan?{shiftId:plan.shiftIds[0]??null}:assignment,departmentDefaultShiftId:state.department.id===employee.department.id?employee.department.defaultShiftId:departments.find(d=>d.id===state.department.id)?.defaultShiftId??null,companyDefaultShiftId:policy.defaultShiftId,workWeekdays:policy.workWeekdays,holiday:byHoliday.get(date)});
         planValues.set(date,factsForPlan(plan?.planId,Boolean(resolved.shiftId)));
-        return [date,resolved.shiftId?(plan?.shiftIds??[resolved.shiftId]):[]] as const;
+        const shiftIds=resolved.shiftId?(plan?.shiftIds??[resolved.shiftId]):[];
+        if(resolved.source==="assignment"&&standardRules.length){
+          assignedCount+=shiftIds.length;
+          for(const id of shiftIds){
+            const shift=shifts.get(id);
+            assignedMinutes=shift&&assignedMinutes!==null?assignedMinutes+requiredMinutesFor(shift):null;
+          }
+        }
+        return [date,shiftIds] as const;
       }));
       const fullScheduled=[...scheduledByDate.values()].flat();
       const fullSchedule={units:fullScheduled.reduce((sum,id)=>sum+Number(shifts.get(id)?.workUnits??0),0),minutes:fullScheduled.reduce((sum,id)=>sum+(shifts.has(id)?requiredMinutesFor(shifts.get(id)!):0),0)};
       const standardAt=(state:{department:{id:string};position:{id:string}|null;standardWorkdays?:number|null})=>{
         const target={departmentId:state.department.id,positionId:state.position?.id??null};
-        const common=standardOf(target,fullSchedule);
         const configured=templateStandardFor(standardRules,target,dates,policy?.workWeekdays??[],fullScheduled.length);
+        // Trial 594: outside all configured groups, count only assigned slots,
+        // including plans. Default shifts still drive attendance on these days.
+        if(!configured&&standardRules.length){
+          return {value:{units:assignedCount,issue:null},hours:assignedMinutes===null?null:Math.round(assignedMinutes/60*10000)/10000};
+        }
+        const common=standardOf(target,fullSchedule);
         if(!configured&&!common.ruleId&&(split.includes("standard")||split.includes("job_standard"))&&state.standardWorkdays!=null){
           const ratio=common.units>0?common.hours/common.units:8;
           return {value:{units:state.standardWorkdays,issue:null},hours:Math.round(state.standardWorkdays*ratio*10000)/10000};

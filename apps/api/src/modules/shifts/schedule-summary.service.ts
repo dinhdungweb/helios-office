@@ -2,7 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { StandardWorkdayService } from "../attendance/standard-workdays.service";
 import { templateStandardFor, validateTemplateStandards } from "../attendance/attendance-template-standards";
-import { datesBetween } from "./shift-resolver";
+import { datesBetween, type ScheduleSource } from "./shift-resolver";
 import { loadScheduleBalances } from "./schedule-balances";
 
 @Injectable()
@@ -11,10 +11,11 @@ export class ScheduleSummaryService {
 
   async load(from: string, to: string, employees: Array<{
     id: string; startDate: string | null; endDate: string | null; position: { id: string } | null; department: { id: string };
-    days: { date: string; shiftIds: string[] }[];
+    days: { date: string; shiftIds: string[]; source: ScheduleSource }[];
   }>, shifts: Array<{ id: string; workUnits: number; requiredMinutes: number }>, workWeekdays: number[], templateRules?: unknown) {
     const balances = await loadScheduleBalances(this.prisma, employees.map(({ id }) => id), from, to);
-    const months = [...new Set(datesBetween(from, to).map((date) => date.slice(0, 7)))];
+    const cycle = datesBetween(from, to);
+    const months = [...new Set(cycle.map((date) => date.slice(0, 7)))];
     const standards = new Map(await Promise.all(months.map(async (month) => [month, await this.standards.resolverFor(month)] as const)));
     const rules = validateTemplateStandards(templateRules);
     const byId = new Map(shifts.map((shift) => [shift.id, shift]));
@@ -24,8 +25,11 @@ export class ScheduleSummaryService {
       const units = shiftsForPeriod.reduce((sum, shift) => sum + shift.workUnits, 0);
       const minutes = shiftsForPeriod.reduce((sum, shift) => sum + shift.requiredMinutes, 0);
       const target = { departmentId: employee.department.id, positionId: employee.position?.id ?? null };
-      const template = templateStandardFor(rules, target, days.map(({ date }) => date), workWeekdays, shiftsForPeriod.length);
-      const standardUnits = template ? template.units : months.reduce((sum, month) => {
+      const template = templateStandardFor(rules, target, cycle, workWeekdays, shiftsForPeriod.length);
+      let standardUnits: number | null;
+      if (template) standardUnits = template.units;
+      else if (rules.length) standardUnits = days.reduce((sum, day) => sum + (day.source === "assignment" ? day.shiftIds.length : 0), 0);
+      else standardUnits = months.reduce((sum, month) => {
         const monthlyDays = days.filter(({ date }) => date.startsWith(month));
         const monthlyShifts = monthlyDays.flatMap(({ shiftIds }) => shiftIds.flatMap((id) => byId.get(id) ?? []));
         const standard = standards.get(month)!(target, {
