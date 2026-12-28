@@ -1,3 +1,7 @@
+## 28/12/2026 · ST-11 · Khung đọc và nút chọn của thư viện
+
+Production 393b661 đã kiểm tra 15 mẫu. Sau khi đăng nhập Trial, so lại cùng tiêu đề và số hàng. Vùng đọc phụ thuộc lưới thẻ phía dưới. Thử với dữ liệu có cùng số dòng xuống hàng trước khi kết luận có sai khác. Không cố định chiều cao theo 24 mẫu của Trial. Khung cho cuộn với một kết quả, cao tối đa bằng cửa sổ khi có nhiều hàng. Phông Inter Tight Regular của thư viện gộp Latin và tiếng Việt để giữ khoảng cách cặp chữ, có giấy phép kèm trong apps/web/public/fonts/inter-tight. Bản sửa chỉ liên quan web, không đổi dữ liệu, bộ lọc HTML, quyền hoặc gửi thư.
+
 ## 28/12/2026 · AT-26 · Công chuẩn khi xóa danh mục
 
 Triển khai API và web cùng nhau, không cần migration. Mở lại mẫu để kiểm tra phần Công chuẩn trước khi lưu. Lựa chọn cuối bị xóa sẽ hiện “Tất cả” trong bộ lọc tương ứng. Chỉ khi cập nhật mẫu mới ghi lại phạm vi và áp dụng theo luồng tính hiện có. Kiểm tra lại mẫu công ty chứa mã pos-operations-coordinator sau triển khai. Chưa thay đổi production.

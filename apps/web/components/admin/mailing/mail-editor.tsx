@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import { MailFormatting } from "./mail-formatting";
 import StarterKit from "@tiptap/starter-kit";
@@ -68,6 +68,22 @@ function Library({ close, insert }: { close: () => void; insert: (item: Card) =>
   const change = (patch: Partial<Filters>) =>
     update((prev) => prev.map((f, i) => (i === tab ? { ...f, ...patch } : f)));
   const lastCard = useRef<HTMLButtonElement | null>(null);
+  const library = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLElement>(null);
+  // The reader follows the filtered grid, even when the grid scrolls outside the dialog.
+  useLayoutEffect(() => {
+    const grid = library.current;
+    const reader = preview.current;
+    if (!grid || !reader) return;
+    const sync = () => {
+      reader.style.setProperty("--library-height", grid.offsetHeight + "px");
+      reader.style.setProperty("--library-width", grid.clientWidth + "px");
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [selected]);
   const back = () => {
     inspect(undefined);
     requestAnimationFrame(() => lastCard.current?.focus({ preventScroll: true }));
@@ -84,6 +100,7 @@ function Library({ close, insert }: { close: () => void; insert: (item: Card) =>
   return (
     <Modal title="Chọn email mẫu để soạn thảo" close={close}>
       <div
+        ref={library}
         className={css.library}
         onKeyDown={(e) => {
           if (selected && e.key === "Escape") {
@@ -169,7 +186,7 @@ function Library({ close, insert }: { close: () => void; insert: (item: Card) =>
           )}
         </div>
         {selected && (
-          <article className={css.libraryPreview} aria-label={selected.name}>
+          <article ref={preview} className={css.libraryPreview} aria-label={selected.name}>
             <div>
               <strong title={selected.name}>{selected.name}</strong>
               <button

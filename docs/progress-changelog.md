@@ -1,3 +1,17 @@
+## 28/12/2026 · ST-11 · Đối chiếu khung đọc thư viện sau khi đăng nhập lại Trial
+
+Chrome HELIOSOFFICIAL, mở trực tiếp Trial, tab production đã tải và QA tách biệt. Đối chiếu trên cùng số hàng vì có 24 thẻ Trial và 15 thẻ Mẫu sẵn Helios. QA dùng 24 bản ghi giả cùng phân bố xuống dòng, không sao chép nội dung hoặc dữ liệu cá nhân từ Trial. Thử bộ lọc sinh nhật, bỏ lọc, mở lại, Escape, quay lại, chèn mẫu và thay đổi kích thước khi khung đang mở. Không lưu hoặc gửi thư trên Trial hay production.
+
+Khi lọc còn một thẻ ở 1920 × 847, khung ngoài trước sửa cao 205 px, sau sửa 168 px bằng Trial, phần nội dung cao 150 px và có cuộn. Thanh cuộn chiếm 6 px. Với 24 thẻ, khung nội dung Trial và QA lần lượt cao 428, 568, 589, 665, 713 px ở 1920 × 847, 1440 × 900, 1366 × 768, 1280 × 720 và 1024 × 768. Thư viện 15 thẻ ở 1920 × 847 có 3 hàng và vùng đọc 316 px. Khi thay đổi kích thước trong khi đọc, Helios tính lại chiều rộng và chiều cao theo lưới mới, tránh giữ chiều rộng cũ như Trial.
+
+Vị trí và kích thước nút khớp cả 9 tiêu đề giống nhau ở 1920 × 847. Ba tiêu đề trước đó lệch 0,95–2,14 px vì phông bị tách tập ký tự. Chỉ dùng Inter Tight Regular gộp Latin và tiếng Việt cho tiêu đề và thẻ. Nguồn Google Fonts ofl/intertight/InterTight[wght].ttf, chốt trọng lượng 400 và tạo WOFF2 bằng fonttools, kèm OFL. Kiểm tra build web, lint, 221 kiểm thử quy ước UI, 3 kiểm thử thư viện và audit tính năng.
+
+## 28/12/2026 · ST-11 · Nghiệm thu production 393b661
+
+Web, API và worker chạy 393b661, kiểm tra sức khỏe đạt. Chrome HELIOSOFFICIAL sau đăng nhập mở riêng bản nháp mới, lần lượt so cả 15 mẫu giữa chi tiết thư viện, trình soạn và Xem trước theo đúng đối tượng. Văn bản hiển thị khớp khi bỏ khoảng trắng. Không tràn ngang ở 1920 × 791 px. Kiểm tra cảnh báo thiếu đối tượng, tìm tên, chuyển thẻ, quay lại, hoàn tác, tra cứu hồ sơ QA trong mẫu tháng, xóa lựa chọn và giữ nguyên từ khóa trong bản nháp. Không gửi hoặc lưu trên production.
+
+Đối chiếu với số đo Trial trước khi triển khai. Giãn dòng 20,24 px và 24 px ở hai mẫu chữ, tiêu đề 48/56 px và đoạn mở đầu 17/30 px ở hai mẫu lương. Nút lần lượt có nền #ff3621 và #cc2021, đệm 16 × 34 và 16 × 40 px. Tại 1920 × 847 px, Xem trước ở x 610, y 61,5, kích thước 700 × 724 px, nội dung 676 × 593 px. Trial đã hết phiên ở lượt kiểm tra này, tiếp tục đo sau khi đăng nhập lại.
+
 ## 28/12/2026 · AT-26 · Phạm vi công chuẩn sau khi xóa danh mục
 
 Chrome HELIOSOFFICIAL, 1Office Trial, mẫu QA AT26 CC 281226 (593) không hoạt động. Đã gắn phòng ban và vị trí thử vào công chuẩn tùy chỉnh, xóa vị trí thử rồi mở lại Chi tiết và Sửa → Công thức chấm công. Công thức và phòng ban còn nguyên, Vị trí hiện “Tất cả”, cập nhật lại thành công. Đã thêm dòng có hai phòng ban. Sau khi chủ dự án xác nhận, đã xóa duy nhất QAAT26281226. Tải lại danh mục không còn mã này. Màn hình sửa hiện “Tất cả” khi hết phòng ban, chi tiết hiện “Tất cả phòng ban thuộc đối tượng phòng ban đã chọn”. Dòng thứ hai giữ QA AT26 parity department 1212 và QA AT26 Fixed 1512. Cập nhật thành công, mở lại vẫn đúng, bảng vẫn không hoạt động.

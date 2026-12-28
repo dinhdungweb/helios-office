@@ -1894,6 +1894,29 @@ tr:hover .more,
 .hexBox button + button {
   margin-left: 10px;
 }
+/* Inter Tight Regular (Google Fonts, OFL). Keep Latin and Vietnamese in one
+   face so kerning also works across accented uppercase letter pairs. */
+@font-face {
+  font-family: "Mail Inter Tight";
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url("/fonts/inter-tight/mail-latin-vi.woff2") format("woff2");
+}
+.dialog:has(> .library),
+.libraryPreview {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.dialog:has(> .library)::-webkit-scrollbar,
+.libraryPreview::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.dialog:has(> .library)::-webkit-scrollbar-thumb,
+.libraryPreview::-webkit-scrollbar-thumb {
+  border: none;
+}
 .dialog:has(> .library) {
   width: calc(100vw - 20px);
   height: calc(100dvh - 20px);
@@ -1905,8 +1928,7 @@ tr:hover .more,
   padding-bottom: 7px;
   display: flex;
   flex-direction: column;
-  min-height: min(267px, 100%);
-  overflow: hidden;
+  flex: none;
 }
 .library nav,
 .imageForm nav {
@@ -1967,11 +1989,9 @@ tr:hover .more,
 
 .libraryCards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(275px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(286px, 100%), 1fr));
   gap: 24px;
   padding: 0 20px 20px;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 .libraryCards button {
   display: flex;
@@ -2014,22 +2034,36 @@ tr:hover .more,
   color: var(--mail-line);
 }
 .libraryPreview {
-  position: absolute;
-  inset: 62px 10px 0;
+  /* The tab strip is 52px high, followed by a 10px gap. */
+  --reader-height: calc(var(--library-height) - 62px);
+  position: fixed;
+  left: 20px;
+  top: clamp(0px, calc(100dvh - var(--reader-height)), 121px);
+  width: calc(var(--library-width) - 20px);
+  height: min(100dvh, var(--reader-height));
   background: var(--paper);
   border: 1px solid var(--mail-line);
   border-radius: 8px;
-  overflow: hidden;
+  overflow: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
 }
 .libraryPreview > div {
+  flex: none;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px;
   border-bottom: 1px solid #ddd;
   color: #444;
+}
+.libraryCards button span,
+.libraryPreview strong {
+  font-family: "Mail Inter Tight", var(--font-family-primary);
+  font-kerning: auto;
+  font-feature-settings: normal;
+  text-rendering: auto;
 }
 .libraryPreview strong {
   text-transform: uppercase;
@@ -2051,8 +2085,8 @@ tr:hover .more,
 .libraryPreview iframe {
   border: 0;
   width: 100%;
-  min-height: 0;
-  flex: 1;
+  min-height: 150px;
+  flex: 1 0 150px;
 }
 .rich span[style*="Calibri"] {
   font-family: Calibri, Arial, sans-serif !important;
@@ -2150,9 +2184,7 @@ tr:hover .more,
   .drop {
     font-size: 20px;
   }
-  .library {
-    flex: 1;
-  }
+
   .libraryBody {
     overflow: auto;
     display: block;
