@@ -20,9 +20,9 @@ export function historyColumns(filter: string) {
 
 // Trial freezes the minimums on entry. On resize, the browser redistributes
 // spare space by percentage, leaving the last field to absorb the remainder.
-export function historyTracks(ids: number[], sizes: number[], total: number, viewport: number) {
+export function historyTracks(ids: number[], sizes: number[], total: number, viewport: number, scrollbar = 6) {
   const selection = 50;
-  const available = Math.max(total, viewport - 70 - 16 - 6 - selection);
+  const available = Math.max(total, viewport - 70 - 16 - scrollbar - selection);
   let remainder = available;
   const minimums = ids.map((id, index) => {
     const width = index === ids.length - 1 ? remainder : Math.floor(((sizes[id] * available) / total) * 64) / 64;
@@ -34,4 +34,15 @@ export function historyTracks(ids: number[], sizes: number[], total: number, vie
     minWidth,
     width: i === ids.length - 1 ? undefined : Math.round((minWidth * 100) / sum) + "%",
   }));
+}
+
+// Map visual positions back to field IDs. During a preference change, the
+// next render may already include a field that was hidden during measurement.
+export function historyResultSizes(ids: number[], measured: number[], defaults: number[]) {
+  const sizes = [...defaults];
+  ids.forEach((id, index) => {
+    const width = measured[index];
+    if (Number.isFinite(width) && width > 0) sizes[id] = Math.min(400, width);
+  });
+  return sizes;
 }

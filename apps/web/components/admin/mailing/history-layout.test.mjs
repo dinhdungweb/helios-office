@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { historyColumns, historyTracks } from "./history-layout.ts";
+import { historyColumns, historyResultSizes, historyTracks } from "./history-layout.ts";
 
 function tracks(filter, width) {
   const { defaults, sizes } = historyColumns(filter);
@@ -52,4 +52,32 @@ test("Reordered and single fields keep the last column flexible", () => {
     [137.765625, 96.796875],
   );
   assert.deepEqual(historyTracks([1], sizes, sizes[1], 1920), [{ minWidth: 400, width: undefined }]);
+});
+
+test("Filtered history takes the natural sizes of the visible results before desktop scaling", () => {
+  const { defaults, sizes } = historyColumns("");
+  const values = [
+    87.78125, 189.1875, 202.578125, 840, 104.59375, 196.90625, 103.984375, 264.546875, 81.890625, 133.609375,
+  ];
+  const fitted = historyResultSizes(defaults, values, sizes);
+  const total = defaults.reduce((sum, id) => sum + fitted[id], 0);
+  const tracks = historyTracks(defaults, fitted, total, 1366);
+  assert.deepEqual(
+    tracks.map((c) => c.minWidth),
+    values.map((w) => Math.min(400, w)),
+  );
+  assert.equal(sizes[1], 273.921875);
+  assert.equal(sizes[2], 400);
+  assert.equal(historyTracks(defaults, fitted, total, 1920, 0)[1].minWidth, 191.203125);
+  assert.equal(historyTracks(defaults, fitted, total, 1920, 6)[1].minWidth, 190.5625);
+});
+
+test("Filtered mail history respects reordered columns and falls back for missing widths", () => {
+  for (const filter of ["", "sent", "failed"]) {
+    const { sizes } = historyColumns(filter);
+    const fitted = historyResultSizes([9, 2, 1, 4], [133.609375, 157.046875, 0], sizes);
+    assert.equal(fitted[9], 133.609375);
+    assert.equal(fitted[2], 157.046875);
+    for (const id of [1, 4, 5, 7]) assert.equal(fitted[id], sizes[id]);
+  }
 });

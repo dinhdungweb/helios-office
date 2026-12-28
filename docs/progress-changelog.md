@@ -1,3 +1,9 @@
+## 28/12/2026 · ST-08 · Lịch sử email sau tìm kiếm
+
+Đã kiểm tra bản 06b89cd trên production và 1Office Trial cùng hồ sơ Chrome HELIOSOFFICIAL. Email đã gửi, Thành công và Gửi bị lỗi khớp tên, thứ tự, độ rộng từng cột, khung cuộn, vị trí bảng và ô tìm kiếm ở 390×844, 768×1024, 1024×768, 1280×720, 1366×768, 1440×900, 1600×900, 1920×1080, 2560×1440. Ở 390 px đã mở được bộ lọc và menu tab trên cả ba trang. Giữ Cài đặt trong khung nhìn khi không có phân trang. Trial cắt một phần nút ở chiều rộng này. Danh sách gốc có 925 và 4 dòng nên số đếm, độ dài nhãn và phân trang khác nhau.
+
+Với từ khóa QA ST08 2812, Trial tính lại kích thước theo kết quả. Helios nay đo ô sau khi phông tải xong, giới hạn phần tối thiểu 400 px và tính cả chỗ dành cho thanh cuộn dọc thực tế khi lọc. Kiểm tra QA riêng bằng bốn dòng giả, một thành công và ba lỗi. Với cùng tiêu đề và cửa sổ 1366 px, ba cột Tiêu đề lần lượt rộng 202,578125, 157,046875 và 202,578125 px trên cả hai hệ thống. Các cột chứa địa chỉ, người gửi, thời gian khác nhau có thể rộng khác nhau. Đã kiểm tra danh sách trống, 27 tổ hợp mặc định, hai trang dùng chung bảng và 6 lượt truy cập bị từ chối. Không gửi thư hoặc thay đổi dữ liệu production và Trial.
+
 ## 28/12/2026 · CORE-31 / AU-14 · Phục hồi sau khi đổi phiên bản web
 
 Đã xác nhận lỗi trước khi sửa trên Chrome production. Biểu mẫu Quên mật khẩu gửi mã Server Action của bản trước, máy chủ báo không tìm thấy mã. Trang cũ có s-maxage=31536000. Bản sửa dựng HTML và RSC theo yêu cầu, giữ bộ nhớ đệm cho tài nguyên có tên kèm mã băm. Biểu mẫu gọi POST /api/auth/forgot-password cùng nguồn và dùng lại xử lý AU-14. Khi Next.js báo mã thao tác không tồn tại hoặc lỗi nạp chunk, mỗi tab chỉ tự tải lại một lần trong 30 giây. Không tự gửi lại thao tác ghi.

@@ -39,7 +39,7 @@ import {
   type Sender,
 } from "./mail-types";
 import type { MailParams } from "./mail-page";
-import { historyTracks } from "./history-layout";
+import { historyResultSizes, historyTracks } from "./history-layout";
 import { HistoryControls, useHistoryLayout, mailColumns, HistoryPreview } from "./history-controls";
 import { historyUrl, readView, propertyUrl, sortFields, historyFields } from "./history-view";
 import { ListPagination } from "@/components/ui/list-pagination";
@@ -189,13 +189,43 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
   const view = readView(params.view);
   const [detail, inspect] = useState("");
   const currentLog = history?.logs.find((l) => l.id === detail);
+  const table = useRef<HTMLTableElement>(null);
   const [openingWidth, setOpeningWidth] = useState(0);
+  const [measured, setMeasured] = useState<{ sizes: number[]; scrollbar: number }>();
+  const fitResults = !!(history && (view.q || view.groups?.length || filter.startsWith("tab-")));
+  const columnIds = historyLayout.layout.ids;
   useEffect(() => {
     if (area !== "mail_histories") return;
     const width = window.innerWidth;
     const frame = requestAnimationFrame(() => setOpeningWidth(width));
     return () => cancelAnimationFrame(frame);
   }, [area]);
+  useEffect(() => {
+    if (!fitResults || !history) return;
+    let cancelled = false;
+    // Measure the rendered page once, after the mail font is ready. Do not
+    // recalculate on resize, hover, selection or opening a row preview.
+    document.fonts.ready.then(() => {
+      const grid = table.current;
+      const header = grid?.tHead?.rows[0];
+      if (cancelled || !grid || !header || header.cells.length !== columnIds.length + 1) return;
+      const container = grid.parentElement;
+      const scrollbar = container ? container.offsetWidth - container.clientWidth : 0;
+      grid.dataset.measureColumns = "true";
+      try {
+        const widths = Array.from(header.cells)
+          .slice(1)
+          .map((cell) => cell.getBoundingClientRect().width);
+        if (widths.every((w) => w > 0))
+          setMeasured({ sizes: historyResultSizes(columnIds, widths, historyLayout.sizes), scrollbar });
+      } finally {
+        delete grid.dataset.measureColumns;
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [fitResults, history, columnIds, historyLayout.sizes]);
   const once = useRef(false);
   useEffect(() => {
     if (params.code && params.state && !once.current) {
@@ -251,7 +281,8 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
     );
   }
   const labels = history ? mailColumns : columns[area];
-  const sizes = history ? historyLayout.sizes : widths[area];
+  const resultLayout = fitResults ? measured : undefined;
+  const sizes = history ? (resultLayout?.sizes ?? historyLayout.sizes) : widths[area];
   const reasonIndex = labels.indexOf("Lý do");
   const choices = new Map(data.options.map((o) => [o.id, o.name]));
   const rows = mail
@@ -315,7 +346,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
     ? historyLayout.layout.ids
     : labels.map((_, i) => i).filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
   const totalWidth = indexes.reduce((n, j) => n + sizes[j], 0);
-  const tracks = history ? historyTracks(indexes, sizes, totalWidth, openingWidth) : [];
+  const tracks = history ? historyTracks(indexes, sizes, totalWidth, openingWidth, resultLayout?.scrollbar) : [];
   const verify = async () => {
     if (!row) return;
     wait(true);
@@ -462,10 +493,11 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
         className={css.grid}
         data-area={area}
         data-filter={filter}
+        data-fit-results={fitResults}
         data-split={!!currentLog && historyLayout.layout.mode === 2}
         onScroll={() => popup(null)}
       >
-        <table>
+        <table ref={table}>
           {!history && (
             <colgroup>
               <col style={{ width: 50 }} />
