@@ -3,5 +3,5 @@ import { redirect } from "next/navigation";
 
 // Attendance settings live in the "Công" module now, like 1Office.
 export default function MovedAttendanceSettingsPage() {
-  redirect("/user/attendance/settings/holidays" as Route);
+  redirect("/user/attendance/holidays" as Route);
 }

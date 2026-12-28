@@ -902,9 +902,9 @@ modules:
       - id: AT-10
         title: Ngày lễ, ngày làm bù
         api: ["GET /holidays", "POST /holidays", "PATCH /holidays/:id", "DELETE /holidays/:id", "POST /holidays/fixed"]
-        ui: /user/attendance/settings/holidays
+        ui: /user/attendance/holidays
         status: done
-        note: Nghỉ lễ / ngày làm bù / công ty nghỉ, có hoặc không hưởng công, mỗi ngày một dòng. Seed ngày lễ dương lịch cố định 2026-2027, nút thêm cho năm khác; lễ âm lịch HR nhập theo lịch Chính phủ. Thử trình duyệt 2026-10-22 (thêm, trùng ngày bị từ chối, làm bù, sửa, thêm lễ cố định 2028)
+        note: 28/12/2026 bỏ trang Cài đặt Ngày nghỉ lễ theo 1Office Trial, quản lý ở menu Ngày nghỉ (LV-41), đường dẫn cũ tự chuyển sang; giao diện không còn tạo Ngày làm bù, muốn đi làm bù thì tạo phiếu phân ca; API giữ nguyên. Trước đó, Nghỉ lễ / ngày làm bù / công ty nghỉ, có hoặc không hưởng công, mỗi ngày một dòng. Seed ngày lễ dương lịch cố định 2026-2027, nút thêm cho năm khác; lễ âm lịch HR nhập theo lịch Chính phủ. Thử trình duyệt 2026-10-22 (thêm, trùng ngày bị từ chối, làm bù, sửa, thêm lễ cố định 2028)
       - id: AT-11
         title: Engine tính công (muộn, sớm, thiếu công, công thực tế theo ca)
         status: done

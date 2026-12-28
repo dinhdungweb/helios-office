@@ -377,7 +377,7 @@ export function HolidayListBoard({
             rows={rows.filter((r) => !selected.length || selected.includes(r.id)).map(fields)}
           />
           {data.manage && (
-            <Link href="/user/attendance/settings/holidays">
+            <Link href="/user/attendance/settings/shifts">
               <GearSix size={16} />
               Cài đặt
             </Link>

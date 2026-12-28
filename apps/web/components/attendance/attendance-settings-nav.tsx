@@ -1,15 +1,14 @@
 import { GearSix, Package } from "@/lib/icons";
 import { AttendanceSettingsGroup } from "./attendance-settings-group";
 
-export type AttendanceSettingsItem = "shifts" | "locations" | "holidays" | "approval" | "timekeeping" | "leave" | "compensatory";
+export type AttendanceSettingsItem = "shifts" | "locations" | "approval" | "timekeeping" | "leave" | "compensatory";
 
 export const ATTENDANCE_SETTINGS_BACK = "/user/attendance/timesheet";
 
 const generalItems: Array<{ key: AttendanceSettingsItem; href: string; label: string }> = [
   { key: "shifts", href: "/user/attendance/settings/shifts", label: "Ca làm việc" },
   { key: "locations", href: "/user/attendance/settings/locations", label: "Chấm công GPS/Wifi" },
-  { key: "approval", href: "/admin/settings/approval-workflows", label: "Quy trình duyệt" },
-  { key: "holidays", href: "/user/attendance/settings/holidays", label: "Ngày nghỉ lễ" }
+  { key: "approval", href: "/admin/settings/approval-workflows", label: "Quy trình duyệt" }
 ];
 
 const objectItems: Array<{ key: AttendanceSettingsItem; href: string; label: string }> = [

@@ -207,34 +207,6 @@ export async function updateAttendancePolicyAction(policy: Partial<AttendancePol
   return send("/attendance-policy", "PATCH", payload);
 }
 
-// AT-10: one form for create and edit; an empty holidayId means create.
-export async function saveHolidayAction(_state: ShiftActionResult | null, formData: FormData): Promise<ShiftActionResult> {
-  const type = text(formData, "type") || "holiday";
-  const payload = {
-    date: text(formData, "date"),
-    name: text(formData, "name"),
-    type,
-    paid: formData.get("paid") === "on",
-    note: text(formData, "note") || null
-  };
-  const holidayId = text(formData, "holidayId");
-  const result = holidayId ? await send(`/holidays/${encodeURIComponent(holidayId)}`, "PATCH", payload) : await send("/holidays", "POST", payload);
-  if (result.ok) revalidatePath("/user/attendance/settings/holidays");
-  return result;
-}
-
-export async function deleteHolidayAction(holidayId: string) {
-  const result = await send(`/holidays/${encodeURIComponent(holidayId)}`, "DELETE");
-  if (result.ok) revalidatePath("/user/attendance/settings/holidays");
-  return result;
-}
-
-export async function addFixedHolidaysAction(year: number) {
-  const result = await send("/holidays/fixed", "POST", { year });
-  if (result.ok) revalidatePath("/user/attendance/settings/holidays");
-  return result;
-}
-
 // AT-07 schedule edits from the HCNS schedule grid.
 export async function assignShiftsAction(employeeIds: string[], dates: string[], shiftId: string | null) {
   const result = await send("/shift-assignments", "POST", { employeeIds, dates, shiftId });
@@ -274,11 +246,11 @@ export async function saveCalendarAssignmentsAction(input: { title: string; cell
 type HolidayLine=import("./shift-api").HolidayTargets & {date:string;name:string;paid:boolean;type:string;note:string|null;exceptional:boolean;annual:boolean;startMinute:number|null;endMinute:number|null};
 export async function saveHolidayGroupAction(id:string|undefined,rows:HolidayLine[]){
  const result=id?await send("/holidays/group/"+encodeURIComponent(id),"PUT",{rows}):await send("/holidays/batch","POST",{rows});
- if(result.ok){revalidatePath("/user/attendance/holidays");revalidatePath("/user/attendance/settings/holidays")}
+ if(result.ok)revalidatePath("/user/attendance/holidays");
  return result;
 }
 export async function deleteHolidayGroupAction(id:string){
  const result=await send("/holidays/group/"+encodeURIComponent(id),"DELETE");
- if(result.ok){revalidatePath("/user/attendance/holidays");revalidatePath("/user/attendance/settings/holidays")}
+ if(result.ok)revalidatePath("/user/attendance/holidays");
  return result;
 }
