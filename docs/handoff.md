@@ -6,7 +6,7 @@ Khi phát hành, chạy migration `20261228121000_hr46_receipts` trước rồi 
 
 ## 28/12/2026 · ST-08 · Gửi thật và tự động gửi lại
 
-Chrome HELIOSOFFICIAL xác nhận Gmail nhận đúng một thư QA từ mỗi hệ thống. Đã tắt gửi lại trên Trial và production lúc 12h42 sau hơn 23 phút. Helios đã khôi phục 3 lần, 15 phút, 24 giờ, 50 thư. Trial chỉ ghi Có → Không và bốn dấu -- khi tắt. Khi mở nháp trên Trial sau khi tắt còn hiện 1 lần, 5 phút, 6 giờ, 20 thư. Không tự bật lại ngoài thời gian được duyệt.
+Chrome HELIOSOFFICIAL xác nhận Gmail nhận đúng một thư QA từ mỗi hệ thống. Đã tắt gửi lại trên Trial và production lúc 12h42 sau hơn 23 phút. Helios đã khôi phục 3 lần, 15 phút, 24 giờ, 50 thư. Trial chỉ ghi Có → Không và bốn dấu -- khi tắt. Sau khi xác nhận trong 24 giờ chỉ có lỗi QA và được phép, bật lại riêng Trial từ 12h54m55 đến 12h55m03 để lưu thông số gốc rồi tắt. Đã mở lại bản nháp kiểm tra đủ 3 lần, 15 phút, 24 giờ, 50 thư và tải lại để bỏ nháp. Đã xóa hai tài khoản gửi thử trên Trial và một trên production, mỗi bên còn một tài khoản gốc. Không cần bật lại.
 
 Helios quét đủ ba mốc cách 10 phút, mỗi thư thử lại một lần. Trial chỉ có B2 ghi nhận một lượt vào 12h41, chưa xác định được chu kỳ thực hay vì sao A1 không được chọn. Giữ lịch quét hiện tại. QA local đã thử cả khi SMTP phục hồi và khi tiếp tục lỗi. Khi hậu kiểm dùng ba tab lịch sử cùng chi tiết thay đổi cài đặt. Không cần migration. Chỉ các lỗi mới có mã SMTP đã lọc.
 
