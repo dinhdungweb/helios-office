@@ -85,7 +85,7 @@ export class ShiftAssignmentsService {
             { status: { not: EmployeeStatus.resigned } }
           ]
         },
-        select: { ...planPersonSelect, position: { select: { id: true, name: true } }, department: { select: { id: true, name: true, defaultShiftId: true } } },
+        select: { ...planPersonSelect, position: { select: { id: true, name: true } }, department: { select: { id: true, name: true, defaultShiftId: true, parent: { select: { name: true } } } } },
         orderBy: [{ department: { name: "asc" } }, { code: "asc" }]
       }),
       this.prisma.shiftAssignment.findMany({
@@ -124,19 +124,23 @@ export class ShiftAssignmentsService {
         position: employee.position ?? null,
         startDate: employee.startDate ? localDate(employee.startDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null,
         endDate: employee.endDate ? localDate(employee.endDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null,
-        department: { id: employee.department.id, name: employee.department.name },
+        department: { id: employee.department.id, name: employee.department.name, parentName: employee.department.parent?.name ?? null },
         days: dates.map((date) => {
           const assignment = assignmentByCell.get(`${employee.id}:${date}`);
           const plan = effectivePlanDay(plans, employee, date, today, assignment, policy?.timezone ?? "Asia/Ho_Chi_Minh");
+          const holiday = dayMap(holidays,employee).get(date);
           const resolved = resolveDayShift({
             date,
             assignment: plan ? { shiftId: plan.shiftIds[0] ?? null } : assignment ? { shiftId: assignment.shiftId } : undefined,
             departmentDefaultShiftId: employee.department.defaultShiftId,
             companyDefaultShiftId: policy?.defaultShiftId,
             workWeekdays: policy?.workWeekdays ?? [1, 2, 3, 4, 5],
-            holiday: dayMap(holidays,employee).get(date)
+            holiday
           });
-          return { date, ...resolved, shiftIds: plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : []), plan: plan ? { ...plan, canEdit: !!writeScope && planScopeContains(writeScope, plans.find(p => p.id === plan.planId)!.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] }) } : null, assignmentId: plan ? null : assignment?.id ?? null, note: plan?.title ?? assignment?.note ?? null };
+          // Trial shows "L" instead of the usual shift on a holiday, unless the person was scheduled to work it.
+          // Display only: the attendance engine still needs the shift to pay the holiday.
+          const holidayName = holiday && holiday.type !== "compensatory_workday" && resolved.source !== "assignment" ? holiday.name : null;
+          return { date, ...(holidayName ? { holiday: holidayName } : {}), ...resolved, shiftIds: plan?.shiftIds ?? (resolved.shiftId ? [resolved.shiftId] : []), plan: plan ? { ...plan, canEdit: !!writeScope && planScopeContains(writeScope, plans.find(p => p.id === plan.planId)!.scope as { level: string; departmentIds?: string[]; employeeIds?: string[] }) } : null, assignmentId: plan ? null : assignment?.id ?? null, note: plan?.title ?? assignment?.note ?? null };
         })
       }))
     };

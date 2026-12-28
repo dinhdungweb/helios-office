@@ -31,3 +31,13 @@ it("applies template standards, multiple shifts and employment boundaries withou
   ]);
   expect(result.get("e1")).toMatchObject({ workUnits: 1.5, totalHours: 12, standardUnits: 2, annual: { opening: 0, used: 0, closing: 0 } });
 });
+it("leaves holidays out of the planned total but keeps them in the standard units", async () => {
+  const prisma = { adminSetting: { findUnique: jest.fn().mockResolvedValue(null) }, leaveBalance: { findMany: jest.fn().mockResolvedValue([]) } };
+  const standards = { resolverFor: jest.fn().mockResolvedValue((_target: unknown, schedule: { units: number }) => ({ units: schedule.units, mode: "schedule" })) };
+  const service = new ScheduleSummaryService(prisma as never, standards as never);
+  const result = await service.load("2026-12-01", "2026-12-02", [{
+    id: "e1", startDate: null, endDate: null, position: null, department: { id: "d1" },
+    days: [{ date: "2026-12-01", source: "company", shiftIds: ["hc"] }, { date: "2026-12-02", source: "company", shiftIds: ["hc"], holiday: "Lễ QA" }]
+  }], [{ id: "hc", workUnits: 1, requiredMinutes: 480 }], [1, 2, 3, 4, 5]);
+  expect(result.get("e1")).toMatchObject({ workUnits: 1, totalHours: 8, standardUnits: 2 });
+});

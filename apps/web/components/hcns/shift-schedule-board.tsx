@@ -8,7 +8,6 @@ import { ScheduleSearch } from "./shift-schedule-controls";
 import { PlanningMenu } from "./shift-planning-menu";
 import { ScheduleDayPopover } from "./shift-schedule-day-popover";
 import { Eye, Export, GearSix } from "@/lib/icons";
-import { exportCsv } from "@/lib/csv-export";
 import ui from "@/components/attendance/timesheet.module.css";
 import styles from "./shift-schedule.module.css";
 import planning from "./shift-planning.module.css";
@@ -33,6 +32,7 @@ function dayLabel(date: string) {
 }
 
 function ShiftBadge({ cell, shift }: { cell: ScheduleCell; shift: ScheduleShift | undefined }) {
+  if (cell.holiday) return <span className={styles.code}>L</span>;
   if (cell.plan?.kind === "auto") return <span className={styles.off}>TĐ</span>;
   if (!cell.shiftId || !shift) return <span className={styles.off}>{cell.plan?.kind === "cancel" ? "NTh" : "N"}</span>;
   return <span className={styles.code} style={{ "--shift-color": shift.color ?? "var(--color-text-primary)" } as CSSProperties}>{shift.code}</span>;
@@ -46,6 +46,9 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [opened, setOpened] = useState<{ employeeId: string; date: string; x: number; y: number } | null>(null);
+
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
 
   const grid = data.source === "api" ? data.grid : null;
   const departments = useMemo(() => {
@@ -99,13 +102,16 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
     { key: "workUnits", group: "Công tổng", label: "Số công", value: (employee: typeof employees[number]) => employee.summary?.workUnits },
     { key: "totalHours", group: "Công tổng", label: "Tổng giờ", value: (employee: typeof employees[number]) => employee.summary?.totalHours }
   ];
-  const doExport = () => exportCsv({ filename: `phan-ca-${grid.from}-${grid.to}.csv`, rows: employees, columns: [
-    { header: "Mã NV", value: (employee) => employee.code }, { header: "Họ và tên", value: (employee) => employee.fullName },
-    { header: "Phòng ban", value: (employee) => employee.department.name }, { header: "Vị trí", value: (employee) => employee.position?.name },
-    ...dates.map((date) => ({ header: dateText(date), value: (employee: typeof employees[number]) => { const cell = employee.days.find((day) => day.date === date); return !cell || !employed(employee, date) ? "" : cell.plan?.kind === "auto" ? "TĐ" : cell.shiftId ? cellShift(cell)?.code ?? "" : cell.plan?.kind === "cancel" ? "NTh" : "N"; } })),
-    ...summaryColumns.map(({ group, label, value }) => ({ header: `${group} · ${label}`, value })),
-    { header: "Công chuẩn", value: (employee) => employee.summary?.standardUnits }
-  ] });
+  // Trial downloads the file at once, with everyone matching the search rather than the current page.
+  const doExport = async () => {
+    setExporting(true); setExportError("");
+    try {
+      const { downloadScheduleWorkbook } = await import("@/lib/shift-schedule-workbook");
+      await downloadScheduleWorkbook(grid, employees);
+    } catch {
+      setExportError("Chưa xuất được tệp. Vui lòng thử lại.");
+    } finally { setExporting(false); }
+  };
 
   return (
     <section className={`${planning.workspace} ${styles.board}`} aria-labelledby="shift-schedule-title">
@@ -122,7 +128,8 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
             {departments.map((department) => <Link key={department.id} href={href(grid.from, view, templateId, department.id) as Route} aria-current={departmentId === department.id ? "page" : undefined}>{department.name}</Link>)}
           </PlanningMenu>
           <PlanningPeriod key={grid.from} month={grid.from.slice(0, 7)} onChange={(month) => router.push(href(`${month}-01`, "month") as Route)} />
-          <button className={ui.action} type="button" onClick={doExport}><Export size={15} />Xuất dữ liệu</button>
+          <button className={ui.action} type="button" title="Xuất file bảng phân công" disabled={exporting} onClick={doExport}><Export size={15} />{exporting ? "Đang xuất..." : "Export"}</button>
+          {exportError && <span role="alert">{exportError}</span>}
           {canManage && <Link className={ui.action} href="/user/attendance/settings/shifts"><GearSix size={15} />Cài đặt</Link>}
         </div>
         <div className={ui.mobileSearch}><ScheduleSearch from={grid.from} view={view} templateId={templateId} department={departmentId} q={q} departments={departments} /></div>
@@ -157,8 +164,8 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
             <td className="timesheet-sticky timesheet-col-index">{index + 1}</td><td className="timesheet-sticky timesheet-col-code" title={employee.code}>{employee.code}</td>
             <th className="timesheet-sticky timesheet-col-name" scope="row" title={employee.fullName}>{employee.fullName}</th>
             <td className="timesheet-sticky timesheet-col-department" title={employee.department.name}>{employee.department.name}</td><td className="timesheet-col-position" title={employee.position?.name}>{employee.position?.name ?? "—"}</td>
-            {employee.days.map((cell) => { const shift = cellShift(cell); const active = employed(employee, cell.date); return <td key={cell.date} className={`timesheet-cell${["T7", "CN"].includes(dayLabel(cell.date).weekday) ? " is-weekend" : ""}${holidays.get(cell.date) && holidays.get(cell.date)?.type !== "compensatory_workday" ? " is-holiday" : ""}`}>
-              {active ? <button type="button" aria-label={`${employee.fullName}, ngày ${dateText(cell.date)}: ${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.code ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Nghỉ")}`} title={`${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.name ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Ngày nghỉ")} · ${SOURCE_LABELS[cell.source]}`} onClick={(event) => {
+            {employee.days.map((cell) => { const shift = cell.holiday ? undefined : cellShift(cell); const active = employed(employee, cell.date); return <td key={cell.date} className={`timesheet-cell${["T7", "CN"].includes(dayLabel(cell.date).weekday) ? " is-weekend" : ""}${active && cell.holiday ? ` ${styles.holiday}` : ""}`}>
+              {active ? <button type="button" aria-label={`${employee.fullName}, ngày ${dateText(cell.date)}: ${cell.holiday ? `Nghỉ lễ ${cell.holiday}` : cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.code ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Nghỉ")}`} title={cell.holiday ?? `${cell.plan?.kind === "auto" ? "Tự động lấy ca" : shift?.name ?? (cell.plan?.kind === "cancel" ? "Nghỉ thường/Hủy ca" : "Ngày nghỉ")} · ${SOURCE_LABELS[cell.source]}`} onClick={(event) => {
                 const rect = event.currentTarget.getBoundingClientRect(); setOpened({ employeeId: employee.id, date: cell.date, x: rect.left, y: rect.bottom + 4 });
               }}><ShiftBadge cell={cell} shift={shift} /></button> : <span />}
             </td>; })}
@@ -168,7 +175,7 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
           </tr>)}{!employees.length ? <tr><td className="timesheet-empty" colSpan={dates.length + 15}>Không có nhân sự phù hợp.</td></tr> : null}</tbody></table>
         </div>
       </div>
-      {opened && openEmployee && openCell ? <ScheduleDayPopover anchor={opened} employee={openEmployee} cell={openCell} shift={cellShift(openCell)} shifts={shiftsForCell(openCell)} canManage={false} onClose={() => setOpened(null)} onEdit={() => {}} /> : null}
+      {opened && openEmployee && openCell ? <ScheduleDayPopover anchor={opened} employee={openEmployee} cell={openCell} shift={openCell.holiday ? undefined : cellShift(openCell)} shifts={openCell.holiday ? [] : shiftsForCell(openCell)} canManage={false} onClose={() => setOpened(null)} onEdit={() => {}} /> : null}
     </section>
   );
 }

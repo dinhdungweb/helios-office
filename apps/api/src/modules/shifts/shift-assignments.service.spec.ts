@@ -65,6 +65,20 @@ describe("ShiftAssignmentsService (AT-07)", () => {
     ]);
   });
 
+  it("marks a holiday on people's usual shifts, but not on someone scheduled to work it or a make-up day", async () => {
+    const { service, prisma } = setup();
+    const event = (date: string, type: string) => ({ id: date, date: day(date), name: `QA ${type}`, type, annual: false, createdAt: day("2026-01-01"), startMinute: null, endMinute: null, departmentIds: [], positionIds: [], jobTitleIds: [] });
+    prisma.holiday.findMany.mockResolvedValue([event("2026-10-23", "holiday"), event("2026-10-24", "holiday"), event("2026-10-22", "compensatory_workday")]);
+
+    const grid = await service.schedule(user, { from: "2026-10-22", to: "2026-10-24" });
+    const marks = grid.employees.map((employee) => employee.days.map((cell: { holiday?: string; shiftId: string | null }) => [cell.holiday, cell.shiftId]));
+
+    expect(marks).toEqual([
+      [[undefined, "hc"], ["QA holiday", "hc"], [undefined, "hc"]],
+      [[undefined, "night"], ["QA holiday", "night"], ["QA holiday", null]]
+    ]);
+  });
+
   it("exposes position, employment dates in company time and shift units for the schedule UI", async () => {
     const { service, prisma } = setup();
     prisma.employee.findMany.mockResolvedValue([{

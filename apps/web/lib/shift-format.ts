@@ -184,6 +184,8 @@ export type ScheduleCell = {
   date: string;
   shiftId: string | null;
   source: ScheduleSource;
+  // Holiday name when the day shows "L" instead of the usual shift.
+  holiday?: string;
   assignmentId: string | null;
   note: string | null;
 };
@@ -214,7 +216,7 @@ export type ScheduleGrid = {
   to: string;
   shifts: ScheduleShift[];
   holidays: Array<{ date: string; name: string; type: HolidayType }>;
-  employees: Array<{ id: string; code: string; fullName: string; position?: { id: string; name: string } | null; startDate?: string | null; endDate?: string | null; department: { id: string; name: string }; summary?: ScheduleSummary; days: ScheduleCell[] }>;
+  employees: Array<{ id: string; code: string; fullName: string; position?: { id: string; name: string } | null; startDate?: string | null; endDate?: string | null; department: { id: string; name: string; parentName?: string | null }; summary?: ScheduleSummary; days: ScheduleCell[] }>;
 };
 
 export type ScheduleData = { source: "api"; grid: ScheduleGrid } | { source: "unavailable"; from: string; to: string; error: string };

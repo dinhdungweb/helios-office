@@ -104,6 +104,8 @@
   }
 }
 
+.board .table td.holiday { background: #ef5350; }
+.board .table td.holiday .code { color: var(--color-text-primary); }
 .board > .recordBar { justify-content: flex-start; padding-block: 0; }
 .board > .recordBar :global(.list-pagination-trigger) { color: inherit; }
 .board > .recordBar :global(.list-pagination-trigger span) { font-size: inherit; }
