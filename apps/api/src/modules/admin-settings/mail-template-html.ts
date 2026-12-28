@@ -17,16 +17,28 @@ export function cleanTemplateEmail(input: string) {
     allowedAttributes: {
       "*": ["style"],
       img: ["src", "alt"],
-      a: ["href", "target", "rel"],
+      a: ["href", "target", "rel", "data-mail-format"],
+      p: ["data-mail-format"],
+      h1: ["data-mail-format"],
+      h3: ["data-mail-format"],
+      h4: ["data-mail-format"],
       td: ["colspan", "rowspan", "width", "valign", "align"],
       th: ["colspan", "rowspan"],
       table: ["border", "cellpadding", "cellspacing", "data-mail-block", "data-mail-notice", "width", "align"],
     },
     allowedStyles: {
+      a: {
+        display: [/^inline-block$/],
+        padding: [/^16px (34|40)px$/],
+        "text-decoration": [/^none$/],
+        "line-height": [/^normal$/],
+      },
       table: { "max-width": [/^640px$/], margin: [/^0 auto$/] },
       "*": {
         color,
         "background-color": color,
+        "line-height": [/^(?:1\.38|(?:22|24|28|30|56)px)$/],
+        margin: [/^(?:0|0 0 (?:12|16)px|(?:16|24|28)px 0 0)$/],
         "text-align": [/^(left|center|right|justify)$/],
         "font-family": [
           /^['"]?(Arial|Verdana|Impact|Trebuchet MS|Comic Sans MS|Tahoma|Georgia|Times New Roman|Courier New|Roboto|Helvetica|Calibri)['"]?$/i,
@@ -38,13 +50,24 @@ export function cleanTemplateEmail(input: string) {
       },
     },
     transformTags: {
-      a: (_, attr) => ({
-        tagName: "a",
-        attribs:
-          attr.href && !/[{}]/.test(attr.href) && /^(https?:\/\/|mailto:)/i.test(attr.href)
-            ? { href: attr.href, target: "_blank", rel: "noopener noreferrer" }
-            : ({} as Record<string, string>),
-      }),
+      a: (_, attr) => {
+        const { href } = attr;
+        const attribs: Record<string, string> = {};
+        if (href && !/[{}]/.test(href) && /^(https?:\/\/|mailto:)/i.test(href)) {
+          Object.assign(attribs, { href, target: "_blank", rel: "noopener noreferrer" });
+          const kind = attr["data-mail-format"];
+          if (href === "https://office.sunrockgroup.vn/user/payroll" && (kind === "slip" || kind === "month")) {
+            attribs["data-mail-format"] = kind;
+            // Rebuild from constants so edited HTML cannot disguise another destination.
+            attribs.style =
+              "display:inline-block;color:#ffffff;font-family:Times New Roman;font-size:16px;font-weight:700;text-decoration:none;line-height:normal;" +
+              (kind === "slip"
+                ? "background-color:#ff3621;padding:16px 34px"
+                : "background-color:#cc2021;padding:16px 40px");
+          }
+        }
+        return { tagName: "a", attribs };
+      },
       table: (_, attr) =>
         ({
           tagName: "table",

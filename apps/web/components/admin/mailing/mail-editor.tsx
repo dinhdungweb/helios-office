@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
+import { MailFormatting } from "./mail-formatting";
 import StarterKit from "@tiptap/starter-kit";
 import TextAlign from "@tiptap/extension-text-align";
 import { TextStyleKit } from "@tiptap/extension-text-style";
@@ -39,7 +40,7 @@ import { MailBlocks, mailColumns, MailPalette, LayoutTable, LayoutCell } from ".
 import { FileText, GearSix, X, Check } from "@/lib/icons";
 import { Field, Modal, Select } from "./mail-form";
 import { MailKeywords } from "./mail-keywords";
-import { type Card, type Filters, objects, topics, objectGroups, libraryRows } from "./mail-library";
+import { type Card, type Filters, objects, topics, objectGroups, libraryRows, mailPreviewHead } from "./mail-library";
 import { mailTemplates } from "./mail-actions";
 import css from "./mail.module.css";
 
@@ -190,10 +191,7 @@ function Library({ close, insert }: { close: () => void; insert: (item: Card) =>
               title="Nội dung email mẫu"
               sandbox=""
               referrerPolicy="no-referrer"
-              srcDoc={
-                "<meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: https:\"><style>body{overflow-wrap:anywhere}img{max-width:100%}span[style*='Calibri']{font-family:Calibri,Arial,sans-serif!important;line-height:1.2}body:has(span[style*='Calibri']) p:first-child{margin-top:0}body:has(table[data-mail-notice]){background:#f4f6f8;padding:58px 0}table[data-mail-notice]{color:#222;line-height:28px}table[data-mail-notice] td{padding:54px 50px}table[data-mail-notice] h1{font-size:48px;line-height:56px;margin:0 0 32px}@media(max-width:520px){table[data-mail-notice] td{padding:14px}}</style>" +
-                selected.html
-              }
+              srcDoc={mailPreviewHead + selected.html}
             />
           </article>
         )}
@@ -333,6 +331,7 @@ export function MailEditor({
     extensions: [
       StarterKit.configure({ link: { openOnClick: false, autolink: false } }),
       TextStyleKit,
+      MailFormatting,
       TextAlign.configure({ types: ["paragraph", "heading"] }),
       TableKit.configure({ table: false, tableCell: false }),
       LayoutTable,

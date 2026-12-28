@@ -1,3 +1,7 @@
+## 28/12/2026 · ST-11 · Đối chiếu 15 mẫu email
+
+Chỉ thay mẫu sẵn và cách hiển thị khi soạn mới. Các bản sao đã lưu trước đây giữ nguyên. Không cần migration. Giữ các thẻ mẫu cá nhân và được chia sẻ theo quyền. Với Hồ sơ nhân sự, Xem trước lấy mã và tên từ danh sách đang làm theo quyền danh bạ hiện có. Chọn bản ghi chỉ thay giá trị tạm, không ghi vào nội dung lưu hoặc gửi thử. Nếu thiếu quyền danh bạ, người dùng có thể nhập tay. Các nguồn CRM, ứng viên và lịch phỏng vấn chưa có danh mục bản ghi tương ứng, vẫn nhập tay. Không sử dụng địa chỉ hoặc logo bên thứ ba từ Trial. Nội dung về hạn phản hồi, xác nhận và xử lý sai sót trong hai mẫu lương là lời văn mẫu cần rà soát trước khi sử dụng, không đặt quy tắc cho hệ thống lương.
+
 ## 27/12/2026 · ST-11 · Thư viện mẫu email
 
 Thư viện trong trình soạn ST-11 có 15 mẫu nghiệp vụ tĩnh đã ẩn danh theo yêu cầu. Không có migration, không ghi mẫu vào tài khoản quản trị. Mẫu dùng dấu ngoặc vuông để người gửi bổ sung thông tin, ngoặc nhọn dùng thay dữ liệu. Hai mẫu lương chỉ dẫn tới /user/payroll của Helios. Không thay các mẫu lương hệ thống, phân quyền và worker. Thử riêng bằng node --experimental-strip-types --test apps/web/components/admin/mailing/mail-library.test.mjs. Phạm vi còn mở của ST-11 là các kênh khác và tự điền dữ liệu CRM.

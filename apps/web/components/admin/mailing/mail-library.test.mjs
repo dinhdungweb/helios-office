@@ -38,3 +38,22 @@ test("ST-11 anonymized starters contain only supported fields, internal links an
   const rendered = mergeMail("", starters.at(-1).html, { name: "QA <A>", code: "001" });
   assert.match(rendered.html, /001 – QA &lt;A&gt;/);
 });
+test("ST-11 preserves the two notice layouts and their editable fields", () => {
+  const notices = starters.filter((item) => item.html.includes("data-mail-notice"));
+  assert.equal(notices.length, 2);
+  const [slip, month] = notices.map((item) => item.html);
+  assert.match(slip, /Xem Payslip/);
+  assert.match(slip, /Nếu phát hiện sai sót/);
+  assert.match(slip, /padding:16px 34px/);
+  assert.match(month, /padding:16px 40px/);
+  assert.match(month, /\{code\} – \{name\}/);
+  for (const html of [slip, month]) {
+    assert.match(html, /line-height:56px/);
+    assert.match(html, /line-height:30px/);
+    assert.match(html, /Thời gian kiểm tra/);
+    assert.match(html, /Lưu ý/);
+    assert.match(html, /line-height:22px/);
+  }
+  assert.equal(starters.filter((item) => item.html.includes("line-height:1.38")).length, 1);
+  assert.equal(starters.filter((item) => item.html.includes("line-height:24px")).length, 1);
+});

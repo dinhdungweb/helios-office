@@ -83,3 +83,13 @@ export async function saveResendSettings(dto: import("./mail-types").MailResendS
 export async function keywordFields() {
   return call<[string, string][]>("/mail-accounts/keywords");
 }
+
+// Name and code only. The existing active personnel directory enforces the caller's HR permissions and department scope.
+export async function previewPersonnel() {
+  try {
+    const rows = await call<{ code: string; fullName: string }[]>("/employees?view=managers");
+    return { ok: true as const, rows: rows.map(({ code, fullName }) => ({ code, name: fullName })) };
+  } catch (error) {
+    return { ok: false as const, message: error instanceof Error ? error.message : "Không thể đọc danh sách nhân sự." };
+  }
+}

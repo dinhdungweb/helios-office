@@ -13,11 +13,13 @@ export function Modal({
   close,
   children,
   small = false,
+  headerAction,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   small?: boolean;
+  headerAction?: ReactNode;
 }) {
   return (
     <dialog
@@ -34,6 +36,7 @@ export function Modal({
     >
       <header>
         {title}
+        {headerAction}
         <button type="button" aria-label="Đóng" onClick={close}>
           <X size={19} />
         </button>
@@ -105,6 +108,7 @@ export function Select({
   groups = {},
   clearable = false,
   placeholder,
+  searchIcon = false,
 }: {
   label: string;
   value: string;
@@ -115,6 +119,7 @@ export function Select({
   groups?: Record<string, string>;
   clearable?: boolean;
   placeholder?: string;
+  searchIcon?: boolean;
 }) {
   const id = useId(),
     anchor = useRef<HTMLDivElement>(null),
@@ -225,7 +230,13 @@ export function Select({
             else toggle(true);
           }}
         >
-          {(clearable && value) || (!clearable && open) ? <X size={16} /> : <CaretDown size={16} />}
+          {(clearable && value) || (!clearable && open) ? (
+            <X size={16} />
+          ) : searchIcon ? (
+            <MagnifyingGlass size={18} />
+          ) : (
+            <CaretDown size={16} />
+          )}
         </button>
       </div>
       <span>

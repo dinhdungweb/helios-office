@@ -1,14 +1,14 @@
 "use client";
 import { messageKeys, mergeMail } from "./mail-merge";
 import { MailKeywords } from "./mail-keywords";
-import { useState, useRef } from "react";
-import { mailAction } from "./mail-actions";
+import { useState, useRef, useEffect } from "react";
+import { mailAction, previewPersonnel } from "./mail-actions";
 import { paths, type Sender, type Template, type Accounts } from "./mail-types";
 import { Alert, Composer, Field, Modal, Section, Select } from "./mail-form";
 import { EnvelopeSimple, MagnifyingGlass, SlidersHorizontal } from "@/lib/icons";
 import css from "./mail.module.css";
 
-import { objects, topics, objectGroups } from "./mail-library";
+import { objects, topics, objectGroups, mailPreviewHead } from "./mail-library";
 const slipStyle = `<style>
 body{margin:0;font:14px/1.55 Arial;color:#555}main{background:#f4f4f4;padding:33px 12px}article{max-width:638px;margin:auto;background:white;border-radius:8px;overflow:hidden}
 header{padding:20px 32px;background:#ed5505;color:white;font-size:13px}h2,p{margin:0}header h2{font:bold 20px/28px Arial}
@@ -44,13 +44,95 @@ function MergeFields({
     </details>
   ) : null;
 }
-export function Preview({ item, close, payslip = false }: { payslip?: boolean; item: Template; close: () => void }) {
-  const [values, set] = useState<Record<string, string>>({});
+function RecordPreview({ item, close }: { item: Template; close: () => void }) {
+  const personnel = item.object === "Hồ sơ nhân sự";
+  const [manual, toggle] = useState(!personnel);
+  const [records, load] = useState<{ code: string; name: string }[]>([]);
+  const [selected, select] = useState("");
+  const [failure, fail] = useState("");
+  const [edits, set] = useState<Record<string, string>>({});
+  const record = records.find((r) => r.code + " – " + r.name === selected);
+  const values: Record<string, string> = record ? { ...record, ...edits } : edits;
   const merged = mergeMail(item.subject, item.html, values);
+  const keys = messageKeys(item.subject, item.html);
+  useEffect(() => {
+    if (!personnel) return;
+    let active = true;
+    previewPersonnel()
+      .then((res) => {
+        if (!active) return;
+        if (res.ok) load(res.rows);
+        else fail(res.message);
+      })
+      .catch(() => {
+        if (active) fail("Không thể tải hồ sơ nhân sự.");
+      });
+    return () => {
+      active = false;
+    };
+  }, [personnel]);
+  const label = keys.length ? "Từ khóa động (" + keys.length + ")" : "Tiêu đề email";
+  const expanded = manual || !!failure;
+  const canEdit = !!(keys.length || merged.subject);
+  return (
+    <Modal
+      title="Xem trước"
+      close={close}
+      headerAction={
+        canEdit &&
+        !failure && (
+          <button
+            className={css.previewToggle}
+            type="button"
+            title={label}
+            aria-label={label}
+            aria-expanded={expanded}
+            onClick={() => toggle(!manual)}
+          >
+            <SlidersHorizontal size={17} />
+          </button>
+        )
+      }
+    >
+      <div className={css.recordPreview}>
+        {personnel && !failure && (
+          <Select
+            label="Tên/mã bản ghi"
+            searchIcon
+            value={selected}
+            clearable
+            options={records.map((r) => r.code + " – " + r.name)}
+            set={(value) => {
+              select(value);
+              set({});
+            }}
+          />
+        )}
+        {failure && <span role="alert">{failure}</span>}
+        {canEdit && expanded && (
+          <div role="group" aria-label={label} className={css.previewValues}>
+            {merged.subject && <strong>{merged.subject}</strong>}
+            {keys.map((key) => (
+              <Field
+                key={key}
+                label={"{" + key + "}"}
+                value={Object.hasOwn(values, key) ? values[key] : ""}
+                set={(value) => set({ ...edits, [key]: value })}
+              />
+            ))}
+          </div>
+        )}
+        <iframe title="Nội dung thư" sandbox="" referrerPolicy="no-referrer" srcDoc={mailPreviewHead + merged.html} />
+      </div>
+    </Modal>
+  );
+}
+export function Preview({ item, close, payslip = false }: { payslip?: boolean; item: Template; close: () => void }) {
+  if (!payslip) return <RecordPreview item={item} close={close} />;
+  const merged = mergeMail(item.subject, item.html, {});
   return (
     <Modal title="Xem trước" close={close}>
       <div className={css.preview} data-payslip={payslip}>
-        {!payslip && <MergeFields subject={item.subject} html={item.html} values={values} set={set} />}
         <strong>
           {payslip && <span>Tiêu đề: </span>}
           {merged.subject || item.name}
@@ -311,7 +393,7 @@ export function TemplateEditor({ source, copy, view }: { source?: Template; copy
         <a className={css.light} href={paths.mail_template}>
           Hủy bỏ
         </a>
-        <button onClick={() => show(true)} className={css.light}>
+        <button onClick={() => (row.object ? show(true) : fail("Chưa chọn đối tượng"))} className={css.light}>
           Xem trước
         </button>
         {view ? (

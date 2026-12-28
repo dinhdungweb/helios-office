@@ -28,8 +28,65 @@ export function libraryRows(rows: Card[], tab: number, { object, topic, term }: 
 }
 
 export const noticeStyle = "max-width:640px;margin:0 auto;background-color:#ffffff";
-function notice(heading: string, body: string) {
-  return `<table data-mail-notice="" width="100%" align="center" cellpadding="40" cellspacing="0" style="${noticeStyle}"><tbody><tr><td><h1><span style="font-size:48px">${heading}</span></h1>${body}<p style="text-align:center"><strong><a href="https://office.sunrockgroup.vn/user/payroll">Xem bảng lương trên Helios Office</a></strong></p><p><strong>Thời gian kiểm tra</strong><br>Từ [thời điểm mở] đến [hạn phản hồi].</p><p>Vui lòng kiểm tra thu nhập, phụ cấp, giờ làm thêm, các khoản khấu trừ và số tiền thực nhận. Nếu có chênh lệch, hãy phản hồi cho [bộ phận phụ trách] trước hạn để kịp đối soát.</p><hr><p><em>Đây là thông báo tự động. Vui lòng không trả lời trực tiếp email này.</em></p></td></tr></tbody></table>`;
+// The iframe is sandboxed. Keep the same fallback fonts and wrapping when opening a draft.
+export const mailPreviewHead = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https:">
+<style>
+body{overflow-wrap:anywhere}img{max-width:100%}
+span[style*="Calibri"]{font-family:Calibri,Arial,sans-serif!important;line-height:1.2}
+body:has(span[style*="Calibri"]) p:first-child{margin-top:0}
+body:has(table[data-mail-notice]){background:#f5f6f8;padding:40px 0}
+body:has([data-mail-format="slip"]) {padding-top:58px}
+table[data-mail-notice]{color:#222;line-height:28px;table-layout:fixed}
+table[data-mail-notice] td{padding:56px 50px 24px}
+table[data-mail-notice] h1{font-size:48px;line-height:56px;margin:0}
+table[data-mail-notice] hr{border:0;border-top:1px solid #eee;margin:32px 0}
+@media(max-width:520px){table[data-mail-notice] td{padding:14px}}
+</style>`;
+
+// Only preset declarations survive editor round trips. Never take arbitrary CSS from the imported HTML.
+export const mailFormats = {
+  offer: "margin:0;line-height:1.38",
+  relationship: "line-height:24px;margin:0 0 16px",
+  justified: "line-height:24px;margin:0 0 16px;text-align:justify",
+  heading: "font-family:Times New Roman;font-size:48px;line-height:56px;color:#222222;margin:0",
+  greeting: "font-family:Times New Roman;font-size:17px;line-height:30px;color:#555555;margin:28px 0 0",
+  intro: "font-family:Times New Roman;font-size:17px;line-height:30px;color:#555555;margin:16px 0 0",
+  action: "margin:24px 0 0",
+  section: "font-family:Times New Roman;font-size:20px;color:#222222;margin:0 0 12px",
+  detail: "font-family:Times New Roman;font-size:16px;line-height:28px;color:#555555;margin:0",
+  footnote: "font-family:Times New Roman;font-size:13px;line-height:22px;color:#888888;margin:0",
+};
+export const payrollUrl = "https://office.sunrockgroup.vn/user/payroll";
+const buttonBase =
+  "display:inline-block;color:#ffffff;font-family:Times New Roman;font-size:16px;font-weight:700;text-decoration:none;line-height:normal";
+export const payrollButtons = {
+  slip: buttonBase + ";background-color:#ff3621;padding:16px 34px",
+  month: buttonBase + ";background-color:#cc2021;padding:16px 40px",
+};
+function format(kind: keyof typeof mailFormats) {
+  return `data-mail-format="${kind}" style="${mailFormats[kind]}"`;
+}
+function notice(kind: keyof typeof payrollButtons, heading: string, greeting: string, intro: string) {
+  const slip = kind === "slip";
+  const section = (title: string, text: string) =>
+    `<hr><h3 ${format("section")}>${title}</h3><p ${format("detail")}>${text}</p>`;
+  const deadline = "Từ [thời điểm mở] đến [hạn phản hồi].";
+  const review = slip
+    ? "Vui lòng kiểm tra các khoản sau trên Helios Office.<br>• Thu nhập<br>• Phụ cấp<br>• Làm thêm giờ (OT)<br>• Các khoản khấu trừ<br>• Các khoản thanh toán khác (nếu có)"
+    : "Vui lòng kiểm tra thu nhập, phụ cấp, OT, khấu trừ và các khoản thanh toán khác trên Helios Office.";
+  const feedback =
+    "Nếu có sai sót, hãy phản hồi cho [đầu mối C&B] qua [kênh liên hệ] trước hạn và gửi kèm thông tin đối soát.";
+  const note =
+    "Sau thời hạn phản hồi, nếu không có ý kiến, bảng lương được xem là đã xác nhận và công ty sẽ chi trả theo thông tin đã công bố. Sai sót phát hiện sau khi chi trả sẽ được xử lý theo quy trình điều chỉnh hiện hành.";
+  return `<table data-mail-notice="" width="100%" align="center" cellpadding="40" cellspacing="0" style="${noticeStyle}"><tbody><tr><td>
+<h1 ${format("heading")}>${heading}</h1>
+<p ${format("greeting")}>Xin chào <strong>${greeting}</strong>,</p>
+<p ${format("intro")}>${intro}</p>
+<p ${format("action")}><a data-mail-format="${kind}" style="${payrollButtons[kind]}" href="${payrollUrl}">${slip ? "Xem Payslip" : "Xem bảng lương trên Helios Office→"}</a></p>
+${section("Thời gian kiểm tra", `<strong>${deadline}</strong><br><br>${review}`)}
+${slip ? section("Nếu phát hiện sai sót", feedback) : ""}
+${section("Lưu ý", slip ? note : feedback + " " + note)}
+<hr><p ${format("footnote")}>Đây là thông báo tự động. Vui lòng không trả lời trực tiếp email này.</p></td></tr></tbody></table>`;
 }
 // Square brackets identify details the sender must complete. Curly braces are supported merge fields.
 export const starters: Card[] = [
@@ -82,13 +139,13 @@ export const starters: Card[] = [
     object: "Hồ sơ ứng viên",
     topic: "Chúc mừng",
     html: `
-<p><span style="font-family:Tahoma;font-size:11pt">Thân gửi {name},</span></p>
-<p><span style="font-family:Tahoma;font-size:11pt">Cảm ơn bạn đã tham dự phỏng vấn cho vị trí <strong>{campaign_current_id}</strong>. Chúng tôi đánh giá cao kinh nghiệm và những chia sẻ của bạn tại buổi gặp.</span></p>
-<p><span style="font-family:Tahoma;font-size:11pt">Chúc mừng bạn đã trúng tuyển! [Tên công ty] trân trọng mời bạn gia nhập đội ngũ với các thông tin sau.</span></p>
-<p><span style="font-family:Tahoma;font-size:11pt"><strong>Ngày bắt đầu làm việc</strong> &nbsp; {job_probationary_join}<br><strong>Thời gian thử việc</strong> &nbsp; [thời hạn]<br><strong>Thu nhập thử việc</strong> &nbsp; {probationary_salary}<br><strong>Hỗ trợ ăn trưa</strong> &nbsp; [chính sách]<br><strong>Giờ làm việc</strong> &nbsp; [lịch làm việc]</span></p>
-<p><span style="font-family:Tahoma;font-size:11pt">Ngày đầu tiên, bạn vui lòng tới [địa điểm], gặp [người tiếp nhận] và mang theo [hồ sơ cần chuẩn bị].</span></p>
-<p><span style="font-family:Tahoma;font-size:11pt">Trang phục &nbsp; [hướng dẫn]<br>Phương tiện đi lại &nbsp; [hướng dẫn]</span></p>
-<p><span style="font-family:Tahoma;font-size:11pt">Mong bạn xác nhận trước [thời hạn]. Chúng tôi rất mong được làm việc cùng bạn!</span></p><p><span style="font-family:Tahoma;font-size:11pt">Trân trọng,<br>[Bộ phận tuyển dụng]</span></p>`,
+<p ${format("offer")}><span style="font-family:Tahoma;font-size:11pt;line-height:1.38">Thân gửi {name},</span></p>
+<p ${format("offer")}><span style="font-family:Tahoma;font-size:11pt;line-height:1.38">Cảm ơn bạn đã tham dự phỏng vấn cho vị trí <strong>{campaign_current_id}</strong>. Chúng tôi đánh giá cao kinh nghiệm và những chia sẻ của bạn tại buổi gặp.</span></p>
+<p ${format("offer")}><span style="font-family:Tahoma;font-size:11pt;line-height:1.38">Chúc mừng bạn đã trúng tuyển! [Tên công ty] trân trọng mời bạn gia nhập đội ngũ với các thông tin sau.</span></p>
+<p ${format("offer")}><span style="font-family:Tahoma;font-size:11pt;line-height:1.38"><strong>Ngày bắt đầu làm việc</strong> &nbsp; {job_probationary_join}<br><strong>Thời gian thử việc</strong> &nbsp; [thời hạn]<br><strong>Thu nhập thử việc</strong> &nbsp; {probationary_salary}<br><strong>Hỗ trợ ăn trưa</strong> &nbsp; [chính sách]<br><strong>Giờ làm việc</strong> &nbsp; [lịch làm việc]</span></p>
+<p ${format("offer")}><span style="font-family:Tahoma;font-size:11pt;line-height:1.38">Ngày đầu tiên, bạn vui lòng tới [địa điểm], gặp [người tiếp nhận] và mang theo [hồ sơ cần chuẩn bị].</span></p>
+<p ${format("offer")}><span style="font-family:Tahoma;font-size:11pt;line-height:1.38">Trang phục &nbsp; [hướng dẫn]<br>Phương tiện đi lại &nbsp; [hướng dẫn]</span></p>
+<p ${format("offer")}><span style="font-family:Tahoma;font-size:11pt;line-height:1.38">Mong bạn xác nhận trước [thời hạn]. Chúng tôi rất mong được làm việc cùng bạn!</span></p><p ${format("offer")}><span style="font-family:Tahoma;font-size:11pt;line-height:1.38">Trân trọng,<br>[Bộ phận tuyển dụng]</span></p>`,
   },
   {
     name: "Mẫu thư ngỏ mời hợp tác",
@@ -132,10 +189,10 @@ export const starters: Card[] = [
     object: "Liên hệ",
     topic: "Chúc mừng",
     html: `
-<h4>Xin chào {name},</h4><h3>Chúc mừng bạn đảm nhận vị trí mới!</h3>
-<p>Tôi được biết từ [người giới thiệu] rằng bạn vừa tiếp quản [mảng công việc]. Trước đây tôi đã phối hợp với đồng nghiệp của bạn về [nội dung].</p>
-<p>Tôi là [họ tên], phụ trách [vai trò]. Nếu bạn cần tài liệu bàn giao hoặc muốn trao đổi về công việc đang triển khai, tôi rất sẵn lòng hỗ trợ.</p>
-<p>Tháng đầu tiên ở vị trí mới của bạn thế nào? Bạn có thể dành ít phút vào [thời gian] để chúng ta làm quen và trao đổi về ưu tiên sắp tới không?</p><p>Trân trọng,<br>[Chữ ký]</p>`,
+<h4 ${format("relationship")}>Xin chào {name},</h4><h3>Chúc mừng bạn đảm nhận vị trí mới!</h3>
+<p ${format("justified")}><span style="font-family:Times New Roman;font-size:16px;line-height:24px">Tôi được biết từ [người giới thiệu] rằng bạn vừa tiếp quản [mảng công việc]. Trước đây tôi đã phối hợp với đồng nghiệp của bạn về [nội dung].</span></p>
+<p ${format("justified")}><span style="font-family:Times New Roman;font-size:16px;line-height:24px">Tôi là [họ tên], phụ trách [vai trò]. Nếu bạn cần tài liệu bàn giao hoặc muốn trao đổi về công việc đang triển khai, tôi rất sẵn lòng hỗ trợ.</span></p>
+<p ${format("justified")}><span style="font-family:Times New Roman;font-size:16px;line-height:24px">Tháng đầu tiên ở vị trí mới của bạn thế nào? Bạn có thể dành ít phút vào [thời gian] để chúng ta làm quen và trao đổi về ưu tiên sắp tới không?</span></p><p ${format("justified")}><span style="font-family:Times New Roman;font-size:16px;line-height:24px">Trân trọng,<br>[Chữ ký]</span></p>`,
   },
   {
     name: "Thư mời nhận việc và hướng dẫn chuẩn bị hồ sơ",
@@ -160,8 +217,10 @@ export const starters: Card[] = [
     topic: "Thông báo",
     subject: "Anh em vào check Payslip nhé",
     html: notice(
-      'Phiếu <span style="color:#ff4525">lương</span><br>đã sẵn sàng',
-      "<p>Xin chào <strong>{name}</strong>,</p><p>Phiếu lương của bạn đã sẵn sàng. Hãy đối chiếu thông tin trước khi công ty thực hiện chi trả để bộ phận phụ trách có thời gian xử lý sai sót.</p>",
+      "slip",
+      'Phiếu <span style="color:#ff3621">lương</span><br>đã sẵn sàng',
+      "{name}",
+      "Phiếu lương của bạn đã sẵn sàng. Hãy đối chiếu thông tin trước khi công ty thực hiện chi trả để bộ phận phụ trách có thời gian xử lý sai sót.",
     ),
   },
   {
@@ -180,8 +239,10 @@ export const starters: Card[] = [
     topic: "Thông báo",
     subject: "Anh em vào check Payslip nhé",
     html: notice(
-      'Thông báo kiểm tra <span style="color:#c42626">bảng lương</span> tháng [tháng/năm]',
-      "<p>Xin chào <strong>{code} – {name}</strong>,</p><p>Bảng lương tháng [tháng/năm] đã có trên Helios Office. Bạn vui lòng đối chiếu các khoản trong kỳ với bảng công và những điều chỉnh đã được xác nhận.</p>",
+      "month",
+      'Thông báo kiểm tra <span style="color:#cc2021">bảng lương</span> tháng [tháng/năm]',
+      "{code} – {name}",
+      "Bảng lương tháng [tháng/năm] đã có trên Helios Office. Bạn vui lòng đối chiếu các khoản trong kỳ với bảng công và những điều chỉnh đã được xác nhận.",
     ),
   },
 ];

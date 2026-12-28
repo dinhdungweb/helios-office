@@ -1,3 +1,11 @@
+## 28/12/2026 · ST-11 · Kiểm tra 15 mẫu trên production sau đăng nhập
+
+Chrome HELIOSOFFICIAL mở Trial và production 402ec85. Đối chiếu 15 nội dung tương ứng trong thư viện, chọn lần lượt 15 mẫu trên production. Văn bản sau khi chèn khớp bản xem trong thư viện khi bỏ khoảng trắng, không tràn ngang ở chiều rộng trình duyệt 1920 px. Kiểm tra lọc theo tên, chuyển thẻ, quay lại, giữ hoặc thay tiêu đề theo mẫu, hoàn tác thân thư và thay mã, tên giả trong Xem trước. Không lưu hay gửi thư trên hai hệ thống thật. Chủ ý giữ khác biệt về tên, ngày, thương hiệu, đường dẫn, dữ liệu nhận diện và vị trí của các mẫu đã gộp trong thẻ Mẫu sẵn.
+
+Đối chiếu thêm cảnh báo Chưa chọn đối tượng, chọn Hồ sơ nhân sự và ô Tên/mã bản ghi trên Trial. Điều chỉnh hộp thoại, giãn dòng thư mời nhận việc, thư xây dựng mối quan hệ, hai bố cục thông báo lương, từng mục thời hạn, phản hồi, lưu ý, màu và khoảng đệm nút. Chỉ tạo kiểu nút cho đường dẫn nội bộ đã định. Giữ nút điền từ khóa tạm riêng trong Helios, chưa có tra cứu bản ghi CRM, tuyển dụng. Không gắn dữ liệu xem trước vào bản lưu.
+
+QA trên Chrome cùng hồ sơ với cơ sở dữ liệu riêng. API thêm, đọc, sửa và đọc lại 15 mẫu. Người thiếu quyền nhận 403. Kiểm tra lưu từ trình soạn và mở lại qua menu Sửa với mẫu tháng. Tra cứu danh bạ trong QA dùng dữ liệu giả, kiểm tra tên có ký tự đặc biệt, xóa lựa chọn và xác nhận từ khóa gốc. Kiểm tra giãn dòng, chữ và nút cả bốn mẫu thay đổi. 2.737 kiểm thử API, 221 kiểm thử quy ước UI và 3 kiểm thử thư viện đạt.
+
 ## 27/12/2026 · ST-11 · Thư viện mẫu email
 
 Chrome HELIOSOFFICIAL, cùng hồ sơ mở trang Thêm Email mẫu của Trial và production 9114e22. Trial có 24 thẻ trong mỗi danh sách cá nhân và chia sẻ, thẻ mẫu sẵn trống. Đọc từng nội dung và đối chiếu các bản lặp qua khung đang hiển thị. Bấm chọn ở các mẫu nghiệp vụ. Mẫu có tiêu đề thay tiêu đề hiện tại, mẫu không có tiêu đề chỉ thay nội dung. Không gán tên, đối tượng hoặc chủ đề cho mẫu đang soạn. Sửa ghi chú cũ về giữ tiêu đề.

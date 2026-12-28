@@ -2251,3 +2251,58 @@ tr:hover .more,
 .resendHistory p svg {
   color: var(--edge);
 }
+.dialog:has(> .recordPreview) {
+  width: min(700px, 96vw);
+  height: min(724px, 94dvh);
+}
+.recordPreview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px 12px 11px;
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+}
+.recordPreview > .select {
+  flex: none;
+}
+.recordPreview iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 140px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.previewValues {
+  flex: none;
+  max-height: min(220px, 32dvh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.dialog header .previewToggle {
+  margin-left: auto;
+  margin-right: 8px;
+  color: var(--muted);
+}
+.dialog header .previewToggle[aria-expanded="true"] {
+  color: var(--color-primary);
+}
+.rich p[data-mail-format="offer"] {
+  font-size: 16px;
+}
+.rich table[data-mail-notice] h3 {
+  line-height: normal;
+}
+.previewValues > .field {
+  margin-top: 10px;
+}
+.rich table[data-mail-notice] hr {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--edge);
+}
+.rich table[data-mail-notice] a[data-mail-format] {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
