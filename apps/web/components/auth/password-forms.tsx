@@ -4,9 +4,9 @@ import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   changeTemporaryPasswordAction,
-  forgotPasswordAction,
   type PasswordFormState
 } from "@/lib/password-actions";
+import { requestPasswordReset } from "@/lib/forgot-password-client";
 import { Lock, User } from "@/lib/icons";
 
 const initialState: PasswordFormState = { ok: false };
@@ -23,7 +23,7 @@ function PasswordField({ autoComplete, label, name }: { autoComplete: string; la
 
 // AU-14: always shows the same answer, whether or not the login exists.
 export function ForgotPasswordForm() {
-  const [state, formAction, isPending] = useActionState(forgotPasswordAction, initialState);
+  const [state, formAction, isPending] = useActionState(requestPasswordReset, initialState);
 
   return (
     <form className="login-card" action={formAction}>

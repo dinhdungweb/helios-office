@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { NavigationLoading } from "@/components/ui/navigation-loading";
 import "@fontsource-variable/inter-tight";
@@ -52,11 +53,14 @@ export const viewport: Viewport = {
   initialScale: 1
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // CORE-31: render HTML and RSC for this request. Hashed assets remain immutable.
+  await connection();
+
   // themeBootstrapScript sets the saved theme colours on <html> before React hydrates, so its
   // style attribute differs from the server HTML on purpose (CORE-25). This silences only <html>'s
   // own attributes, not mismatches in the page below.

@@ -192,7 +192,7 @@ modules:
       - id: CORE-31
         title: Tự động kiểm thử, build và deploy production từ nhánh main
         status: done
-        note: "28/12/2026 giữ cố định dist/main.js và dist/worker.js khi kiểm thử tham chiếu mã ngoài API. 2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. 08/12 bổ sung2test (tổng25): chỉ cho UNIQUE INDEX trên bảng mới trong cùng migration; vẫn chặn bảng cũ. Controller4945e5d đã kiểm hash/cài riêng trước migration payroll. Xem infra/deploy/README.md và báo cáo CORE31."
+        note: "CORE-31 dùng HTML/RSC theo yêu cầu và tự tải lại có giới hạn khi mã thao tác hoặc tài nguyên của phiên bản cũ không còn hợp lệ. 28/12/2026 giữ cố định dist/main.js và dist/worker.js khi kiểm thử tham chiếu mã ngoài API. 2026-12-08: main đã fast-forward đúng nền production và deploy 1625b5d thành công lúc12:55:41+07; timer enabled, tự chạy UP_TO_DATE lúc12:57:07. VPS160 kiểm tra main mỗi60giây; build/test container không secret, backup và health/revision/worker gate, rollback app; giữ2release/3dump. 23test deploy +877unit/87e2e/build/typecheck/lint/audit đạt. Actions bị khóa billing, không phụ thuộc Actions/SSH mới. 08/12 bổ sung2test (tổng25): chỉ cho UNIQUE INDEX trên bảng mới trong cùng migration; vẫn chặn bảng cũ. Controller4945e5d đã kiểm hash/cài riêng trước migration payroll. Xem infra/deploy/README.md và báo cáo CORE31."
 
   # ---------------------------------------------------------------------------
   - code: AU
@@ -280,7 +280,7 @@ modules:
         ui: /login/forgot-password
         public: true
         status: done
-        note: Luôn trả cùng một câu trả lời (không lộ tài khoản nào tồn tại); email do Keycloak gửi (execute-actions-email UPDATE_PASSWORD) sau khi trả response; tối đa 1 email / tài khoản / 2 phút; cần bật SMTP. Theme hoffice có thư và biểu mẫu tiếng Việt, quay về /login khi hoàn tất. Đã thử cục bộ trên Keycloak 26.6.2.
+        note: Web POST /api/auth/forgot-password giữ địa chỉ ổn định giữa các bản triển khai. Luôn trả cùng một câu trả lời (không lộ tài khoản nào tồn tại); email do Keycloak gửi (execute-actions-email UPDATE_PASSWORD) sau khi trả response; tối đa 1 email / tài khoản / 2 phút; cần bật SMTP. Theme hoffice có thư và biểu mẫu tiếng Việt, quay về /login khi hoàn tất. Đã thử cục bộ trên Keycloak 26.6.2.
       - id: AU-15
         title: Admin đặt lại mật khẩu cho user
         api: ["POST /account-access/accounts/:id/reset-password"]

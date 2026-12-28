@@ -1,3 +1,11 @@
+## 28/12/2026 · CORE-31 / AU-14 · Phục hồi sau khi đổi phiên bản web
+
+Đã xác nhận lỗi trước khi sửa trên Chrome production. Biểu mẫu Quên mật khẩu gửi mã Server Action của bản trước, máy chủ báo không tìm thấy mã. Trang cũ có s-maxage=31536000. Bản sửa dựng HTML và RSC theo yêu cầu, giữ bộ nhớ đệm cho tài nguyên có tên kèm mã băm. Biểu mẫu gọi POST /api/auth/forgot-password cùng nguồn và dùng lại xử lý AU-14. Khi Next.js báo mã thao tác không tồn tại hoặc lỗi nạp chunk, mỗi tab chỉ tự tải lại một lần trong 30 giây. Không tự gửi lại thao tác ghi.
+
+Đã thử hai bản webpack cục bộ có mã build và mã Server Action khác nhau, cùng địa chỉ Chrome, API gửi thư giả lập. Giữ nguyên hai tab từ bản A khi chuyển máy chủ sang bản B. Quên mật khẩu gửi đúng một yêu cầu thành công. Đổi mật khẩu tạm nhận HTTP 404 kèm cờ thao tác cũ rồi tự GET lại một lần, bỏ nội dung đang nhập. Nhập lại chuỗi quá ngắn nhận lỗi độ dài bình thường. Kiểm tra HTML và RSC trên /login, /login/forgot-password, /login/change-password và /login/two-factor đều có no-store. Tệp JS có immutable. Đã thử cả sai nguồn, sai kiểu dữ liệu và nội dung quá lớn. 229 kiểm thử UI đạt, lint tệp sửa và audit strict đạt.
+
+GitNexus báo HIGH cho bảy luồng từ POST. Đã kiểm tra mã gọi trực tiếp. Công cụ nối nhầm headers.get đến hàm get trong kiểm thử import công và phép. Đường dẫn thực chỉ dùng getRequestOrigin và forgotPasswordAction cùng các API nền tảng. Không sửa mã tính công, phép hay chính sách mật khẩu. Không đối chiếu Trial cho tình huống chuyển bản nội bộ HOFF. Chưa triển khai bản sửa cache lên production.
+
 ## 28/12/2026 · ST-08 · Chiều rộng bảng và menu lịch sử gửi email
 
 Đã mở Email đã gửi, Thành công và Gửi bị lỗi trên Chrome HELIOSOFFICIAL, đối chiếu production với 1Office Trial ở 390×844, 768×1024, 1024×768, 1280×720, 1366×768, 1440×900, 1600×900, 1920×1080 và 2560×1440. Trước khi sửa, thanh bên có thể che vùng làm việc, ô tìm kiếm bị ẩn và hai bảng còn dùng kích thước của màn hình 1920 khi mở trên laptop.

@@ -1,3 +1,9 @@
+## 28/12/2026 · CORE-31 / AU-14 · Cache sau triển khai
+
+Nhánh fix/CORE-31-deployment-cache đã thử hai bản web trên Chrome cục bộ. Chưa đẩy bản sửa cache lên main. Không có migration hoặc thay đổi cấu hình Keycloak. Sau phát hành cần xác nhận reverse proxy trả no-store và chuyển POST /api/auth/forgot-password đến web. Tab đã mở từ trước lần cài bản sửa đầu tiên chưa có cơ chế tự phục hồi, có thể cần mở lại trang. Khi các biểu mẫu khác gặp mã thao tác cũ, người dùng cần nhập lại dữ liệu sau khi trang tự tải.
+
+Cập nhật mục trước về giao diện Keycloak. Commit 3f5aec8 đã lên production trong e6aae18, giao diện đăng nhập và email hoffice đã bật. Đã kiểm tra email và đặt lại mật khẩu bằng hai tài khoản QA, sau đó xóa cả hai. Bản sửa cache là thay đổi riêng.
+
 ## 28/12/2026 · AU-14/15 · Bản giao diện Keycloak chờ phát hành
 
 Nhánh `fix/AU-14-password-email-theme`. Đã kiểm thử qua email giả lập và Chrome cục bộ trên Keycloak 26.6.2. Chưa cài lên production. CORE-31 chỉ cập nhật ứng dụng. Cần đóng gói từ bản đã kiểm tra, gắn thư mục chỉ đọc và chọn theme `hoffice` cho Login và Email của realm `helios-office` theo `infra/keycloak/README.md`. Giữ đích `/login` trên production, không thay cấu hình xác thực hoặc SMTP. Không cần migration. Trial tự đưa về trang chủ do còn phiên đăng nhập nên chưa xem được email khôi phục của Trial.
