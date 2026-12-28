@@ -1,0 +1,64 @@
+"use client";
+
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import ui from "@/components/attendance/timesheet.module.css";
+import { Button } from "@/components/ui/primitives";
+import { Check } from "@/lib/icons";
+import { bulkApprovalAction } from "@/lib/request-actions";
+import type { PlanDecision } from "@/lib/shift-planning";
+import styles from "./shift-planning.module.css";
+
+export type DecidablePlan = { title: string; decision: PlanDecision };
+const BATCH = 30; // the most one /approvals/bulk call takes
+
+// "Duyệt" on the right-click menu, the slip and the ticked slips: one dialog approves or rejects.
+export function ShiftPlanDecide({ plans, onDone }: { plans: DecidablePlan[]; onDone?: () => void }) {
+  const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [note, setNote] = useState("");
+  const [report, setReport] = useState<string[]>([]);
+  const [pending, startTransition] = useTransition();
+
+  // Opened from a menu: no button of its own, and the caller hears when the dialog closes.
+  const direct = Boolean(onDone);
+  useEffect(() => { if (direct) dialog.current?.showModal(); }, [direct]);
+
+  const decide = (action: "approve" | "reject") => {
+    setReport([]);
+    startTransition(async () => {
+      const titles = new Map(plans.map(({ title, decision }) => [decision.stepId, title]));
+      const failures: string[] = [];
+      let done = 0;
+      for (let start = 0; start < plans.length; start += BATCH) {
+        const result = await bulkApprovalAction(action, plans.slice(start, start + BATCH).map(({ decision }) => decision), note.trim() || undefined);
+        if (!result.ok) { failures.push(result.error); break; }
+        for (const item of result.data) {
+          if (item.ok) done += 1;
+          else failures.push(`${titles.get(item.stepId)}: ${item.reason}`);
+        }
+      }
+      if (done) router.refresh();
+      if (!failures.length) { dialog.current?.close(); return; }
+      setReport(plans.length > 1 ? [`Đã xử lý ${done}/${plans.length} phiếu.`, ...failures] : failures);
+    });
+  };
+
+  return <>
+    {!direct && <button type="button" className={ui.action} onClick={() => { setNote(""); setReport([]); dialog.current?.showModal(); }}><Check size={15} aria-hidden="true" />Duyệt</button>}
+    <dialog ref={dialog} className={styles.dialog} aria-labelledby="decide-plan-title" onClose={onDone}
+      onCancel={(event) => { if (pending) event.preventDefault(); }}>
+      <form className={styles.detail} onSubmit={(event) => { event.preventDefault(); decide("approve"); }}>
+        <h2 id="decide-plan-title">Duyệt Phân ca làm việc</h2>
+        <p>Duyệt {plans.length} phân ca làm việc đã chọn</p>
+        <input className="form-input" aria-label="Ý kiến" placeholder="Thêm ý kiến hoặc để trống" maxLength={2000} value={note} disabled={pending} onChange={(event) => setNote(event.target.value)} />
+        {report.length > 0 && <ul role="alert">{report.map((line) => <li key={line}>{line}</li>)}</ul>}
+        <div className={styles.actions}>
+          <Button type="submit" variant="primary" disabled={pending}>Duyệt</Button>
+          <Button type="button" disabled={pending} onClick={() => decide("reject")}>Không duyệt</Button>
+          <Button type="button" disabled={pending} onClick={() => dialog.current?.close()}>Hủy bỏ</Button>
+        </div>
+      </form>
+    </dialog>
+  </>;
+}

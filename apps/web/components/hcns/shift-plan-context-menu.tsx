@@ -6,9 +6,10 @@ import Link from "next/link";
 import css from "@/components/attendance/attendance-template.module.css";
 import { TemplateActionSubmenu } from "@/components/attendance/template-action-submenu";
 import { RowActionConfiguration } from "@/components/ui/row-action-configuration";
-import { ArrowBack, ArrowSquareOut, CloudUpload, Copy, FileDownload, LinkSimple, MagicWand, PencilSimple, Trash } from "@/lib/icons";
+import { ArrowBack, ArrowSquareOut, Check, CloudUpload, Copy, FileDownload, LinkSimple, MagicWand, PencilSimple, Trash } from "@/lib/icons";
 import { SHIFT_PLANS_PATH } from "@/lib/shift-planning";
 import { ShiftPlanAddFiles } from "./shift-plan-add-files";
+import { ShiftPlanDecide } from "./shift-plan-decide";
 import { ShiftPlanDelete } from "./shift-plan-delete";
 import { ShiftPlanWithdraw } from "./shift-plan-withdraw";
 import { ATTACHMENT_TYPES } from "@/lib/assignment-plan";
@@ -16,6 +17,7 @@ import type { SelectablePlan } from "./shift-plan-selection";
 
 const ENDPOINT = "/api/user-preferences/attendance.shift-plans.row-actions";
 const ACTIONS = {
+  approve: { label: "Duyệt", Icon: Check },
   withdraw: { label: "Hoàn duyệt", Icon: ArrowBack },
   files: { label: "Thêm tài liệu", Icon: CloudUpload },
   edit: { label: "Sửa", Icon: PencilSimple },
@@ -24,13 +26,13 @@ const ACTIONS = {
   detail: { label: "Chi tiết", Icon: ArrowSquareOut }
 };
 type Action = keyof typeof ACTIONS;
-const DEFAULTS: Action[][] = [["withdraw"], ["files"], ["edit", "copy", "delete", "detail"]];
+const DEFAULTS: Action[][] = [["approve", "withdraw"], ["files"], ["edit", "copy", "delete", "detail"]];
 const valid = (value: unknown): value is Action[][] => Array.isArray(value) && value.every((group) => Array.isArray(group) && group.every((action) => typeof action === "string" && Object.hasOwn(ACTIONS, action)));
 
 // The right-click menu of a slip. Pointer and keyboard follow the attendance template list.
 export function ShiftPlanContextMenu({ plan, x, y, origin, onClose }: { plan: SelectablePlan; x: number; y: number; origin: HTMLElement | null; onClose: () => void }) {
   const root = useRef<HTMLDivElement>(null);
-  const [stage, setStage] = useState<"menu" | "withdraw" | "delete" | "files" | "configure">("menu");
+  const [stage, setStage] = useState<"menu" | "approve" | "withdraw" | "delete" | "files" | "configure">("menu");
   const picker = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState<File[]>();
   const [groups, setGroups] = useState<Action[][]>(DEFAULTS);
@@ -85,18 +87,19 @@ export function ShiftPlanContextMenu({ plan, x, y, origin, onClose }: { plan: Se
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
   }, [stage, onClose, origin]);
 
+  if (stage === "approve" && plan.decision) return <ShiftPlanDecide plans={[{ title: plan.title, decision: plan.decision }]} onDone={finish} />;
   if (stage === "withdraw") return <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} rejected={plan.rejected} onDone={finish} />;
   if (stage === "delete") return <ShiftPlanDelete id={plan.id} title={plan.title} updatedAt={plan.updatedAt} onDone={finish} />;
   if (stage === "files") return <ShiftPlanAddFiles plan={plan} files={picked} onDone={finish} />;
   if (stage === "configure") return <RowActionConfiguration title="Tùy chỉnh tác vụ chuột phải Phân ca làm việc" groups={groups} defaults={DEFAULTS} actions={ACTIONS} endpoint={ENDPOINT} onDone={setGroups} onClose={finish} />;
 
   const detail = `${SHIFT_PLANS_PATH}/${plan.id}` as Route;
-  const allowed: Record<Action, boolean> = { withdraw: plan.active || plan.rejected, files: true, edit: true, copy: true, delete: plan.deletable, detail: true };
+  const allowed: Record<Action, boolean> = { approve: Boolean(plan.decision), withdraw: plan.active || plan.rejected, files: true, edit: true, copy: true, delete: plan.deletable, detail: true };
   return <div ref={root} className={css.rowMenu} role="menu" tabIndex={-1} aria-label={`Thao tác ${plan.title}`} style={{ ...position, outline: "none" }}>
     {groups.map((group) => group.filter((action) => allowed[action])).filter((group) => group.length).map((group, index) => <div className={css.menuGroup} role="group" key={index}>
       {group.map((action) => {
         const { label, Icon } = ACTIONS[action];
-        if (action === "withdraw" || action === "delete") return <button key={action} type="button" role="menuitem" onClick={() => setStage(action)}><Icon size={16} />{label}</button>;
+        if (action === "approve" || action === "withdraw" || action === "delete") return <button key={action} type="button" role="menuitem" onClick={() => setStage(action)}><Icon size={16} />{label}</button>;
         if (action === "edit" && !plan.editable) return <button key={action} type="button" role="menuitem" disabled title={plan.active || plan.rejected ? "Hoàn duyệt phiếu trước khi sửa" : undefined}><Icon size={16} />{label}</button>;
         if (action === "files") return <TemplateActionSubmenu key={action} label={label} Icon={Icon}>
           <button type="button" role="menuitem" onClick={() => picker.current?.click()}><FileDownload size={16} />Tải lên trực tiếp</button>

@@ -9,7 +9,6 @@ import { AssignmentPlansService } from "./assignment-plans.service";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsObject, IsOptional, IsString, MaxLength } from "class-validator";
 class WithdrawAssignmentPlanDto {
   @IsString() @MaxLength(40) updatedAt!: string;
-  // Needed for an approved slip; a rejected one only asks for confirmation, like Trial.
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
 }
 class DeleteAssignmentPlanDto {

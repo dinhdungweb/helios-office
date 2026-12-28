@@ -6,7 +6,7 @@ function setup() {
  const prisma={employee:{findMany:jest.fn().mockResolvedValue([{id:"qa"}])},department:{findMany:jest.fn().mockResolvedValue([{id:"dep"}])},jobPosition:{findMany:jest.fn().mockResolvedValue([{id:"pos"}])},jobTitle:{findMany:jest.fn().mockResolvedValue([])},shift:{findMany:jest.fn().mockResolvedValue([{id:"a",startMinute:480,endMinute:720}])},storedFile:{count:jest.fn().mockResolvedValue(0),findMany:jest.fn().mockResolvedValue([])},attendancePolicy:{findUnique:jest.fn().mockResolvedValue({timezone:"Asia/Ho_Chi_Minh",shiftCreateAheadDays:null,shiftEditWindowDays:null})},attendancePeriod:{findFirst:jest.fn().mockResolvedValue(null)},shiftAssignmentPlan:{findFirst:jest.fn().mockResolvedValue(null),findUnique:jest.fn().mockResolvedValue(saved),create:jest.fn().mockResolvedValue(saved),updateMany:jest.fn().mockResolvedValue({count:1}),deleteMany:jest.fn().mockResolvedValue({count:1}),findUniqueOrThrow:jest.fn().mockResolvedValue(saved)},shiftPlanApprovalLink:{deleteMany:jest.fn().mockResolvedValue({count:1})},auditLog:{create:jest.fn().mockResolvedValue({})},$transaction:jest.fn()};
  prisma.$transaction.mockImplementation(async fn=>fn(prisma));
  const scopes={resolve:jest.fn().mockResolvedValue({level:"company"}),employeeWhere:()=>({})};const recalc={request:jest.fn().mockResolvedValue(null)};const periods={assertOpen:jest.fn().mockResolvedValue(undefined)};
- const approvals={requiresApproval:jest.fn().mockResolvedValue(false),start:jest.fn().mockResolvedValue([]),dispatch:jest.fn().mockResolvedValue(undefined),cancelForDelete:jest.fn().mockResolvedValue(undefined),restart:jest.fn().mockResolvedValue([]),withdraw:jest.fn().mockResolvedValue({}),reopenRejected:jest.fn().mockResolvedValue({})};
+ const approvals={requiresApproval:jest.fn().mockResolvedValue(false),start:jest.fn().mockResolvedValue([]),dispatch:jest.fn().mockResolvedValue(undefined),cancelForDelete:jest.fn().mockResolvedValue(undefined),restart:jest.fn().mockResolvedValue([]),withdraw:jest.fn().mockResolvedValue({})};
  const service=new AssignmentPlansService(prisma as never,scopes as never,{contextFields:()=>({})} as never,recalc as never,periods as never,approvals as never);
  return {prisma,scopes,recalc,approvals,service};
 }
@@ -166,13 +166,10 @@ describe("AT-58 sửa phiếu theo Trial", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it("withdraws a rejected slip without a reason, an approved one only with a reason", async () => {
-    const a = await withRequest("rejected");
-    await a.service.withdraw(user, "p", version);
-    expect(a.approvals.reopenRejected).toHaveBeenCalledWith(user, "p", a.updatedAt, "");
-    const b = await withRequest("approved");
-    await expect(b.service.withdraw(user, "p", version)).rejects.toThrow("lý do");
-    await b.service.withdraw(user, "p", version, " Sai ca ");
-    expect(b.approvals.withdraw).toHaveBeenCalledWith(user, "p", b.updatedAt, "Sai ca");
+  it("withdraws without a reason", async () => {
+    const { service, approvals, updatedAt } = await withRequest("approved");
+    await service.withdraw(user, "p", version);
+    expect(approvals.withdraw).toHaveBeenCalledWith(user, "p", updatedAt, "");
+    expect(() => service.withdraw(user, "p", "x")).toThrow("Tải lại");
   });
 });

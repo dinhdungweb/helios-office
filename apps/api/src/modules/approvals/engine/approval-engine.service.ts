@@ -81,14 +81,7 @@ export class ApprovalEngineService {
     if (request.status !== "draft" && request.status !== "returned") {
       throw new ConflictException("Chỉ gửi được đơn nháp hoặc đơn bị trả lại.");
     }
-    const workflows = await tx.approvalWorkflowDefinition.findMany({
-      where: { status: "active", objectType: isRequestWorkflowType(request.type) ? { in: [request.type, REQUEST_WORKFLOW_OBJECT] } : request.type },
-      select: { id: true, objectType: true, subObject: true, requestTypes: true, status: true, updatedAt: true, currentVersion: true }
-    });
-    const picked = pickRequestWorkflow(workflows, request.type, request.subType);
-    const version = picked
-      ? await tx.approvalWorkflowVersion.findUnique({ where: { workflowId_version: { workflowId: picked.id, version: picked.currentVersion } } })
-      : null;
+    const { picked, version } = await this.workflowFor(tx, request);
     const settings = (version?.settings ?? {}) as { followerId?: string | null; supremeApprovers?: string[] };
     const selectors = isRequestWorkflowType(request.type) && Array.isArray(settings.supremeApprovers) ? settings.supremeApprovers : [];
     const supremeApproverIds = selectors.length
@@ -123,6 +116,26 @@ export class ApprovalEngineService {
     await this.writeAudit(tx, round > 1 ? "request.resubmit" : "request.submit", submitted, actor);
 
     return [...deferred, ...(await this.advance(tx, submitted, flowOf(version, submitted), "start", actor, null))];
+  }
+
+  private async workflowFor(tx: Tx, request: Request) {
+    const workflows = await tx.approvalWorkflowDefinition.findMany({
+      where: { status: "active", objectType: isRequestWorkflowType(request.type) ? { in: [request.type, REQUEST_WORKFLOW_OBJECT] } : request.type },
+      select: { id: true, objectType: true, subObject: true, requestTypes: true, status: true, updatedAt: true, currentVersion: true }
+    });
+    const picked = pickRequestWorkflow(workflows, request.type, request.subType);
+    const version = picked
+      ? await tx.approvalWorkflowVersion.findUnique({ where: { workflowId_version: { workflowId: picked.id, version: picked.currentVersion } } })
+      : null;
+    return { picked, version };
+  }
+
+  // Whether submitting now would stop at a person. A workflow whose steps are all skipped (the
+  // approver is the requester) approves at once.
+  async waitsForApproval(tx: Tx, request: Request) {
+    const { version } = await this.workflowFor(tx, request);
+    if (!version) return false;
+    return (await this.walkAfter(tx, request, flowOf(version, request), "start", null)).result.outcome.kind === "step";
   }
 
   async finalDecision(requestId: string, actor: EngineActor, decision: "approve" | "reject", expectedVersion: number, reason?: string, approvalInput?: unknown) {
@@ -192,9 +205,10 @@ export class ApprovalEngineService {
 
       if (assignee.status !== "pending") throw this.staleError();
       if (approvalInput !== undefined && (decision !== "approve" || expectedVersion === undefined)) throw new BadRequestException("Kiểu ghi nhận cần quyết định duyệt và phiên bản đơn đã xem.");
-      await this.registry.get(request.type)?.authorizeDecision?.(request, this.context(tx, request, actor, []));
+      const handler = this.registry.get(request.type);
+      await handler?.authorizeDecision?.(request, this.context(tx, request, actor, []));
       const note = reason?.trim() || null;
-      if (decision !== "approve" && !note) throw new BadRequestException(decision === "reject" ? "Hãy nhập lý do từ chối." : "Hãy nhập lý do trả lại.");
+      if (decision !== "approve" && !note && !(decision === "reject" && handler?.rejectWithoutReason)) throw new BadRequestException(decision === "reject" ? "Hãy nhập lý do từ chối." : "Hãy nhập lý do trả lại.");
 
       const flow = flowOf(workflowVersion, request);
       const node = flow.nodes.find((item) => item.id === step.nodeId);
@@ -335,12 +349,12 @@ export class ApprovalEngineService {
     return this.prisma.request.findUniqueOrThrow({ where: { id: requestId } });
   }
 
-  // AT-58: takes a pending or rejected request back inside the caller's transaction, so it can be
+  // AT-58: takes a pending, rejected or approved request back inside the caller's transaction, so it can be
   // submitted again as a new round. Decisions of the old round stay on record but no longer count.
-  // Only for types that hold nothing while pending: onWithdrawn is not called.
+  // No handler is called: the caller first undoes what the request changed.
   async reopen(tx: Tx, requestId: string, actor: EngineActor, reason: string): Promise<Request> {
     const request = await this.requestOf(tx, requestId);
-    if (request.status !== "pending" && request.status !== "rejected") throw this.staleError();
+    if (!["pending", "rejected", "approved"].includes(request.status)) throw this.staleError();
     const open = await tx.approvalStep.findMany({ where: { requestId, status: "active" }, select: { id: true } });
     for (const step of open) await this.closeStep(tx, step.id, "cancelled", "cancelled");
     const reopened = await this.transition(tx, request, { status: "returned", decidedAt: null });

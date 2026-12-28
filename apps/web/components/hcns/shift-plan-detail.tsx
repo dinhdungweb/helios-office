@@ -1,6 +1,7 @@
 import "server-only";
 import Link from "next/link";
 import ui from "@/components/attendance/timesheet.module.css";
+import { ShiftPlanDecide } from "./shift-plan-decide";
 import { ShiftPlanDelete } from "./shift-plan-delete";
 import { ShiftPlanWithdraw } from "./shift-plan-withdraw";
 import styles from "./shift-planning.module.css";
@@ -11,7 +12,7 @@ import { ArrowSquareOut, CaretLeft, Copy, PencilSimple } from "@/lib/icons";
 import { formatDate, formatDateTime } from "@/lib/request-format";
 import { getShiftSettingsData } from "@/lib/shift-api";
 import { planColumns } from "@/lib/shift-plan";
-import { PLAN_CATEGORIES, PLAN_KINDS, PLAN_MODES, SHIFT_PLANS_PATH, canDeleteShiftPlan, canEditShiftPlan, isRejectedShiftPlan, shiftPlanStatus, shiftPlanSteps, type PlanApproval } from "@/lib/shift-planning";
+import { PLAN_CATEGORIES, PLAN_KINDS, PLAN_MODES, SHIFT_PLANS_PATH, canDeleteShiftPlan, canEditShiftPlan, isRejectedShiftPlan, shiftPlanDecision, shiftPlanStatus, shiftPlanSteps, type PlanApproval } from "@/lib/shift-planning";
 
 const otherOperators: Record<string, string> = {
   in: "thuộc", not_in: "không thuộc", eq: "bằng", neq: "khác", contains: "chứa",
@@ -31,6 +32,7 @@ export function ShiftPlanDetail({ result, user, quick = false }: { result: Loade
   const config = plan.config;
   const approval = plan.approvalRequest;
   const rejected = isRejectedShiftPlan(plan);
+  const decision = shiftPlanDecision(approval, user?.account?.employeeId);
   // Only the administrator or whoever decided this round takes the decision back.
   const canWithdraw = (plan.active && !approval) || ((rejected || (plan.active && approval?.status === "approved")) && (
     user?.account?.adminRole === "system_admin" || Boolean(approval?.steps.some((step) => step.round === approval.round &&
@@ -83,6 +85,7 @@ export function ShiftPlanDetail({ result, user, quick = false }: { result: Loade
         {approval && <Link className={styles.tab} href={`/user/requests/detail?id=${approval.id}&tab=workflow`}>Quy trình duyệt</Link>}
       </nav>
       <div className={styles.actions} role="group" aria-label="Thao tác phiếu phân ca">
+        {decision && <ShiftPlanDecide plans={[{ title: plan.title, decision }]} />}
         {canWithdraw && <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} rejected={rejected} />}
         {canDeleteShiftPlan(plan) && <ShiftPlanDelete id={plan.id} title={plan.title} updatedAt={plan.updatedAt} redirectToList={!quick} />}
         {canEditShiftPlan(plan)

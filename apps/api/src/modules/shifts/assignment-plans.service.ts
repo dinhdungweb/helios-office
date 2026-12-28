@@ -116,11 +116,8 @@ export class AssignmentPlansService {
     return { id, deleted: true };
   }
 
-  async withdraw(user: AuthenticatedUser, id: string, updatedAt: string, reason = "") {
+  withdraw(user: AuthenticatedUser, id: string, updatedAt: string, reason = "") {
     if (!Number.isFinite(Date.parse(updatedAt))) throw new BadRequestException("Tải lại phiếu trước khi hoàn duyệt.");
-    const { approvalRequest } = await this.find(user, id);
-    if (approvalRequest?.status === "rejected") return this.approvals.reopenRejected(user, id, new Date(updatedAt), reason.trim());
-    if (!reason.trim()) throw new BadRequestException("Hãy nhập lý do hoàn duyệt.");
     return this.approvals.withdraw(user, id, new Date(updatedAt), reason.trim());
   }
 

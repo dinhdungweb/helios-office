@@ -414,8 +414,30 @@ describe("ApprovalEngineService", () => {
     expect(request()).toMatchObject({ status: "pending", round: 3, decidedAt: null });
     expect(db.steps.filter((step) => step.status === "active")).toHaveLength(1);
 
-    request().status = "approved";
+    request().status = "cancelled";
     await expect(engine.reopen(client as never, "req-1", { employeeId: "head" }, "Hoàn duyệt")).rejects.toThrow(ConflictException);
+  });
+
+  it("knows whether submitting would stop at a person", async () => {
+    const waits = setup();
+    await expect(waits.engine.waitsForApproval(waits.client as never, waits.request() as Request)).resolves.toBe(true);
+    const straight = setup({
+      nodes: [{ id: "start", type: "start" }, { id: "ok", type: "approved" }],
+      edges: [{ source: "start", target: "ok" }]
+    });
+    await expect(straight.engine.waitsForApproval(straight.client as never, straight.request() as Request)).resolves.toBe(false);
+    const none = setup(null);
+    await expect(none.engine.waitsForApproval(none.client as never, none.request() as Request)).resolves.toBe(false);
+  });
+
+  it("rejects without a reason only for types that allow it", async () => {
+    const { engine, submit, openStep, request, handler } = setup();
+    await submit();
+    await expect(engine.decide(openStep().id, { employeeId: "head" }, "reject")).rejects.toThrow("lý do từ chối");
+    Object.assign(handler, { rejectWithoutReason: true });
+    await expect(engine.decide(openStep().id, { employeeId: "head" }, "return")).rejects.toThrow("lý do trả lại");
+    await engine.decide(openStep().id, { employeeId: "head" }, "reject");
+    expect(request().status).toBe("rejected");
   });
 
   it("only lets HR cancel an approved request, with a reason, and undoes its effects", async () => {

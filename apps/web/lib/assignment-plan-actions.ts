@@ -33,9 +33,9 @@ export async function uploadAssignmentFileAction(data: FormData) {
 }
 
 
-export async function assignmentWithdrawAction(id: string, updatedAt: string, reason?: string) {
+export async function assignmentWithdrawAction(id: string, updatedAt: string) {
   try {
-    await call(`/shift-assignment-plans/${encodeURIComponent(id)}/withdraw`, { updatedAt, reason });
+    await call(`/shift-assignment-plans/${encodeURIComponent(id)}/withdraw`, { updatedAt });
     revalidatePath("/user/attendance/shift-schedule");
     revalidatePath("/user/attendance/shift-schedule/plans");
     revalidatePath(`/user/attendance/shift-schedule/plans/${id}`);

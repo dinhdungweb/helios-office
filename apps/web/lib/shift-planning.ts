@@ -19,8 +19,8 @@ export const PLAN_MODES = { weekly: "Lặp theo tuần", fixed: "Theo ngày cố
 export type SearchOptions = Record<string, { id: string; name: string }[]>;
 export type PlanningPage<T> = { items: T[]; total: number; page: number; pageCount: number; limit: number; options?: SearchOptions };
 export type PlanApproval = {
-  id: string; code: string; status: RequestStatus; round: number; needsAttention: boolean; decidedAt: string | null;
-  steps: { name: string; status: string; round: number; assignees: { status: string; employee: { id: string; fullName: string } }[] }[];
+  id: string; code: string; status: RequestStatus; round: number; version: number; requesterId: string; needsAttention: boolean; decidedAt: string | null;
+  steps: { id: string; name: string; status: string; round: number; assignees: { status: string; employee: { id: string; fullName: string } }[] }[];
 };
 
 export type PlanRow = Pick<AssignmentConfig, "kind" | "category" | "mode"> & {
@@ -83,6 +83,16 @@ export function canEditShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest
 
 export function isRejectedShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest">) {
   return !plan.active && plan.approvalRequest?.status === "rejected";
+}
+
+export type PlanDecision = { stepId: string; version: number };
+
+// The step this person may decide now; nobody decides a slip they sent themselves.
+export function shiftPlanDecision(approval: PlanApproval | null, employeeId?: string | null): PlanDecision | null {
+  if (!approval || !employeeId || approval.status !== "pending" || approval.requesterId === employeeId) return null;
+  const step = approval.steps.find(({ status, round, assignees }) => status === "active" && round === approval.round &&
+    assignees.some((assignee) => assignee.status === "pending" && assignee.employee.id === employeeId));
+  return step ? { stepId: step.id, version: approval.version } : null;
 }
 
 export function planningHref(path: string, query: URLSearchParams, changes: Record<string, string | number | undefined>): Route {

@@ -17,14 +17,15 @@ const dateText = (date: Date) => date.toISOString().slice(0, 10);
 type ApprovalPayload = { previousUpdatedAt?: string; kind: string; category: string };
 
 export const planApprovalSelect = {
-  id: true, code: true, status: true, round: true, needsAttention: true, decidedAt: true,
-  steps: { select: { name: true, status: true, round: true, dueAt: true, assignees: { select: { status: true, employee: { select: { id: true, fullName: true } } } } }, orderBy: { openedAt: "asc" as const } }
+  id: true, code: true, status: true, round: true, version: true, requesterId: true, needsAttention: true, decidedAt: true,
+  steps: { select: { id: true, name: true, status: true, round: true, dueAt: true, assignees: { select: { status: true, employee: { select: { id: true, fullName: true } } } } }, orderBy: { openedAt: "asc" as const } }
 } satisfies Prisma.RequestSelect;
 
 @Injectable()
 export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandler<ApprovalPayload> {
   readonly type = "shift_assignment_plan" as const;
   readonly internalOnly = true;
+  readonly rejectWithoutReason = true;
 
   constructor(private readonly prisma: PrismaService, private readonly registry: RequestTypeRegistry,
     private readonly engine: ApprovalEngineService, private readonly scopes: DataScopeService,
@@ -135,6 +136,9 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
     context.defer?.("shift_plan.recalculate", () => this.recalculate(plan, previous, context.actorId));
   }
 
+  // Like Trial, for approved and rejected slips alike: the slip goes back to waiting and its workflow
+  // starts over. Without a workflow that stops at a person it stays withdrawn until someone edits it;
+  // otherwise it would be approved again at once.
   async withdraw(user: AuthenticatedUser, id: string, updatedAt: Date, reason: string) {
     const scope = await this.scopes.resolve(user, permission);
     const actor = this.actor(user);
@@ -142,85 +146,58 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
       const plan = await tx.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalLink: { include: { request: true } } } });
       if (!plan || !planScopeContains(scope, plan.scope as unknown as ResolvedScope)) throw new ForbiddenException("Bạn không có quyền hoàn duyệt phiếu này.");
       if ((plan.config as { sourceRequestId?: string } | null)?.sourceRequestId) throw new ConflictException("Lịch này thuộc đơn đăng ký ca. Hãy hoàn duyệt đơn.");
-      if (!plan.active || plan.updatedAt.getTime() !== updatedAt.getTime()) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
       const request = plan.approvalLink?.request;
-      if (request && request.status !== "approved") throw new ConflictException("Chỉ hoàn duyệt được phiếu đã duyệt.");
+      const applied = plan.active;
+      if ((!applied && request?.status !== "rejected") || plan.updatedAt.getTime() !== updatedAt.getTime()) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
+      if (applied && request && request.status !== "approved") throw new ConflictException("Chỉ hoàn duyệt được phiếu đã duyệt hoặc không duyệt.");
       if (request && user.account?.adminRole !== "system_admin") {
         const decision = await tx.approvalAssignee.findFirst({
-          where: { employeeId: actor.employeeId, status: "approved", step: { requestId: request.id, round: request.round } }
+          where: { employeeId: actor.employeeId, status: applied ? "approved" : "rejected", step: { requestId: request.id, round: request.round } }
         });
-        if (!decision) throw new ForbiddenException("Chỉ quản trị hệ thống hoặc người đã duyệt phiếu trong vòng hiện tại được hoàn duyệt.");
+        if (!decision) throw new ForbiddenException(`Chỉ quản trị hệ thống hoặc người đã ${applied ? "duyệt" : "từ chối"} phiếu trong vòng hiện tại được hoàn duyệt.`);
       }
-      const pending = await tx.shiftAssignmentPlan.findFirst({
-        where: { supersedesId: plan.id, approvalLink: { request: { status: { in: ["draft", "pending", "returned"] } } } },
-        select: { id: true }
-      });
-      if (pending) throw new ConflictException("Hãy xử lý bản sửa đang trình duyệt trước khi hoàn duyệt.");
-
       const previous = plan.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: plan.supersedesId } }) : null;
-      if (previous && (previous.active || !planScopeContains(scope, previous.scope as unknown as ResolvedScope))) {
-        throw new ConflictException("Không thể khôi phục phiên bản lịch trước trong phạm vi hiện tại.");
+      if (applied) {
+        const pending = await tx.shiftAssignmentPlan.findFirst({
+          where: { supersedesId: plan.id, approvalLink: { request: { status: { in: ["draft", "pending", "returned"] } } } },
+          select: { id: true }
+        });
+        if (pending) throw new ConflictException("Hãy xử lý bản sửa đang trình duyệt trước khi hoàn duyệt.");
+        if (previous && (previous.active || !planScopeContains(scope, previous.scope as unknown as ResolvedScope))) {
+          throw new ConflictException("Không thể khôi phục phiên bản lịch trước trong phạm vi hiện tại.");
+        }
+        await this.assertOpen(tx, plan, previous);
+      } else if (plan.supersedesId && !previous?.active) {
+        throw new ConflictException("Lịch hiện hành đã thay đổi. Hãy nhân bản thành phiếu mới.");
       }
-      await this.assertOpen(tx, plan, previous);
+
+      const waits = Boolean(request) && await this.engine.waitsForApproval(tx, request!);
       const changed = await tx.shiftAssignmentPlan.updateMany({
-        where: { id, active: true, updatedAt },
-        data: { active: false, withdrawnAt: new Date() }
+        where: { id, active: applied, updatedAt },
+        data: { active: false, withdrawnAt: waits ? null : new Date() }
       });
       if (!changed.count) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
-      if (previous) {
+      if (applied && previous) {
         await tx.shiftAssignmentPlan.update({ where: { id: previous.id }, data: { active: true, updatedAt: previous.updatedAt } });
         await tx.auditLog.create({ data: {
           ...this.audit.contextFields(), actorId: actor.employeeId || null, action: "shift_plan.restore", entityType: "ShiftAssignmentPlan", entityId: previous.id,
-          afterValue: { withdrawnPlanId: plan.id, reason }
+          afterValue: { withdrawnPlanId: plan.id, ...(reason ? { reason } : {}) }
         } });
       }
-      if (request) {
-        const transition = await tx.request.updateMany({
-          where: { id: request.id, version: request.version, status: "approved" },
-          data: { status: "returned", decidedAt: null, version: { increment: 1 } }
-        });
-        if (!transition.count) throw new ConflictException("Quy trình duyệt đã thay đổi. Hãy tải lại.");
-        await tx.approvalAction.create({ data: { requestId: request.id, actorId: actor.employeeId || null, action: "return", reason, data: { reopenedApproval: true } } });
-      }
       await tx.auditLog.create({ data: {
         ...this.audit.contextFields(), actorId: actor.employeeId || null, action: "shift_plan.withdraw", entityType: "ShiftAssignmentPlan", entityId: id,
-        afterValue: { approvalRequestId: request?.id ?? null, restoredPlanId: previous?.id ?? null, reason }
+        afterValue: { approvalRequestId: request?.id ?? null, withdrawnFrom: applied ? "approved" : "rejected", restoredPlanId: applied ? previous?.id ?? null : null, ...(reason ? { reason } : {}) }
       } });
-      return { plan, previous };
+      if (request) await this.engine.reopen(tx, request.id, actor, reason || "Hoàn duyệt phiếu phân ca");
+      const notices = request && waits ? await this.send(tx, plan, request.id, user, previous?.updatedAt) : [];
+      return { plan, previous, applied, notices };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    await this.recalculate(result.plan, result.previous, actor.employeeId || undefined);
+    if (result.applied) await this.recalculate(result.plan, result.previous, actor.employeeId || undefined);
+    await this.dispatch(result.notices, user);
     return { id, active: false };
   }
 
-  // Like Trial: a rejected slip goes straight back to waiting and its workflow starts over. It never
-  // applied, so no schedule changes.
-  async reopenRejected(user: AuthenticatedUser, id: string, updatedAt: Date, reason: string) {
-    const scope = await this.scopes.resolve(user, permission);
-    const actor = this.actor(user);
-    const notices = await this.prisma.$transaction(async (tx) => {
-      const plan = await tx.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalLink: { include: { request: true } } } });
-      if (!plan || !planScopeContains(scope, plan.scope as unknown as ResolvedScope)) throw new ForbiddenException("Bạn không có quyền hoàn duyệt phiếu này.");
-      const request = plan.approvalLink?.request;
-      if (plan.active || request?.status !== "rejected" || plan.updatedAt.getTime() !== updatedAt.getTime()) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
-      if (user.account?.adminRole !== "system_admin") {
-        const decision = await tx.approvalAssignee.findFirst({
-          where: { employeeId: actor.employeeId, status: "rejected", step: { requestId: request.id, round: request.round } }
-        });
-        if (!decision) throw new ForbiddenException("Chỉ quản trị hệ thống hoặc người đã từ chối phiếu trong vòng hiện tại được hoàn duyệt.");
-      }
-      const previous = plan.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: plan.supersedesId } }) : null;
-      if (plan.supersedesId && !previous?.active) throw new ConflictException("Lịch hiện hành đã thay đổi. Hãy nhân bản thành phiếu mới.");
-      await tx.auditLog.create({ data: {
-        ...this.audit.contextFields(), actorId: actor.employeeId || null, action: "shift_plan.withdraw", entityType: "ShiftAssignmentPlan", entityId: id,
-        afterValue: { approvalRequestId: request.id, withdrawnFrom: "rejected", ...(reason ? { reason } : {}) }
-      } });
-      return this.restart(tx, plan, request.id, user, reason || "Hoàn duyệt phiếu phân ca", previous?.updatedAt);
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
-    await this.dispatch(notices, user);
-    return { id, active: false };
-  }
-
-  // Starts the workflow of a pending or rejected slip over with what the slip holds now.
+  // A waiting slip was edited: its workflow starts over with what the slip holds now.
   async restart(tx: Prisma.TransactionClient, plan: ShiftAssignmentPlan, requestId: string, user: AuthenticatedUser, reason: string, previousUpdatedAt?: Date) {
     await this.engine.reopen(tx, requestId, this.actor(user), reason);
     return this.resubmit(tx, plan, requestId, user, previousUpdatedAt);
@@ -234,8 +211,11 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
   }
 
   async resubmit(tx: Prisma.TransactionClient, plan: ShiftAssignmentPlan, requestId: string, user: AuthenticatedUser, previousUpdatedAt?: Date) {
-    const actor = this.actor(user);
-    if (!actor.employeeId) throw new ForbiddenException("Gắn tài khoản với hồ sơ nhân sự trước khi trình duyệt.");
+    if (!this.actor(user).employeeId) throw new ForbiddenException("Gắn tài khoản với hồ sơ nhân sự trước khi trình duyệt.");
+    return this.send(tx, plan, requestId, user, previousUpdatedAt);
+  }
+
+  private async send(tx: Prisma.TransactionClient, plan: ShiftAssignmentPlan, requestId: string, user: AuthenticatedUser, previousUpdatedAt?: Date) {
     const config = plan.config as unknown as PlanConfig;
     const request = await tx.request.update({
       where: { id: requestId, status: { in: ["draft", "returned"] } },
@@ -243,7 +223,7 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
         kind: config.kind, category: config.category, ...(previousUpdatedAt ? { previousUpdatedAt: previousUpdatedAt.toISOString() } : {})
       } }
     });
-    return this.engine.submit(tx, request, actor);
+    return this.engine.submit(tx, request, this.actor(user));
   }
 
   private affectedRange(plan: ShiftAssignmentPlan, previous: ShiftAssignmentPlan | null) {
