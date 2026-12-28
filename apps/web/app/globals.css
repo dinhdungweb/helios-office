@@ -26033,6 +26033,16 @@ small {
 }
 
 /* Shift schedule grid (AT-07) */
+@media (min-width: 901px) {
+  .user-workspace:has(> .shift-schedule-page) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+  }
+
+  .user-workspace:has(> .shift-schedule-page) > .user-topbar { flex-shrink: 0; }
+}
+
 .shift-schedule {
   display: grid;
   gap: 12px;

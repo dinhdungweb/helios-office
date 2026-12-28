@@ -112,8 +112,8 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
         <div className={ui.mobileSearch}><ScheduleSearch from={grid.from} view={view} templateId={templateId} department={departmentId} q={q} departments={departments} /></div>
       </div>
       <div className={`${planning.pageNav} ${planning.recordTools}`}><span>Hiển thị {employees.length ? `1 - ${employees.length}` : "0"} / {employees.length} bản ghi</span></div>
-      <div className={planning.tableArea}>
-        <div className={`timesheet-table-shell ${planning.tableWrap}`} tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">
+      <div className={`${planning.tableArea} ${styles.tableArea}`}>
+        <div className={`timesheet-table-shell ${planning.tableWrap} ${styles.tableWrap}`} tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">
           <table className={`timesheet-table ${styles.table}`} style={{ "--schedule-days": dates.length } as CSSProperties}>
             <colgroup>
               <col className={styles.indexColumn} />

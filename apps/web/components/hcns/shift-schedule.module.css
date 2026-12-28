@@ -103,3 +103,12 @@
     z-index: 2;
   }
 }
+
+/* Like Trial, the grid runs down to the bottom edge of the window and scrolls inside
+   that box. The viewport height itself is set on .user-workspace in globals.css. */
+@media (min-width: 901px) {
+  .page, .board { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  .board > * { flex-shrink: 0; }
+  .board > .tableArea { flex: 1 0 240px; min-height: 0; padding-block-end: 0; }
+  .board .tableArea .tableWrap { height: 100%; max-height: none; border: 0; border-radius: 0; }
+}

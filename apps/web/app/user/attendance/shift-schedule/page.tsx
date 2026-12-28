@@ -35,7 +35,7 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
 
   return (
     <UserFrame activeModule="attendance" sidebarItem="schedule" moduleQuickCreateKeys={canManage ? ["attendance-shift-assignment"] : []} title={selectedTemplate ? `Bảng phân ca · ${selectedTemplate.name}` : "Bảng phân ca"} search={<ScheduleSearch key={`${range.from}-${params?.department ?? ""}-${params?.q ?? ""}`} from={range.from} view={view} templateId={templateId} department={params?.department ?? ""} q={params?.q ?? ""} departments={departments} />}>
-      <main className={styles.page} aria-label="Phân ca">
+      <main className={`${styles.page} shift-schedule-page`} aria-label="Phân ca">
         <ShiftScheduleBoard key={`${range.from}-${view}-${params?.department ?? ""}-${params?.q ?? ""}`} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} templateId={templateId} templates={templates} q={params?.q ?? ""} canManage={canManage} />
       </main>
     </UserFrame>
