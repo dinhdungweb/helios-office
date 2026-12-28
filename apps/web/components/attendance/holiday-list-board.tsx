@@ -313,58 +313,11 @@ export function HolidayListBoard({
     .sort((a, b) => order * a.name.localeCompare(b.name, "vi"));
   const { pager, visible } = useDaysOffPage(rows);
   const [menu, setMenu] = useState<{ r: Day; x: number; y: number } | null>(null);
+  const hasActions = data.manage || data.canCreate;
   const [deleting, setDeleting] = useState<Day | null>(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  if (mode === "detail" && row)
-    return (
-      <main className={ui.page}>
-        <div className={s.panel}>
-          <h3>Thông tin chung</h3>
-          <dl className={s.details}>
-            {[...headers, "Chức vụ", "Loại nghỉ", "Ghi chú"].map((h, i) => (
-              <div key={h}>
-                <dt>{h}</dt>
-                <dd>
-                  {
-                    [...fields(row), scopeName(data.targets, row, "jobTitleIds"), types[kind(row)], row.note || "--"][
-                      i
-                    ]
-                  }
-                </dd>
-              </div>
-            ))}
-          </dl>
-          {group(row).length > 1 && (
-            <div className={s.scroll}>
-              <table className={s.grid}>
-                <thead>
-                  <tr>
-                    {[...headers, "Chức vụ"].map((h) => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {group(row).map((d) => (
-                    <tr key={d.id}>
-                      {[...values(data.targets, d), scopeName(data.targets, d, "jobTitleIds")].map((v, i) => (
-                        <td key={i}>{v}</td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className={s.footer}>
-            {data.manage && <Link href={url("edit", row)}>Sửa</Link>}
-            <Link href={path}>Quay lại</Link>
-          </div>
-        </div>
-      </main>
-    );
   if (mode) return <HolidayEditor options={data.targets} group={row ? group(row) : []} edit={mode === "edit"} />;
   return (
     <main className={ui.page + " " + s.wrap}>
@@ -417,6 +370,7 @@ export function HolidayListBoard({
                 <tr
                   key={r.id}
                   onContextMenu={(e) => {
+                    if (!hasActions) return;
                     e.preventDefault();
                     setMenu({ r, x: e.clientX, y: e.clientY });
                   }}
@@ -433,9 +387,7 @@ export function HolidayListBoard({
                   </td>
                   {fields(r).map((value, i) => (
                     <td key={i}>
-                      {i === 0 ? (
-                        <Link href={url("detail", r)}>{value}</Link>
-                      ) : i === 1 ? (
+                      {i === 1 && hasActions ? (
                         <button
                           onClick={(e) =>
                             setMenu({
@@ -481,7 +433,6 @@ export function HolidayListBoard({
             </>
           )}
           {data.canCreate && <Link href={url("copy", menu.r)}>Nhân bản</Link>}
-          <Link href={url("detail", menu.r)}>Chi tiết</Link>
         </RowActions>
       )}
       {deleting && (

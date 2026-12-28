@@ -1,6 +1,6 @@
 import { DaysOffQuick, DaysOffSearch } from "@/components/attendance/days-off-search";
 import { describeRequestAccess } from "@/lib/request-api";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { UserFrame } from "@/components/user/user-frame";
 import { StateBlock } from "@/components/ui/primitives";
 import { HolidayListBoard } from "@/components/attendance/holiday-list-board";
@@ -20,7 +20,10 @@ export default async function HolidayListPage({
     !ATTENDANCE_READ.some((k) => account?.effectivePermissionKeys.includes(k))
   )
     notFound();
-  const [data, { q = "", filter = "", mode, id }] = await Promise.all([getHolidayList(), searchParams]);
+  const { q = "", filter = "", mode, id } = await searchParams;
+  // 1Office không có trang chi tiết ngày nghỉ, đường dẫn cũ về danh sách.
+  if (mode === "detail") redirect("/user/attendance/holidays");
+  const data = await getHolidayList();
   const row = data?.rows.find((r) => r.id === id);
   if (
     data &&
@@ -28,18 +31,15 @@ export default async function HolidayListPage({
     !(
       (mode === "new" && data.canCreate) ||
       (mode === "copy" && row && data.canCreate) ||
-      (mode === "edit" && row && data.manage) ||
-      (mode === "detail" && row)
+      (mode === "edit" && row && data.manage)
     )
   )
     notFound();
   const title = !mode
     ? "Danh sách ngày nghỉ"
-    : mode === "detail"
-      ? "Chi tiết ngày nghỉ"
-      : mode === "edit"
-        ? "Sửa ngày nghỉ"
-        : "Tạo mới ngày nghỉ";
+    : mode === "edit"
+      ? "Sửa ngày nghỉ"
+      : "Tạo mới ngày nghỉ";
   return (
     <UserFrame
       activeModule="attendance"
