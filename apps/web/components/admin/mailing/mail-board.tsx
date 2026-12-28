@@ -39,6 +39,9 @@ import {
   type Sender,
 } from "./mail-types";
 import type { MailParams } from "./mail-page";
+import { HistoryControls, useHistoryLayout, mailColumns, HistoryPreview } from "./history-controls";
+import { historyUrl, readView, propertyUrl, sortFields, historyFields } from "./history-view";
+import { ListPagination } from "@/components/ui/list-pagination";
 import css from "./mail.module.css";
 
 function Navigation({ area }: { area: Area }) {
@@ -181,6 +184,10 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
     [query, search] = useState(""),
     [slice, jump] = useState(1);
   const layout = useMailTabs(area, filter, data.admin && mode === "list");
+  const historyLayout = useHistoryLayout(!!history, filter);
+  const view = readView(params.view);
+  const [detail, inspect] = useState("");
+  const currentLog = history?.logs.find((l) => l.id === detail);
   const once = useRef(false);
   useEffect(() => {
     if (params.code && params.state && !once.current) {
@@ -235,17 +242,8 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
       <TemplateEditor source={template} copy={mode === "add"} view={mode === "view"} />
     );
   }
-  const historyLayout = area === "mail_histories" && filter === "failed"
-    ? {
-        fields: [0, 1, 2, 7, 10, 4, 5, 8, 9],
-        sizes: [93.98, 274.45, 402.03, 328.52, 109.34, 111.98, 218.89, 91.23, 147.56],
-      }
-    : area === "mail_histories" && filter === "sent"
-      ? { fields: [0, 1, 2, 3, 4, 5, 7, 9], sizes: [109.16, 310.45, 419.61, 419.61, 127.45, 164.05, 72.89, 154.78] }
-      : null;
-  const historyLabels = [...columns.mail_histories, "Số lần gửi lại"];
-  const labels = historyLayout ? historyLayout.fields.map((i) => historyLabels[i]) : columns[area];
-  const sizes = historyLayout?.sizes ?? widths[area];
+  const labels = history ? mailColumns : columns[area];
+  const sizes = history ? historyLayout.sizes : widths[area];
   const reasonIndex = labels.indexOf("Lý do");
   const choices = new Map(data.options.map((o) => [o.id, o.name]));
   const rows = mail
@@ -267,19 +265,20 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
           .map((r) => ({ id: r.id, cols: [r.by || "", r.name, r.subject, r.object, r.topic, stamp(r.createdAt)] }))
       : (history?.logs || []).map(({ id, createdAt, action, afterValue: v }) => {
           const values = [
-            v.object,
+            v.object === "Gửi thử" ? "Hệ thống" : v.object,
             v.to,
             v.subject,
             v.preview || "",
-            v.provider,
+            v.accountType || "Hệ thống",
             v.from,
             action === "mail.sent" ? "Thành công" : "Lỗi",
             v.reason || "",
             v.by || "",
             stamp(createdAt),
+            v.fromName || "",
             Number(v.resends) > 0 ? String(v.resends) : "--",
           ];
-          return { id, cols: historyLayout ? historyLayout.fields.map((i) => values[i]) : values.slice(0, labels.length) };
+          return { id, cols: values };
         });
   const failures = new Map(
     history?.logs.filter((l) => l.action === "mail.failed" && l.afterValue.reason).map((l) => [l.id, l]),
@@ -299,14 +298,14 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
   const visible = history ? filtered : filtered.slice(offset, offset + 50),
     all = visible.length > 0 && visible.every((r) => checked.includes(r.id));
   const go = (n: number) => {
-    if (history) location.assign(paths.mail_histories + "?filter=" + encodeURIComponent(filter) + "&page=" + n);
+    if (history) location.assign(historyUrl(filter, view, n));
     else jump(n);
   };
   const row = data.accounts.find((a) => a.id === menu?.id),
     model = items.find((t) => t.id === menu?.id);
-  const indexes = labels
-    .map((_, i) => i)
-    .filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
+  const indexes = history
+    ? historyLayout.layout.ids
+    : labels.map((_, i) => i).filter((i) => !hidden.includes(i) && (data.admin || [0, 1, 3].includes(i)));
   const verify = async () => {
     if (!row) return;
     wait(true);
@@ -338,10 +337,11 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
       y: Math.max(4, Math.min(y, window.innerHeight - 270)),
     });
   return (
-    <main className={css.main} aria-busy={busy}>
+    <main className={css.main} aria-busy={busy} data-history={!!history}>
       {data.admin ? (
         <MailTabs
           layout={layout}
+          view={params.view}
           items={items}
           history={history}
           providers={Object.keys(data.providers)}
@@ -359,52 +359,61 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
         <div className={css.tabs} />
       )}
       <div className={css.tools}>
-        <button
-          data-mail-list-control
-          title="Cài đặt danh sách"
-          aria-label="Cài đặt danh sách"
-          onClick={(e) => {
-            e.stopPropagation();
-            popup(null);
-            config(!cols);
-          }}
-        >
-          <SlidersHorizontal size={16} />
-        </button>
-        {cols && (
-          <div data-mail-list-control className={css.menu} onClick={(e) => e.stopPropagation()}>
-            {!history && (
-              <input
-                type="search"
-                placeholder="Tìm kiếm"
-                aria-label="Tìm kiếm"
-                value={query}
-                onChange={(e) => {
-                  search(e.target.value);
-                  jump(1);
-                }}
-              />
-            )}
-            {labels.map((l, i) =>
-              data.admin || [0, 1, 3].includes(i) ? (
-                <label key={l}>
+        {history ? (
+          <HistoryControls state={historyLayout} filter={filter} raw={params.view} />
+        ) : (
+          <>
+            <button
+              data-mail-list-control
+              title="Cài đặt danh sách"
+              aria-label="Cài đặt danh sách"
+              onClick={(e) => {
+                e.stopPropagation();
+                popup(null);
+                config(!cols);
+              }}
+            >
+              <SlidersHorizontal size={16} />
+            </button>
+            {cols && (
+              <div data-mail-list-control className={css.menu} onClick={(e) => e.stopPropagation()}>
+                {!history && (
                   <input
-                    type="checkbox"
-                    disabled={indexes.length === 1 && indexes.includes(i)}
-                    checked={!hidden.includes(i)}
-                    onChange={() => hide(hidden.includes(i) ? hidden.filter((j) => j !== i) : [...hidden, i])}
+                    type="search"
+                    placeholder="Tìm kiếm"
+                    aria-label="Tìm kiếm"
+                    value={query}
+                    onChange={(e) => {
+                      search(e.target.value);
+                      jump(1);
+                    }}
                   />
-                  {l}
-                </label>
-              ) : null,
+                )}
+                {labels.map((l, i) =>
+                  data.admin || [0, 1, 3].includes(i) ? (
+                    <label key={l}>
+                      <input
+                        type="checkbox"
+                        disabled={indexes.length === 1 && indexes.includes(i)}
+                        checked={!hidden.includes(i)}
+                        onChange={() => hide(hidden.includes(i) ? hidden.filter((j) => j !== i) : [...hidden, i])}
+                      />
+                      {l}
+                    </label>
+                  ) : null,
+                )}
+              </div>
             )}
-          </div>
+            <span className={css.split} />
+          </>
         )}
-        <span className={css.split} />
-        <span>
-          Hiển thị {total ? offset + 1 : 0} - {offset + visible.length} / {total} bản ghi
-        </span>
-        {pages > 1 && (
+        {(!history || total > 0) && (
+          <span>
+            Hiển thị {total ? offset + 1 : 0} - {offset + visible.length} / {total} bản ghi
+          </span>
+        )}
+        {history && pages > 1 && <ListPagination currentPage={current} pageCount={pages} onPageChange={go} />}
+        {!history && pages > 1 && (
           <>
             <span>
               Trang: {String(current).padStart(2, "0")} / {pages}
@@ -439,15 +448,18 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
           </button>
         )}
       </div>
-      <div className={css.grid} data-area={area} data-filter={filter} onScroll={() => popup(null)}>
+      <div
+        className={css.grid}
+        data-area={area}
+        data-filter={filter}
+        data-split={!!currentLog && historyLayout.layout.mode === 2}
+        onScroll={() => popup(null)}
+      >
         <table>
           <colgroup>
             <col style={{ width: 50 }} />
             {indexes.map((i) => (
-              <col
-                key={i}
-                style={{ width: (sizes[i] / indexes.reduce((n, j) => n + sizes[j], 0)) * 100 + "%" }}
-              />
+              <col key={i} style={{ width: (sizes[i] / indexes.reduce((n, j) => n + sizes[j], 0)) * 100 + "%" }} />
             ))}
           </colgroup>
           <thead>
@@ -461,11 +473,31 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
                 />
               </th>
               {indexes.map((i) => (
-                <th key={i}>
-                  <button onClick={() => order({ index: i, dir: sort.index === i ? -sort.dir : 1 })}>
-                    {labels[i]}
-                    {sort.index === i ? (sort.dir > 0 ? " ↑" : " ↓") : ""}
-                  </button>
+                <th key={i} data-field={labels[i]}>
+                  {history ? (
+                    (() => {
+                      const field = sortFields.find((k) => historyFields[k] === labels[i]);
+                      return field ? (
+                        <a
+                          href={historyUrl(filter, {
+                            ...view,
+                            sort: field,
+                            asc: view.sort === field ? !view.asc : true,
+                          })}
+                        >
+                          {labels[i]}
+                          {field === view.sort ? (view.asc ? " ↑" : " ↓") : ""}
+                        </a>
+                      ) : (
+                        labels[i]
+                      );
+                    })()
+                  ) : (
+                    <button onClick={() => order({ index: i, dir: sort.index === i ? -sort.dir : 1 })}>
+                      {labels[i]}
+                      {sort.index === i ? (sort.dir > 0 ? " ↑" : " ↓") : ""}
+                    </button>
+                  )}
                 </th>
               ))}
             </tr>
@@ -474,7 +506,14 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
             {visible.map((r) => (
               <tr
                 key={r.id}
-                data-active={checked.includes(r.id) || menu?.id === r.id}
+                data-active={checked.includes(r.id) || menu?.id === r.id || detail === r.id}
+                onClick={
+                  history && historyLayout.layout.mode
+                    ? (e) => {
+                        if (!(e.target as Element).closest("button,input,a")) inspect(r.id);
+                      }
+                    : undefined
+                }
                 onContextMenu={(e) => {
                   if (!history || history.logs.some((l) => l.id === r.id && l.action === "mail.failed")) {
                     e.preventDefault();
@@ -492,35 +531,61 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
                     }
                   />
                 </td>
-                {indexes.map((i) => (
-                  <td key={i} title={i === reasonIndex && failures.has(r.id) ? undefined : r.cols[i]}>
-                    {i === reasonIndex && failures.has(r.id) ? <MailFailure log={failures.get(r.id)!} /> : r.cols[i] || "--"}
-                    {(!history || history.logs.some((l) => l.id === r.id && l.action === "mail.failed")) &&
-                      i === indexes.at(-1) && (
-                        <button
-                          data-mail-list-control
-                          aria-expanded={menu?.id === r.id}
-                          aria-label="Thao tác"
-                          className={css.more}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const box = e.currentTarget.getBoundingClientRect();
-                            config(false);
-                            if (menu?.id === r.id) popup(null);
-                            else trigger(r.id, box.left, box.bottom);
-                          }}
-                        >
-                          <DotsThree size={19} />
-                        </button>
+                {indexes.map((i) => {
+                  const link = history
+                    ? propertyUrl(
+                        labels[i],
+                        r.cols[i] || "",
+                        history.logs.find((l) => l.id === r.id)!.createdAt,
+                        filter,
+                        view,
+                      )
+                    : undefined;
+                  return (
+                    <td
+                      key={i}
+                      data-field={labels[i]}
+                      title={i === reasonIndex && failures.has(r.id) ? undefined : r.cols[i]}
+                    >
+                      {i === reasonIndex && failures.has(r.id) ? (
+                        <MailFailure log={failures.get(r.id)!} />
+                      ) : link ? (
+                        <a href={link}>{r.cols[i]}</a>
+                      ) : history && i === 2 && historyLayout.layout.mode ? (
+                        <button onClick={() => inspect(r.id)}>{r.cols[i]}</button>
+                      ) : (
+                        r.cols[i] || "--"
                       )}
-                  </td>
-                ))}
+                      {(!history || history.logs.some((l) => l.id === r.id && l.action === "mail.failed")) &&
+                        i === indexes.at(-1) && (
+                          <button
+                            data-mail-list-control
+                            aria-expanded={menu?.id === r.id}
+                            aria-label="Thao tác"
+                            className={css.more}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const box = e.currentTarget.getBoundingClientRect();
+                              config(false);
+                              if (menu?.id === r.id) popup(null);
+                              else trigger(r.id, box.left, box.bottom);
+                            }}
+                          >
+                            <DotsThree size={19} />
+                          </button>
+                        )}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
         </table>
         {!visible.length && <p>Không tìm thấy kết quả nào</p>}
       </div>
+      {currentLog && historyLayout.layout.mode > 0 && (
+        <HistoryPreview log={currentLog} mode={historyLayout.layout.mode} close={() => inspect("")} />
+      )}
       {menu && (
         <div className={css.menu} role="menu" style={{ position: "fixed", left: menu.x, top: menu.y }}>
           {history && (
@@ -619,14 +684,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
         </Modal>
       )}
       {preview && <Preview item={preview} close={() => show(undefined)} />}
-      {sender && (
-        <SendDialog
-          sender={sender}
-          options={data.options}
-          close={() => send(undefined)}
-          notify={notify}
-        />
-      )}
+      {sender && <SendDialog sender={sender} options={data.options} close={() => send(undefined)} notify={notify} />}
       {(error || params.error) && (
         <Alert
           text={error || "Kết nối Microsoft không thành công."}

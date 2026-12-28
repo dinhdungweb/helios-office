@@ -29,8 +29,14 @@ export async function mailAccounts() {
 export async function mailTemplates() {
   return call<Template[]>("/message-templates");
 }
-export async function mailHistory(page: number, filter: string) {
-  return call<History>("/mail-accounts/history?page=" + page + "&filter=" + encodeURIComponent(filter));
+export async function mailHistory(page: number, filter: string, view?: string) {
+  return call<History>(
+    "/mail-accounts/history?page=" +
+      page +
+      "&filter=" +
+      encodeURIComponent(filter) +
+      (view ? "&view=" + encodeURIComponent(view) : ""),
+  );
 }
 export async function mailAction(
   action: "save" | "send" | "verify" | "remove" | "template" | "deleteTemplate" | "oauth" | "callback" | "retry",

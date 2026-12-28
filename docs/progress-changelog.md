@@ -1,3 +1,9 @@
+## 28/12/2026 · ST-08 · Lịch sử gửi email
+
+Trên cùng Chrome HELIOSOFFICIAL đã mở Email đã gửi, Thành công và Gửi bị lỗi trên 1Office Trial (923, 795, 128) và production trước sửa (4, 2, 2). Đối chiếu thứ tự, độ rộng và căn lề 10, 8 và 9 cột dữ liệu, thanh công cụ, hộp tìm kiếm nâng cao, menu sắp xếp, chọn cột, kiểu xem và nội dung lỗi khi tự gửi lại. Bổ sung lọc theo ô, thời gian Việt Nam, điều kiện VÀ/HOẶC, lối tắt và sắp xếp trước phân trang. Trên Trial khi bấm phút gửi của thư QA kết quả trống và bấm số lần gửi lại vẫn hiện toàn bộ thư lỗi. Helios lọc theo đúng phút và số lần trong nhật ký. Không ghi tùy chọn vào tài khoản Trial.
+
+QA riêng với PostgreSQL có 107 thư, 53 thành công và 54 lỗi. Kiểm tra API với hai vai trò bị từ chối, năm khóa sắp xếp, trang 50/50/4 khi lọc 104 thư, dữ liệu cũ thiếu loại tài khoản, nhóm điều kiện và ba chuỗi gửi lại. Trên Chrome QA kiểm tra cả ba thẻ ở 1920 × 791, tìm trạng thái lỗi, bỏ lọc, bảng chọn cột, lưu Chia đôi và tải lại, số lần gửi lại, lần gửi trước và log kỹ thuật EDNS. 2.795 kiểm thử API và 222 kiểm thử UI policy đạt. Không gửi thêm thư trên Trial hay production trong lượt kiểm tra này.
+
 ## 28/12/2026 · HR-46 · Tiếp nhận hồ sơ từ danh mục đến Thông tin chung
 
 Trên Chrome HELIOSOFFICIAL đã xem 1Office Trial ở Hồ sơ nhân sự → Cài đặt chung, Thủ tục tiếp nhận, Tạo mới → Tiếp nhận, Sửa → Tiếp nhận, ghép cột import, thẻ Tiến trình tiếp nhận hồ sơ và hộp thoại Cập nhật thủ tục tiếp nhận. Có 9 thủ tục hoạt động, 2 thủ tục cho phép tệp, tổng cộng 20 trường ghép riêng. Đã thử đổi tình trạng và bỏ dấu nhận trên biểu mẫu, không lưu thay đổi trên Trial.

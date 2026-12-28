@@ -37,8 +37,13 @@ export class MailAccountsController {
     return this.mail.keywords();
   }
   @Get("history")
-  history(@Query("page") page: string, @Query("filter") filter: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.mail.history(Math.min(1000000, parseInt(page) || 1), filter, user);
+  history(
+    @Query("page") page: string,
+    @Query("filter") filter: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("view") view?: string,
+  ) {
+    return this.mail.history(Math.min(1000000, parseInt(page) || 1), filter, user, view);
   }
   @Post("history/:id/retry")
   retry(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {

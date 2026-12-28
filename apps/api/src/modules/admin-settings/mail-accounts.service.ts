@@ -1,5 +1,6 @@
 import { resolveEffectivePermissionKeys } from "../account-access/account-access.utils";
 import { MailResendDto, readResend, resendKey, ResendFilterDto, resendActivityWhere } from "./mail-resend";
+import { earlierDeliveries, historyPage, historySearch } from "./mail-history-query";
 import { mailHistoryTab } from "./mail-history-tabs";
 import { slipDefaults } from "./payslip-defaults";
 import { expiredMail, rememberMail, takeMail, retryQueuedMail } from "./mail-retry";
@@ -429,6 +430,8 @@ export class MailAccountsService {
         action: ok ? "mail.sent" : "mail.failed",
         afterValue: {
           from: row.fromEmail,
+          fromName: row.fromName,
+          accountType: "Hệ thống",
           to: dto.to.join(", "),
           subject: dto.subject,
           preview: text.slice(0, 200),
@@ -475,7 +478,8 @@ export class MailAccountsService {
 
     return { queued: !!meta.queueId };
   }
-  async history(page: number, filter: string, user: AuthenticatedUser) {
+  async history(page: number, filter: string, user: AuthenticatedUser, view?: string) {
+    const search = historySearch(view);
     // A synchronous test replay writes its replacement before the automatic marker.
     // Retain both audit events but count only the latest attempt, before filtering/paging.
     // A queue retry only schedules a job, so it cannot prove a replacement was written.
@@ -488,6 +492,7 @@ export class MailAccountsService {
         AND d."entityType" = 'MailDelivery' AND d.action = 'mail.failed'
         AND d."afterValue"->>'object' = 'Gửi thử' AND d."afterValue"->>'queueId' IS NULL`;
     const where = {
+      ...search.where,
       entityType: "MailDelivery",
       ...(replaced.length ? { id: { notIn: replaced.map((r) => r.id) } } : {}),
     };
@@ -500,20 +505,15 @@ export class MailAccountsService {
         where: { accountId_scope: { accountId: user.account.id, scope: "mail.tabs.mail_histories" } },
         select: { value: true },
       });
-      selection = { ...where, AND: [mailHistoryTab(pref?.value, filter)] };
+      selection = { ...where, AND: [search.where, mailHistoryTab(pref?.value, filter)] };
     }
     const [sent, failed, matched, logs] = await Promise.all([
       this.db.auditLog.count({ where: { ...where, action: "mail.sent" } }),
       this.db.auditLog.count({ where: { ...where, action: "mail.failed" } }),
       custom ? this.db.auditLog.count({ where: selection }) : undefined,
-      this.db.auditLog.findMany({
-        where: selection,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: 50,
-        skip: 50 * Math.max(0, page - 1),
-        select: { id: true, createdAt: true, action: true, afterValue: true, actorAccountId: true },
-      }),
+      historyPage(this.db, selection, page, search.sort, search.asc),
     ]);
+    const previous = await earlierDeliveries(this.db, logs);
     const replayed = new Set(
       (
         await this.db.auditLog.findMany({
@@ -544,7 +544,9 @@ export class MailAccountsService {
         const afterValue = Object.fromEntries(
           Object.entries(fields || {}).filter(([key]) => !key.startsWith("queue") && key !== "retryable"),
         );
-        if (reasons.has(l.id)) afterValue.reason = [fields?.reason, reasons.get(l.id)].filter(Boolean).join(" · ");
+        if (reasons.has(l.id)) afterValue.stopReason = reasons.get(l.id);
+        const attempts = previous.get(l.id);
+        if (attempts?.length && attempts.length <= Number(fields?.resends)) afterValue.previous = attempts;
         return { id: l.id, createdAt: l.createdAt, action: l.action, afterValue, retryable };
       }),
     };

@@ -1,3 +1,7 @@
+## 28/12/2026 · ST-08 · Ba thẻ lịch sử gửi email
+
+Cập nhật đồng thời web và API, không có migration. Cấu hình cột và kiểu xem theo từng thẻ, lối tắt tìm kiếm theo tài khoản. Nhật ký cũ thiếu loại tài khoản dùng Hệ thống theo nguồn gửi tập trung. Tên gửi đi và mã SMTP chỉ hiện khi có trong nhật ký. Chỉ ghép các lần trước khi có liên kết với lần gửi đầu hoặc công việc trong hàng đợi. Giữ quyền quản lý, không bật gửi lại. Hậu kiểm ba thẻ bằng bộ lọc, menu và lỗi QA có sẵn.
+
 ## 28/12/2026 · HR-46 · Thủ tục tiếp nhận hồ sơ
 
 Khi phát hành, chạy migration `20261228121000_hr46_receipts` trước rồi cập nhật API, worker import và web cùng phiên bản. Danh mục ban đầu có 12 thủ tục, 9 hoạt động. Mã mới từ 100 để tránh ghi nhầm dữ liệu của các mã cũ. Bật tự đánh dấu theo cấu hình quan sát trên Trial. Không cập nhật hồi tố hồ sơ đang có. Nếu cần ẩn mục đã có dữ liệu, chuyển sang Không hoạt động.

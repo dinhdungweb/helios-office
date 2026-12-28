@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { History } from "./mail-types";
+import { stamp, type History } from "./mail-types";
 import css from "./mail.module.css";
 
 function guidance(reason: string, code?: string) {
@@ -19,12 +19,21 @@ export function MailFailure({ log }: { log: History["logs"][number] }) {
   const panel = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const skipFocus = useRef(false);
-  const { reason, smtpCode, resends } = log.afterValue;
+  const { reason, smtpCode, resends, stopReason } = log.afterValue;
+  const previous = (Array.isArray(log.afterValue.previous) ? log.afterValue.previous : []) as {
+    date: string;
+    reason: string;
+  }[];
+  const pinned = useRef(false);
   const cancel = () => clearTimeout(timer.current);
   function hideSoon() {
     cancel();
     timer.current = setTimeout(() => {
-      if (!panel.current?.matches(":hover, :focus-within") && !trigger.current?.matches(":focus, :hover"))
+      if (
+        !pinned.current &&
+        !panel.current?.matches(":hover, :focus-within") &&
+        !trigger.current?.matches(":focus, :hover")
+      )
         setAnchor(undefined);
     }, 160);
   }
@@ -32,12 +41,13 @@ export function MailFailure({ log }: { log: History["logs"][number] }) {
     cancel();
     setAnchor({
       x: Math.max(8, Math.min(window.innerWidth - 8, x + 20)),
-      y: Math.max(8, Math.min(window.innerHeight - 140, y - 10)),
+      y: Math.max(8, Math.min(window.innerHeight - (Number(resends) ? 240 : 140), y - 10)),
     });
   }
   useEffect(() => {
     if (!anchor) return;
     const close = () => {
+      pinned.current = false;
       cancel();
       setAnchor(undefined);
     };
@@ -95,6 +105,7 @@ export function MailFailure({ log }: { log: History["logs"][number] }) {
           }
         }}
         onClick={(e) => {
+          pinned.current = true;
           if (!e.detail && anchor) {
             panel.current?.querySelector("summary")?.focus();
             return;
@@ -122,6 +133,20 @@ export function MailFailure({ log }: { log: History["logs"][number] }) {
           >
             <b>{reason}</b>
             <div>{guidance(reason, smtpCode)}</div>
+            {Number(resends) > 0 && <div className={css.retryInfo}>Đã tự gửi lại {resends} lần</div>}
+            {stopReason && <div className={css.retryStop}>{stopReason}</div>}
+            {previous.length > 0 && (
+              <div className={css.previous}>
+                <strong>Các lần gửi trước đó ({previous.length})</strong>
+                <ul>
+                  {previous.map((a) => (
+                    <li key={a.date}>
+                      <time>{stamp(a.date)}</time> — {a.reason}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <details>
               <summary>Xem log kỹ thuật</summary>
               <pre>

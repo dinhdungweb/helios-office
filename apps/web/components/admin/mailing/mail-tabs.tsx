@@ -11,6 +11,7 @@ import {
   type History,
   type Template,
 } from "./mail-types";
+import { historyUrl, readView } from "./history-view";
 import css from "./mail.module.css";
 
 const links = { ...baseLinks, resend: "Tự động gửi lại" };
@@ -146,12 +147,14 @@ function tabUrl(target: Target, id: string) {
   return paths[target] + (id ? "?filter=" + encodeURIComponent(id) : "");
 }
 export function MailTabs({
+  view,
   layout,
   items,
   history,
   providers,
   people,
 }: {
+  view?: string;
   layout: Layout;
   items: Template[];
   history: History | null;
@@ -193,7 +196,11 @@ export function MailTabs({
     return (
       <a
         key={t.id}
-        href={tabUrl(t.target, t.target === area ? t.id : t.base)}
+        href={
+          history && t.target === area
+            ? historyUrl(t.id, readView(view))
+            : tabUrl(t.target, t.target === area ? t.id : t.base)
+        }
         data-current={active === t.id}
         aria-current={active === t.id ? "page" : undefined}
       >
