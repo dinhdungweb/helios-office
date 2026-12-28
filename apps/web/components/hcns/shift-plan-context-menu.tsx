@@ -85,19 +85,19 @@ export function ShiftPlanContextMenu({ plan, x, y, origin, onClose }: { plan: Se
     return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", key); };
   }, [stage, onClose, origin]);
 
-  if (stage === "withdraw") return <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} onDone={finish} />;
+  if (stage === "withdraw") return <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} rejected={plan.rejected} onDone={finish} />;
   if (stage === "delete") return <ShiftPlanDelete id={plan.id} title={plan.title} updatedAt={plan.updatedAt} onDone={finish} />;
   if (stage === "files") return <ShiftPlanAddFiles plan={plan} files={picked} onDone={finish} />;
   if (stage === "configure") return <RowActionConfiguration title="Tùy chỉnh tác vụ chuột phải Phân ca làm việc" groups={groups} defaults={DEFAULTS} actions={ACTIONS} endpoint={ENDPOINT} onDone={setGroups} onClose={finish} />;
 
   const detail = `${SHIFT_PLANS_PATH}/${plan.id}` as Route;
-  const allowed: Record<Action, boolean> = { withdraw: plan.active, files: true, edit: true, copy: true, delete: plan.deletable, detail: true };
+  const allowed: Record<Action, boolean> = { withdraw: plan.active || plan.rejected, files: true, edit: true, copy: true, delete: plan.deletable, detail: true };
   return <div ref={root} className={css.rowMenu} role="menu" tabIndex={-1} aria-label={`Thao tác ${plan.title}`} style={{ ...position, outline: "none" }}>
     {groups.map((group) => group.filter((action) => allowed[action])).filter((group) => group.length).map((group, index) => <div className={css.menuGroup} role="group" key={index}>
       {group.map((action) => {
         const { label, Icon } = ACTIONS[action];
         if (action === "withdraw" || action === "delete") return <button key={action} type="button" role="menuitem" onClick={() => setStage(action)}><Icon size={16} />{label}</button>;
-        if (action === "edit" && !plan.editable) return <button key={action} type="button" role="menuitem" disabled title={plan.active ? "Hoàn duyệt phiếu trước khi sửa" : undefined}><Icon size={16} />{label}</button>;
+        if (action === "edit" && !plan.editable) return <button key={action} type="button" role="menuitem" disabled title={plan.active || plan.rejected ? "Hoàn duyệt phiếu trước khi sửa" : undefined}><Icon size={16} />{label}</button>;
         if (action === "files") return <TemplateActionSubmenu key={action} label={label} Icon={Icon}>
           <button type="button" role="menuitem" onClick={() => picker.current?.click()}><FileDownload size={16} />Tải lên trực tiếp</button>
           <button type="button" role="menuitem" onClick={() => setStage("files")}><CloudUpload size={16} />Chọn từ drive khác</button>

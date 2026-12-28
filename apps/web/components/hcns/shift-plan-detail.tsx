@@ -11,7 +11,7 @@ import { ArrowSquareOut, CaretLeft, Copy, PencilSimple } from "@/lib/icons";
 import { formatDate, formatDateTime } from "@/lib/request-format";
 import { getShiftSettingsData } from "@/lib/shift-api";
 import { planColumns } from "@/lib/shift-plan";
-import { PLAN_CATEGORIES, PLAN_KINDS, PLAN_MODES, SHIFT_PLANS_PATH, canDeleteShiftPlan, canEditShiftPlan, shiftPlanStatus, shiftPlanSteps, type PlanApproval } from "@/lib/shift-planning";
+import { PLAN_CATEGORIES, PLAN_KINDS, PLAN_MODES, SHIFT_PLANS_PATH, canDeleteShiftPlan, canEditShiftPlan, isRejectedShiftPlan, shiftPlanStatus, shiftPlanSteps, type PlanApproval } from "@/lib/shift-planning";
 
 const otherOperators: Record<string, string> = {
   in: "thuộc", not_in: "không thuộc", eq: "bằng", neq: "khác", contains: "chứa",
@@ -30,10 +30,12 @@ export function ShiftPlanDetail({ result, user, quick = false }: { result: Loade
   const { plan } = result;
   const config = plan.config;
   const approval = plan.approvalRequest;
-  const canWithdraw = plan.active && (!approval || (approval.status === "approved" && (
-    user?.account?.adminRole === "system_admin" || approval.steps.some((step) => step.round === approval.round &&
-      step.assignees.some(({ status, employee }) => status === "approved" && employee.id === user?.account?.employeeId))
-  )));
+  const rejected = isRejectedShiftPlan(plan);
+  // Only the administrator or whoever decided this round takes the decision back.
+  const canWithdraw = (plan.active && !approval) || ((rejected || (plan.active && approval?.status === "approved")) && (
+    user?.account?.adminRole === "system_admin" || Boolean(approval?.steps.some((step) => step.round === approval.round &&
+      step.assignees.some(({ status, employee }) => status === approval.status && employee.id === user?.account?.employeeId)))
+  ));
   const historyLabels: Record<string, string> = {
     "shift_plan.create": "Tạo phiếu", "shift_plan.update": "Cập nhật phiếu", "shift_plan.approve": "Duyệt phiếu",
     "shift_plan.withdraw": "Hoàn duyệt", "shift_plan.delete": "Xóa phiếu", "shift_plan.add_files": "Thêm tài liệu", "shift_plan.restore": "Khôi phục lịch sau khi hoàn duyệt bản sửa"
@@ -81,11 +83,11 @@ export function ShiftPlanDetail({ result, user, quick = false }: { result: Loade
         {approval && <Link className={styles.tab} href={`/user/requests/detail?id=${approval.id}&tab=workflow`}>Quy trình duyệt</Link>}
       </nav>
       <div className={styles.actions} role="group" aria-label="Thao tác phiếu phân ca">
-        {canWithdraw && <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} />}
+        {canWithdraw && <ShiftPlanWithdraw id={plan.id} title={plan.title} updatedAt={plan.updatedAt} rejected={rejected} />}
         {canDeleteShiftPlan(plan) && <ShiftPlanDelete id={plan.id} title={plan.title} updatedAt={plan.updatedAt} redirectToList={!quick} />}
         {canEditShiftPlan(plan)
           ? <Link className={ui.action} href={`/user/attendance/shift-schedule/new?id=${plan.id}`}><PencilSimple size={15} />Sửa</Link>
-          : <button type="button" className={ui.action} disabled title={plan.active ? "Hoàn duyệt phiếu trước khi sửa" : undefined}><PencilSimple size={15} />Sửa</button>}
+          : <button type="button" className={ui.action} disabled title={plan.active || rejected ? "Hoàn duyệt phiếu trước khi sửa" : undefined}><PencilSimple size={15} />Sửa</button>}
         <Link className={ui.action} href={`/user/attendance/shift-schedule/new?copy=${plan.id}`}><Copy size={15} />Nhân bản</Link>
         {quick
           ? <Link className={ui.action} href={`${SHIFT_PLANS_PATH}/${plan.id}`}><ArrowSquareOut size={15} />Xem chi tiết</Link>

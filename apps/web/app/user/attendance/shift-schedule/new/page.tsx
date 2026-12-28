@@ -5,7 +5,7 @@ import { ShiftAssignmentForm } from "@/components/hcns/shift-assignment-form";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { getScheduleData } from "@/lib/shift-api";
 import { monthRange } from "@/lib/shift-format";
-import { SHIFT_PLANS_PATH } from "@/lib/shift-planning";
+import { SHIFT_PLANS_PATH, isRejectedShiftPlan, type PlanApproval } from "@/lib/shift-planning";
 import Link from "next/link";
 
 export default async function NewShiftAssignmentPage({ searchParams }: { searchParams: Promise<{ id?: string; copy?: string }> }) {
@@ -17,8 +17,10 @@ export default async function NewShiftAssignmentPage({ searchParams }: { searchP
   const source = id || copy;
   const details = allowed ? await Promise.all([assignmentOptionsAction(), source ? assignmentFindAction(source) : Promise.resolve(undefined)]).then(([options, initial]) => ({ options, initial, error: "" })).catch((e: unknown) => ({ options: null, initial: undefined, error: e instanceof Error ? e.message : "Không tải được cấu hình phân ca." })) : null;
   const initial = details?.initial && copy && !id ? { ...details.initial, id: "", title: `Bản sao ${details.initial.title}`.slice(0, 180), files: [] } : details?.initial;
+  const saved = id ? details?.initial as (NonNullable<typeof initial> & { approvalRequest: PlanApproval | null }) | undefined : undefined;
+  const locked = saved?.active ? "Phiếu đã duyệt không sửa được" : saved && isRejectedShiftPlan(saved) ? "Phiếu không duyệt không sửa được" : null;
   return <UserFrame activeModule="attendance" sidebarItem="schedule" title={id ? "Cập nhật phân ca" : "Tạo mới phân ca"} moduleQuickCreateKeys={allowed ? ["attendance-shift-assignment"] : []}>
-    {!allowed ? <StateBlock tone="error" title="Bạn không có quyền phân ca" /> : data.source !== "api" ? <StateBlock tone="error" title="Chưa tải được dữ liệu phân ca">{data.error}</StateBlock> : id && details?.initial?.active ? <StateBlock title="Phiếu đã duyệt không sửa được">Hoàn duyệt phiếu trước khi sửa. <Link href={`${SHIFT_PLANS_PATH}/${id}`}>Mở phiếu</Link></StateBlock>
+    {!allowed ? <StateBlock tone="error" title="Bạn không có quyền phân ca" /> : data.source !== "api" ? <StateBlock tone="error" title="Chưa tải được dữ liệu phân ca">{data.error}</StateBlock> : locked ? <StateBlock title={locked}>Hoàn duyệt phiếu trước khi sửa. <Link href={`${SHIFT_PLANS_PATH}/${id}`}>Mở phiếu</Link></StateBlock>
       : details?.options ? <ShiftAssignmentForm grid={data.grid} today={today} options={details.options} initial={initial} /> : <StateBlock tone="error" title="Chưa tải được cấu hình phân ca">{details?.error}</StateBlock>}
   </UserFrame>;
 }

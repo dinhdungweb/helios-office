@@ -192,6 +192,40 @@ export class ShiftPlanApprovalService implements OnModuleInit, RequestTypeHandle
     return { id, active: false };
   }
 
+  // Like Trial: a rejected slip goes straight back to waiting and its workflow starts over. It never
+  // applied, so no schedule changes.
+  async reopenRejected(user: AuthenticatedUser, id: string, updatedAt: Date, reason: string) {
+    const scope = await this.scopes.resolve(user, permission);
+    const actor = this.actor(user);
+    const notices = await this.prisma.$transaction(async (tx) => {
+      const plan = await tx.shiftAssignmentPlan.findUnique({ where: { id }, include: { approvalLink: { include: { request: true } } } });
+      if (!plan || !planScopeContains(scope, plan.scope as unknown as ResolvedScope)) throw new ForbiddenException("Bạn không có quyền hoàn duyệt phiếu này.");
+      const request = plan.approvalLink?.request;
+      if (plan.active || request?.status !== "rejected" || plan.updatedAt.getTime() !== updatedAt.getTime()) throw new ConflictException("Phiếu đã thay đổi. Hãy tải lại trang.");
+      if (user.account?.adminRole !== "system_admin") {
+        const decision = await tx.approvalAssignee.findFirst({
+          where: { employeeId: actor.employeeId, status: "rejected", step: { requestId: request.id, round: request.round } }
+        });
+        if (!decision) throw new ForbiddenException("Chỉ quản trị hệ thống hoặc người đã từ chối phiếu trong vòng hiện tại được hoàn duyệt.");
+      }
+      const previous = plan.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: plan.supersedesId } }) : null;
+      if (plan.supersedesId && !previous?.active) throw new ConflictException("Lịch hiện hành đã thay đổi. Hãy nhân bản thành phiếu mới.");
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId: actor.employeeId || null, action: "shift_plan.withdraw", entityType: "ShiftAssignmentPlan", entityId: id,
+        afterValue: { approvalRequestId: request.id, withdrawnFrom: "rejected", ...(reason ? { reason } : {}) }
+      } });
+      return this.restart(tx, plan, request.id, user, reason || "Hoàn duyệt phiếu phân ca", previous?.updatedAt);
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    await this.dispatch(notices, user);
+    return { id, active: false };
+  }
+
+  // Starts the workflow of a pending or rejected slip over with what the slip holds now.
+  async restart(tx: Prisma.TransactionClient, plan: ShiftAssignmentPlan, requestId: string, user: AuthenticatedUser, reason: string, previousUpdatedAt?: Date) {
+    await this.engine.reopen(tx, requestId, this.actor(user), reason);
+    return this.resubmit(tx, plan, requestId, user, previousUpdatedAt);
+  }
+
   // AT-58: xóa phiếu chưa duyệt thì đóng luôn quy trình đang mở của phiếu đó.
   async cancelForDelete(user: AuthenticatedUser, requestId: string, title: string) {
     const actor = this.actor(user);

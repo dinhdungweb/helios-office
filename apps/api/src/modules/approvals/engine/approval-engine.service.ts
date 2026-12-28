@@ -335,6 +335,20 @@ export class ApprovalEngineService {
     return this.prisma.request.findUniqueOrThrow({ where: { id: requestId } });
   }
 
+  // AT-58: takes a pending or rejected request back inside the caller's transaction, so it can be
+  // submitted again as a new round. Decisions of the old round stay on record but no longer count.
+  // Only for types that hold nothing while pending: onWithdrawn is not called.
+  async reopen(tx: Tx, requestId: string, actor: EngineActor, reason: string): Promise<Request> {
+    const request = await this.requestOf(tx, requestId);
+    if (request.status !== "pending" && request.status !== "rejected") throw this.staleError();
+    const open = await tx.approvalStep.findMany({ where: { requestId, status: "active" }, select: { id: true } });
+    for (const step of open) await this.closeStep(tx, step.id, "cancelled", "cancelled");
+    const reopened = await this.transition(tx, request, { status: "returned", decidedAt: null });
+    await tx.approvalAction.create({ data: { requestId, actorId: actorIdOf(actor), action: "return", reason, data: { reopenedFrom: request.status } } });
+    await this.writeAudit(tx, "request.reopen", reopened, actor, { reason, reopenedFrom: request.status });
+    return reopened;
+  }
+
   // LV-06 + §4. The requester cancels a request not yet approved; someone with
   // permission.requests.manage (asManager) may also cancel an approved one, with a reason.
   async cancel(requestId: string, actor: EngineActor, reason: string | undefined, asManager: boolean) {

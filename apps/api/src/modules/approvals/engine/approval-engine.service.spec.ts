@@ -179,7 +179,7 @@ function setup(flow: FlowDefinition | null = twoSteps) {
   };
   const openStep = () => db.steps.find((step) => step.status === "active")!;
   const request = () => db.requests[0];
-  return { engine, db, handler, notifications, submit, openStep, request };
+  return { client, engine, db, handler, notifications, submit, openStep, request };
 }
 
 describe("ApprovalEngineService", () => {
@@ -393,6 +393,29 @@ describe("ApprovalEngineService", () => {
     expect(flowAll.nodeId).toBe("hr");
     await engine.recall("req-1", { employeeId: "staff" });
     expect(request().status).toBe("draft");
+  });
+
+  it("reopens a pending or rejected request as a new round that starts from the first step", async () => {
+    const { client, engine, db, submit, openStep, request } = setup();
+    await submit();
+    await expect(engine.reopen(client as never, "missing", { employeeId: "staff" }, "Sửa")).rejects.toThrow("Không tìm thấy");
+    await engine.decide(openStep().id, { employeeId: "head" }, "approve");
+    const stale = openStep().id;
+    await engine.reopen(client as never, "req-1", { employeeId: "staff" }, "Sửa");
+    expect(request().status).toBe("returned");
+    await submit();
+    expect(request()).toMatchObject({ status: "pending", round: 2 });
+    expect(openStep().nodeId).toBe("manager");
+    await expect(engine.decide(stale, { employeeId: "hr" }, "approve")).rejects.toThrow(ConflictException);
+
+    await engine.decide(openStep().id, { employeeId: "head" }, "reject", "Sai ca");
+    await engine.reopen(client as never, "req-1", { employeeId: "head" }, "Hoàn duyệt");
+    await submit();
+    expect(request()).toMatchObject({ status: "pending", round: 3, decidedAt: null });
+    expect(db.steps.filter((step) => step.status === "active")).toHaveLength(1);
+
+    request().status = "approved";
+    await expect(engine.reopen(client as never, "req-1", { employeeId: "head" }, "Hoàn duyệt")).rejects.toThrow(ConflictException);
   });
 
   it("only lets HR cancel an approved request, with a reason, and undoes its effects", async () => {

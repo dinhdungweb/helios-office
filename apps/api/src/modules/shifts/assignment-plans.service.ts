@@ -116,8 +116,11 @@ export class AssignmentPlansService {
     return { id, deleted: true };
   }
 
-  withdraw(user: AuthenticatedUser, id: string, updatedAt: string, reason: string) {
-    if (!reason.trim() || !Number.isFinite(Date.parse(updatedAt))) throw new BadRequestException("Hãy nhập lý do và tải lại phiếu trước khi hoàn duyệt.");
+  async withdraw(user: AuthenticatedUser, id: string, updatedAt: string, reason = "") {
+    if (!Number.isFinite(Date.parse(updatedAt))) throw new BadRequestException("Tải lại phiếu trước khi hoàn duyệt.");
+    const { approvalRequest } = await this.find(user, id);
+    if (approvalRequest?.status === "rejected") return this.approvals.reopenRejected(user, id, new Date(updatedAt), reason.trim());
+    if (!reason.trim()) throw new BadRequestException("Hãy nhập lý do hoàn duyệt.");
     return this.approvals.withdraw(user, id, new Date(updatedAt), reason.trim());
   }
 
@@ -139,10 +142,11 @@ export class AssignmentPlansService {
     }
     const returned = !!old && !old.active && Boolean(old.approvalRequest && ["draft", "returned"].includes(old.approvalRequest.status));
     const withdrawn = !!old && !old.active && !old.approvalRequestId && Boolean(old.withdrawnAt);
-    const reopen = returned || withdrawn;
+    const pending = !!old && !old.active && old.approvalRequest?.status === "pending";
     // Like Trial: an approved slip is changed by withdrawing it first.
     if (old?.active) throw new ConflictException("Phiếu đã duyệt không sửa được. Hãy hoàn duyệt phiếu trước.");
-    if (old && !reopen) throw new ConflictException("Phiếu đang chờ duyệt hoặc đã được thay thế.");
+    if (old?.approvalRequest?.status === "rejected") throw new ConflictException("Phiếu không được duyệt. Hãy hoàn duyệt phiếu trước khi sửa.");
+    if (old && !returned && !withdrawn && !pending) throw new ConflictException("Phiếu đã được thay thế hoặc ngừng áp dụng.");
     if (old && expectedUpdatedAt !== old.updatedAt.toISOString()) throw new ConflictException("Phân ca đã được thay đổi. Tải lại trang trước khi lưu.");
     const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const options = await this.options(user);
@@ -204,7 +208,7 @@ export class AssignmentPlansService {
     const outcome = await this.prisma.$transaction(async tx => {
       const locked = await tx.attendancePeriod.findFirst({ where: { status: "locked", month: { gte: from.slice(0, 7), ...(until ? { lte: until.slice(0, 7) } : {}) } } });
       if (locked) throw new BadRequestException(`Kỳ công ${locked.month} đã chốt.`);
-      const needsApproval = returned || await this.approvals.requiresApproval(tx);
+      const needsApproval = returned || pending || await this.approvals.requiresApproval(tx);
       // Revisions made before editing required a withdrawal still replace their original.
       const previous = old?.supersedesId ? await tx.shiftAssignmentPlan.findUnique({ where: { id: old.supersedesId } }) : null;
       if (old?.supersedesId && (!previous?.active || !planScopeContains(scope, previous.scope as unknown as typeof scope))) {
@@ -244,6 +248,9 @@ export class AssignmentPlansService {
       } });
       const notices = !needsApproval ? [] : returned && old?.approvalRequestId
         ? await this.approvals.resubmit(tx, saved, old.approvalRequestId, user, previous?.updatedAt)
+        : pending && old?.approvalRequestId
+        // Approvers must see what they approve, so an edit starts the workflow over.
+        ? await this.approvals.restart(tx, saved, old.approvalRequestId, user, "Sửa phiếu phân ca", previous?.updatedAt)
         : await this.approvals.start(tx, saved, user, previous?.updatedAt);
       return { id: saved.id, needsApproval, notices, previous };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

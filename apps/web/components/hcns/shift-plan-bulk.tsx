@@ -8,9 +8,9 @@ import { Trash } from "@/lib/icons";
 import { assignmentDeleteAction, assignmentWithdrawAction } from "@/lib/assignment-plan-actions";
 import styles from "./shift-planning.module.css";
 
-export type BulkPlan = { id: string; title: string; updatedAt: string; active: boolean; deletable: boolean };
+export type BulkPlan = { id: string; title: string; updatedAt: string; active: boolean; deletable: boolean; rejected: boolean };
 
-// AT-58 theo Trial: thanh thao tác của các phiếu đã chọn có Hoàn duyệt (phiếu đang áp dụng)
+// AT-58 theo Trial: thanh thao tác của các phiếu đã chọn có Hoàn duyệt (phiếu đã duyệt, không duyệt)
 // và Xóa (phiếu chưa duyệt). Mỗi phiếu vẫn qua đúng kiểm tra quyền và kỳ công của API.
 export function ShiftPlanBulkActions({ plans }: { plans: BulkPlan[] }) {
   const router = useRouter();
@@ -20,6 +20,7 @@ export function ShiftPlanBulkActions({ plans }: { plans: BulkPlan[] }) {
   const [report, setReport] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
   const applying = plans.filter(({ active }) => active);
+  const decided = plans.filter(({ active, rejected }) => active || rejected);
   const removable = plans.filter(({ deletable }) => deletable);
 
   const run = (targets: BulkPlan[], dialog: HTMLDialogElement | null, act: (plan: BulkPlan) => Promise<{ ok: true } | { ok: false; error: string }>) => {
@@ -39,7 +40,7 @@ export function ShiftPlanBulkActions({ plans }: { plans: BulkPlan[] }) {
   };
 
   return <>
-    {applying.length > 0 && <button type="button" className={ui.action} disabled={pending}
+    {decided.length > 0 && <button type="button" className={ui.action} disabled={pending}
       onClick={() => { setReason(""); setReport([]); withdrawDialog.current?.showModal(); }}>Hoàn duyệt</button>}
     {removable.length > 0 && <button type="button" className={ui.action} disabled={pending}
       onClick={() => { setReport([]); deleteDialog.current?.showModal(); }}><Trash size={15} aria-hidden="true" />Xóa</button>}
@@ -48,17 +49,18 @@ export function ShiftPlanBulkActions({ plans }: { plans: BulkPlan[] }) {
       onCancel={(event) => { if (pending) event.preventDefault(); }}>
       <form className={styles.detail} onSubmit={(event) => {
         event.preventDefault();
-        if (!reason.trim()) return;
-        run(applying, withdrawDialog.current, (plan) => assignmentWithdrawAction(plan.id, plan.updatedAt, reason.trim()));
+        if (applying.length && !reason.trim()) return;
+        run(decided, withdrawDialog.current, (plan) => assignmentWithdrawAction(plan.id, plan.updatedAt, plan.active ? reason.trim() : undefined));
       }}>
-        <h2 id="bulk-withdraw-title">Hoàn duyệt {applying.length} phiếu phân ca?</h2>
-        <p>Các phiếu đang áp dụng sẽ ngừng áp dụng và lịch trở về bản trước nếu có.</p>
-        <label className={styles.reasonLabel}>Lý do hoàn duyệt
+        <h2 id="bulk-withdraw-title">Hoàn duyệt {decided.length} phiếu phân ca?</h2>
+        {applying.length > 0 && <p>Các phiếu đang áp dụng sẽ ngừng áp dụng và lịch trở về bản trước nếu có.</p>}
+        {decided.length > applying.length && <p>Các phiếu không duyệt sẽ trở về Chờ duyệt.</p>}
+        {applying.length > 0 && <label className={styles.reasonLabel}>Lý do hoàn duyệt
           <textarea className="form-input" required maxLength={500} rows={3} value={reason} disabled={pending} onChange={(event) => setReason(event.target.value)} />
-        </label>
+        </label>}
         {report.length > 0 && <ul role="alert">{report.map((line) => <li key={line}>{line}</li>)}</ul>}
         <div className={styles.actions}>
-          <Button type="submit" variant="primary" disabled={pending || !reason.trim()}>Xác nhận hoàn duyệt</Button>
+          <Button type="submit" variant="primary" disabled={pending || (applying.length > 0 && !reason.trim())}>Xác nhận hoàn duyệt</Button>
           <Button type="button" disabled={pending} onClick={() => withdrawDialog.current?.close()}>Hủy bỏ</Button>
         </div>
       </form>

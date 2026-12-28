@@ -75,10 +75,14 @@ export function canDeleteShiftPlan(plan: Pick<PlanRow, "active" | "approvalReque
   return !plan.active && plan.approvalRequest?.status !== "approved";
 }
 
-// Phiếu đã duyệt phải hoàn duyệt trước khi sửa, như Trial.
+// Như Trial: phiếu chờ duyệt sửa được, phiếu đã duyệt hoặc không duyệt phải hoàn duyệt trước.
 export function canEditShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest" | "withdrawnAt">) {
   if (plan.active) return false;
-  return plan.approvalRequest ? ["draft", "returned"].includes(plan.approvalRequest.status) : Boolean(plan.withdrawnAt);
+  return plan.approvalRequest ? ["draft", "returned", "pending"].includes(plan.approvalRequest.status) : Boolean(plan.withdrawnAt);
+}
+
+export function isRejectedShiftPlan(plan: Pick<PlanRow, "active" | "approvalRequest">) {
+  return !plan.active && plan.approvalRequest?.status === "rejected";
 }
 
 export function planningHref(path: string, query: URLSearchParams, changes: Record<string, string | number | undefined>): Route {

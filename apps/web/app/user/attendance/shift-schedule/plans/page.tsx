@@ -19,7 +19,7 @@ import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { Check, CircleDot, FileImport, Play } from "@/lib/icons";
 import { PLAN_COLUMNS } from "@/lib/shift-plan-columns";
 import { readShiftPlanPreference, saveShiftPlanPreference } from "@/lib/shift-plan-preferences";
-import { PLAN_KINDS, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canDeleteShiftPlan, canEditShiftPlan, planningHref, shiftPlanStatus, type PlanList } from "@/lib/shift-planning";
+import { PLAN_KINDS, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canDeleteShiftPlan, canEditShiftPlan, isRejectedShiftPlan, planningHref, shiftPlanStatus, type PlanList } from "@/lib/shift-planning";
 import { fetchPlanning } from "@/lib/shift-planning-api";
 import { PLAN_SEARCH_DEFAULTS, planSearchFields } from "@/lib/shift-search-fields";
 
@@ -87,7 +87,7 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
     <main className={`${styles.workspace} ${styles.fullHeight} shift-schedule-page`} aria-label="Phân công ca làm việc">
       {data ? <TemplatePanel fill split={view === "split"} label="Xem nhanh phiếu phân ca" detail={detail} closeHref={planningHref(SHIFT_PLANS_PATH, query, {})}>
         <ShiftPlanSelection key={query.toString()} columnKeys={columns.map(({ key }) => key)}
-          rows={data.items.map((row) => ({ id: row.id, title: row.title, updatedAt: row.updatedAt, active: row.active, deletable: canDeleteShiftPlan(row), editable: canEditShiftPlan(row) }))}>
+          rows={data.items.map((row) => ({ id: row.id, title: row.title, updatedAt: row.updatedAt, active: row.active, deletable: canDeleteShiftPlan(row), editable: canEditShiftPlan(row), rejected: isRejectedShiftPlan(row) }))}>
           <div className={`${styles.viewBar} ${styles.tabBar}`}>
             <ShiftPlanHeading><AttendanceTabBar storageKey="shift-plans" title="Phân công ca làm việc" active={selectedTab}
               tabs={tabs.map(([key, label]) => ({ key, label: `${label} (${data.counts[key]})`, href: planningHref(SHIFT_PLANS_PATH, query, { kind: key === "all" || key === "pending" ? undefined : key, status: key === "pending" ? key : undefined, page: undefined }) }))} /></ShiftPlanHeading>
