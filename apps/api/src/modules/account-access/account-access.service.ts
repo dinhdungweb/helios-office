@@ -1,5 +1,5 @@
 import { generateTemporaryPassword } from "./account-password.service";
-import { activationInstant, usernameBase } from "./account-provisioning.utils";
+import { activationInstant, profileContact, usernameBase } from "./account-provisioning.utils";
 import { redactDeep } from "../employees/employee-redaction";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
@@ -98,10 +98,12 @@ export class AccountAccessService {
   async findUnprovisionedEmployees() {
     const employees = await this.prisma.employee.findMany({
       where: { userAccountId: null, status: { not: "resigned" } },
-      select: { id: true, code: true, fullName: true, title: true, workEmail: true, createdAt: true, department: { select: { name: true } } },
+      select: { id: true, code: true, fullName: true, title: true, workEmail: true, profileData: true, createdAt: true, department: { select: { name: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }]
     });
-    return employees.map(({ fullName, department, workEmail, ...employee }) => ({ ...employee, name: fullName, department: department.name, email: workEmail }));
+    return employees.map(({ fullName, department, workEmail, profileData, ...employee }) => ({
+      ...employee, name: fullName, department: department.name, email: profileContact({ workEmail, profileData }).email
+    }));
   }
 
   async activateDueAccounts(now = new Date()) {
@@ -358,8 +360,11 @@ export class AccountAccessService {
     if (employee?.status === "resigned") throw new BadRequestException("Không thể cấp tài khoản cho nhân sự đã nghỉ việc.");
     const scheduledAt = dto.activationDate ? activationInstant(dto.activationDate) : null;
     const activationScheduledAt = scheduledAt && scheduledAt > new Date() ? scheduledAt : null;
-    // AU-05: like 1Office, the activation form has no email; the profile's work email is used when there is one.
-    const email = dto.email?.trim() || null;
+    // AU-05: like 1Office, the activation form has no email; it comes from the profile. 1Office lets profiles
+    // share an address, so a profile email held by another account leaves this one without email, not blocked.
+    const requestedEmail = dto.email?.trim() || null;
+    const profileEmail = requestedEmail ? null : profileContact(employee).email;
+    const email = requestedEmail ?? (profileEmail && !(await this.isEmailTaken(profileEmail)) ? profileEmail : null);
     let username = dto.username?.trim().toLowerCase() || email?.toLowerCase() || "";
     if (dto.autoUsername) {
       if (!employee) throw new BadRequestException("Chọn nhân sự để tạo tên đăng nhập tự động.");
@@ -386,12 +391,8 @@ export class AccountAccessService {
     await this.assertAssignablePermissionGroup(permissionGroupId);
     await this.assertKnownPermissionKeys(customPermissionKeys);
 
-    const existingAccount = email ? await this.prisma.userAccount.findUnique({
-      where: { email }
-    }) : null;
-
-    if (existingAccount) {
-      throw new ConflictException("Account email already exists");
+    if (requestedEmail && await this.findAccountByEmail(requestedEmail)) {
+      throw new ConflictException("Email đã được dùng cho tài khoản khác.");
     }
 
     const provisionedUser = await this.keycloakAdmin.provisionUser({
@@ -447,6 +448,17 @@ export class AccountAccessService {
     await this.deliverInviteIfReady(created.id, actorId);
 
     return this.findOne(created.id);
+  }
+
+  // Keycloak treats emails as case-insensitive, the database column does not.
+  private findAccountByEmail(email: string) {
+    return this.prisma.userAccount.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } }, select: { id: true }
+    });
+  }
+
+  private async isEmailTaken(email: string) {
+    return Boolean(await this.findAccountByEmail(email) || await this.keycloakAdmin.findUserIdByLogin(email));
   }
 
   async updateAccount(id: string, dto: UpdateUserAccountDto, actorId?: string) {
@@ -950,6 +962,7 @@ export class AccountAccessService {
             department: employee.department.name
           }
         : null,
+      contact: profileContact(employee),
       group: group ? this.resolvePermissionGroup(group, permissionCatalog) : null,
       customPermissionKeys,
       effectivePermissionKeys,

@@ -14,3 +14,22 @@ export function activationInstant(value: string) {
   }
   return instant;
 }
+
+type ContactSource = { workEmail?: string | null; workPhone?: string | null; profileData?: unknown };
+
+// 1Office reads these from the profile, never from the account. A profile may list several emails:
+// use the first valid one. The company email wins; imported profiles usually only have a personal one.
+export function profileContact(employee: ContactSource | null | undefined) {
+  const profile = employee?.profileData && typeof employee.profileData === "object" && !Array.isArray(employee.profileData)
+    ? employee.profileData as Record<string, unknown> : {};
+  const text = (value: unknown) => (typeof value === "string" ? value.trim() : "") || null;
+  const email = [employee?.workEmail, profile.personalEmail, profile.email]
+    .flatMap((value) => (text(value) ?? "").split(/[\s,;]+/))
+    .find((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) ?? null;
+  return {
+    email,
+    phone: text(profile.phone) ?? text(employee?.workPhone),
+    hometown: text(profile.hometown),
+    birthDate: text(profile.birthDate)
+  };
+}

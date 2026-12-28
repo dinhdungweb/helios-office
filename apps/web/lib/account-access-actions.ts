@@ -198,7 +198,7 @@ export async function createAccountAction(_state: AccountFormState, formData: Fo
     const message = account.status === "pending_activation" || account.accountStatus === "pending_activation"
       ? `Đã tạo tài khoản ${account.username ?? account.email}, chờ đến ngày kích hoạt.`
       : account.inviteEmailRequested && !account.inviteSentAt && !account.email
-        ? `Đã kích hoạt tài khoản ${account.username}. Hồ sơ chưa có email nên chưa gửi thông tin đăng nhập.`
+        ? `Đã kích hoạt tài khoản ${account.username}. ${account.contact?.email ? "Email trong hồ sơ đang thuộc tài khoản khác" : "Hồ sơ chưa có email"} nên chưa gửi thông tin đăng nhập.`
       : account.inviteEmailRequested && !account.inviteSentAt
         ? `Đã kích hoạt tài khoản ${account.username ?? account.email}. Chưa gửi được email đăng nhập; kiểm tra SMTP hoặc gửi lại thư mời trong chi tiết tài khoản.`
         : account.inviteSentAt ? `Đã kích hoạt tài khoản ${account.username ?? account.email} và gửi email đăng nhập.` : `Đã kích hoạt tài khoản ${account.username ?? account.email}.`;

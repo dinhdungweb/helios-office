@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException } from "@nestjs/common";
 import { validate } from "class-validator";
 import { AccountAccessService } from "./account-access.service";
 import { CreateUserAccountDto } from "./account-access.dto";
-import { activationInstant, usernameBase } from "./account-provisioning.utils";
+import { activationInstant, profileContact, usernameBase } from "./account-provisioning.utils";
 import { KeycloakAdminService } from "../auth/keycloak-admin.service";
 
 jest.mock("jose", () => ({}));
@@ -15,7 +15,7 @@ function setup(employee: Record<string, unknown> | null = { id: "emp-1", fullNam
   };
   const prisma = {
     employee: { findUnique: jest.fn().mockResolvedValue(employee), findMany: jest.fn().mockResolvedValue([]) },
-    userAccount: { findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
+    userAccount: { findUnique: jest.fn().mockResolvedValue(null), findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     permissionDefinition: { findMany: jest.fn().mockResolvedValue([]) },
     permissionGroup: { findUnique: jest.fn().mockResolvedValue({ id: "grp-employees", status: "active" }) },
     $transaction: jest.fn().mockImplementation(async (fn) => fn(tx))
@@ -96,9 +96,46 @@ describe("AU-05 account provisioning", () => {
     const dto = Object.assign(new CreateUserAccountDto(), withoutEmail);
     expect((await validate(dto)).map(({ property }) => property)).not.toContain("email");
     await service.createAccount({ ...withoutEmail, sendInviteEmail: true }, "actor");
-    expect(prisma.userAccount.findUnique).not.toHaveBeenCalledWith({ where: { email: expect.anything() } });
+    expect(prisma.userAccount.findFirst).not.toHaveBeenCalled();
     expect(keycloak.provisionUser).toHaveBeenCalledWith(expect.objectContaining({ email: undefined, username: "phucdv" }));
     expect(tx.userAccount.create).toHaveBeenCalledWith({ data: expect.objectContaining({ email: null, username: "phucdv" }) });
+  });
+
+  it("reads the contact from the profile: company email first, then the personal one", () => {
+    const profileData = { email: "import@example.com", phone: " 0900000001 ", hometown: "Hà Nội", birthDate: "1990-06-05" };
+    expect(profileContact({ workEmail: null, profileData })).toEqual({ email: "import@example.com", phone: "0900000001", hometown: "Hà Nội", birthDate: "1990-06-05" });
+    expect(profileContact({ workEmail: "work@example.com", profileData }).email).toBe("work@example.com");
+    expect(profileContact({ profileData: { ...profileData, personalEmail: "new@example.com" } }).email).toBe("new@example.com");
+    expect(profileContact({ profileData: { email: "không có, first@example.com; second@example.com" } }).email).toBe("first@example.com");
+    expect(profileContact(null)).toEqual({ email: null, phone: null, hometown: null, birthDate: null });
+  });
+
+  const importedEmployee = { id: "emp-1", fullName: "Đỗ Văn Phúc", userAccountId: null, status: "active", workEmail: null, profileData: { email: "Import@example.com" } };
+  const { email: _payloadEmail, ...withoutRequestEmail } = payload;
+  void _payloadEmail;
+
+  it("uses the personal email of an imported profile", async () => {
+    const { service, keycloak, tx } = setup(importedEmployee);
+    await service.createAccount(withoutRequestEmail);
+    expect(keycloak.provisionUser).toHaveBeenCalledWith(expect.objectContaining({ email: "Import@example.com" }));
+    expect(tx.userAccount.create).toHaveBeenCalledWith({ data: expect.objectContaining({ email: "Import@example.com" }) });
+  });
+
+  it("still provisions, without email, when another account holds the profile's address in any letter case", async () => {
+    const { service, prisma, keycloak, tx } = setup(importedEmployee);
+    prisma.userAccount.findFirst.mockResolvedValue({ id: "closed-account" } as never);
+    await service.createAccount(withoutRequestEmail);
+    expect(prisma.userAccount.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { email: { equals: "Import@example.com", mode: "insensitive" } } }));
+    expect(keycloak.provisionUser).toHaveBeenCalledWith(expect.objectContaining({ email: undefined }));
+    expect(tx.userAccount.create).toHaveBeenCalledWith({ data: expect.objectContaining({ email: null }) });
+    await expect(service.createAccount(payload)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it("does not reuse an address only the identity provider still holds", async () => {
+    const { service, keycloak } = setup(importedEmployee);
+    keycloak.findUserIdByLogin.mockImplementation(async (login: string) => (login.includes("@") ? "orphan-kc" : null) as never);
+    await service.createAccount(withoutRequestEmail);
+    expect(keycloak.provisionUser).toHaveBeenCalledWith(expect.objectContaining({ email: undefined, username: "phucdv" }));
   });
 
   it("needs a username when there is no email", async () => {

@@ -76,13 +76,6 @@ function groupNameFor(account: ManagedUserAccount, groups: PermissionGroup[]) {
   return account.groupId ? groups.find((group) => group.id === account.groupId)?.name ?? "--" : "--";
 }
 
-function stablePhone(account: ManagedUserAccount) {
-  const source = `${account.employeeCode ?? account.id}${account.email ?? ""}`;
-  const digits = Array.from(source).reduce((total, char) => total + char.charCodeAt(0), 0);
-
-  return `09${String(78000000 + (digits % 999999)).padStart(8, "0")}`;
-}
-
 function tokenSeed(account: ManagedUserAccount, index: number) {
   const compactId = account.id.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
   const seed = compactId || accountLogin(account).toUpperCase();
@@ -531,7 +524,6 @@ export function AdminUserDetailBoard({
   loginHistory: LoginHistoryEntry[] | null;
 }) {
   const groupName = groupNameFor(account, data.groups);
-  const phone = stablePhone(account);
   const deviceRows = buildDeviceRows(account, deviceRequests);
   const tokenRows = buildTokenRows(account, deviceRows);
   const activities = buildActivities(account, groupName);
@@ -551,10 +543,10 @@ export function AdminUserDetailBoard({
     { label: "Họ tên", value: account.name },
     { label: "Phòng ban", value: account.department === "--" ? "--" : `SRG › ${account.department}` },
     { label: "Vị trí", value: account.title },
-    { label: "Email", value: account.email ?? "" },
-    { label: "Quê quán", value: "--" },
-    { label: "Điện thoại", value: phone },
-    { label: "Ngày sinh", value: "--" }
+    { label: "Email", value: account.contact.email ?? "--" },
+    { label: "Quê quán", value: account.contact.hometown ?? "--" },
+    { label: "Điện thoại", value: account.contact.phone ?? "--" },
+    { label: "Ngày sinh", value: account.contact.birthDate ?? "--" }
   ];
 
   return (

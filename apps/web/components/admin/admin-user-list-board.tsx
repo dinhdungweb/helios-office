@@ -230,7 +230,7 @@ function renderColumnValue(columnKey: UserColumnKey, account: ManagedUserAccount
     case "title":
       return account.title;
     case "email":
-      return account.email ?? "";
+      return account.contact.email ?? "";
     case "role":
       return account.role === "system_admin" ? "Admin" : "User";
     default:
@@ -287,7 +287,7 @@ function getSortValue(columnKey: UserColumnKey, account: ManagedUserAccount, gro
     case "title":
       return account.title;
     case "email":
-      return account.email ?? "";
+      return account.contact.email ?? "";
     default:
       return "";
   }
@@ -446,7 +446,7 @@ export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
         { header: "Họ tên", value: (account) => account.name },
         { header: "Phòng ban", value: (account) => account.department },
         { header: "Chức vụ", value: (account) => account.title },
-        { header: "Email", value: (account) => account.email ?? "" },
+        { header: "Email", value: (account) => account.contact.email ?? "" },
         { header: "Trạng thái", value: (account) => statusLabels[account.status] },
         { header: "Ngày kích hoạt", value: (account) => account.activatedAt },
         { header: "Quyền tùy chỉnh", value: (account) => account.customPermissionKeys.length > 0 ? "Có" : "Không" }

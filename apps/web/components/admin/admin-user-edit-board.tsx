@@ -4,7 +4,7 @@ import { Fragment, useActionState, useEffect, useMemo, useState, type ReactNode 
 import { useRouter } from "next/navigation";
 import { FormCheckbox, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
 import { updateAccountAction, type AccountFormState } from "@/lib/account-access-actions";
-import { CalendarBlank, CaretDown, CheckCircle, Eye, X } from "@/lib/icons";
+import { CaretDown, CheckCircle, Eye, X } from "@/lib/icons";
 import type {
   AccountAccessData,
   AccountLifecycleStatus,
@@ -72,13 +72,6 @@ const permissionActionDefaultValues: Record<GroupPermissionActionColumn, string>
 
 function accountLogin(account: ManagedUserAccount) {
   return account.username || (account.email?.includes("@") ? account.email.split("@")[0] : account.email ?? "");
-}
-
-function stablePhone(account: ManagedUserAccount) {
-  const source = `${account.employeeCode ?? account.id}${account.email}`;
-  const digits = Array.from(source).reduce((total, char) => total + char.charCodeAt(0), 0);
-
-  return `09${String(78000000 + (digits % 999999)).padStart(8, "0")}`;
 }
 
 function groupPermissions(groupId: string, groups: PermissionGroup[]) {
@@ -538,19 +531,16 @@ export function AdminUserEditBoard({
               </div>
             </FloatingField>
             <FloatingField label="Email">
-              <input type="email" value={account.email ?? ""} readOnly />
+              <input type="email" value={account.contact.email ?? ""} readOnly />
             </FloatingField>
             <FloatingField label="Quê quán">
-              <input type="text" placeholder="Quê quán" readOnly />
+              <input type="text" value={account.contact.hometown ?? ""} readOnly />
             </FloatingField>
             <FloatingField label="Điện thoại">
-              <input type="text" value={stablePhone(account)} readOnly />
+              <input type="text" value={account.contact.phone ?? ""} readOnly />
             </FloatingField>
             <FloatingField label="Ngày sinh">
-              <div className="admin-user-edit-static-select">
-                <span>--</span>
-                <CalendarBlank size={16} weight="duotone" aria-hidden="true" />
-              </div>
+              <input type="text" value={account.contact.birthDate ?? ""} readOnly />
             </FloatingField>
             <FloatingField label="Vai trò người dùng" wide>
               <FormSelect

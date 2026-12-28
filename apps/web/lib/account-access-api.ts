@@ -52,7 +52,16 @@ export type AccountProvisionEmployee = {
   createdAt?: string;
 };
 
+export type AccountContact = {
+  email: string | null;
+  phone: string | null;
+  hometown: string | null;
+  birthDate: string | null;
+};
+
 export type ManagedUserAccount = {
+  /** Read from the employee profile, like 1Office. `email` below is the address the account itself uses. */
+  contact: AccountContact;
   username?: string | null;
   activationScheduledAt?: string | null;
   id: string;
@@ -136,6 +145,7 @@ type ApiPermissionGroup = {
 };
 
 type ApiAccount = {
+  contact?: AccountContact;
   username?: string | null;
   activationScheduledAt?: string | null;
   id: string;
@@ -272,6 +282,12 @@ function normalizeAccount(account: ApiAccount): ManagedUserAccount {
 
   return {
     id: account.id,
+    contact: {
+      email: account.email ?? account.contact?.email ?? null,
+      phone: account.contact?.phone ?? null,
+      hometown: account.contact?.hometown ?? null,
+      birthDate: account.contact?.birthDate?.replace(/^(\d{4})-(\d{2})-(\d{2}).*$/, "$3/$2/$1") ?? null
+    },
     username: account.username,
     activationScheduledAt: account.activationScheduledAt,
     employeeCode: isSystemAdmin ? undefined : account.employee?.code,
