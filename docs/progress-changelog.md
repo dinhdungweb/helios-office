@@ -1,3 +1,7 @@
+## 28/12/2026 · HR-46 · Màu chữ trên thẻ Tiến trình tiếp nhận hồ sơ
+
+Trên Chrome HELIOSOFFICIAL, tên thủ tục trên Trial dùng màu xám #83868C. Trước khi sửa, HOFF production đổi tên mục đã nhận sang xanh và mã giao diện dùng cùng dấu tích cho cả hai trạng thái. Đã bỏ màu ghi đè và dùng dấu tích cho mục đã nhận, dấu trừ cho mục chưa nhận. Bản xem thử cục bộ trên cùng Chrome hiển thị hai mục đã nhận và một mục chưa nhận với cùng màu chữ gốc, ngày nhận vẫn hiện. Đã gỡ trang thử, không ghi dữ liệu hồ sơ.
+
 ## 28/12/2026 · HR-46 · Khoảng cách trong hộp thoại Cập nhật thủ tục tiếp nhận
 
 Đã mở thẻ Tiến trình tiếp nhận hồ sơ trên 1Office Trial bằng Chrome HELIOSOFFICIAL, thử đánh dấu để hiện ô ngày rồi hủy. HOFF dùng lề nội dung 16 px và chân hộp thoại 8 px có đường phân cách như Trial. Chỉ danh sách cuộn khi thiếu chiều cao. Giữ nguyên thứ tự nút và cách lưu của HOFF.

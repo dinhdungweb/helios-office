@@ -167,7 +167,3 @@
 .row > label {
   font-size: inherit;
 }
-.received.received,
-.received.received svg {
-  color: var(--color-success, #069855);
-}

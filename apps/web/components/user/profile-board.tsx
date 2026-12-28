@@ -22,6 +22,7 @@ import {
   Heart,
   HouseLine,
   Medal,
+  Minus,
   Money,
   Package,
   PencilSimple,
@@ -409,8 +410,9 @@ async function OnboardingPanel({ employee,canEdit }: { employee?: EmployeeDirect
           const flag=employee?.profileData?.["onboardingItem"+code];
           const done=flag===true||flag==="on";
           const date=employee?.profileData?.["onboardingDate"+code];
-          return <div key={code} className={"profile-check-row "+(done?receiptCss.received:"")} role="listitem" aria-label={name+(done?" đã nhận":" chưa nhận")} title={done?"Đã nhận":"Chưa nhận"}>
-            <Check size={17} weight="regular" aria-hidden="true"/>
+          const StatusIcon = done ? Check : Minus;
+          return <div key={code} className="profile-check-row" role="listitem" aria-label={name+(done?" đã nhận":" chưa nhận")} title={done?"Đã nhận":"Chưa nhận"}>
+            <StatusIcon size={17} weight="regular" aria-hidden="true"/>
             <span className={receiptCss.meta}>{name}
               {done&&typeof date==="string"&&<time dateTime={date}>{date.split("-").reverse().join("/")}</time>}
               {done&&attachment&&employee?.documents?.filter(doc=>doc.fieldName==="onboardingFile"+code||doc.receiptFields?.includes("onboardingFile"+code)).map(doc=>
