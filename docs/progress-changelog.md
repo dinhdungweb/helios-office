@@ -1,3 +1,11 @@
+## 28/12/2026 · AT-26 · Phạm vi công chuẩn sau khi xóa danh mục
+
+Chrome HELIOSOFFICIAL, 1Office Trial, mẫu QA AT26 CC 281226 (593) không hoạt động. Đã gắn phòng ban và vị trí thử vào công chuẩn tùy chỉnh, xóa vị trí thử rồi mở lại Chi tiết và Sửa → Công thức chấm công. Công thức và phòng ban còn nguyên, Vị trí hiện “Tất cả”, cập nhật lại thành công. Đã thêm dòng có hai phòng ban. Sau khi chủ dự án xác nhận, đã xóa duy nhất QAAT26281226. Tải lại danh mục không còn mã này. Màn hình sửa hiện “Tất cả” khi hết phòng ban, chi tiết hiện “Tất cả phòng ban thuộc đối tượng phòng ban đã chọn”. Dòng thứ hai giữ QA AT26 parity department 1212 và QA AT26 Fixed 1512. Cập nhật thành công, mở lại vẫn đúng, bảng vẫn không hoạt động.
+
+Cùng hồ sơ Chrome, kiểm tra HOFF bằng màn hình sửa và chi tiết cục bộ qua ứng dụng Next tạm nối dịch vụ thật với PostgreSQL riêng. Xóa lần lượt vị trí và phòng ban thử. Dòng đầu hiện “Tất cả” ở cả hai ô, dòng sau giữ QA và HR. Lưu từ tab mở trước khi xóa, tải lại và đối chiếu nhật ký trước/sau trong cơ sở dữ liệu. Không đổi công thức hay tự ghi khi xem. Sau khi chỉnh nhãn chi tiết, đã so sánh bốn cột trên cả hai dòng bằng dữ liệu mô phỏng mẫu 593 trong cùng Chrome, khớp nội dung khi bỏ số thứ tự. Vẫn kiểm tra quyền, mã mới và nhóm công chuẩn trùng phạm vi.
+
+Đạt 2.739 kiểm thử đơn vị API, 164 kiểm thử đầu cuối API và 221 kiểm thử giao diện theo quy tắc dự án. Đã kiểm tra kiểu và lint các tệp sửa. Không ghi dữ liệu production.
+
 ## 28/12/2026 · ST-11 · Kiểm tra 15 mẫu trên production sau đăng nhập
 
 Chrome HELIOSOFFICIAL mở Trial và production 402ec85. Đối chiếu 15 nội dung tương ứng trong thư viện, chọn lần lượt 15 mẫu trên production. Văn bản sau khi chèn khớp bản xem trong thư viện khi bỏ khoảng trắng, không tràn ngang ở chiều rộng trình duyệt 1920 px. Kiểm tra lọc theo tên, chuyển thẻ, quay lại, giữ hoặc thay tiêu đề theo mẫu, hoàn tác thân thư và thay mã, tên giả trong Xem trước. Không lưu hay gửi thư trên hai hệ thống thật. Chủ ý giữ khác biệt về tên, ngày, thương hiệu, đường dẫn, dữ liệu nhận diện và vị trí của các mẫu đã gộp trong thẻ Mẫu sẵn.

@@ -706,3 +706,67 @@ describe("AT-27 Trial 592 — two successive punch updates", () => {
     await read(["on_time", "missing_checkout"], false, [0, 0]);
   });
 });
+
+describe("AT-26 standard targets after catalog deletion",()=>{
+ const standard={mode:"custom" as const,expression:"=TOTAL_DAY - TOTAL_SUNDAY-1",departmentIds:["gone-d","d"],positionIds:["gone-p"]};
+ const stored={...fixture,createdById:"u",literalCells:true,standardRules:[standard]};
+ const input={...fixture,employeeIds:["e"],effectiveFrom:"2026-12-01",formulaRows:[]} as unknown as AttendanceTemplateDto;
+ const clean={...standard,departmentIds:["d"],positionIds:[]};
+ function withCatalog(){
+  const ctx=setup();
+  const {prisma}=ctx;
+  prisma.attendanceTemplate.findFirst.mockResolvedValue(stored);
+  prisma.department.findMany.mockResolvedValue([{id:"d",name:"QA"}]);
+  const positions=jest.fn().mockResolvedValue([]);
+  const update=jest.fn().mockImplementation(({data})=>({...stored,...data}));
+  const audit=jest.fn();
+  Object.assign(prisma,{jobPosition:{findMany:positions}});
+  prisma.$transaction.mockImplementation(run=>run({...prisma,attendanceTemplate:{update},auditLog:{create:audit}}));
+  return {...ctx,positions,update,audit};
+ }
+ it("removes only missing IDs in detail, list and report without changing stored rules or granting the whole group on read",async()=>{
+  const {service,prisma,positions,update}=withCatalog();
+  const detail=await service.detail(user,"t");
+  expect(detail.standardRules).toEqual([clean]);
+  expect(positions).toHaveBeenCalledWith({where:{id:{in:["gone-p"]}},select:{id:true}});
+  positions.mockClear();
+  prisma.attendanceTemplate.findMany.mockResolvedValue([stored,{...stored,id:"t2"}]);
+  const list=await service.list(user,{page:1,limit:50});
+  expect(list.items.map(item=>item.standardRules)).toEqual([[clean],[clean]]);
+  expect(positions).toHaveBeenCalledTimes(1);
+  const report=await service.report(user,"t",{month:"2026-12"});
+  expect(report.template.standardRules).toEqual([clean]);
+  expect(report.items[0].aggregates.standardUnits).not.toBe(26);
+  expect(standard.positionIds).toEqual(["gone-p"]);
+  expect(update).not.toHaveBeenCalled();
+ });
+ it.each([true,false])("accepts a previously stored deleted target on update (stale form %s), with an accurate audit",async stale=>{
+  const {service,update,audit}=withCatalog();
+  await service.update(user,"t",{...input,standardRules:stale?[standard]:undefined});
+  expect(update.mock.calls[0][0].data.standardRules).toEqual([clean]);
+  expect(audit.mock.calls[0][0].data).toMatchObject({beforeValue:{standardRules:[standard]},afterValue:{standardRules:[clean]}});
+ });
+ it("does not drop an existing archived or restricted position or let callers supply arbitrary new IDs",async()=>{
+  const {service,positions,update}=withCatalog();
+  positions.mockResolvedValue([{id:"gone-p"}]);
+  const detail=await service.detail(user,"t");
+  expect(detail.standardRules).toEqual([{...clean,positionIds:["gone-p"]}]);
+  await expect(service.update(user,"t",{...input,standardRules:[standard]})).rejects.toThrow("Đối tượng công chuẩn");
+  await expect(service.update(user,"t",{...input,standardRules:[{...clean,departmentIds:["new-invalid"]}]})).rejects.toThrow("Đối tượng công chuẩn");
+  await expect(service.create(user,{...input,standardRules:[standard]})).rejects.toThrow("Đối tượng công chuẩn");
+  expect(update).not.toHaveBeenCalled();
+ });
+ it("keeps all other selections and detects conflicts after the last target becomes All",async()=>{
+  const {service,prisma,positions,update}=withCatalog();
+  const same={...standard,departmentIds:["gone-d"],positionIds:["gone-p","keep-p"]};
+  prisma.attendanceTemplate.findFirst.mockResolvedValue({...stored,standardRules:[same]});
+  positions.mockResolvedValue([{id:"keep-p"}]);
+  expect((await service.detail(user,"t")).standardRules).toEqual([{...same,departmentIds:[],positionIds:["keep-p"]}]);
+  const all={...clean,departmentIds:[]};
+  const single={...all,positionIds:["gone-p"]};
+  prisma.attendanceTemplate.findFirst.mockResolvedValue({...stored,standardRules:[single,all]});
+  positions.mockResolvedValue([]);
+  await expect(service.update(user,"t",{...input,standardRules:[single,all]})).rejects.toThrow("trùng đối tượng");
+  expect(update).not.toHaveBeenCalled();
+ });
+});

@@ -1,3 +1,9 @@
+## 28/12/2026 · AT-26 · Công chuẩn khi xóa danh mục
+
+Triển khai API và web cùng nhau, không cần migration. Mở lại mẫu để kiểm tra phần Công chuẩn trước khi lưu. Lựa chọn cuối bị xóa sẽ hiện “Tất cả” trong bộ lọc tương ứng. Chỉ khi cập nhật mẫu mới ghi lại phạm vi và áp dụng theo luồng tính hiện có. Kiểm tra lại mẫu công ty chứa mã pos-operations-coordinator sau triển khai. Chưa thay đổi production.
+
+Trial 593 đang tắt. Đã kiểm tra xóa vị trí. Đã xóa phòng ban thử QAAT26281226 theo xác nhận, kiểm tra dòng mất lựa chọn cuối và dòng còn một phòng ban, lưu thành công. Đã kiểm tra cả hai loại danh mục trên HOFF cục bộ.
+
 ## 28/12/2026 · ST-11 · Đối chiếu 15 mẫu email
 
 Chỉ thay mẫu sẵn và cách hiển thị khi soạn mới. Các bản sao đã lưu trước đây giữ nguyên. Không cần migration. Giữ các thẻ mẫu cá nhân và được chia sẻ theo quyền. Với Hồ sơ nhân sự, Xem trước lấy mã và tên từ danh sách đang làm theo quyền danh bạ hiện có. Chọn bản ghi chỉ thay giá trị tạm, không ghi vào nội dung lưu hoặc gửi thử. Nếu thiếu quyền danh bạ, người dùng có thể nhập tay. Các nguồn CRM, ứng viên và lịch phỏng vấn chưa có danh mục bản ghi tương ứng, vẫn nhập tay. Không sử dụng địa chỉ hoặc logo bên thứ ba từ Trial. Nội dung về hạn phản hồi, xác nhận và xử lý sai sót trong hai mẫu lương là lời văn mẫu cần rà soát trước khi sử dụng, không đặt quy tắc cho hệ thống lương.

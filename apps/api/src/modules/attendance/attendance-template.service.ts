@@ -74,6 +74,7 @@ import {loadTemplateExtraSources} from "./attendance-template-extra-sources";
 import {templateRequestWindows} from "./attendance-template-request-hours";
 import {requiresProtectedReport} from "./attendance-template-protected";
 import {missionRequestRows,missionFields,templateMissionCredits,missionDayValues,segmentMissionRows} from "./attendance-template-mission-hours";
+import {standardTargetsForUpdate,visibleStandardTargets} from "./attendance-template-standard-references";
 import {loadTemplateCatalogs} from "./attendance-template-catalogs";
 import {templateCalendarValues,templateSourceDay,templateMonthValues} from "./attendance-template-sources";
 import {leaveSymbol,leaveTypeKey,previousLeaveTypeKey} from "../leave/leave-symbol";
@@ -168,7 +169,8 @@ export class AttendanceTemplateService {
       this.prisma.attendanceTemplate.count({where:{AND:[base,{active:true}]}}),this.prisma.attendanceTemplate.count({where:{AND:[base,{active:false}]}})
     ]);
     const accounts = await this.prisma.userAccount.findMany({where:{id:{in:[...new Set(items.map(x=>x.createdById))]}},select:{id:true,employee:{select:{fullName:true}}}});
-    return {...paginated(items.map(x=>({...readTemplateCells(x),criteriaGroups:readEmployeeFilterCriteria(x.criteriaGroups,this.pii) as Prisma.JsonValue,creatorName:x.id===COMPANY_ATTENDANCE_TEMPLATE_ID ? "Hệ thống" : accounts.find(a=>a.id===x.createdById)?.employee?.fullName ?? "—"})),total,query),counts:{active,inactive,all:active+inactive}};
+    const visible=await visibleStandardTargets(this.prisma,items);
+    return {...paginated(visible.map(x=>({...readTemplateCells(x),criteriaGroups:readEmployeeFilterCriteria(x.criteriaGroups,this.pii) as Prisma.JsonValue,creatorName:x.id===COMPANY_ATTENDANCE_TEMPLATE_ID ? "Hệ thống" : accounts.find(a=>a.id===x.createdById)?.employee?.fullName ?? "—"})),total,query),counts:{active,inactive,all:active+inactive}};
   }
   async options(user: AuthenticatedUser) {
     const scope = await this.scopes.resolve(user,[ATTENDANCE_SETUP_PERMISSION]);
@@ -322,7 +324,8 @@ export class AttendanceTemplateService {
   }
   async update(user:AuthenticatedUser,id:string,input:AttendanceTemplateDto) {
     const before=await this.existing(user,id,true);
-    const data=await this.validate(user,{...input,splitMode:input.splitMode??(input.splitModes===undefined?before.splitMode:undefined),splitModes:input.splitModes??(input.splitMode===undefined?templateSplitModes(before):undefined),displayColumns:input.displayColumns??before.displayColumns,includeSecondary:input.includeSecondary??before.includeSecondary,calculationFrom:input.calculationFrom===undefined?before.calculationFrom:input.calculationFrom,formulaRows:input.formulaRows??before.formulaRows as unknown as AttendanceTemplateDto["formulaRows"],standardRules:input.standardRules??before.standardRules as unknown as AttendanceTemplateDto["standardRules"],criteriaGroups:input.criteriaGroups??(Array.isArray(before.criteriaGroups)&&before.criteriaGroups.length?before.criteriaGroups as unknown as AttendanceTemplateDto["criteriaGroups"]:undefined),viewerRules:input.viewerRules??input.viewerIds.map(employeeId=>parseTemplateViewerRules(before.viewerRules).find(rule=>rule.employeeId===employeeId)??{employeeId,mode:"all"})});
+    const standardRules=await standardTargetsForUpdate(this.prisma,before,input.standardRules);
+    const data=await this.validate(user,{...input,splitMode:input.splitMode??(input.splitModes===undefined?before.splitMode:undefined),splitModes:input.splitModes??(input.splitMode===undefined?templateSplitModes(before):undefined),displayColumns:input.displayColumns??before.displayColumns,includeSecondary:input.includeSecondary??before.includeSecondary,calculationFrom:input.calculationFrom===undefined?before.calculationFrom:input.calculationFrom,formulaRows:input.formulaRows??before.formulaRows as unknown as AttendanceTemplateDto["formulaRows"],standardRules:standardRules as AttendanceTemplateDto["standardRules"],criteriaGroups:input.criteriaGroups??(Array.isArray(before.criteriaGroups)&&before.criteriaGroups.length?before.criteriaGroups as unknown as AttendanceTemplateDto["criteriaGroups"]:undefined),viewerRules:input.viewerRules??input.viewerIds.map(employeeId=>parseTemplateViewerRules(before.viewerRules).find(rule=>rule.employeeId===employeeId)??{employeeId,mode:"all"})});
     const saved=await this.prisma.$transaction(async tx=>{
       await this.assertConfigurationOpen(id,tx);
       await this.customFields?.lockFilters(tx,(data.criteriaGroups as unknown as {conditions:import("./attendance-template-filters").TemplateFilterCondition[]}[]).flatMap(group=>group.conditions));
@@ -350,7 +353,11 @@ export class AttendanceTemplateService {
     for(const period of periods)await this.recalc.request({...period,employeeIds:people.map(p=>p.id),reason:"policy",overtimeReportFormula,requestedById:user.account?.id});
     }catch(error){this.logger.warn(`Template ${template.id} saved; recalculation could not start: ${error instanceof Error?error.message:error}`);}
   }
-  async detail(user:AuthenticatedUser,id:string,shared=false){return this.existing(user,id,false,shared);}
+  async detail(user:AuthenticatedUser,id:string,shared=false){
+    const row=await this.existing(user,id,false,shared);
+    const [visible]=await visibleStandardTargets(this.prisma,[row]);
+    return visible;
+  }
   async setStatus(user:AuthenticatedUser,ids:string[],active:boolean){
     const rows=await Promise.all([...new Set(ids)].map(id=>this.existing(user,id,true)));
     return this.prisma.$transaction(async tx=>{
@@ -896,6 +903,7 @@ export class AttendanceTemplateService {
     });
     const progress = await boardProgress(this.prisma, where, from, to, today, timezone,
       people.length === total ? { people, days: results } : undefined, pendingJobs);
-    return {...paginated(rows.filter(row=>matchesMealFilter(row.employee,query)),total,query),template:{...template,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress,recalculatingPunches,punchVersion:version};
+    const [visibleTemplate]=await visibleStandardTargets(this.prisma,[template]);
+    return {...paginated(rows.filter(row=>matchesMealFilter(row.employee,query)),total,query),template:{...visibleTemplate,criteriaGroups:[]},display,personalDisplay,formulaColumns,from,to,today,dates,progress,recalculatingPunches,punchVersion:version};
   }
 }
