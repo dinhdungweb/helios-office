@@ -1,3 +1,9 @@
+## 28/12/2026 · AU-14/15 · Đặt lại mật khẩu HOffice qua email
+
+Trên Chrome HELIOSOFFICIAL đã đối chiếu khung đổi mật khẩu HOFF. Đường dẫn đăng nhập 1Office Trial quay về trang chủ vì còn phiên đăng nhập. Không đăng xuất hoặc yêu cầu gửi thư thật. Giao diện mới sử dụng khung đăng nhập, CSS và phông Inter Tight của HOFF. Giữ bước xác nhận của Keycloak và tùy chọn đăng xuất phiên khác. Thư HTML và văn bản thuần hiển thị thời hạn từ máy chủ.
+
+Đã thử trên Keycloak 26.6.2 và SMTP cục bộ với tài khoản giả. Chrome mở thư, xác nhận, nhập lại sai, đổi thành công và tự quay về trang đăng nhập HOFF cục bộ. Liên kết đã sử dụng và hết hạn đều bị chặn. Kiểm tra email, xác nhận và biểu mẫu ở 375 px không tràn ngang. Bài kiểm thử tích hợp dựng mới máy chủ, gọi execute-actions-email với client_id, kiểm tra thêm chính sách độ dài, đích /login và thư dưới một phút. Chưa triển khai production.
+
 ## 28/12/2026 · ST-08 · Hậu kiểm ba thẻ lịch sử gửi trên production
 
 Chrome HELIOSOFFICIAL tại chiều rộng 1920 px. Bản 16f4a6c có 4 thư, 2 thành công và 2 lỗi. Đã mở ba thẻ, hộp tìm kiếm 582 × 500, cài đặt danh sách và chọn cột. Mỗi thư lỗi có một lần trước, lọc 12h40 chỉ ra B2 và lọc Lỗi ra hai thư. API chỉ đọc xác nhận hai lịch sử, lọc số lần gửi lại và sắp xếp. Web, API và worker cùng phiên bản. Không gửi lại thư hay lưu tùy chọn của quản trị viên.

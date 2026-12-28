@@ -1,3 +1,7 @@
+## 28/12/2026 · AU-14/15 · Bản giao diện Keycloak chờ phát hành
+
+Nhánh `fix/AU-14-password-email-theme`. Đã kiểm thử qua email giả lập và Chrome cục bộ trên Keycloak 26.6.2. Chưa cài lên production. CORE-31 chỉ cập nhật ứng dụng. Cần đóng gói từ bản đã kiểm tra, gắn thư mục chỉ đọc và chọn theme `hoffice` cho Login và Email của realm `helios-office` theo `infra/keycloak/README.md`. Giữ đích `/login` trên production, không thay cấu hình xác thực hoặc SMTP. Không cần migration. Trial tự đưa về trang chủ do còn phiên đăng nhập nên chưa xem được email khôi phục của Trial.
+
 ## 28/12/2026 · CORE-31 / ST-08 · Khôi phục đường dẫn chạy API và worker
 
 Bản dựng trên VPS báo thiếu apps/api/dist/main.js. Kiểm thử AT-58 tham chiếu tệp Excel trong web làm Nest thay đổi gốc đầu ra thành dist/api/src. Dùng apps/api/tsconfig.build.json giới hạn gốc src cho Nest, tách tệp kiểm thử khỏi gói chạy. Giữ nguyên tsconfig.json để typecheck và Jest kiểm tra cả spec. Không đổi quy trình chuyển phiên bản hay cấu hình SMTP.

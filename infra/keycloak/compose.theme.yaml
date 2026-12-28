@@ -1,0 +1,12 @@
+# Overlay for the existing Compose project, never an independent Keycloak instance.
+services:
+  keycloak:
+    environment:
+      HOFFICE_LOGIN_URL: "${HOFFICE_LOGIN_URL:-/login}"
+    volumes:
+      - type: bind
+        source: "${HOFFICE_THEME_DIR:?Set HOFFICE_THEME_DIR to the absolute path of the packaged hoffice directory}"
+        target: /opt/keycloak/themes/hoffice
+        read_only: true
+        bind:
+          create_host_path: false

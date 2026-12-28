@@ -280,13 +280,13 @@ modules:
         ui: /login/forgot-password
         public: true
         status: done
-        note: Luôn trả cùng một câu trả lời (không lộ tài khoản nào tồn tại); email do Keycloak gửi (execute-actions-email UPDATE_PASSWORD) sau khi trả response; tối đa 1 email / tài khoản / 2 phút; cần bật SMTP
+        note: Luôn trả cùng một câu trả lời (không lộ tài khoản nào tồn tại); email do Keycloak gửi (execute-actions-email UPDATE_PASSWORD) sau khi trả response; tối đa 1 email / tài khoản / 2 phút; cần bật SMTP. Theme hoffice có thư và biểu mẫu tiếng Việt, quay về /login khi hoàn tất. Đã thử cục bộ trên Keycloak 26.6.2.
       - id: AU-15
         title: Admin đặt lại mật khẩu cho user
         api: ["POST /account-access/accounts/:id/reset-password"]
         ui: /admin/settings/accounts/:id (Gửi mật khẩu / Đổi mật khẩu)
         status: done
-        note: Gửi email đặt lại hoặc đặt mật khẩu tạm (tự tạo nếu để trống, chỉ hiện một lần); mặc định đăng xuất mọi phiên. Chỉ system admin đặt lại được mật khẩu của system admin
+        note: Gửi email đặt lại hoặc đặt mật khẩu tạm (tự tạo nếu để trống, chỉ hiện một lần); mặc định đăng xuất mọi phiên. Chỉ system admin đặt lại được mật khẩu của system admin. Phương thức email dùng chung giao diện HOffice với AU-14.
       - id: AU-16
         title: Danh sách phiên đăng nhập và thu hồi phiên
         api: ["GET /auth/sessions", "DELETE /auth/sessions/:id"]
