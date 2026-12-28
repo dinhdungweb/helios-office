@@ -1,22 +1,20 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { Export } from "@/lib/icons";
-import ui from "@/components/attendance/timesheet.module.css";
-import { downloadPlanningWorkbook } from "@/lib/shift-planning-workbook";
 import { ShiftPlanBulkActions, type BulkPlan } from "./shift-plan-bulk";
 import { ShiftPlanContextMenu } from "./shift-plan-context-menu";
+import { PlanExport } from "./shift-planning-export";
 import styles from "./shift-planning.module.css";
 
-export type SelectablePlan = BulkPlan & { editable: boolean; cells: (string | number)[] };
-type Selection = { rows: SelectablePlan[]; headers: string[]; ids: string[]; selected: Set<string>; change: (ids: string[]) => void };
+export type SelectablePlan = BulkPlan & { editable: boolean };
+type Selection = { rows: SelectablePlan[]; columnKeys: string[]; ids: string[]; selected: Set<string>; change: (ids: string[]) => void };
 const PlanSelection = createContext<Selection | null>(null);
 
-export function ShiftPlanSelection({ rows, headers, children }: { rows: SelectablePlan[]; headers: string[]; children: ReactNode }) {
+export function ShiftPlanSelection({ rows, columnKeys, children }: { rows: SelectablePlan[]; columnKeys: string[]; children: ReactNode }) {
   const [selected, setSelected] = useState<string[]>([]);
   const ids = rows.map(({ id }) => id);
 
-  return <PlanSelection.Provider value={{ rows, headers, ids, selected: new Set(selected.filter((id) => ids.includes(id))), change: setSelected }}>
+  return <PlanSelection.Provider value={{ rows, columnKeys, ids, selected: new Set(selected.filter((id) => ids.includes(id))), change: setSelected }}>
     {children}
   </PlanSelection.Provider>;
 }
@@ -24,17 +22,11 @@ export function ShiftPlanSelection({ rows, headers, children }: { rows: Selectab
 // Like Trial, the actions for the ticked slips take the place of the tabs.
 export function ShiftPlanHeading({ children }: { children: ReactNode }) {
   const state = useContext(PlanSelection);
-  const [error, setError] = useState("");
   const chosen = state?.rows.filter(({ id }) => state.selected.has(id)) ?? [];
   if (!state || !chosen.length) return children;
   return <div className={styles.selectionBar} role="group" aria-label="Thao tác phiếu đã chọn">
     <ShiftPlanBulkActions plans={chosen} />
-    <button type="button" className={ui.action} onClick={() => {
-      setError("");
-      void downloadPlanningWorkbook({ headers: state.headers, rows: chosen.map(({ cells }) => cells), sheetName: "Phân ca làm việc", fileName: "phan-ca-lam-viec.xlsx" })
-        .catch(() => setError("Chưa xuất được tệp. Vui lòng thử lại."));
-    }}><Export size={15} aria-hidden="true" />Export</button>
-    {error && <span role="alert">{error}</span>}
+    <PlanExport query="" ids={chosen.map(({ id }) => id)} columnKeys={state.columnKeys} />
   </div>;
 }
 

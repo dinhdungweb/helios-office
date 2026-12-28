@@ -162,6 +162,7 @@ export async function machineImportErrors(job:string){return call<{base64:string
 
 export type DeviceExportEntry = {
   available?: boolean;
+  deleted?: boolean;
   id:string; createdAt:string; finishedAt:string|null; status:ExportJobView["status"];
   title?:string; rowCount:number|null; createdBy:{displayName:string|null}
 };
@@ -187,6 +188,14 @@ export async function getContractExportHistory(page: number, query = "") {
   filters.set("page", String(page));
   return call<{ items: DeviceExportEntry[]; total: number; page: number; limit: number }>(
     "GET", "/contracts/export/history?" + filters.toString(), undefined, "Không tải được lịch sử export hợp đồng."
+  );
+}
+
+export async function getShiftPlanExportHistory(page: number, query = "") {
+  const filters = new URLSearchParams(query);
+  filters.set("page", String(page));
+  return call<{ items: DeviceExportEntry[]; total: number; page: number; limit: number; authors: { id: string; name: string }[] }>(
+    "GET", "/shift-planning/export-history?" + filters.toString(), undefined, "Không tải được lịch sử export phân ca."
   );
 }
 

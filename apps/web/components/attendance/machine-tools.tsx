@@ -22,6 +22,7 @@ import {
 import {
   getDeviceExportHistory,
   getContractExportHistory,
+  getShiftPlanExportHistory,
   getRecentExports,
   removeExports,
   getExportAction,
@@ -575,6 +576,8 @@ function validExportGroups(value:unknown): value is ExportAction[][] {
 
 export function MachineHistory({ progress = false, exportType, job, historyQuery }: { historyQuery?: string; progress?: boolean; exportType?: string; job?: string }) {
   const contracts = exportType === "contracts";
+  // The history pages laid out like Trial's, with paging and the performer's avatar.
+  const history = contracts || exportType === "shift-plans";
   const [rows, update] = useState<DeviceExportEntry[] | null>(null);
   const [groups,setGroups] = useState(defaultExportGroups);
   const [customizing,setCustomizing] = useState(false);
@@ -630,7 +633,7 @@ export function MachineHistory({ progress = false, exportType, job, historyQuery
     let timer: ReturnType<typeof setTimeout>;
     const refresh = async () => {
       try {
-        const res = progress ? await getRecentExports(page, exportType, job) : exportType === "contracts" ? await getContractExportHistory(page, historyQuery) : await getDeviceExportHistory();
+        const res = progress ? await getRecentExports(page, exportType, job) : contracts ? await getContractExportHistory(page, historyQuery) : exportType === "shift-plans" ? await getShiftPlanExportHistory(page, historyQuery) : await getDeviceExportHistory();
         if (gone) return;
         if (!res.ok) {
           warn(res.error);
@@ -657,7 +660,7 @@ export function MachineHistory({ progress = false, exportType, job, historyQuery
       gone = true;
       clearTimeout(timer);
     };
-  }, [progress, page, revision, exportType, job, historyQuery]);
+  }, [progress, page, revision, exportType, contracts, job, historyQuery]);
   const remove = async () => {
     if (removing || !pending.length) return;
     setRemoving(true);
@@ -707,9 +710,9 @@ export function MachineHistory({ progress = false, exportType, job, historyQuery
     ? ["", "Tiêu đề", "Đối tượng", "Tiến trình", "Cập nhật cuối", "Người tạo"]
     : ["Bắt đầu", "Cập nhật", "Số bản ghi", "Trạng thái", "Tiến độ", "Người thực hiện"];
   return (
-    <section className={styles.board} data-contract-history={contracts && !progress || undefined}>
+    <section className={styles.board} data-contract-history={history && !progress || undefined}>
       {(!progress || selected.length > 0 || total > 0) && <div className={styles.toolbar}>
-        {progress || contracts ? selected.length ? <>
+        {progress || history ? selected.length ? <>
           <button type="button" onClick={() => select([])} aria-label="Bỏ chọn"><X size={16}/></button>
           <span>Đã chọn {selected.length} bản ghi</span>
           <button type="button" onClick={() => confirmRemoval(selected)}><Trash size={16}/> Xóa</button>
@@ -749,9 +752,9 @@ export function MachineHistory({ progress = false, exportType, job, historyQuery
                       e.preventDefault();
                       openMenu(r.id, e.clientX, e.clientY);
                     }}
-                    onDoubleClick={() => { if (contracts && r.status === "ready" && r.available !== false) void download(r.id); }}
+                    onDoubleClick={() => { if (history && r.status === "ready" && r.available !== false) void download(r.id); }}
                     onKeyDown={e => {
-                      if (contracts && e.key === "Enter" && e.target === e.currentTarget && r.status === "ready" && r.available !== false) {
+                      if (history && e.key === "Enter" && e.target === e.currentTarget && r.status === "ready" && r.available !== false) {
                         e.preventDefault();
                         void download(r.id);
                         return;
@@ -775,7 +778,7 @@ export function MachineHistory({ progress = false, exportType, job, historyQuery
                     <td>{time(r.finishedAt ?? r.createdAt)}</td>
                     <td>{r.rowCount ?? "—"}</td>
                     <td>
-                      {contracts && r.status === "ready" ? <>Hoàn thành{r.available === false && <span className={css.expired}> (Đã xoá file)</span>}</> : r.status === "ready" ? (
+                      {history && r.status === "ready" && (contracts || !r.available) ? <>Hoàn thành{(r.deleted ?? r.available === false) && <span className={css.expired}> (Đã xoá file)</span>}</> : r.status === "ready" ? (
                         <button
                           className={styles.textLink}
                           type="button"
@@ -785,14 +788,14 @@ export function MachineHistory({ progress = false, exportType, job, historyQuery
                           <FileDownload size={15} /> Hoàn thành
                         </button>
                       ) : r.status === "failed" ? (
-                        contracts ? "Lỗi" : "Thất bại"
+                        history ? "Lỗi" : "Thất bại"
                       ) : (
-                        contracts ? "Đang chờ" : "Đang xử lý"
+                        history ? "Đang chờ" : "Đang xử lý"
                       )}
                     </td>
                     <td>{r.status === "ready" ? "100%" : "—"}</td>
                     </>}
-                    <td>{contracts && r.createdBy.displayName ?
+                    <td>{history && r.createdBy.displayName ?
                       <span className={css.contractAuthor} title={r.createdBy.displayName} aria-label={r.createdBy.displayName}>
                         {r.createdBy.displayName.trim().split(/\s+/).at(-1)?.[0]?.toUpperCase()}
                       </span> : r.createdBy.displayName || "—"}</td>

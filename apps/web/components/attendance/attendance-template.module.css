@@ -89,6 +89,7 @@
 .menuGroup{display:grid;gap:0}.menuGroup:empty{display:none}.menuGroup+.menuGroup{border-top:1px solid var(--color-border-subtle);padding-top:8px;margin-top:8px}
 .rowMenu button,.rowMenu a,.detailMenu>summary{display:flex;align-items:center;gap:10px}
 .rowMenu button,.rowMenu a{padding:9px 12px;line-height:20px}
+.rowMenu button:disabled{opacity:.45;cursor:default}
 .rowMenu svg{flex-shrink:0;color:var(--color-text-secondary)}
 .rowMenu .configureMenu{border-top:1px solid var(--color-border-subtle);margin-top:8px;padding-top:17px}
 .statusMenu:not(:first-child){border-top:1px solid var(--color-border-subtle);margin-top:8px;padding-top:8px}

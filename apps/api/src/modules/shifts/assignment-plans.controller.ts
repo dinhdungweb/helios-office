@@ -6,7 +6,7 @@ import { PermissionGuard } from "../auth/permission.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
 import { AssignmentPlansService } from "./assignment-plans.service";
-import { IsObject, IsOptional, IsString, MaxLength } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsObject, IsOptional, IsString, MaxLength } from "class-validator";
 class WithdrawAssignmentPlanDto {
   @IsString() @MaxLength(40) updatedAt!: string;
   @IsString() @MaxLength(500) reason!: string;
@@ -19,6 +19,12 @@ class SaveAssignmentPlanDto {
   @IsObject() config!: Record<string, unknown>;
   @IsOptional() @IsString() id?: string;
   @IsOptional() @IsString() updatedAt?: string;
+  @IsOptional() @IsIn(["import"]) source?: "import";
+  // The attachments the form was opened with, so files added meanwhile are not dropped.
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) openedFileIds?: string[];
+}
+class AddPlanFilesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(100, { each: true }) fileIds!: string[];
 }
 @Controller("shift-assignment-plans")
 @UseGuards(JwtAuthGuard, PermissionGuard)
@@ -27,6 +33,7 @@ export class AssignmentPlansController {
   constructor(private readonly plans: AssignmentPlansService) {}
   @Get("options") options(@CurrentUser() user: AuthenticatedUser) { return this.plans.options(user); }
   @Get("files") files(@CurrentUser() user: AuthenticatedUser) { return this.plans.files(user); }
+  @Post(":id/files") addFiles(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: AddPlanFilesDto) { return this.plans.addFiles(user, id, body.fileIds); }
   @Get(":id/history") history(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) { return this.plans.history(user, id); }
 
   @Post(":id/withdraw") withdraw(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() body: WithdrawAssignmentPlanDto) {
@@ -40,6 +47,6 @@ export class AssignmentPlansController {
   @Get(":id") find(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) { return this.plans.find(user, id); }
   @Post() save(@CurrentUser() user: AuthenticatedUser, @Body() body: SaveAssignmentPlanDto) {
     if (!user.account) throw new BadRequestException("Tài khoản chưa sẵn sàng.");
-    return this.plans.save(user, body.title, body.config, body.id, body.updatedAt);
+    return this.plans.save(user, body.title, body.config, body.id, body.updatedAt, body);
   }
 }

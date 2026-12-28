@@ -3,6 +3,7 @@ import type { AssignmentConfig } from "./assignment-plan";
 import { REQUEST_STATUS_LABEL, REQUEST_STATUS_TONE, type RequestStatus } from "./request-format";
 
 export const SHIFT_PLANS_PATH = "/user/attendance/shift-schedule/plans";
+export const SHIFT_PLAN_EXPORTS_PATH = "/user/attendance/shift-schedule/plans/export-histories";
 export const SHIFT_REGISTRATIONS_PATH = "/user/attendance/shift-schedule/registrations";
 export const SHIFT_SETUP_PERMISSION = "permission.attendance-timesheets.manage";
 

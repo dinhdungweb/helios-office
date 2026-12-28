@@ -68,7 +68,7 @@ export function ContractExportMenu({ selection, close, onCreated }: Props) {
     };
   }, [picking, job, busy]);
 
-  if (job) return <ExportProgressDialog job={job} close={close} />;
+  if (job) return <ExportProgressDialog href={progressUrl(job)} close={close} />;
   if (picking) return <FieldDialog params={selection.params} close={close} onCreated={created} />;
   return createPortal(
     <div className={css.menu} role="menu" aria-label="Export hợp đồng" ref={menu} style={{
@@ -83,7 +83,7 @@ export function ContractExportMenu({ selection, close, onCreated }: Props) {
   );
 }
 
-function ExportProgressDialog({ job, close }: { job: string; close: () => void }) {
+export function ExportProgressDialog({ href, close, message = "Quá trình xuất dữ liệu đang thực hiện. Bạn sẽ nhận được thông báo khi hoàn thành." }: { href: Route; close: () => void; message?: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = dialog.current!;
@@ -93,8 +93,8 @@ function ExportProgressDialog({ job, close }: { job: string; close: () => void }
   return createPortal(
     <ModalDialog ref={dialog} title="Thông báo" className={css.message}
       onCloseRequest={close} onCancel={e => { e.preventDefault(); close(); }}>
-      <p>Quá trình xuất dữ liệu đang thực hiện. Bạn sẽ nhận được thông báo khi hoàn thành.</p>
-      <footer><Link className={css.primary} href={progressUrl(job)}>XEM TIẾN TRÌNH</Link><button onClick={close}>THOÁT</button></footer>
+      <p>{message}</p>
+      <footer><Link className={css.primary} href={href}>XEM TIẾN TRÌNH</Link><button onClick={close}>THOÁT</button></footer>
     </ModalDialog>, document.body
   );
 }

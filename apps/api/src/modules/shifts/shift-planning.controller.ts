@@ -1,4 +1,4 @@
-import { Controller, Get, Query, UseGuards } from "@nestjs/common";
+import { Controller, DefaultValuePipe, Get, ParseIntPipe, Query, UseGuards } from "@nestjs/common";
 import { Transform } from "class-transformer";
 import { IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -46,6 +46,12 @@ export class ShiftPlanningController {
   @RequireAnyPermission(...ATTENDANCE_READ_PERMISSIONS)
   templates(@CurrentUser() user: AuthenticatedUser) {
     return this.planning.templates(user);
+  }
+
+  @Get("export-history")
+  @RequirePermissions(ATTENDANCE_SETUP_PERMISSION)
+  exportHistory(@CurrentUser() user: AuthenticatedUser, @Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number, @Query() query: Record<string, unknown>) {
+    return this.planning.exportHistory(user, page, query);
   }
 
   @Get("registrations")

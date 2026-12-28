@@ -17,12 +17,14 @@ import styles from "./shift-planning.module.css";
 const SHORTCUT_EVENT = "shift-shortcuts";
 const NO_VALUE = /^(empty|not_empty|none|is_today|eq_today|before_today|after_today)$|_(week|month|year)$/;
 
+const operatorsOf = ({ kind, ops }: SearchField) => ops ? OPS[kind].filter(([op]) => ops.includes(op)) : OPS[kind];
+
 function readGroups(raw: string | null, fields: SearchField[]): SearchCondition[][] | null {
   try {
     const data: unknown = JSON.parse(raw ?? "null");
     return Array.isArray(data) && data.length && data.every((group) => Array.isArray(group) && group.every((condition: SearchCondition | null) => {
       const field = fields.find(({ key }) => key === condition?.field);
-      return field && OPS[field.kind].some(([op]) => op === condition?.op);
+      return field && operatorsOf(field).some(([op]) => op === condition?.op);
     })) ? data as SearchCondition[][] : null;
   } catch {
     return null;
@@ -43,7 +45,7 @@ export function ShiftSearch({ path, label, fields, defaults = [], shortcuts, mon
   const [period, setPeriod] = useState(month ? `${month.slice(5)}/${month.slice(0, 4)}` : "");
   const start = (key: string): SearchCondition => {
     const field = fields.find((item) => item.key === key)!;
-    return { field: key, op: field.op ?? OPS[field.kind][0][0] };
+    return { field: key, op: field.op ?? operatorsOf(field)[0][0] };
   };
   const [groups, setGroups] = useState<SearchCondition[][]>(() => {
     const saved = readGroups(params.get("filter"), fields);
@@ -100,7 +102,7 @@ export function ShiftSearch({ path, label, fields, defaults = [], shortcuts, mon
         {groups.map((group, groupIndex) => <div className={machine.filterGroup} key={groupIndex}>
           {group.map((condition, index) => {
             const field = fields.find(({ key }) => key === condition.field)!;
-            const operators = OPS[field.kind];
+            const operators = operatorsOf(field);
             const text = typeof condition.value === "string" ? condition.value : "";
             const between = condition.op === "between";
             const input = (value: string, name: string, onChange: (value: string) => void) => field.kind === "date"

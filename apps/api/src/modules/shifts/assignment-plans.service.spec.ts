@@ -79,3 +79,45 @@ describe("AT-58 xóa phiếu phân ca", () => {
     expect(prisma.shiftAssignmentPlan.deleteMany).not.toHaveBeenCalled();
   });
 });
+
+describe("AT-58 Thêm tài liệu và Loại phân ca", () => {
+  it("adds files to an approved slip without moving the date that orders overlapping slips", async () => {
+    const { service, prisma, recalc } = setup();
+    const plan = await prisma.shiftAssignmentPlan.findUnique();
+    prisma.shiftAssignmentPlan.findUniqueOrThrow.mockResolvedValue({ ...plan, config: { ...config, fileIds: ["old"] } });
+    prisma.storedFile.count.mockResolvedValue(1);
+    await expect(service.addFiles(user, "p", ["old", "new", "new"])).resolves.toEqual({ id: "p", fileCount: 2 });
+    expect(prisma.storedFile.count).toHaveBeenCalledWith({ where: expect.objectContaining({ id: { in: ["new"] }, uploadedById: "admin" }) });
+    expect(prisma.shiftAssignmentPlan.updateMany).toHaveBeenCalledWith({
+      where: { id: "p", updatedAt: plan.updatedAt }, data: { config: expect.objectContaining({ fileIds: ["old", "new"] }), updatedAt: plan.updatedAt }
+    });
+    expect(prisma.auditLog.create).toHaveBeenCalledWith({ data: expect.objectContaining({ action: "shift_plan.add_files" }) });
+    expect(recalc.request).not.toHaveBeenCalled();
+  });
+
+  it("refuses foreign files and a slip whose revision is waiting", async () => {
+    const a = setup();
+    await expect(a.service.addFiles(user, "p", ["foreign"])).rejects.toThrow("Đính kèm");
+    const b = setup();
+    b.prisma.shiftAssignmentPlan.findFirst.mockResolvedValue({ id: "revision" });
+    await expect(b.service.addFiles(user, "p", ["new"])).rejects.toThrow("bản sửa");
+    expect(b.prisma.shiftAssignmentPlan.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps the origin given at creation and ignores one claimed in the config", async () => {
+    const saved = (prisma: ReturnType<typeof setup>["prisma"]) => prisma.shiftAssignmentPlan.create.mock.calls[0][0].data.config;
+    const a = setup();
+    await a.service.save(user, "QA", { ...config, source: "import" });
+    expect(saved(a.prisma)).not.toHaveProperty("source");
+    const b = setup();
+    await b.service.save(user, "QA", { ...config }, undefined, undefined, { source: "import" });
+    expect(saved(b.prisma)).toMatchObject({ source: "import" });
+  });
+
+  it("stops a form that would drop a file added after it was opened", async () => {
+    const { service, prisma } = setup();
+    const plan = await prisma.shiftAssignmentPlan.findUnique();
+    prisma.shiftAssignmentPlan.findUnique.mockResolvedValue({ ...plan, config: { ...config, fileIds: ["late"] } });
+    await expect(service.save(user, "QA", { ...config }, "p", "2026-12-05T00:00:00.000Z", { openedFileIds: [] })).rejects.toThrow("tài liệu");
+  });
+});

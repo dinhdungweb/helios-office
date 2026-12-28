@@ -44,7 +44,7 @@ export function ShiftAssignmentForm({ grid, today, options, initial }: { grid: S
       rows:scope === "groups" ? [{ id:"groups",employeeIds:[],date:from,slots:cleanSlots(groupSlots) }] : rows.map(row => ({ ...row, slots:cleanSlots(row.slots) })),
       fileIds:files.map(file => file.id) };
     startTransition(async () => {
-      const result = await saveAssignmentPlanAction(title.trim(),config,initial?.id || undefined,initial?.updatedAt);
+      const result = await saveAssignmentPlanAction(title.trim(),config,initial?.id || undefined,initial?.updatedAt,initial?.id ? { openedFileIds:initial.config.fileIds } : {});
       if (!result.ok) { setError(result.error); return; }
       router.push(`/user/attendance/shift-schedule/plans/${result.data.id}`); router.refresh();
     });

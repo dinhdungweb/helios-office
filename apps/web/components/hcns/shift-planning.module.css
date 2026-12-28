@@ -258,6 +258,9 @@
   white-space: nowrap;
 }
 
+/* The bar starts at the left edge, where a right-aligned menu would be cut off. */
+.selectionBar details > div { right: auto; left: 0; }
+
 .selectionBar {
   display: flex;
   flex-wrap: wrap;

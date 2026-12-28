@@ -1,5 +1,6 @@
 import { ShiftSearch } from "@/components/hcns/shift-search";
 import { SCHEDULE_SHORTCUTS, scheduleSearchFields } from "@/lib/shift-search-fields";
+import { parseScheduleFilter, scheduleTemplateIds } from "@/lib/shift-schedule-filter";
 import styles from "@/components/hcns/shift-schedule.module.css";
 import { ShiftScheduleBoard } from "@/components/hcns/shift-schedule-board";
 import { UserFrame } from "@/components/user/user-frame";
@@ -26,7 +27,7 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   const range = view === "month" ? monthRange(requested) : { from: mondayOf(requested), to: addCalendarDays(mondayOf(requested), 6) };
   const templateId = typeof params?.template === "string" ? params.template.slice(0, 100) : "";
   const [data, patterns, user, options] = await Promise.all([
-    getScheduleData(range.from, range.to, templateId), getShiftPatterns(), getCurrentSessionUserOrSignOut(),
+    getScheduleData(range.from, range.to, templateId, scheduleTemplateIds(parseScheduleFilter(params?.filter))), getShiftPatterns(), getCurrentSessionUserOrSignOut(),
     fetchPlanning<{ id: string; name: string }[]>("templates", new URLSearchParams())
   ]);
   const templates = options.data ?? [];
@@ -36,6 +37,7 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   const optionsOf = (items: Array<{ id: string; name: string } | null | undefined>) =>
     [...new Map(items.flatMap((item) => item ? [[item.id, item] as const] : [])).values()].sort((left, right) => left.name.localeCompare(right.name, "vi"));
   const fields = scheduleSearchFields({
+    templateId: templates,
     departmentId: optionsOf(employees.map(({ department }) => department)),
     positionId: optionsOf(employees.map(({ position }) => position)),
     jobTitleId: optionsOf(employees.map(({ jobTitle }) => jobTitle)),
@@ -47,7 +49,7 @@ export default async function ShiftSchedulePage({ searchParams }: ShiftScheduleP
   return (
     <UserFrame activeModule="attendance" sidebarItem="schedule" moduleQuickCreateKeys={canManage ? ["attendance-shift-assignment"] : []} title={selectedTemplate ? `Bảng phân ca ${selectedTemplate.name}` : "Bảng phân ca"} search={search}>
       <main className={`${styles.page} shift-schedule-page`} aria-label="Phân ca">
-        <ShiftScheduleBoard key={searchKey} filter={params?.filter ?? ""} search={search} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} templateId={templateId} templates={templates} q={params?.q ?? ""} canManage={canManage} />
+        <ShiftScheduleBoard key={searchKey} filter={params?.filter ?? ""} search={search} data={data} departmentId={params?.department ?? ""} patterns={patterns} view={view} templateId={templateId} templates={templates} q={params?.q ?? ""} today={todayInVietnam()} canManage={canManage} />
       </main>
     </UserFrame>
   );

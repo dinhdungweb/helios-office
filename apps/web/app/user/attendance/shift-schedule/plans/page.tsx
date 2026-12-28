@@ -16,7 +16,7 @@ import { ShiftSearch, ShiftShortcuts } from "@/components/hcns/shift-search";
 import { StateBlock } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { Check, Clock, FileImport, X } from "@/lib/icons";
+import { Check, CircleDot, FileImport, Play } from "@/lib/icons";
 import { PLAN_COLUMNS } from "@/lib/shift-plan-columns";
 import { readShiftPlanPreference, saveShiftPlanPreference } from "@/lib/shift-plan-preferences";
 import { PLAN_KINDS, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canDeleteShiftPlan, canEditShiftPlan, planningHref, shiftPlanStatus, type PlanList } from "@/lib/shift-planning";
@@ -26,7 +26,7 @@ import { PLAN_SEARCH_DEFAULTS, planSearchFields } from "@/lib/shift-search-field
 const SHORTCUTS = "attendance.shift-plans.shortcuts";
 // Trial leaves these out of the "Chưa Duyệt" tab.
 const PENDING_HIDDEN = ["kind", "category", "departments"];
-const STEP_ICONS = { success: Check, warning: Clock, danger: X, neutral: Clock };
+const STEP_ICONS = { success: Check, warning: Play, danger: CircleDot, neutral: Play };
 
 export default async function ShiftPlansPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [params, user] = await Promise.all([searchParams, getCurrentSessionUserOrSignOut()]);
@@ -86,8 +86,8 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
     moduleQuickCreateKeys={allowed ? ["attendance-shift-assignment"] : []} search={allowed ? search : undefined}>
     <main className={`${styles.workspace} ${styles.fullHeight} shift-schedule-page`} aria-label="Phân công ca làm việc">
       {data ? <TemplatePanel fill split={view === "split"} label="Xem nhanh phiếu phân ca" detail={detail} closeHref={planningHref(SHIFT_PLANS_PATH, query, {})}>
-        <ShiftPlanSelection key={query.toString()} headers={columns.map(({ label }) => label)}
-          rows={data.items.map((row) => ({ id: row.id, title: row.title, updatedAt: row.updatedAt, active: row.active, deletable: canDeleteShiftPlan(row), editable: canEditShiftPlan(row), cells: columns.map(({ value }) => value(row)) }))}>
+        <ShiftPlanSelection key={query.toString()} columnKeys={columns.map(({ key }) => key)}
+          rows={data.items.map((row) => ({ id: row.id, title: row.title, updatedAt: row.updatedAt, active: row.active, deletable: canDeleteShiftPlan(row), editable: canEditShiftPlan(row) }))}>
           <div className={`${styles.viewBar} ${styles.tabBar}`}>
             <ShiftPlanHeading><AttendanceTabBar storageKey="shift-plans" title="Phân công ca làm việc" active={selectedTab}
               tabs={tabs.map(([key, label]) => ({ key, label: `${label} (${data.counts[key]})`, href: planningHref(SHIFT_PLANS_PATH, query, { kind: key === "all" || key === "pending" ? undefined : key, status: key === "pending" ? key : undefined, page: undefined }) }))} /></ShiftPlanHeading>
@@ -119,7 +119,7 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
                 </tr></thead>
                 <tbody>{data.items.map((row) => {
                   const status = shiftPlanStatus(row);
-                  const StepIcon = STEP_ICONS[status.tone as keyof typeof STEP_ICONS] ?? Clock;
+                  const StepIcon = STEP_ICONS[status.tone as keyof typeof STEP_ICONS] ?? Play;
                   return <tr key={row.id} data-plan={row.id} data-preview={preview === row.id || undefined}><td className={styles.selectionColumn}><ShiftPlanCheckbox id={row.id} title={row.title} /></td>{columns.map(({ key, value }) => {
                     const display = value(row);
                     if (key === "title") return <th key={key} scope="row" className={styles.planTitle}><Link title={row.title} prefetch={false} scroll={view === "default"}

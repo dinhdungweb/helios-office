@@ -73,6 +73,7 @@ export class ShiftAssignmentsService {
         await this.prisma.department.findMany({ select: { id: true, name: true, code: true, parentId: true, permissionStructure: true } }))
     ] : [];
 
+    const memberships = await this.templateMembers(user, query);
     const [employees, assignments, holidays, policy, shifts] = await Promise.all([
       this.prisma.employee.findMany({
         where: {
@@ -124,6 +125,7 @@ export class ShiftAssignmentsService {
         fullName: employee.fullName,
         position: employee.position ?? null,
         jobTitle: employee.jobTitle ?? null,
+        ...(memberships ? { templateIds: memberships.filter(({ people }) => people.has(employee.id)).map(({ id }) => id) } : {}),
         startDate: employee.startDate ? localDate(employee.startDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null,
         endDate: employee.endDate ? localDate(employee.endDate.getTime(), policy?.timezone ?? "Asia/Ho_Chi_Minh") : null,
         department: { id: employee.department.id, name: employee.department.name, parentName: employee.department.parent?.name ?? null },
@@ -155,6 +157,28 @@ export class ShiftAssignmentsService {
       boardProgress(this.prisma, { id: { in: employees.map(({ id }) => id) } }, query.from, query.to, today, policy?.timezone ?? "Asia/Ho_Chi_Minh")
     ]);
     return { ...grid, progress, employees: grid.employees.map((employee) => ({ ...employee, summary: summaries.get(employee.id) })) };
+  }
+
+  // "Loại bảng công" in the search panel: who belongs to each asked-for template the viewer may open.
+  private async templateMembers(user: AuthenticatedUser, { memberOf, from, to }: ScheduleQueryDto) {
+    if (!memberOf) return null;
+    const [templates, departments] = await Promise.all([
+      this.prisma.attendanceTemplate.findMany({ where: { AND: [
+        { id: { in: memberOf.split(",") }, active: true },
+        visibleAttendanceTemplates(user, await canReadTemplateHrFilters(this.dataScope, user), await canReadEmployeeCustomFields(this.dataScope, user), await canReadSalaryFieldFilters(this.dataScope, user))
+      ] } }),
+      this.prisma.department.findMany({ select: { id: true, name: true, code: true, parentId: true, permissionStructure: true } })
+    ]);
+    return Promise.all(templates.map(async (template) => {
+      const people = await this.prisma.employee.findMany({
+        where: { AND: [
+          await loadTemplateSubjects(this.prisma, template, from, to, undefined, this.customFields),
+          await attendanceTemplateViewerWhere(this.prisma, user, template, departments)
+        ] },
+        select: { id: true }
+      });
+      return { id: template.id, people: new Set(people.map(({ id }) => id)) };
+    }));
   }
 
   async assign(user: AuthenticatedUser, dto: AssignShiftsDto) {

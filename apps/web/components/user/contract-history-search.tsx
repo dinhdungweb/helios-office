@@ -8,12 +8,12 @@ import { ModalDialog } from "@/components/ui/primitives";
 import { MagnifyingGlass, SlidersHorizontal, X, CaretDown } from "@/lib/icons";
 import css from "./contract-history-search.module.css";
 
-const path = "/apps/personnel-contract-contract/export-histories";
+const contracts = "/apps/personnel-contract-contract/export-histories";
 const states = [
   { value: "PENDING", label: "Đang chờ" }, { value: "DONE", label: "Hoàn thành" }, { value: "ERROR", label: "Lỗi" }
 ];
 
-export function ContractHistorySearch({ query, name, owner }: { query: string; name: string; owner: string }) {
+export function ContractHistorySearch({ query, authors, path = contracts }: { query: string; authors: { value: string; label: string }[]; path?: string }) {
   const filters = new URLSearchParams(query);
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, search] = useState(filters.get("s") ?? "");
@@ -61,7 +61,7 @@ export function ContractHistorySearch({ query, name, owner }: { query: string; n
             </div>}
           </div>
           <FormSelect ariaLabel="Người thực hiện" menuLabel="Người thực hiện" placeholder="Người thực hiện" name="author" value={author}
-            onValueChange={setAuthor} options={[{ label: "Tất cả", triggerLabel: "Người thực hiện", value: "" }, { label: name, value: owner }]}/>
+            onValueChange={setAuthor} options={[{ label: "Tất cả", triggerLabel: "Người thực hiện", value: "" }, ...authors]}/>
           <div className={css.days}>
             <FormDatePicker placeholder="Từ ngày" name="date_from" value={from} onValueChange={setFrom} max={to || undefined} floating/>
             <FormDatePicker placeholder="Đến ngày" name="date_to" value={to} onValueChange={setTo} min={from || undefined} floating/>

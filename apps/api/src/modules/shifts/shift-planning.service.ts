@@ -2,29 +2,32 @@ import {canReadSalaryFieldFilters} from "../employee-fields/employee-salary-filt
 import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-access";
 import {canReadTemplateHrFilters} from "../attendance/attendance-template-hr-filters";
 import { visibleAttendanceTemplates } from "../attendance/attendance-template-access";
-import { Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable } from "@nestjs/common";
 import type { Prisma, RequestStatus } from "@prisma/client";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { PlanningQuery, PlanListQuery, RegistrationListQuery } from "./shift-planning.controller";
 import { planScopeContains, type PlanConfig } from "./assignment-plan";
 import { matchesReport, parseReportFilter, type ReportFields } from "../leave/leave-report-filter";
+import { exportHistory } from "../contracts/contract-history-filter";
 import { localDate } from "../attendance/engine/zoned-time";
 import { planApprovalSelect } from "./shift-plan-approval.service";
 import { ATTENDANCE_READ_PERMISSIONS, ATTENDANCE_SETUP_PERMISSION } from "./shifts.controller";
 
+export const PLAN_EXPORT_TYPE = "shift-plans";
 const collator = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
 const statuses: RequestStatus[] = ["pending", "approved", "returned", "rejected", "cancelled"];
 
 // AT-58: the "Tìm kiếm" panel of both lists, with the condition names Trial offers.
 export const PLAN_FILTER_FIELDS: ReportFields = {
   id: "text", title: "text", kind: "set", category: "set", departmentId: "set", positionId: "set", jobTitleId: "set",
-  employeeId: "set", mode: "set", from: "date", to: "date", createdAt: "date", status: "set", approverId: "set",
-  creatorId: "set", autoAttendance: "set", fileCount: "number", today: "date"
+  employeeId: "set", mode: "set", from: "date", to: "date", createdAt: "date", status: "set", interval: "number", dueAt: "date", approverId: "set",
+  creatorId: "set", source: "set", autoAttendance: "set", fileCount: "number", today: "date"
 };
 export const REGISTRATION_FILTER_FIELDS: ReportFields = {
-  fullName: "text", departmentId: "set", positionId: "set", shiftId: "set", status: "set", today: "date"
+  fullName: "text", departmentId: "set", positionId: "set", shiftId: "set", today: "date"
 };
 const TIMEZONE = "Asia/Ho_Chi_Minh";
 
@@ -32,6 +35,16 @@ const TIMEZONE = "Asia/Ho_Chi_Minh";
 function awaitingApproval(row: { active: boolean; withdrawnAt: Date | null; approvalRequest: { status: RequestStatus } | null }) {
   if (row.active) return false;
   return Boolean(row.withdrawnAt) || Boolean(row.approvalRequest && row.approvalRequest.status !== "approved");
+}
+
+const currentSteps = <T extends { round: number }>(request: { round: number; steps: T[] } | null) =>
+  (request?.steps ?? []).filter(({ round }) => round === request?.round);
+
+// "Thời hạn duyệt" of the step still waiting, or of the last one once decided.
+function dueDay(request: { round: number; steps: { round: number; status: string; dueAt: Date | null }[] } | null, day: (value: Date) => string) {
+  const steps = currentSteps(request);
+  const due = (steps.find(({ status }) => status === "active") ?? steps.at(-1))?.dueAt;
+  return due ? day(due) : undefined;
 }
 
 function optionList(items: { id: string; name: string }[]) {
@@ -83,8 +96,12 @@ export class ShiftPlanningService {
   }
 
   async plans(user: AuthenticatedUser, query: PlanListQuery) {
+    return this.planList(await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]), query);
+  }
+
+  // The export job runs without a session, so it brings the scope saved when it was requested.
+  async planList(scope: ResolvedScope, query: PlanListQuery) {
     const filter = parseReportFilter(query.filter, PLAN_FILTER_FIELDS);
-    const scope = await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION]);
     const rows = await this.prisma.shiftAssignmentPlan.findMany({
       select: { id: true, title: true, active: true, from: true, to: true, createdAt: true, updatedAt: true, createdById: true, config: true, scope: true, withdrawnAt: true, approvalLink: { select: { request: { select: planApprovalSelect } } } }
     });
@@ -142,8 +159,7 @@ export class ShiftPlanningService {
           ...people.map(({ position }) => position)
         ]),
         jobTitles: present([...conditionIds(config, "jobTitleId").map((id) => titlesById.get(id)), ...people.map(({ jobTitle }) => jobTitle)]),
-        approvers: (row.approvalRequest?.steps ?? []).filter(({ round }) => round === row.approvalRequest?.round)
-          .flatMap(({ assignees }) => assignees.map(({ employee }) => employee)),
+        approvers: currentSteps(row.approvalRequest).flatMap(({ assignees }) => assignees.map(({ employee }) => employee)),
         autoAttendance: config.kind === "mobile" ? config.rows.some(({ autoAttendance }) => autoAttendance) : null
       };
     });
@@ -156,6 +172,8 @@ export class ShiftPlanningService {
       departmentId: ids(row.departments), positionId: ids(row.positions), jobTitleId: ids(row.jobTitles), employeeId: ids(row.people),
       from: row.from.toISOString().slice(0, 10), to: row.to?.toISOString().slice(0, 10), createdAt: day(row.createdAt),
       status: row.active ? "approved" : row.withdrawnAt ? "withdrawn" : row.approvalRequest?.status,
+      interval: row.to ? Math.round((row.to.getTime() - row.from.getTime()) / 86400000) : undefined,
+      dueAt: dueDay(row.approvalRequest, day), source: row.config.source ?? "normal",
       approverId: ids(row.approvers), creatorId: row.createdById,
       autoAttendance: row.autoAttendance === null ? null : row.autoAttendance ? "yes" : "no",
       fileCount: row.config.fileIds?.length ?? 0
@@ -204,6 +222,18 @@ export class ShiftPlanningService {
     };
   }
 
+  // Like Trial, the history lists everyone's exports; people who manage part of the company see their own.
+  async exportHistory(user: AuthenticatedUser, page: number, query: Record<string, unknown>) {
+    if (!Number.isSafeInteger(page) || page < 1 || page > 1000000) throw new BadRequestException("Trang không hợp lệ.");
+    const owner = user.account?.id ?? "";
+    const everyone = (await this.scopes.resolve(user, [ATTENDANCE_SETUP_PERMISSION])).level === "company";
+    const [history, authors] = await Promise.all([
+      exportHistory(this.prisma, { owner, query, page, limit: 50, type: PLAN_EXPORT_TYPE, title: "Phân ca làm việc", everyone }),
+      everyone ? this.prisma.userAccount.findMany({ where: { exportJobs: { some: { type: PLAN_EXPORT_TYPE } } }, select: { id: true, displayName: true } }) : []
+    ]);
+    return { ...history, authors: optionList(authors.map(({ id, displayName }) => ({ id, name: displayName ?? "—" }))) };
+  }
+
   async registrations(user: AuthenticatedUser, query: RegistrationListQuery) {
     const filter = parseReportFilter(query.filter, REGISTRATION_FILTER_FIELDS);
     const scope = await this.scopes.resolve(user, ATTENDANCE_READ_PERMISSIONS);
@@ -244,7 +274,7 @@ export class ShiftPlanningService {
     const today = localDate(Date.now(), TIMEZONE);
     const found = filter.length ? all.filter(({ employee, entries }) => matchesReport({
       fullName: employee.fullName, departmentId: employee.department.id, positionId: employee.position?.id,
-      shiftId: entries.map(({ shiftId }) => shiftId), status: entries.map(({ status }) => status)
+      shiftId: entries.map(({ shiftId }) => shiftId)
     }, filter, today, REGISTRATION_FILTER_FIELDS)) : all;
     const rows = found.sort((a, b) => direction * collator.compare(sortValue(a.employee), sortValue(b.employee)) || collator.compare(a.employee.code, b.employee.code) || a.employee.id.localeCompare(b.employee.id));
     return {

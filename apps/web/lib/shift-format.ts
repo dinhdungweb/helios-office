@@ -218,7 +218,7 @@ export type ScheduleGrid = {
   to: string;
   shifts: ScheduleShift[];
   holidays: Array<{ date: string; name: string; type: HolidayType }>;
-  employees: Array<{ id: string; code: string; fullName: string; position?: { id: string; name: string } | null; jobTitle?: { id: string; name: string } | null; startDate?: string | null; endDate?: string | null; department: { id: string; name: string; parentName?: string | null }; summary?: ScheduleSummary; days: ScheduleCell[] }>;
+  employees: Array<{ id: string; code: string; fullName: string; position?: { id: string; name: string } | null; jobTitle?: { id: string; name: string } | null; templateIds?: string[]; startDate?: string | null; endDate?: string | null; department: { id: string; name: string; parentName?: string | null }; summary?: ScheduleSummary; days: ScheduleCell[] }>;
 };
 
 export type ScheduleData = { source: "api"; grid: ScheduleGrid } | { source: "unavailable"; from: string; to: string; error: string };

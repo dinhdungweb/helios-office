@@ -19,6 +19,11 @@ export class ScheduleQueryDto {
   @IsString()
   departmentId?: string;
 
+  @ApiPropertyOptional({ description: "Comma-separated timesheet templates; each person returns the ones they belong to" })
+  @IsOptional()
+  @Matches(/^[\w-]{1,100}(?:,[\w-]{1,100}){0,9}$/)
+  memberOf?: string;
+
   @IsOptional() @IsString() @MaxLength(100) templateId?: string;
 }
 

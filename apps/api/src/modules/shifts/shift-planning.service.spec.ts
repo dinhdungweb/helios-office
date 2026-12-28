@@ -64,6 +64,24 @@ describe("AT-58 shift planning lists", () => {
     expect(await ids({ field: "departmentId", op: "in" })).toHaveLength(5);
   });
 
+  it("filters by length in days, approval deadline and origin like Trial", async () => {
+    const waiting = approval("pending");
+    const due = { request: { ...waiting.request, steps: [{ ...waiting.request.steps[0], dueAt: new Date("2026-12-09T18:00:00Z") }] } };
+    const slips = [
+      plan("1", "an", { to: new Date("2026-12-03") }, { source: "import" }),
+      plan("2", "an", { to: new Date("2026-12-01") }),
+      plan("3", "an", { approvalLink: due })
+    ];
+    const ids = async (condition: object) => (await setup(slips).plans(user, { filter: filter([condition]) })).items.map(({ id }) => id);
+    // 01/12 đến 03/12 is 2 on Trial; a slip without an end date has no length.
+    expect(await ids({ field: "interval", op: "eq", value: "2" })).toEqual(["1"]);
+    expect(await ids({ field: "interval", op: "eq", value: "0" })).toEqual(["2"]);
+    expect(await ids({ field: "interval", op: "empty" })).toEqual(["3"]);
+    expect(await ids({ field: "dueAt", op: "eq", value: "2026-12-10" })).toEqual(["3"]);
+    expect(await ids({ field: "source", op: "in", value: ["import"] })).toEqual(["1"]);
+    expect(await ids({ field: "source", op: "in", value: ["normal"] })).toEqual(["3", "2"]);
+  });
+
   it("offers only the choices used by visible slips and keeps the row shape", async () => {
     const result = await setup(plans).plans(user, { q: "phiếu 2" });
     expect(result.options.departmentId).toEqual([{ id: "it", name: "Công nghệ" }, { id: "hr", name: "Nhân sự" }]);

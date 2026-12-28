@@ -1,6 +1,7 @@
 export type PlanCondition = { field: string; operator: string; values: string[] };
 export type AssignmentRow = { id: string; employeeIds: string[]; date: string; slots: Record<string, string[]>; departmentId?: string; positionId?: string; autoAttendance?: boolean };
 export type AssignmentConfig = { kind: "groups" | "individual" | "mobile"; category: "regular" | "rotating"; mode: "weekly" | "fixed" | "cycle" | "range"; from: string; to: string | null; cycle: number; conditions: PlanCondition[][]; rows: AssignmentRow[]; fileIds: string[] };
+export const ATTACHMENT_TYPES = ".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp";
 export type AssignmentFile = { id: string; fileName: string; size: number };
 export type AssignmentOptions = { employees: Array<{ id: string; code: string; attendanceCode?: string | null; fullName: string; department: { id: string; name: string }; position: { id: string; name: string } | null }>; departments: Array<{ id: string; code?: string; name: string }>; positions: Array<{ id: string; name: string }>; jobTitles: Array<{ id: string; name: string }> };
 export type AssignmentSaved = { id: string; title: string; updatedAt: string; config: AssignmentConfig; files: AssignmentFile[] };

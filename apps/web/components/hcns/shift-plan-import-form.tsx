@@ -67,7 +67,7 @@ export function ShiftPlanImportForm({ kind, month: initialMonth, options, shifts
     if (!review) return;
     setError("");
     startTransition(async () => {
-      const result = await saveAssignmentPlanAction(review.title, review.config);
+      const result = await saveAssignmentPlanAction(review.title, review.config, undefined, undefined, { source: "import" });
       if (!result.ok) setError(result.error);
       else router.push(`${SHIFT_PLANS_PATH}/${result.data.id}`);
     });

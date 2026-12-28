@@ -19,7 +19,7 @@ export default async function ContractExportHistoryPage({ searchParams }: { sear
   const query = filters.toString();
   return (
     <UserFrame activeModule="hcns-contracts" title="Lịch sử export Hợp đồng lao động"
-      search={<ContractHistorySearch key={query} query={query} owner={session!.account!.id} name={session!.account!.displayName} />}>
+      search={<ContractHistorySearch key={query} query={query} authors={[{ value: session!.account!.id, label: session!.account!.displayName }]} />}>
       <MachineHistory key={query} exportType="contracts" historyQuery={query} />
     </UserFrame>
   );

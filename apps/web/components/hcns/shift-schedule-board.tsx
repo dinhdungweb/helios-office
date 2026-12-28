@@ -47,10 +47,10 @@ function ShiftBadge({ cell, shift }: { cell: ScheduleCell; shift: ScheduleShift 
   return <span className={styles.code} style={{ "--shift-color": shift.color ?? "var(--color-text-primary)" } as CSSProperties}>{shift.code}</span>;
 }
 
-type BoardProps = { data: ScheduleData; departmentId: string; patterns: ShiftPatternData; view: "week" | "month"; q: string; canManage: boolean; templateId?: string; templates: { id: string; name: string }[]; filter: string; search: ReactNode };
+type BoardProps = { data: ScheduleData; departmentId: string; patterns: ShiftPatternData; view: "week" | "month"; q: string; canManage: boolean; templateId?: string; templates: { id: string; name: string }[]; filter: string; search: ReactNode; today: string };
 
 // AT-07/31: the grid is a read view like Trial; assignment starts at the topbar + menu.
-export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, templateId, templates, filter, search }: BoardProps) {
+export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, templateId, templates, filter, search, today }: BoardProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -83,9 +83,9 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
   const conditions = parseScheduleFilter(filter);
   const employees = grid.employees.filter((employee) => (!departmentId || employee.department.id === departmentId) && `${employee.fullName} ${employee.code}`.toLocaleLowerCase("vi").includes(q.trim().toLocaleLowerCase("vi"))
     && matchesSchedule({
-      code: employee.code, fullName: employee.fullName, departmentId: employee.department.id, positionId: employee.position?.id, jobTitleId: employee.jobTitle?.id,
+      code: employee.code, fullName: employee.fullName, departmentId: employee.department.id, positionId: employee.position?.id, jobTitleId: employee.jobTitle?.id, templateId: employee.templateIds,
       shiftId: employee.days.flatMap((cell) => cell.holiday ? [] : cell.shiftIds ?? (cell.shiftId ? [cell.shiftId] : []))
-    }, conditions));
+    }, conditions, today));
   const pageCount = Math.max(1, Math.ceil(employees.length / PAGE_SIZE));
   const page = Math.min(Math.max(Math.trunc(Number(searchParams.get("page"))) || 1, 1), pageCount);
   const firstRow = (page - 1) * PAGE_SIZE;

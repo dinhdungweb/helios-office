@@ -18,7 +18,7 @@ type ApprovalPayload = { previousUpdatedAt?: string; kind: string; category: str
 
 export const planApprovalSelect = {
   id: true, code: true, status: true, round: true, needsAttention: true, decidedAt: true,
-  steps: { select: { name: true, status: true, round: true, assignees: { select: { status: true, employee: { select: { id: true, fullName: true } } } } }, orderBy: { openedAt: "asc" as const } }
+  steps: { select: { name: true, status: true, round: true, dueAt: true, assignees: { select: { status: true, employee: { select: { id: true, fullName: true } } } } }, orderBy: { openedAt: "asc" as const } }
 } satisfies Prisma.RequestSelect;
 
 @Injectable()

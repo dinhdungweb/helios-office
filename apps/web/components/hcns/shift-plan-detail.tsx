@@ -36,7 +36,7 @@ export function ShiftPlanDetail({ result, user, quick = false }: { result: Loade
   )));
   const historyLabels: Record<string, string> = {
     "shift_plan.create": "Tạo phiếu", "shift_plan.update": "Cập nhật phiếu", "shift_plan.approve": "Duyệt phiếu",
-    "shift_plan.withdraw": "Hoàn duyệt", "shift_plan.delete": "Xóa phiếu", "shift_plan.restore": "Khôi phục lịch sau khi hoàn duyệt bản sửa"
+    "shift_plan.withdraw": "Hoàn duyệt", "shift_plan.delete": "Xóa phiếu", "shift_plan.add_files": "Thêm tài liệu", "shift_plan.restore": "Khôi phục lịch sau khi hoàn duyệt bản sửa"
   };
   const columns = planColumns(config.mode, config.from, config.to ?? "", config.cycle);
   const options = result.options;

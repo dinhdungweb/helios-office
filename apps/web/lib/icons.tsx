@@ -8,6 +8,7 @@ import {
   ArrowLeft01Icon,
   ArrowRight01Icon,
   ArrowRight02Icon,
+  ArrowTurnBackwardIcon,
   ArrowUp01Icon,
   ArrowUpRight01Icon,
   AppleIcon,
@@ -36,6 +37,7 @@ import {
   CircleIcon,
   ClipboardListIcon,
   Clock01Icon,
+  CircleDotIcon,
   CloudUploadIcon,
   Copy01Icon,
   DashboardSquare02Icon,
@@ -86,6 +88,7 @@ import {
   PencilEdit02Icon,
   PinIcon,
   ReloadIcon,
+  PlayIcon,
   PlayStoreIcon,
   Search01Icon,
   SealIcon,
@@ -138,6 +141,7 @@ function createIcon(icon: IconSvgElement) {
 
 export const PlusCircle = createIcon(AddCircleIcon);
 export const ArrowRight = createIcon(ArrowRight02Icon);
+export const ArrowBack = createIcon(ArrowTurnBackwardIcon);
 export const ArrowSquareOut = createIcon(ArrowUpRight01Icon);
 export const Apple = createIcon(AppleIcon);
 export const Archive = createIcon(Archive02Icon);
@@ -165,6 +169,7 @@ export const CheckCircle = createIcon(CheckmarkCircle02Icon);
 export const Circle = createIcon(CircleIcon);
 export const ClipboardText = createIcon(ClipboardListIcon);
 export const Clock = createIcon(Clock01Icon);
+export const CircleDot = createIcon(CircleDotIcon);
 export const CloudUpload = createIcon(CloudUploadIcon);
 export const Columns = createIcon(LayoutTwoColumnIcon);
 export const Copy = createIcon(Copy01Icon);
@@ -220,6 +225,7 @@ export const Paperclip = createIcon(Attachment01Icon);
 export const PencilSimple = createIcon(PencilEdit02Icon);
 export const Phone = createIcon(Call02Icon);
 export const Pin = createIcon(PinIcon);
+export const Play = createIcon(PlayIcon);
 export const PlayStore = createIcon(PlayStoreIcon);
 export const Plus = createIcon(Add01Icon);
 export const Reload = createIcon(ReloadIcon);

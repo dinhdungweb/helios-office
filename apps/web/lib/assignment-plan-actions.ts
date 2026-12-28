@@ -14,8 +14,8 @@ async function call<T>(path: string, body?: unknown, method?: "POST" | "DELETE")
 export async function assignmentOptionsAction() { return call<AssignmentOptions>("/shift-assignment-plans/options"); }
 export async function assignmentFindAction(id: string) { return call<AssignmentSaved>(`/shift-assignment-plans/${encodeURIComponent(id)}`); }
 export async function assignmentFilesAction() { try { return { ok: true as const, files: await call<AssignmentFile[]>("/shift-assignment-plans/files") }; } catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : "Không tải được thư viện." }; } }
-export async function saveAssignmentPlanAction(title: string, config: AssignmentConfig, id?: string, updatedAt?: string) {
-  try { const result = await call<{ id: string; from: string }>("/shift-assignment-plans", { title, config, ...(id ? { id, updatedAt } : {}) }); revalidatePath("/user/attendance/shift-schedule"); revalidatePath("/user/attendance/shift-schedule/plans"); revalidatePath("/user/attendance/timesheet"); return { ok: true as const, data: result }; }
+export async function saveAssignmentPlanAction(title: string, config: AssignmentConfig, id?: string, updatedAt?: string, extra: { source?: "import"; openedFileIds?: string[] } = {}) {
+  try { const result = await call<{ id: string; from: string }>("/shift-assignment-plans", { title, config, ...(id ? { id, updatedAt } : {}), ...extra }); revalidatePath("/user/attendance/shift-schedule"); revalidatePath("/user/attendance/shift-schedule/plans"); revalidatePath("/user/attendance/timesheet"); return { ok: true as const, data: result }; }
   catch (e) { return { ok: false as const, error: e instanceof Error ? e.message : "Không lưu được phân ca." }; }
 }
 export async function uploadAssignmentFileAction(data: FormData) {
@@ -43,6 +43,17 @@ export async function assignmentWithdrawAction(id: string, updatedAt: string, re
     return { ok: true as const };
   } catch (error) {
     return { ok: false as const, error: error instanceof Error ? error.message : "Chưa hoàn duyệt được phiếu." };
+  }
+}
+
+export async function addAssignmentFilesAction(id: string, fileIds: string[]) {
+  try {
+    await call(`/shift-assignment-plans/${encodeURIComponent(id)}/files`, { fileIds });
+    revalidatePath("/user/attendance/shift-schedule/plans");
+    revalidatePath(`/user/attendance/shift-schedule/plans/${id}`);
+    return { ok: true as const };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : "Chưa thêm được tài liệu." };
   }
 }
 

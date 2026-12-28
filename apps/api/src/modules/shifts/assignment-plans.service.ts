@@ -58,6 +58,40 @@ export class AssignmentPlansService {
     });
   }
 
+  // "Thêm tài liệu" on the right-click menu works on approved slips too: the schedule stays as it is.
+  async addFiles(user: AuthenticatedUser, id: string, fileIds: string[]) {
+    await this.find(user, id);
+    const added = [...new Set(fileIds)];
+    return this.prisma.$transaction(async (tx) => {
+      const plan = await tx.shiftAssignmentPlan.findUniqueOrThrow({ where: { id } });
+      const revision = await tx.shiftAssignmentPlan.findFirst({
+        where: { supersedesId: id, approvalLink: { request: { status: { in: ["pending", "draft", "returned"] } } } }, select: { id: true }
+      });
+      // The revision replaces this slip once approved, attachments included.
+      if (revision) throw new ConflictException("Phiếu đang có bản sửa chờ duyệt. Hãy thêm tài liệu vào bản sửa đó.");
+      const config = plan.config as unknown as PlanConfig;
+      const current = config.fileIds ?? [];
+      const next = [...new Set([...current, ...added])];
+      if (next.length > 20) throw new BadRequestException("Tối đa 20 tệp đính kèm.");
+      const fresh = next.slice(current.length);
+      const owned = await tx.storedFile.count({ where: { id: { in: fresh }, purpose: "shift_plan_attachment", status: "ready", uploadedById: user.account!.id } });
+      if (owned !== fresh.length) throw new BadRequestException("Đính kèm không còn khả dụng hoặc không thuộc tài khoản hiện tại.");
+      if (fresh.length) {
+        // updatedAt decides which of two overlapping slips applies, so an attachment must not move it.
+        const changed = await tx.shiftAssignmentPlan.updateMany({
+          where: { id, updatedAt: plan.updatedAt },
+          data: { config: { ...config, fileIds: next } as unknown as Prisma.InputJsonValue, updatedAt: plan.updatedAt }
+        });
+        if (!changed.count) throw new ConflictException("Phiếu đã được thay đổi. Tải lại trang rồi thêm tài liệu.");
+        await tx.auditLog.create({ data: {
+          ...this.audit.contextFields(), actorId: user.account?.employeeId ?? null, action: "shift_plan.add_files", entityType: "ShiftAssignmentPlan", entityId: id,
+          beforeValue: { fileIds: current }, afterValue: { fileIds: next }
+        } });
+      }
+      return { id, fileCount: next.length };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
   // AT-58 theo Trial: chỉ xóa được phiếu chưa duyệt. Phiếu đang áp dụng phải hoàn duyệt trước.
   async remove(user: AuthenticatedUser, id: string, expectedUpdatedAt: string) {
     if (!Number.isFinite(Date.parse(expectedUpdatedAt))) throw new BadRequestException("Tải lại phiếu trước khi xóa.");
@@ -87,13 +121,22 @@ export class AssignmentPlansService {
     return this.approvals.withdraw(user, id, new Date(updatedAt), reason.trim());
   }
 
-  async save(user: AuthenticatedUser, title: string, value: unknown, id?: string, expectedUpdatedAt?: string) {
+  async save(user: AuthenticatedUser, title: string, value: unknown, id?: string, expectedUpdatedAt?: string,
+    { source, openedFileIds }: { source?: "import"; openedFileIds?: string[] } = {}) {
     if (typeof title !== "string" || !title.trim() || title.length > 180) throw new BadRequestException("Nhập tiêu đề phân ca (tối đa 180 ký tự).");
     const config = validatePlan(value);
     if (config.mode === "fixed" && config.kind !== "mobile") {
       const dates = config.rows.map(row => row.date).sort(); config.from = dates[0]; config.to = dates[dates.length - 1];
     }
     const old = id ? await this.find(user, id) : null;
+    // "Loại phân ca" is where the slip came from, never something the form may claim in its config.
+    const origin = old ? (old.config as unknown as PlanConfig).source : source;
+    delete config.source;
+    if (origin) config.source = origin;
+    const openedFiles = openedFileIds && new Set(openedFileIds);
+    if (old && openedFiles && (old.config as unknown as PlanConfig).fileIds.some((fileId) => !openedFiles.has(fileId))) {
+      throw new ConflictException("Phiếu vừa có thêm tài liệu. Tải lại trang trước khi lưu.");
+    }
     const returned = !!old && !old.active && Boolean(old.approvalRequest && ["draft", "returned"].includes(old.approvalRequest.status));
     const withdrawn = !!old && !old.active && !old.approvalRequestId && Boolean(old.withdrawnAt);
     const reopen = returned || withdrawn;

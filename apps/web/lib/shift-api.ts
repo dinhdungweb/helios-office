@@ -79,9 +79,9 @@ export async function getHolidayData(year: number): Promise<HolidayData> {
   }
 }
 
-export async function getScheduleData(from: string, to: string, templateId?: string): Promise<ScheduleData> {
+export async function getScheduleData(from: string, to: string, templateId?: string, memberOf: string[] = []): Promise<ScheduleData> {
   try {
-    return { source: "api", grid: await requestJson<ScheduleGrid>(`/shift-assignments?${new URLSearchParams({ from, to, ...(templateId ? { templateId } : {}) })}`) };
+    return { source: "api", grid: await requestJson<ScheduleGrid>(`/shift-assignments?${new URLSearchParams({ from, to, ...(templateId ? { templateId } : {}), ...(memberOf.length ? { memberOf: memberOf.join(",") } : {}) })}`) };
   } catch (error) {
     const forbidden = error instanceof Error && error.message.endsWith("returned 403");
     const missingTemplate = templateId && error instanceof Error && error.message.endsWith("returned 404");

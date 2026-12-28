@@ -1,25 +1,28 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useAttendanceToolsMenu } from "@/components/attendance/attendance-tools-menu";
 import ui from "@/components/attendance/timesheet.module.css";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
+import { ExportProgressDialog } from "@/components/user/contract-export-menu";
 import { Export } from "@/lib/icons";
+import { startExportAction } from "@/lib/import-export-actions";
 import { PLAN_COLUMNS } from "@/lib/shift-plan-columns";
-import { shiftPlanningExportAction } from "@/lib/shift-planning-export-actions";
+import { SHIFT_PLAN_EXPORTS_PATH } from "@/lib/shift-planning";
+import { registrationExportAction } from "@/lib/shift-planning-export-actions";
 import { downloadPlanningWorkbook } from "@/lib/shift-planning-workbook";
 import styles from "./shift-planning.module.css";
 
-// Like Trial, a file holds every record of the current search, not only the page on screen.
-function usePlanningExport(kind: "plans" | "registrations", query: string) {
+export function RegistrationExport({ query }: { query: string }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
-  const save = (columnKeys: string[] = []) => {
+  const save = () => {
     setError("");
     startTransition(async () => {
       try {
-        const result = await shiftPlanningExportAction(kind, query, columnKeys);
+        const result = await registrationExportAction(query);
         if (!result.rows) { setError(result.error ?? "Chưa xuất được tệp."); return; }
         await downloadPlanningWorkbook(result);
       } catch {
@@ -27,23 +30,30 @@ function usePlanningExport(kind: "plans" | "registrations", query: string) {
       }
     });
   };
-  return { pending, error, save };
-}
-
-export function RegistrationExport({ query }: { query: string }) {
-  const { pending, error, save } = usePlanningExport("registrations", query);
   return <>
-    <button type="button" className={ui.action} disabled={pending} onClick={() => save()}><Export size={15} aria-hidden="true" />{pending ? "Đang xuất..." : "Export"}</button>
+    <button type="button" className={ui.action} title="Xuất file bảng phân công" disabled={pending} onClick={save}><Export size={15} aria-hidden="true" />{pending ? "Đang xuất..." : "Export"}</button>
     {error && <span role="alert">{error}</span>}
   </>;
 }
 
-export function PlanExport({ query, columnKeys }: { query: string; columnKeys: string[] }) {
+// Like Trial, the file is built in the background from every record of the search, or from the ticked slips.
+export function PlanExport({ query, columnKeys, ids }: { query: string; columnKeys: string[]; ids?: string[] }) {
   const { ref, onAction } = useAttendanceToolsMenu();
-  const { pending, error, save } = usePlanningExport("plans", query);
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+  const [started, setStarted] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const [chosen, setChosen] = useState(columnKeys);
   const close = () => dialog.current?.close();
+  const save = (fields: string[]) => {
+    setError("");
+    startTransition(async () => {
+      const params = Object.fromEntries([...new URLSearchParams(query)].filter(([key]) => ["q", "filter", "kind", "status", "sort", "direction"].includes(key)));
+      const result = await startExportAction("shift-plans", { ...params, fields: JSON.stringify(fields), ...(ids ? { ids: JSON.stringify(ids) } : {}) })
+        .catch(() => ({ ok: false as const, error: "Không bắt đầu được việc xuất file." }));
+      if (result.ok) setStarted(true); else setError(result.error);
+    });
+  };
 
   return <>
     <details ref={ref} className={ui.viewMenu} onClick={onAction}>
@@ -51,6 +61,7 @@ export function PlanExport({ query, columnKeys }: { query: string; columnKeys: s
       <div>
         <button type="button" disabled={pending} onClick={() => save(columnKeys)}>Xuất tất cả</button>
         <button type="button" disabled={pending} onClick={() => { setChosen(columnKeys); dialog.current?.showModal(); }}>Chọn trường để export</button>
+        <Link href={SHIFT_PLAN_EXPORTS_PATH}>Lịch sử export Phân ca làm việc</Link>
       </div>
     </details>
     {error && <span role="alert">{error}</span>}
@@ -66,5 +77,6 @@ export function PlanExport({ query, columnKeys }: { query: string; columnKeys: s
         </div>
       </form>
     </ModalDialog>
+    {started && <ExportProgressDialog href={SHIFT_PLAN_EXPORTS_PATH} message="Quá trình xuất dữ liệu đang thực hiện. Tải file ở Lịch sử export khi hoàn thành." close={() => setStarted(false)} />}
   </>;
 }
