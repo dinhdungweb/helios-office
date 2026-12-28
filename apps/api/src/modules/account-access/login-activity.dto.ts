@@ -33,6 +33,14 @@ export class RecordLoginEventDto {
   userAgent?: string;
 }
 
+export class AccountActivityQueryDto {
+  @ApiPropertyOptional({ description: "nextCursor of the previous page" })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  before?: string;
+}
+
 export class LoginHistoryQueryDto {
   @ApiPropertyOptional({ default: 50, maximum: 200 })
   @IsOptional()

@@ -1,5 +1,6 @@
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { clientOriginHeaders } from "@/lib/client-origin";
 import { isDataScopeLevel, type DataScopeLevel } from "@/lib/data-scope";
 
 export type { DataScopeLevel } from "@/lib/data-scope";
@@ -190,6 +191,10 @@ function apiBaseUrl() {
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
+  if (init?.method && init.method !== "GET") {
+    for (const [name, value] of Object.entries(await clientOriginHeaders())) headers.set(name, value);
+  }
+
   const accessToken = await getSessionAccessToken();
 
   if (accessToken && !headers.has("Authorization")) {
@@ -439,6 +444,33 @@ export type EffectivePermissionGrant = {
   scope: string;
   sources: Array<"group" | "custom" | "system_admin">;
 };
+
+export type AccountActivityEntry = {
+  id: string;
+  auditId: string;
+  actor: { name: string; avatarUrl: string | null };
+  action: string;
+  createdAt: string;
+  lines: Array<{ label: string; strong?: string }>;
+  hasPermissions: boolean;
+  ipAddress: string | null;
+  userAgent: string | null;
+};
+
+export type AccountActivityPage = { items: AccountActivityEntry[]; nextCursor: string | null };
+
+export function getAccountActivity(accountId: string, before?: string) {
+  return requestJson<AccountActivityPage>(
+    `/account-access/accounts/${encodeURIComponent(accountId)}/activity${before ? `?before=${encodeURIComponent(before)}` : ""}`
+  );
+}
+
+export async function getAccountActivityPermissions(accountId: string, auditId: string) {
+  const result = await requestJson<{ grants: EffectivePermissionGrant[] }>(
+    `/account-access/accounts/${encodeURIComponent(accountId)}/activity/${encodeURIComponent(auditId)}/permissions`
+  );
+  return result.grants;
+}
 
 export async function getAccountEffectivePermissions(accountId: string) {
   const result = await requestJson<{ accountId: string; grants: EffectivePermissionGrant[] }>(

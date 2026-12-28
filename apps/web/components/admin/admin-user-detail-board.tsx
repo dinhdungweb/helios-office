@@ -1,4 +1,6 @@
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { AccountActivityTimeline } from "@/components/admin/account-activity-timeline";
+import { AccountPermissionTable } from "@/components/admin/account-permission-table";
 import { AccountDetailActionMenu } from "@/components/admin/account-detail-action-menu";
 import { AccountGroupChangeDialog } from "@/components/admin/account-group-change-dialog";
 import { AccountForceLogoutButton } from "@/components/admin/account-force-logout-button";
@@ -9,31 +11,19 @@ import type { LoginHistoryEntry } from "@/lib/login-activity-api";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import {
   Apple,
-  ArrowSquareOut,
-  Clock,
-  LinkSimple,
   Lock,
   PlayStore,
   ShieldCheck,
   SlidersHorizontal
 } from "@/lib/icons";
 import type {
+  AccountActivityPage,
   AccountAccessData,
-  AccountPermission,
   EffectivePermissionGrant,
   ManagedUserAccount,
   PermissionGroup
 } from "@/lib/account-access-api";
-import { isDataScopeLevel } from "@/lib/data-scope";
 import type { DeviceAuthRequest } from "@/lib/device-auth-api";
-import { scopeOptionLabels } from "@/lib/permission-scope-options";
-import {
-  filterGroupPermissionSectionsByCatalog,
-  getGroupPermissionActionKeys,
-  groupPermissionModuleSections,
-  type GroupPermissionActionColumn,
-  type GroupPermissionItem
-} from "@/lib/user-group-permission-model";
 
 type DetailField = {
   label: string;
@@ -51,15 +41,6 @@ type DeviceRow = {
   loginAt?: string;
   logoutAt?: string;
   requestedAt?: string;
-};
-
-type ActivityItem = {
-  id: string;
-  actor: string;
-  action: string;
-  time: string;
-  tone: "pink" | "green";
-  details: string[];
 };
 
 const statusLabels: Record<ManagedUserAccount["status"], string> = {
@@ -147,53 +128,6 @@ function buildTokenRows(account: ManagedUserAccount, devices: DeviceRow[]) {
   }));
 }
 
-function buildActivities(account: ManagedUserAccount, groupName: string): ActivityItem[] {
-  const customPermission = account.customPermissionKeys.length > 0 ? "Có" : "Không";
-
-  return [
-    {
-      id: "account-edited-1",
-      actor: "Admin",
-      action: "đã sửa tài khoản",
-      time: "15:47 ngày 16/04/2026",
-      tone: "pink",
-      details: [`Không thay đổi nhóm người dùng`, `Tùy chỉnh quyền: ${customPermission}`, "Phân quyền: Chi tiết"]
-    },
-    {
-      id: "account-edited-2",
-      actor: "Admin",
-      action: "đã sửa tài khoản",
-      time: "15:46 ngày 16/04/2026",
-      tone: "pink",
-      details: [`Không thay đổi nhóm người dùng`, `Tùy chỉnh quyền: ${customPermission}`, "Phân quyền: Chi tiết"]
-    },
-    {
-      id: "account-group-edited",
-      actor: "Admin",
-      action: "đã sửa nhóm người dùng",
-      time: "17:20 ngày 20/10/2025",
-      tone: "green",
-      details: [`Tên nhóm: ${groupName}`, "Giữ quyền tùy chỉnh do tài khoản đã được cấu hình riêng", "Phân quyền: Chi tiết"]
-    },
-    {
-      id: "account-system-edited",
-      actor: "Hệ thống",
-      action: "đã sửa tài khoản",
-      time: "16:33 ngày 20/10/2025",
-      tone: "pink",
-      details: [`Không thay đổi nhóm người dùng`, `Tùy chỉnh quyền: ${customPermission}`, "Phân quyền: Chi tiết"]
-    },
-    {
-      id: "account-person-edited",
-      actor: account.name,
-      action: "đã sửa tài khoản",
-      time: "11:53 ngày 27/02/2024",
-      tone: "pink",
-      details: [`Không thay đổi nhóm người dùng`, `Tùy chỉnh quyền: ${customPermission}. Kế thừa quyền của nhóm ${groupName}`, "Phân quyền: Chi tiết"]
-    }
-  ];
-}
-
 function DetailPanel({
   action,
   children,
@@ -257,267 +191,16 @@ function DeviceStatusDot({ status }: { status: DeviceRow["status"] }) {
   return <span className={`admin-account-device-dot is-${status}`} aria-hidden="true" />;
 }
 
-function PermissionCheckbox({ checked }: { checked: boolean }) {
-  return (
-    <FormCheckbox
-      checked={checked}
-      className="admin-account-permission-checkbox"
-      label={<span className="sr-only">{checked ? "Được cấp quyền" : "Không được cấp quyền"}</span>}
-      readOnly
-    />
-  );
-}
-
-function permissionActionText(permission: AccountPermission, column: "manage" | "view" | "create") {
-  if (permission.adminOnly && column !== "manage") {
-    return "--";
-  }
-
-  if (column === "manage") {
-    return "Quản lý tất cả";
-  }
-
-  if (column === "view") {
-    return permission.key.includes("create") ? "--" : "Xem tất cả";
-  }
-
-  return permission.key.includes("view") ? "--" : "Tạo mới";
-}
-
-function PermissionDetailTable({
-  account,
-  permissions
-}: {
-  account: ManagedUserAccount;
-  permissions: AccountPermission[];
-}) {
-  const allowedKeys = new Set(account.effectivePermissionKeys);
-  const groupedPermissions = permissions
-    .filter((permission) => !permission.key.startsWith("permission."))
-    .reduce<Array<{ category: string; items: AccountPermission[] }>>((groups, permission) => {
-      const existing = groups.find((group) => group.category === permission.category);
-
-      if (existing) {
-        existing.items.push(permission);
-      } else {
-        groups.push({ category: permission.category, items: [permission] });
-      }
-
-      return groups;
-    }, []);
-
-  return (
-    <div className="admin-account-permission-shell" tabIndex={0} aria-label="Bảng chi tiết quyền có thể cuộn ngang">
-      <table className="admin-account-permission-table">
-        <thead>
-          <tr>
-            <th scope="col">Đối tượng</th>
-            <th scope="col">Quản lý</th>
-            <th scope="col">Xem</th>
-            <th scope="col">Tạo mới</th>
-          </tr>
-        </thead>
-        <tbody>
-          {groupedPermissions.map((group) => {
-            const groupChecked = group.items.some((permission) => allowedKeys.has(permission.key));
-
-            return (
-              <Fragment key={group.category}>
-                <tr className="is-category">
-                  <th scope="row">
-                    <PermissionCheckbox checked={groupChecked} />
-                    <strong>{group.category}</strong>
-                  </th>
-                  <td>--</td>
-                  <td>--</td>
-                  <td>--</td>
-                </tr>
-                {group.items.map((permission) => {
-                  const checked = allowedKeys.has(permission.key);
-
-                  return (
-                    <tr key={permission.key}>
-                      <th scope="row">
-                        <PermissionCheckbox checked={checked} />
-                        <span>{permission.label}</span>
-                      </th>
-                      <td>{checked ? permissionActionText(permission, "manage") : "--"}</td>
-                      <td>{checked ? permissionActionText(permission, "view") : "--"}</td>
-                      <td>{checked ? permissionActionText(permission, "create") : "--"}</td>
-                    </tr>
-                  );
-                })}
-              </Fragment>
-            );
-          })}
-          {groupedPermissions.length === 0 ? (
-            <tr>
-              <td colSpan={4}>
-                <span className="account-empty-state">Chưa có dữ liệu phân quyền.</span>
-              </td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function isPermissionModuleSelected(item: GroupPermissionItem, allowedKeys: Set<string>) {
-  return item.permissionKeys.some((permissionKey) => allowedKeys.has(permissionKey));
-}
-
-// For catalogue items without their own wording for a column the account does hold.
-const DEFAULT_COLUMN_LABELS: Record<GroupPermissionActionColumn, string> = {
-  manage: "Được quản lý",
-  view: "Được xem",
-  create: "Được tạo mới"
-};
-
-const GRANT_SOURCE_LABELS: Record<EffectivePermissionGrant["sources"][number], string> = {
-  group: "Theo nhóm",
-  custom: "Cấp riêng",
-  system_admin: "Quản trị hệ thống"
-};
-
-// AU-12: the real scope and where the grant comes from, rather than the catalogue's generic label.
-function PermissionCell({
-  column,
-  grantsByKey,
-  item,
-  allowedKeys
-}: {
-  column: GroupPermissionActionColumn;
-  grantsByKey: Map<string, EffectivePermissionGrant>;
-  item: GroupPermissionItem;
-  allowedKeys: Set<string>;
-}) {
-  const keys = getGroupPermissionActionKeys(item, column).filter((key) => allowedKeys.has(key));
-  if (keys.length === 0) return <>--</>;
-
-  const grant = keys.map((key) => grantsByKey.get(key)).find(Boolean);
-  const scopeLabel =
-    grant?.scopable && column !== "create" && isDataScopeLevel(grant.scope)
-      ? scopeOptionLabels[column][grant.scope]
-      : item[column] ?? DEFAULT_COLUMN_LABELS[column];
-
-  return (
-    <span className="admin-account-permission-grant">
-      {scopeLabel}
-      {grant ? <small>{grant.sources.map((source) => GRANT_SOURCE_LABELS[source]).join(" + ")}</small> : null}
-    </span>
-  );
-}
-
-function ModulePermissionDetailTable({
-  account,
-  data,
-  grants
-}: {
-  account: ManagedUserAccount;
-  data: AccountAccessData;
-  grants: EffectivePermissionGrant[] | null;
-}) {
-  // Prefer what the API resolved (it applies revokes and scopes); fall back to the account list.
-  const allowedKeys = new Set(grants ? grants.map((grant) => grant.key) : account.effectivePermissionKeys);
-  const grantsByKey = new Map((grants ?? []).map((grant) => [grant.key, grant]));
-  const sections = filterGroupPermissionSectionsByCatalog(groupPermissionModuleSections, data.permissions)
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => isPermissionModuleSelected(item, allowedKeys))
-    }))
-    .filter((section) => section.items.length > 0);
-
-  return (
-    <div className="admin-account-permission-shell" tabIndex={0} aria-label="Bảng chi tiết quyền có thể cuộn ngang">
-      <table className="admin-account-permission-table">
-        <thead>
-          <tr>
-            <th scope="col">Đối tượng</th>
-            <th scope="col">Quản lý</th>
-            <th scope="col">Xem</th>
-            <th scope="col">Tạo mới</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sections.map((section) => (
-            <Fragment key={section.category}>
-              <tr className="is-category">
-                <th scope="row">
-                  <PermissionCheckbox checked />
-                  <strong>{section.category}</strong>
-                </th>
-                <td>--</td>
-                <td>--</td>
-                <td>--</td>
-              </tr>
-              {section.items.map((item) => (
-                <tr key={item.id}>
-                  <th scope="row">
-                    <PermissionCheckbox checked />
-                    <span>{item.label}</span>
-                  </th>
-                  <td><PermissionCell allowedKeys={allowedKeys} column="manage" grantsByKey={grantsByKey} item={item} /></td>
-                  <td><PermissionCell allowedKeys={allowedKeys} column="view" grantsByKey={grantsByKey} item={item} /></td>
-                  <td><PermissionCell allowedKeys={allowedKeys} column="create" grantsByKey={grantsByKey} item={item} /></td>
-                </tr>
-              ))}
-            </Fragment>
-          ))}
-          {sections.length === 0 ? (
-            <tr>
-              <td colSpan={4}>
-                <span className="account-empty-state">Chưa có dữ liệu phân quyền.</span>
-              </td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-function ActivityTimeline({ activities, account }: { activities: ActivityItem[]; account: ManagedUserAccount }) {
-  return (
-    <div className="admin-account-activity-list">
-      {activities.map((activity) => (
-        <article className="admin-account-activity-item" key={activity.id}>
-          <span className={`admin-account-activity-marker is-${activity.tone}`} aria-hidden="true">
-            <LinkSimple size={12} weight="duotone" />
-          </span>
-          <section>
-            <header>
-              <h3>
-                <strong>{activity.actor}</strong> {activity.action}
-                <ArrowSquareOut size={14} weight="duotone" aria-hidden="true" />
-              </h3>
-              <span className="admin-account-activity-avatar" aria-hidden="true">{account.avatar}</span>
-            </header>
-            <p>
-              <Clock size={13} weight="duotone" aria-hidden="true" />
-              {activity.time}
-            </p>
-            <div>
-              {activity.details.map((detail) => (
-                <span key={detail}>{detail}</span>
-              ))}
-            </div>
-          </section>
-        </article>
-      ))}
-      <button className="admin-account-activity-more" type="button">Xem thêm</button>
-    </div>
-  );
-}
-
 export function AdminUserDetailBoard({
   account,
+  activity,
   data,
   deviceRequests,
   effectiveGrants,
   loginHistory
 }: {
   account: ManagedUserAccount;
+  activity: AccountActivityPage | null;
   data: AccountAccessData;
   deviceRequests: DeviceAuthRequest[];
   effectiveGrants: EffectivePermissionGrant[] | null;
@@ -526,7 +209,6 @@ export function AdminUserDetailBoard({
   const groupName = groupNameFor(account, data.groups);
   const deviceRows = buildDeviceRows(account, deviceRequests);
   const tokenRows = buildTokenRows(account, deviceRows);
-  const activities = buildActivities(account, groupName);
   const accountFields: DetailField[] = [
     { label: "Tài khoản", value: account.customPermissionKeys.length > 0 ? `${accountLogin(account)} ★` : accountLogin(account) },
     { label: "Nhóm", value: groupName },
@@ -660,13 +342,17 @@ export function AdminUserDetailBoard({
           </DetailPanel>
 
           <DetailPanel title="Chi tiết quyền" className="admin-account-permission-panel">
-            <ModulePermissionDetailTable account={account} data={data} grants={effectiveGrants} />
+            <AccountPermissionTable allowedKeys={account.effectivePermissionKeys} grants={effectiveGrants} permissions={data.permissions} />
           </DetailPanel>
         </div>
 
         <aside className="admin-account-detail-side" aria-label="Thông tin bổ sung tài khoản">
           <DetailPanel title="Lịch sử hoạt động" className="admin-account-activity-panel">
-            <ActivityTimeline account={account} activities={activities} />
+            {activity === null ? (
+              <p className="login-activity-empty">Không tải được lịch sử hoạt động.</p>
+            ) : (
+              <AccountActivityTimeline accountId={account.id} initialPage={activity} permissions={data.permissions} />
+            )}
           </DetailPanel>
         </aside>
       </div>

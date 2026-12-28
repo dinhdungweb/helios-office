@@ -18,7 +18,8 @@ import {
 import { AccountAccessService } from "./account-access.service";
 import { ResetAccountPasswordDto } from "./account-password.dto";
 import { AccountPasswordService } from "./account-password.service";
-import { LoginHistoryQueryDto } from "./login-activity.dto";
+import { AccountActivityService } from "./account-activity.service";
+import { AccountActivityQueryDto, LoginHistoryQueryDto } from "./login-activity.dto";
 import { LoginActivityService } from "./login-activity.service";
 import { TwoFactorService } from "../two-factor/two-factor.service";
 
@@ -33,7 +34,8 @@ export class AccountAccessController {
     private readonly dataScope: DataScopeService,
     private readonly passwords: AccountPasswordService,
     private readonly loginActivity: LoginActivityService,
-    private readonly twoFactor: TwoFactorService
+    private readonly twoFactor: TwoFactorService,
+    private readonly activity: AccountActivityService
   ) {}
 
   @Get("summary")
@@ -64,6 +66,18 @@ export class AccountAccessController {
   @ApiOkResponse({ description: "Single user account with resolved group and effective permissions." })
   findOne(@Param("id") id: string) {
     return this.accountAccessService.findOne(id);
+  }
+
+  @Get("accounts/:id/activity")
+  @ApiOkResponse({ description: "What was done to this account, newest first, 10 at a time." })
+  findActivity(@Param("id") id: string, @Query() query: AccountActivityQueryDto) {
+    return this.activity.list(id, query.before);
+  }
+
+  @Get("accounts/:id/activity/:auditId/permissions")
+  @ApiOkResponse({ description: "Permissions the account held right after one activity entry." })
+  findActivityPermissions(@Param("id") id: string, @Param("auditId") auditId: string) {
+    return this.activity.permissionsAt(id, auditId);
   }
 
   @Get("accounts/:id/effective-permissions")

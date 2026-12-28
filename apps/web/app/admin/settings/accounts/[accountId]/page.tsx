@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminUserDetailBoard } from "@/components/admin/admin-user-detail-board";
 import { UserFrame } from "@/components/user/user-frame";
-import { getAccountAccessData, getAccountEffectivePermissions } from "@/lib/account-access-api";
+import { getAccountAccessData, getAccountActivity, getAccountEffectivePermissions } from "@/lib/account-access-api";
 import { getDeviceAuthData } from "@/lib/device-auth-api";
 import { getAccountLoginHistory } from "@/lib/login-activity-api";
 
@@ -28,15 +28,17 @@ export default async function AdminUserDetailPage({ params }: AdminUserDetailPag
   }
 
   // The URL may carry the employee code; the history API wants the account id.
-  const [loginHistory, effectiveGrants] = await Promise.all([
+  const [loginHistory, effectiveGrants, activity] = await Promise.all([
     getAccountLoginHistory(account.id).catch(() => null),
-    getAccountEffectivePermissions(account.id).catch(() => null)
+    getAccountEffectivePermissions(account.id).catch(() => null),
+    getAccountActivity(account.id).catch(() => null)
   ]);
 
   return (
     <UserFrame activeModule="admin" showSearch title={titleForAccount(account)}>
       <AdminUserDetailBoard
         account={account}
+        activity={activity}
         data={accountAccessData}
         deviceRequests={deviceAuthData.requests}
         effectiveGrants={effectiveGrants}

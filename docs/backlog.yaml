@@ -214,8 +214,9 @@ modules:
         status: done
       - id: AU-04
         title: Danh sách và chi tiết tài khoản
-        api: ["GET /account-access/accounts", "GET /account-access/accounts/:id", "GET /account-access/unprovisioned-employees"]
+        api: ["GET /account-access/accounts", "GET /account-access/accounts/:id", "GET /account-access/unprovisioned-employees", "GET /account-access/accounts/:id/activity", "GET /account-access/accounts/:id/activity/:auditId/permissions"]
         status: done
+        note: "28/12 Lịch sử hoạt động ở trang chi tiết đọc nhật ký thật theo Trial (câu chữ, 10 dòng và Xem thêm, IP, trình duyệt, Phân quyền: Chi tiết), bỏ dữ liệu mẫu. Web chuyển tiếp IP và trình duyệt của người dùng cho các thao tác tài khoản; các phân hệ khác vẫn ghi IP nội bộ. Còn dữ liệu mẫu trong trang: Danh sách điện thoại xác thực khi chưa có yêu cầu, Danh sách token nhận thông báo."
       - id: AU-05
         title: Tạo và sửa tài khoản
         api: ["POST /account-access/accounts", "PATCH /account-access/accounts/:id"]

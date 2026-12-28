@@ -19,6 +19,15 @@ export type EffectiveGrant = {
   sources: Array<"group" | "custom" | "system_admin">;
 };
 
+type GrantSource = {
+  customPermissionsEnabled: boolean;
+  customPermissions: Prisma.JsonValue;
+  customRevokedPermissions: Prisma.JsonValue;
+  customPermissionScopes: Prisma.JsonValue;
+  permissionGroup: { status: string; permissions: string[]; permissionScopes: Prisma.JsonValue } | null;
+};
+type PermissionScopeDefinition = { key: string; scopable: boolean; defaultScope: string | null };
+
 type DepartmentNode = { id: string; parentId: string | null; permissionStructure: string };
 type EmployeeNode = { id: string; managerId: string | null };
 
@@ -115,32 +124,7 @@ export class DataScopeService {
       }));
     }
 
-    const group = account.permissionGroup && account.permissionGroup.status !== "archived" ? account.permissionGroup : null;
-    const groupKeys = new Set(group?.permissions ?? []);
-    const groupScopes = parseScopeMap(group?.permissionScopes);
-    // AU-11 overrides apply only while enabled: a revoke removes the key whatever grants it, and a
-    // scope set on the account replaces the group's scope for that key.
-    const overridesOn = account.customPermissionsEnabled;
-    const customKeys = new Set(overridesOn ? resolveCustomPermissionKeys(account.customPermissions) : []);
-    const revokedKeys = new Set(overridesOn ? resolveCustomPermissionKeys(account.customRevokedPermissions) : []);
-    const customScopes = overridesOn ? parseScopeMap(account.customPermissionScopes) : {};
-    const grants: EffectiveGrant[] = [];
-
-    for (const definition of definitions) {
-      const inGroup = groupKeys.has(definition.key);
-      const inCustom = customKeys.has(definition.key);
-      if ((!inGroup && !inCustom) || revokedKeys.has(definition.key)) continue;
-
-      const fallback: ScopeLevel = isScopeLevel(definition.defaultScope) ? definition.defaultScope : "company";
-      const scope: ScopeLevel = !definition.scopable
-        ? "company"
-        : customScopes[definition.key] ?? (inGroup ? groupScopes[definition.key] : undefined) ?? fallback;
-      const sources: EffectiveGrant["sources"] = [...(inGroup ? (["group"] as const) : []), ...(inCustom ? (["custom"] as const) : [])];
-
-      grants.push({ key: definition.key, scopable: definition.scopable, scope, sources });
-    }
-
-    return grants;
+    return groupAndCustomGrants(account, definitions);
   }
 
   employeeWhere(scope: ResolvedScope): Prisma.EmployeeWhereInput {
@@ -243,4 +227,35 @@ function walkTree(rootId: string, nodes: Array<{ id: string; parentId: string | 
   }
 
   return [...visited];
+}
+
+// What a non-admin account holds: its group's permissions plus or minus its own overrides. Also used
+// to show what an account held at the time of an audit entry.
+export function groupAndCustomGrants(account: GrantSource, definitions: PermissionScopeDefinition[]): EffectiveGrant[] {
+  const group = account.permissionGroup && account.permissionGroup.status !== "archived" ? account.permissionGroup : null;
+  const groupKeys = new Set(group?.permissions ?? []);
+  const groupScopes = parseScopeMap(group?.permissionScopes);
+  // AU-11 overrides apply only while enabled: a revoke removes the key whatever grants it, and a
+  // scope set on the account replaces the group's scope for that key.
+  const overridesOn = account.customPermissionsEnabled;
+  const customKeys = new Set(overridesOn ? resolveCustomPermissionKeys(account.customPermissions) : []);
+  const revokedKeys = new Set(overridesOn ? resolveCustomPermissionKeys(account.customRevokedPermissions) : []);
+  const customScopes = overridesOn ? parseScopeMap(account.customPermissionScopes) : {};
+  const grants: EffectiveGrant[] = [];
+
+  for (const definition of definitions) {
+    const inGroup = groupKeys.has(definition.key);
+    const inCustom = customKeys.has(definition.key);
+    if ((!inGroup && !inCustom) || revokedKeys.has(definition.key)) continue;
+
+    const fallback: ScopeLevel = isScopeLevel(definition.defaultScope) ? definition.defaultScope : "company";
+    const scope: ScopeLevel = !definition.scopable
+      ? "company"
+      : customScopes[definition.key] ?? (inGroup ? groupScopes[definition.key] : undefined) ?? fallback;
+    const sources: EffectiveGrant["sources"] = [...(inGroup ? (["group"] as const) : []), ...(inCustom ? (["custom"] as const) : [])];
+
+    grants.push({ key: definition.key, scopable: definition.scopable, scope, sources });
+  }
+
+  return grants;
 }

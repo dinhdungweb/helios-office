@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { clientOriginHeaders } from "@/lib/client-origin";
 
 // Two-factor authentication (AU-18) for the signed-in user, plus the admin reset. Codes are only
 // relayed to the API; nothing here logs or keeps them.
@@ -28,7 +29,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<ActionResu
   try {
     const response = await fetch(`${getApiBaseUrl()}${path}`, {
       ...init,
-      headers: { Authorization: `Bearer ${accessToken}`, ...(init.body ? { "Content-Type": "application/json" } : {}) },
+      headers: { Authorization: `Bearer ${accessToken}`, ...(await clientOriginHeaders()), ...(init.body ? { "Content-Type": "application/json" } : {}) },
       cache: "no-store"
     });
 

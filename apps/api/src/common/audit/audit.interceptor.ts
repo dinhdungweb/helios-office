@@ -5,6 +5,7 @@ import { Observable, from, mergeMap } from "rxjs";
 import type { RequestWithUser } from "../../modules/auth/auth.types";
 import { auditContextStorage, type AuditContext } from "./audit-context";
 import { AuditService } from "./audit.service";
+import { clientOrigin } from "./client-origin";
 import { SKIP_AUDIT_KEY } from "./skip-audit.decorator";
 
 const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -41,8 +42,7 @@ export class AuditInterceptor implements NestInterceptor {
       requestId: typeof request.headers["x-request-id"] === "string" ? request.headers["x-request-id"] : randomUUID(),
       actorAccountId: request.user?.account?.id ?? null,
       actorEmployeeId: request.user?.account?.employeeId ?? null,
-      ipAddress: request.ips?.[0] ?? request.ip ?? null,
-      userAgent: request.headers["user-agent"]?.slice(0, 300) ?? null,
+      ...clientOrigin(request as Parameters<typeof clientOrigin>[0]),
       recorded: false
     };
     response.setHeader?.("X-Request-Id", store.requestId);

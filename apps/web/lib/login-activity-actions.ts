@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { clientOriginHeaders } from "@/lib/client-origin";
 
 export type SessionActionResult = { ok: true; message: string } | { ok: false; error: string };
 
@@ -12,7 +13,7 @@ async function send(path: string, method: "POST" | "DELETE") {
 
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${accessToken}` },
+    headers: { Authorization: `Bearer ${accessToken}`, ...(await clientOriginHeaders()) },
     cache: "no-store"
   });
 

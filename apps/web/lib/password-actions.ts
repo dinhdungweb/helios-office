@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import { clientOriginHeaders } from "@/lib/client-origin";
 
 // Password changes (AU-13), forgot password (AU-14) and admin resets (AU-15). Keycloak keeps the
 // passwords; these actions only relay them to the API and never log or return what was typed.
@@ -24,7 +25,7 @@ function field(formData: FormData, key: string) {
 }
 
 async function postJson<T>(path: string, body: unknown, options: { withSession?: boolean } = {}) {
-  const headers = new Headers({ "Content-Type": "application/json" });
+  const headers = new Headers({ "Content-Type": "application/json", ...(await clientOriginHeaders()) });
 
   if (options.withSession) {
     const accessToken = await getSessionAccessToken();

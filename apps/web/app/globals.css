@@ -8940,6 +8940,32 @@
   font-weight: var(--font-weight-strong);
 }
 
+.admin-account-activity-item div span {
+  overflow-wrap: anywhere;
+}
+
+.admin-account-activity-link {
+  padding: 0;
+  color: var(--color-primary);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.admin-account-activity-dialog {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.admin-account-activity-dialog .admin-account-permission-shell {
+  max-height: min(560px, calc(100vh - 160px));
+  overflow: auto;
+}
+
+.admin-account-activity-dialog .admin-account-permission-table {
+  min-width: 0;
+}
+
 .admin-account-activity-more {
   justify-self: center;
   color: var(--color-text-secondary);

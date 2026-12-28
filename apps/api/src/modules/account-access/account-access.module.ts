@@ -3,6 +3,7 @@ import { AdminSettingsModule } from "../admin-settings/admin-settings.module";
 import { AuthModule } from "../auth/auth.module";
 import { TwoFactorModule } from "../two-factor/two-factor.module";
 import { AccountAccessController } from "./account-access.controller";
+import { AccountActivityService } from "./account-activity.service";
 import { AccountAccessService } from "./account-access.service";
 import { AccountPasswordService } from "./account-password.service";
 import { AuthPasswordController } from "./auth-password.controller";
@@ -13,7 +14,7 @@ import { WebServiceGuard } from "./web-service.guard";
 @Module({
   imports: [AuthModule, AdminSettingsModule, TwoFactorModule],
   controllers: [AccountAccessController, AuthPasswordController, AuthSessionsController],
-  providers: [AccountAccessService, AccountPasswordService, LoginActivityService, WebServiceGuard],
+  providers: [AccountAccessService, AccountActivityService, AccountPasswordService, LoginActivityService, WebServiceGuard],
   exports: [AccountAccessService]
 })
 export class AccountAccessModule {}
