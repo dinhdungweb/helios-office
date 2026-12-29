@@ -282,7 +282,10 @@ export class MailAccountsService {
     return this.db.$transaction(async (db) => {
       await db.$executeRaw`SELECT pg_advisory_xact_lock(7918127)`;
       const before = await readResend(db);
-      const next = { ...dto, since: dto.enabled ? (before.enabled ? before.since : Date.now()) : 0 };
+      // The four hidden controls are not submitted changes when switching off.
+      const next = dto.enabled
+        ? { ...dto, since: before.enabled ? before.since : Date.now() }
+        : { ...before, enabled: false, since: 0 };
       await db.adminSetting.upsert({
         where: { key: resendKey },
         create: setting(resendKey, "Tự động gửi lại email lỗi", next),

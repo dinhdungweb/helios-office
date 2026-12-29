@@ -1686,8 +1686,11 @@ tr:hover .more,
   display: flex;
   align-items: start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 24px;
   padding: 16px 16px 0;
+}
+.resendIntro :global(.form-switch) {
+  flex: 0 0 40px;
 }
 .resendIntro :global(.form-switch-label) {
   display: none;
@@ -1714,12 +1717,15 @@ tr:hover .more,
   display: grid;
   grid-template-columns: minmax(0, 1fr) 280px;
   align-items: start;
-  gap: 12px;
+  gap: 24px;
   padding: 16px 0 16px 16px;
   margin: 0 16px 0 48px;
 }
-.resendRow + .resendRow {
-  border-top: 1px solid var(--edge);
+.resendRow:not(:last-child) {
+  border-bottom: 1px solid var(--resend-divider);
+}
+.resendPage details {
+  padding-bottom: var(--space-8);
 }
 .resendRow > .select > span {
   display: none;
@@ -1734,9 +1740,10 @@ tr:hover .more,
   padding: 12px 16px;
   border-top: 1px solid var(--edge);
 }
-@media (max-width: 760px) {
+@media (max-width: 767px) {
   .resendRow {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
     margin: 0 16px;
     padding: 12px 0;
   }
@@ -2387,18 +2394,80 @@ tr:hover .more,
   border-top: 1px solid var(--edge);
 }
 .resend > div:first-child > button {
+  min-width: 129.0625px;
   font-size: 12px;
+  gap: var(--space-4);
+  line-height: 18px;
   color: var(--muted);
   min-height: 32px;
   padding: 0 8px;
   margin-top: 4px;
 }
+.resend > div:first-child > button svg {
+  width: 1.3em;
+  height: 1.3em;
+}
 .resendIntro a:hover {
   text-decoration: underline;
 }
-@media (min-width: 960px) {
-  .main:has(> .resend) {
-    padding-left: 160px;
+:global(.user-shell):has(> .resendRail) {
+  --resend-divider: #eee;
+  --resend-rail-width: 230px;
+  grid-template-columns: var(--resend-rail-width) minmax(0, 1fr);
+  padding-bottom: 0;
+  min-height: 100dvh;
+}
+.resendRail {
+  background: var(--color-surface-muted);
+  border-right: 1px solid var(--color-border-subtle);
+}
+.resendRail a {
+  display: flex;
+  height: 60px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-4);
+  padding-right: var(--space-8);
+  text-decoration: none;
+  font-size: var(--font-size-lg);
+  color: var(--color-text-secondary);
+}
+.resendRail span {
+  color: var(--color-accent-primary);
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+}
+.resendRail + :global(.user-workspace) {
+  grid-column: 2;
+}
+.resendRail + :global(.user-workspace) :global(.user-topbar) {
+  padding-left: max(var(--space-8), (100% - 1000px) / 2);
+}
+:global(.user-shell):has(> .resendRail) :global(.user-title-cluster h1) {
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+@media (min-width: 768px) {
+  .resendRail + :global(.user-workspace) :global(.user-mobile-launcher) {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  :global(.user-shell):has(> .resendRail) {
+    --resend-rail-width: 0px;
+  }
+  .resendRail {
+    display: none;
+  }
+  .resendIntro {
+    gap: var(--space-5);
+  }
+  .resend footer {
+    gap: var(--space-5);
+  }
+  .resend footer [role="status"] {
+    flex: 1;
+    min-width: 0;
   }
 }
 
@@ -2483,8 +2552,15 @@ tr:hover .more,
 .resendPage summary:is(:hover, :focus-visible) svg {
   opacity: 1;
 }
+.resend footer .primary,
+.activityFilter .primary {
+  border-color: color-mix(in srgb, var(--color-primary), var(--paper)) !important;
+  font-weight: 400 !important;
+}
 .resend footer .primary {
+  padding: var(--space-5) 14px !important;
   min-width: 99.4px;
+  line-height: 18px;
 }
 .dialog:has(> .resendHistory) {
   overflow: visible;
@@ -2500,7 +2576,7 @@ tr:hover .more,
 .activityFilter {
   position: absolute;
   z-index: 10;
-  right: min(54px, calc(48vw - 45%));
+  right: clamp(0px, 100% - 350px, 54.1875px);
   top: 36px;
   width: min(350px, 96vw);
   background: var(--paper);
@@ -2515,6 +2591,12 @@ tr:hover .more,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 10px;
+}
+.activityFilter :global(.form-menu-floating) {
+  position: fixed;
+  inset: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 .activityFilter :global(.form-date-picker) {
   min-width: 0;
@@ -2541,8 +2623,9 @@ tr:hover .more,
 }
 .activityFilter > div:last-child button {
   font-size: 12px;
+  line-height: 18px;
   height: 28px;
-  padding: 0 8px !important;
+  padding: 4px var(--space-5) !important;
 }
 .activityFilter [role="alert"] {
   color: var(--color-danger);
@@ -2590,7 +2673,7 @@ tr:hover .more,
   line-height: 21px;
   background: var(--wash);
   border-radius: 4px;
-  padding: 9px 56px 12px 12px;
+  padding: 12px 56px 12px 12px;
   overflow-wrap: anywhere;
 }
 .logEntry > div > span {
@@ -2609,7 +2692,7 @@ tr:hover .more,
   line-height: 1;
   display: inline-grid;
   place-items: center;
-  vertical-align: middle;
+  vertical-align: top;
   width: 24px;
   height: 18px;
   color: var(--muted);
@@ -2625,7 +2708,7 @@ tr:hover .more,
   line-height: 18px;
 }
 .logEntry > div > div {
-  margin: 11px -44px 0 0;
+  margin: 9px -44px 0 0;
   font-size: 12px;
   line-height: 18px;
 }

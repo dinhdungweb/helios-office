@@ -44,10 +44,13 @@ export function retryDecision(
   return now - created >= policy.delay * 60000 * 2 ** count ? "due" : "wait";
 }
 
+// The shared activity menu filters by operation, not by the new switch value.
+// Keep the two value filters for existing API consumers.
+const activityActions = ["create", "update", "delete", "status", "enabled", "disabled"] as const;
 export class ResendFilterDto {
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) from?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) to?: string;
-  @IsOptional() @IsIn(["enabled", "disabled"]) action?: "enabled" | "disabled";
+  @IsOptional() @IsIn(activityActions) action?: (typeof activityActions)[number];
 }
 export function resendActivityWhere({ from, to, action }: ResendFilterDto): Prisma.AuditLogWhereInput {
   const day = (s: string) => {
@@ -69,6 +72,11 @@ export function resendActivityWhere({ from, to, action }: ResendFilterDto): Pris
           },
         }
       : {}),
-    ...(action ? { afterValue: { path: ["enabled"], equals: action === "enabled" } } : {}),
+    // This singleton only records edits (including turning the switch on or off).
+    ...(action === "enabled" || action === "disabled"
+      ? { afterValue: { path: ["enabled"], equals: action === "enabled" } }
+      : action && action !== "update"
+        ? { id: { in: [] } }
+        : {}),
   };
 }

@@ -84,10 +84,14 @@ export async function mailResendSettings(filters?: { from: string; to: string; a
 }
 export async function saveResendSettings(dto: import("./mail-types").MailResendSettings) {
   try {
-    await call("/mail-accounts/resend", "PATCH", dto);
-    return { ok: true, message: "Cập nhật thành công" };
+    const { enabled, attempts, delay, hours, batch } = await call<import("./mail-types").MailResendSettings>(
+      "/mail-accounts/resend",
+      "PATCH",
+      dto,
+    );
+    return { ok: true as const, saved: { enabled, attempts, delay, hours, batch }, message: "Cập nhật thành công" };
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : "Không thể lưu cấu hình." };
+    return { ok: false as const, message: e instanceof Error ? e.message : "Không thể lưu cấu hình." };
   }
 }
 export async function keywordFields() {

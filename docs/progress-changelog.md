@@ -1,3 +1,15 @@
+## 29/12/2026 · ST-08 · Cài đặt tự động gửi lại email lỗi
+
+Đối chiếu Chrome HELIOSOFFICIAL trên 1Office Trial và bản build QA Helios ở 390×844, 768×1024, 1024×768, 1280×720, 1366×768, 1440×900, 1920×1080 và 2560×1440. Từ 768 px dùng cột trái 230 px, căn tiêu đề, công tắc, bốn ô chọn, Lịch sử hoạt động và Cập nhật theo mẫu. Ở 390 px Trial chỉ dành 128 px cho nội dung, ô chọn rộng 280 px tràn ngang. Helios thu gọn cột trái dưới 768 px, xếp ô chọn dưới nhãn, giữ nút lưu và cuộn trong biểu mẫu. Giữ thương hiệu, thanh thao tác tài khoản Helios và hướng dẫn đúng điều kiện gửi lại.
+
+Trial có bốn nhóm lựa chọn, mỗi nhóm bốn giá trị. Đã xem trực tiếp các menu, thu gọn và mở lại, xem nhật ký có dữ liệu, lọc Sửa (4), Chuyển trạng thái (0) và chi tiết khi tắt. Không bấm Cập nhật trên Trial hoặc production. QA dùng PostgreSQL tách biệt, đã thử xóa từng trường bắt buộc, chọn 1 lần, 5 phút, 6 giờ và 20 thư, lưu, tải lại, sửa nháp rồi tắt. Sau khi bật lại vẫn là bộ giá trị đã lưu. Hai hướng bật và tắt là Sửa, giá trị không áp dụng trong chi tiết hiển thị --. API giữ hai bộ lọc cũ. Đã kiểm tra hai tab chi tiết, khoảng ngày sai và lọc cùng ngày. Đã sửa lịch bị cộng hai lần tọa độ trong hộp thoại. Hai vai trò không có quyền quản lý bị từ chối cả GET và PATCH. Không đổi lịch quét, điều kiện gửi hay cấu hình gửi thực tế.
+
+Phiên production trong Chrome chuyển đến đăng nhập khi mở trang. Cần hậu kiểm trực tiếp sau đăng nhập.
+
+## 29/12/2026 · ST-08 · Đối chiếu trực tiếp nút Cài đặt sau phát hành
+
+Trên Chrome HELIOSOFFICIAL ở 390 × 844 px, đã mở production 165f79d sau đăng nhập và 1Office Trial. Lọc Trial theo “QA ST08 2812” để so hai danh sách không có phân trang. Email đã gửi, Thành công, Gửi bị lỗi lần lượt có 4, 2, 2 bản ghi trên production và 4, 1, 3 trên Trial. Cả ba cặp cùng có x = 340 px, y = 117,5 px, rộng 73,84375 px và cao 32 px trước khi cuộn. Đã cuộn ngang để thấy trọn nút và mở đúng trang Tự động gửi lại email lỗi từ cả ba tab production. Không đổi cấu hình hoặc gửi thư. Không cần sửa mã.
+
 ## 29/12/2026 · AT-01 / CORE-31 · Kiểm tra phiên bản bảng công độc lập với bản build
 
 Thay Server Action của bộ kiểm tra 5 giây bằng GET /api/attendance/report-version cùng nguồn. Route dùng phiên hiện hành, chuyển mã bảng, tháng, trang, từ khóa và giới hạn 50 sang API kiểm tra phạm vi xem. Không lưu cache, không chuyển token sang trình duyệt. Khi khóa kỳ, phiên bản null yêu cầu tải lại báo cáo để dừng theo dõi. Hủy yêu cầu khi rời bảng. Giữ điều kiện tab hiện, kết nối mạng và xử lý riêng khi có chốt vân tay đang tính. TypeScript web, lint các tệp thay đổi, 232 kiểm thử UI và audit strict đạt. GitNexus đánh giá HIGH ở PunchRecalculationStatus do TimesheetReportPage dùng chung hai đường vào bảng. Không thay giao diện, cơ chế phân quyền hoặc tính công.

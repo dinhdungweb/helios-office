@@ -37,7 +37,7 @@ function changesFor({ before, value }: ResendHistory[number]) {
   return fields.map(([key, label, , , unit]) => {
     const format = (settings?: MailResendSettings | null) => {
       const v = settings?.[key];
-      if (v == null) return "--";
+      if (v == null || (key !== "enabled" && !settings?.enabled)) return "--";
       return typeof v === "boolean" ? (v ? "Có" : "Không") : v + " " + unit;
     };
     const from = format(before),
@@ -92,7 +92,12 @@ function ResendActivity({ initial, close }: { initial: ResendHistory; close: () 
       wait(false);
     }
   }
-  const actions = ["Bật tự động gửi lại", "Tắt tự động gửi lại"];
+  const actions = [
+    ["create", "Tạo mới"],
+    ["update", "Sửa"],
+    ["delete", "Xóa"],
+    ["status", "Chuyển trạng thái"],
+  ] as const;
   const active = Object.values(applied).some(Boolean);
   return (
     <Modal
@@ -132,15 +137,10 @@ function ResendActivity({ initial, close }: { initial: ResendHistory; close: () 
           </div>
           <Select
             label="Tác vụ"
-            value={range.action === "enabled" ? actions[0] : range.action === "disabled" ? actions[1] : ""}
+            value={actions.find(([key]) => key === range.action)?.[1] ?? ""}
             clearable
-            options={actions}
-            set={(v) =>
-              set({
-                ...range,
-                action: !v ? "" : v === actions[0] ? "enabled" : "disabled",
-              })
-            }
+            options={actions.map(([, label]) => label)}
+            set={(v) => set({ ...range, action: actions.find(([, label]) => label === v)?.[0] ?? "" })}
           />
           {error && <span role="alert">{error}</span>}
           <div>
@@ -220,6 +220,8 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
     hours: initial.hours,
     batch: initial.batch,
   });
+  const saved = useRef(value);
+  const form = useRef<HTMLDivElement>(null);
   const [history, view] = useState<ResendHistory>();
   const [message, notify] = useState(""),
     [busy, wait] = useState(false);
@@ -232,25 +234,17 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
     const missing = rows.find(([key]) => !value[key]);
     if (missing && value.enabled) {
       notify("Vui lòng chọn " + missing[1].toLowerCase() + ".");
+      form.current?.querySelectorAll<HTMLInputElement>('[role="combobox"]')[rows.indexOf(missing)]?.focus();
       return;
     }
     wait(true);
     try {
-      notify(
-        (
-          await saveResendSettings(
-            missing
-              ? {
-                  enabled: false,
-                  attempts: value.attempts || initial.attempts,
-                  delay: value.delay || initial.delay,
-                  hours: value.hours || initial.hours,
-                  batch: value.batch || initial.batch,
-                }
-              : value,
-          )
-        ).message,
-      );
+      const result = await saveResendSettings(value.enabled ? value : { ...saved.current, enabled: false });
+      if (result.ok) {
+        saved.current = result.saved;
+        set(result.saved);
+      }
+      notify(result.message);
     } catch {
       notify("Không thể cập nhật. Vui lòng thử lại.");
     } finally {
@@ -275,7 +269,7 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
           </button>
           {history && <ResendActivity initial={history} close={() => view(undefined)} />}
         </div>
-        <div className={css.resendPage}>
+        <div className={css.resendPage} ref={form}>
           <details open>
             <summary>
               Thiết lập chung
@@ -285,7 +279,7 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
               <div>
                 Tự động gửi lại email lỗi
                 <i>
-                  Khi bật, hệ thống tự gửi lại email mới bị lỗi đủ điều kiện. Xem lý do dừng gửi lại trong{" "}
+                  Khi bật, hệ thống tự gửi lại email mới bị lỗi đủ điều kiện. Lý do không gửi lại được ghi trong{" "}
                   <a href={paths.mail_histories}>Lịch sử gửi email</a>.
                 </i>
               </div>
@@ -307,6 +301,7 @@ export function ResendForm({ initial }: { initial: MailResendSettings & { histor
                   <Select
                     disabled={busy}
                     label={title}
+                    required
                     clearable
                     placeholder="Chọn một"
                     value={value[key] ? value[key] + " " + unit : ""}
