@@ -298,7 +298,11 @@ export function HolidayListBoard({
   const group = (r: Day) => grouped.get(r.groupId ?? r.id)!;
   const fields = (r: Day) => {
     const listing = group(r).map((item) => values(data.targets, item));
-    return headers.map((_, i) => Array.from(new Set(listing.map((v) => v[i]))).join(", "));
+    return headers.map((h, i) =>
+      h === "Người tạo"
+        ? (group(r).find((item) => item.creator)?.creator ?? "--")
+        : Array.from(new Set(listing.map((v) => v[i]))).join(", "),
+    );
   };
   const criteria = readCriteria(filter);
   const rows = groups
@@ -306,7 +310,7 @@ export function HolidayListBoard({
     .filter((r) =>
       matches(
         criteria,
-        { name: r.name, type: types[kind(r)], creator: r.creator ?? "", search: fields(r).join(" ") },
+        { name: r.name, type: types[kind(r)], creator: group(r).find((item) => item.creator)?.creator ?? "", search: fields(r).join(" ") },
         q,
       ),
     )
@@ -399,6 +403,10 @@ export function HolidayListBoard({
                         >
                           {value}
                         </button>
+                      ) : headers[i] === "Người tạo" && value !== "--" ? (
+                        <span className={s.avatar} role="img" aria-label={value} title={value}>
+                          {value.trim().split(/\s+/).at(-1)?.charAt(0).toUpperCase()}
+                        </span>
                       ) : (
                         value
                       )}
