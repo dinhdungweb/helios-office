@@ -80,6 +80,7 @@
       "ts"
     ],
     "rootDir": "src",
+    "workerIdleMemoryLimit": "1400MiB",
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": [
