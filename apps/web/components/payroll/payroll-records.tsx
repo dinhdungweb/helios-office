@@ -83,17 +83,23 @@ export function PayrollRecords({ kind, children }: { kind: "templates" | "produc
 
 const statuses = [{ active: true, label: "Hoạt động" }, { active: false, label: "Không hoạt động" }];
 
-export function PayrollStatusMenu({ className, panelClassName, current, disabled, onSelect }: {
-  className: string; panelClassName: string; current?: boolean; disabled?: boolean; onSelect: (active: boolean) => void;
+export function PayrollStatusMenu({ className, panelClassName, disabled, onSelect }: {
+  className: string; panelClassName: string; disabled?: boolean; onSelect: (active: boolean) => void;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   return <details className={className} ref={menu}>
     <summary><Reload size={15} aria-hidden="true" /> Trạng thái</summary>
-    <div className={panelClassName}>{statuses.map(({ active, label }) => <button key={label} type="button" disabled={disabled || current === active} onClick={() => {
+    <div className={panelClassName}>{statuses.map(({ active, label }) => <button key={label} type="button" disabled={disabled} onClick={() => {
       if (menu.current) menu.current.open = false;
       onSelect(active);
     }}>{label}</button>)}</div>
   </details>;
+}
+
+/** Status choices inside an open record, where the current one is only highlighted. */
+export function PayrollStatusChoices({ current, disabled, onSelect }: { current: boolean; disabled?: boolean; onSelect: (active: boolean) => void }) {
+  return statuses.map(({ active, label }) => <button key={label} type="button" disabled={disabled} aria-current={current === active || undefined}
+    onClick={() => { if (current !== active) onSelect(active); }}>{label}</button>);
 }
 
 export function PayrollStatusSubmenu({ current, onSelect }: { current: boolean; onSelect: (active: boolean) => void }) {

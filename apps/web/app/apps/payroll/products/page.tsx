@@ -6,7 +6,8 @@ import { PayrollCycleShortcuts } from "@/components/payroll/payroll-cycle-shortc
 import { listView, matchesPayrollFilters, payrollFilterValues, payrollListUrl, productColumns, visibleListColumns, type PayrollListParams } from "@/components/payroll/payroll-list-controls";
 import { PayrollListLayout, payrollListPage } from "@/components/payroll/payroll-list-layout";
 import { PayrollNavigation } from "@/components/payroll/payroll-navigation";
-import { PayrollProductDetail, PayrollProductForms, PayrollProductImport, PayrollProductTable } from "@/components/payroll/payroll-products";
+import { PayrollProductDetail, PayrollProductImport, PayrollProductTable } from "@/components/payroll/payroll-products";
+import { PayrollProductEditor } from "@/components/payroll/payroll-product-editor";
 import { PayrollRecords } from "@/components/payroll/payroll-records";
 import { PayrollTemplateAccess } from "@/components/payroll/payroll-template-access";
 import styles from "@/components/payroll/payroll-list.module.css";
@@ -16,11 +17,11 @@ import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { GearSix } from "@/lib/icons";
 import { payrollProductsPath, payrollSettingsPath } from "@/lib/payroll-settings";
 import { canManagePayroll } from "@/lib/payroll-template";
-import { getPayrollProductHistory, listPayrollProducts } from "@/lib/payroll-template-actions";
+import { getPayrollProductHistory, getPayrollRecordPreferences, listPayrollProducts } from "@/lib/payroll-template-actions";
 
 const statusOptions = [{ value: "", label: "Tất cả" }, { value: "active", label: "Hoạt động" }, { value: "off", label: "Không hoạt động" }];
 
-export default async function PayrollProductsPage({ searchParams }: { searchParams: Promise<PayrollListParams & { id?: string; new?: string }> }) {
+export default async function PayrollProductsPage({ searchParams }: { searchParams: Promise<PayrollListParams & { id?: string; mode?: string; new?: string }> }) {
   const account = (await getCurrentSessionUserOrSignOut())?.account;
   if (!account) redirect("/login?redirectTo=/apps/payroll/products");
   if (!canManagePayroll(account)) notFound();
@@ -28,10 +29,21 @@ export default async function PayrollProductsPage({ searchParams }: { searchPara
   const params = await searchParams;
   const id = typeof params.id === "string" ? params.id : undefined;
   const creating = params.new === "1";
-  const [result, history] = await Promise.all([listPayrollProducts(), id ? getPayrollProductHistory(id) : undefined]);
+  const changing = Boolean(id) && (params.mode === "edit" || params.mode === "copy");
+  const [result, history, preferences] = await Promise.all([listPayrollProducts(), id && !changing ? getPayrollProductHistory(id) : undefined, getPayrollRecordPreferences("products")]);
   const data = result.ok ? result.data : undefined;
   const items = data?.items ?? [];
   const active = items.find((item) => item.id === id);
+
+  if (data && (creating || (changing && active))) {
+    const copy = params.mode === "copy";
+    return <PayrollCycleShortcuts kind="products">
+      <UserFrame activeModule="payroll" title={active && !creating && !copy ? "Sửa sản phẩm khoán" : "Thêm mới sản phẩm khoán"} moduleNavigation={<PayrollNavigation account={account} active="products" />}
+        moduleQuickCreateKeys={[]}>
+        <PayrollProductEditor key={creating ? "new" : `${params.mode}:${id}`} data={data} source={creating ? undefined : active} copy={copy} />
+      </UserFrame>
+    </PayrollCycleShortcuts>;
+  }
 
   const departmentRows = data?.audienceOptions.departmentIds ?? [];
   const departmentOptions = [...new Set(departmentRows.map(({ name }) => name))].sort((a, b) => a.localeCompare(b, "vi"));
@@ -62,24 +74,22 @@ export default async function PayrollProductsPage({ searchParams }: { searchPara
           <GearSix size={15} aria-hidden="true" /> Cài đặt
         </Link>}
       </>}>
-      {info.rows.length ? <PayrollProductTable rows={info.rows} columns={visibleListColumns(productColumns, params.cols)} audienceOptions={data.audienceOptions} listUrl={listUrl} activeId={active?.id} />
+      {info.rows.length ? <PayrollProductTable rows={info.rows} columns={visibleListColumns(productColumns, params.cols)} audienceOptions={data.audienceOptions} listUrl={listUrl} activeId={active?.id} rowActions={preferences.rowActions} />
         : <EmptyState title="Không tìm thấy kết quả nào" />}
     </PayrollListLayout>
   </PayrollCycleSelection>;
 
   return <PayrollCycleShortcuts kind="products">
-    <UserFrame activeModule="payroll" title={active && mode === "full" ? active.name : "Danh sách sản phẩm khoán"} moduleNavigation={<PayrollNavigation account={account} active="products" />}
+    <UserFrame activeModule="payroll" title={active && mode === "full" ? active.name : "Sản phẩm khoán"} moduleNavigation={<PayrollNavigation account={account} active="products" />}
       search={<PayrollCycleSearch key={listUrl} path={payrollProductsPath} query={info.query} params={params} statusOptions={statusOptions} filters={[
         { key: "departments", label: "Phòng ban áp dụng", options: departmentOptions, selected: departments },
         { key: "units", label: "Đơn vị", options: unitOptions, selected: units }
       ]} />}>
       {data ? <PayrollRecords kind="products">
-        <PayrollProductForms key={creating ? "new" : "list"} data={data} listUrl={listUrl} creating={creating}>
-          <div className={active && mode === "split" ? styles.split : undefined}>
-            {(!active || mode !== "full") && list}
-            {active && <PayrollProductDetail key={active.id} product={active} data={data} history={history?.ok ? history.data : null} listUrl={listUrl} mode={mode} />}
-          </div>
-        </PayrollProductForms>
+        <div className={active && mode === "split" ? styles.split : undefined}>
+          {(!active || mode !== "full") && list}
+          {active && <PayrollProductDetail key={active.id} product={active} data={data} history={history?.ok ? history.data : null} listUrl={listUrl} mode={mode} preferences={preferences} />}
+        </div>
       </PayrollRecords> : !result.ok && (result.verification ? <PayrollTemplateAccess status={result.verification} /> : <ErrorState title={result.error} />)}
     </UserFrame>
   </PayrollCycleShortcuts>;

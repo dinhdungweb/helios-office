@@ -111,7 +111,7 @@ describe("dataset access", () => {
   const input = { name: "Bảng lương", keyword: "bl_012025", firstRow: 2 };
   function setup({ level = "company", status = "draft", covers = true } = {}) {
     const prisma: Record<string, unknown> = {
-      payrollTemplate: { findUnique: jest.fn().mockResolvedValue({ archivedAt: null }) },
+      payrollTemplate: { count: jest.fn().mockResolvedValue(1) },
       payrollCycle: { findFirst: jest.fn().mockImplementation(({ select }) => Promise.resolve(select.status ? { status } : covers ? { id: "c" } : null)) },
       payrollCalculationRun: { count: jest.fn().mockResolvedValue(0) },
       payrollDataset: { count: jest.fn().mockResolvedValue(0), create: jest.fn().mockResolvedValue({ id: "d" }), findMany: jest.fn().mockResolvedValue([]) },

@@ -17,7 +17,7 @@ import styles from "@/components/payroll/payroll-template-preview.module.css";
 import { EmptyState, ErrorState, ToolbarActions } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { getPayrollTemplate, getPayrollTemplateDatasets, getPayrollTemplateCodePolicy, listPayrollTemplates } from "@/lib/payroll-template-actions";
+import { getPayrollRecordPreferences, getPayrollTemplate, getPayrollTemplateDatasets, getPayrollTemplateCodePolicy, listPayrollTemplates } from "@/lib/payroll-template-actions";
 import { GearSix } from "@/lib/icons";
 import { payrollSettingsPath } from "@/lib/payroll-settings";
 import { canManagePayroll, payrollTemplatePath, type PayrollTemplateSummary } from "@/lib/payroll-template";
@@ -47,6 +47,7 @@ export default async function PayrollTemplatesPage({ searchParams }: { searchPar
   const datasets = id && detail?.ok && !editing ? await getPayrollTemplateDatasets(id) : undefined;
   const list = showingTemplate ? undefined : await listPayrollTemplates();
   const policy = (mode === "new" && !id) || copying ? await getPayrollTemplateCodePolicy() : undefined;
+  const preferences = editing || importing ? undefined : await getPayrollRecordPreferences("templates");
   const failure = detail && !detail.ok ? detail : importing && datasets && !datasets.ok ? datasets : list && !list.ok ? list : policy && !policy.ok ? policy : undefined;
   const currentYear = Number(payrollYear.format(new Date()));
   const all = list?.ok ? list.data : [];
@@ -78,9 +79,9 @@ export default async function PayrollTemplatesPage({ searchParams }: { searchPar
   const title = viewing && !showingTemplate ? "Danh sách loại bảng lương" : copying ? "Tạo mới loại bảng lương" : id ? (mode === "edit" ? "Sửa loại bảng lương" : importing ? "Import dữ liệu tính toán lương" : detail?.ok ? detail.data.snapshot.name : "Chi tiết loại bảng lương") : mode === "new" ? "Tạo mới loại bảng lương" :
     mode === "preview" ? "Tính thử mẫu bảng lương" : "Danh sách loại bảng lương";
 
-  const openRecord = viewing && detail?.ok ? (
+  const openRecord = viewing && detail?.ok && preferences ? (
     <PayrollTemplateDetail key={detail.data.id} template={detail.data} currentYear={currentYear} listUrl={listUrl} mode={view}
-      datasets={datasets?.ok ? datasets.data : []} keyword={params.data} />
+      datasets={datasets?.ok ? datasets.data : []} keyword={params.data} preferences={preferences} />
   ) : null;
 
   return (
@@ -128,7 +129,7 @@ export default async function PayrollTemplatesPage({ searchParams }: { searchPar
           </>}>
           {failure?.verification ? <PayrollTemplateAccess status={failure.verification} /> :
             failure ? <ErrorState title={failure.error} /> :
-            info.rows.length ? <PayrollTemplateTable rows={info.rows} columns={visibleListColumns(templateColumns, params.cols)} currentYear={currentYear} listUrl={listUrl} activeId={openRecord ? id : undefined} /> :
+            info.rows.length ? <PayrollTemplateTable rows={info.rows} columns={visibleListColumns(templateColumns, params.cols)} currentYear={currentYear} listUrl={listUrl} activeId={openRecord ? id : undefined} rowActions={preferences?.rowActions} /> :
             <EmptyState title="Không tìm thấy kết quả nào" />}
         </PayrollListLayout>
         </PayrollCycleSelection>

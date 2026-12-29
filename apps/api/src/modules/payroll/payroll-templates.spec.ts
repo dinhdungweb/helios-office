@@ -36,6 +36,25 @@ it("stores the Admin's defaults with the same immutable version as the columns",
   expect(tx.auditLog.create.mock.calls[0][0].data.afterValue).toEqual({ version: 1, archived: false });
 });
 
+it("edits an inactive template and leaves its status alone", async () => {
+  const { service, tx } = setup();
+  const archivedAt = new Date();
+  tx.payrollTemplate.findUnique.mockResolvedValue({ id: "template", currentVersion: 1, archivedAt });
+  await service.update(user, "template", { expectedVersion: 1, name: "QA 2", columns, configuration: defaults });
+  expect(tx.payrollTemplate.updateMany).toHaveBeenCalledWith({
+    where: { id: "template", currentVersion: 1, archivedAt, deletedAt: null }, data: { name: "QA 2", currentVersion: 2 }
+  });
+  expect(tx.auditLog.create.mock.calls.map(([{ data }]) => [data.action, data.afterValue])).toEqual([["payroll_template.update", { version: 2, archived: true }]]);
+});
+
+it("changes only the status from the edit form without adding a version", async () => {
+  const { service, tx } = setup();
+  await service.update(user, "template", { expectedVersion: 1, name: "QA", columns, configuration: defaults, active: false });
+  expect(tx.payrollTemplateVersion.create).not.toHaveBeenCalled();
+  expect(tx.payrollTemplate.updateMany.mock.calls[0][0].data).toEqual({ name: "QA", currentVersion: 1, archivedAt: expect.any(Date) });
+  expect(tx.auditLog.create.mock.calls.map(([{ data }]) => data.action)).toEqual(["payroll_template.archive"]);
+});
+
 it("creates a new version for a settings-only edit without rewriting the previous version", async () => {
   const { service, tx, current } = setup();
   await service.update(user, "template", { expectedVersion: 1, name: "QA", columns, configuration: { ...defaults, showPayslip: true } });

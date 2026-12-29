@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { TwoFactorPanel } from "@/components/auth/two-factor-panel";
 import { FormSelect } from "@/components/ui/form-controls";
-import { Button, FormField, FormInput, ModalDialog, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
+import { Button, FormField, FormInput, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
 import { CaretDown, Plus, X } from "@/lib/icons";
 import {
   dependentCountKey, payrollAggregates, payrollSources, payrollSystems, payrollTemplatePath, pieceworkAmountKey,
   type PayrollColumn, type PayrollPreview, type PayrollSegment, type PayrollTemplateDetail, type PayrollTemplateDefaults
 } from "@/lib/payroll-template";
-import { archivePayrollTemplateAction, previewPayrollAction, savePayrollTemplateAction } from "@/lib/payroll-template-actions";
+import { previewPayrollAction, savePayrollTemplateAction } from "@/lib/payroll-template-actions";
 import type { TwoFactorStatus } from "@/lib/two-factor-actions";
 import styles from "./payroll-template-preview.module.css";
 import { PayrollTemplateGeneralFields } from "./payroll-template-fields";
@@ -51,14 +51,14 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, a
   // "Nhân bản" fills a new form from the source and saves nothing until CẬP NHẬT.
   const template = copy ? undefined : source;
   const router = useRouter();
-  const archiveDialog = useRef<HTMLDialogElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   const columnFields = useRef<HTMLFieldSetElement>(null);
   const demo = mode === "preview";
   const snapshot = source?.snapshot;
-  const readOnly = Boolean(template && (template.archivedAt || template.currentVersion !== snapshot?.number));
+  const readOnly = Boolean(template && template.currentVersion !== snapshot?.number);
   const [name, setName] = useState(snapshot?.name ?? "");
+  const [active, setActive] = useState(!template?.archivedAt);
   const [code, setCode] = useState(template?.code ?? "");
   const [configuration, setConfiguration] = useState<PayrollTemplateDefaults>(() => snapshot?.configuration ?? {
     keyword: template?.code.toUpperCase() ?? "", source: template ? "manual" : "attendance", departmentIds: [], positionIds: [],
@@ -75,7 +75,7 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, a
   const [preview, setPreview] = useState<PayrollPreview | null>(null);
   const [error, setError] = useState("");
   const [verification, setVerification] = useState<TwoFactorStatus | null>(null);
-  const [pending, setPending] = useState<"preview" | "save" | "archive" | null>(null);
+  const [pending, setPending] = useState<"preview" | "save" | null>(null);
   const [notice, setNotice] = useState("");
   const busy = pending !== null;
 
@@ -139,30 +139,21 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, a
     }
   }
 
-  async function mutate(action: "save" | "archive") {
+  async function save() {
     if (demo || readOnly || busy || verification) return;
-    if (action === "save" && (!nameField.current?.reportValidity() || !codeField.current?.reportValidity())) return;
-    if (action === "save") {
-      const controls = columnFields.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea") ?? [];
-      for (const control of controls) if (!control.reportValidity()) return;
-      if (!/^[A-Z_][A-Z0-9_]{0,63}$/.test(configuration.keyword)) { setError("Nhập từ khóa đại diện bằng chữ, số hoặc dấu gạch dưới."); return; }
-    }
-    setPending(action);
+    if (!nameField.current?.reportValidity() || !codeField.current?.reportValidity()) return;
+    const controls = columnFields.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea") ?? [];
+    for (const control of controls) if (!control.reportValidity()) return;
+    if (!/^[A-Z_][A-Z0-9_]{0,63}$/.test(configuration.keyword)) { setError("Nhập từ khóa đại diện bằng chữ, số hoặc dấu gạch dưới."); return; }
+    setPending("save");
     setNotice("");
     setError("");
-    archiveDialog.current?.close();
     try {
-      const result = action === "archive" && template
-        ? await archivePayrollTemplateAction(template.id, template.currentVersion)
-        : await savePayrollTemplateAction({ name: name.trim(), columns: payloadColumns, configuration },
-          template ? { id: template.id, expectedVersion: template.currentVersion } : { code: allowManualCode ? code.trim() || undefined : undefined });
+      const result = await savePayrollTemplateAction({ name: name.trim(), columns: payloadColumns, configuration },
+        template ? { id: template.id, expectedVersion: template.currentVersion, active } : { code: allowManualCode ? code.trim() || undefined : undefined });
       if (!result.ok) {
         setError(result.error);
         setVerification(result.verification ?? null);
-        return;
-      }
-      if (action === "archive") {
-        router.push(payrollTemplatePath);
         return;
       }
       setNotice(`Đã lưu phiên bản ${result.data.currentVersion}.`);
@@ -186,7 +177,6 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, a
                 value: String(number), label: `Phiên bản ${number}${number === template.currentVersion ? " (mới nhất)" : ""}`
               }))}
               onValueChange={(number) => router.push(`${payrollTemplatePath}?id=${template.id}&version=${number}`)} />
-            {!readOnly && <Button disabled={busy || Boolean(verification)} onClick={() => archiveDialog.current?.showModal()}>Ngừng sử dụng</Button>}
           </ToolbarActions>
         )}
       </header>}
@@ -200,10 +190,9 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, a
                   <FormSelect ariaLabel="Phiên bản mẫu" menuLabel="Phiên bản mẫu" placeholder="Chọn phiên bản" floating value={String(snapshot?.number)}
                     options={template.versions.map(({ number }) => ({ value: String(number), label: `Phiên bản ${number}` }))}
                     onValueChange={number => router.push(`${payrollTemplatePath}?id=${template.id}&version=${number}`)} />
-                  <Button onClick={() => archiveDialog.current?.showModal()}>Ngừng sử dụng</Button>
                 </nav></details>}
               </header>
-              {readOnly && <p>{template?.archivedAt ? "Mẫu đã ngừng sử dụng." : "Đang xem phiên bản cũ."}</p>}
+              {readOnly && <p>Đang xem phiên bản cũ.</p>}
               <div id="payroll-metadata-fields" className={styles.metadata} hidden={!metadataOpen}>
                 <div className={styles.metadataRow}>
                 <FormField label={<>Mã loại bảng lương <em className={styles.required}>*</em></>} className={styles.floatingField}>
@@ -215,6 +204,7 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, a
                 </FormField>
                 </div>
                 <PayrollTemplateGeneralFields value={configuration} onChange={setConfiguration} disabled={readOnly || busy}
+                  status={template && { active, onChange: setActive }}
                   initialPeople={source?.people ?? []} initialOptions={{ attendanceTemplates:source?.attendanceTemplates,people: source?.people ?? [], departments: source?.departments ?? [],
                     positions: source?.positions ?? [], jobTitles: source?.jobTitles ?? [], permissionGroups: source?.permissionGroups ?? [] }} />
               </div>
@@ -326,23 +316,12 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, a
       </form>
       {!demo && !readOnly && (
         <footer className={styles.editorFooter}>
-          <Button variant="primary" onClick={() => void mutate("save")} isLoading={pending === "save"} disabled={busy || Boolean(verification)}>CẬP NHẬT</Button>
+          <Button variant="primary" onClick={() => void save()} isLoading={pending === "save"} disabled={busy || Boolean(verification)}>CẬP NHẬT</Button>
           <Link className="secondary-button" href={payrollTemplatePath}>HỦY BỎ</Link>
         </footer>
       )}
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      {template && !readOnly && (
-        <ModalDialog ref={archiveDialog} title="Ngừng sử dụng mẫu bảng lương" onCloseRequest={() => archiveDialog.current?.close()}>
-          <div className={styles.confirmation}>
-            <p>Mẫu {template.name} sẽ được chuyển sang trạng thái ngừng sử dụng. Bạn vẫn có thể xem các phiên bản đã lưu.</p>
-            <ToolbarActions>
-              <Button autoFocus onClick={() => archiveDialog.current?.close()}>Hủy</Button>
-              <Button variant="primary" onClick={() => void mutate("archive")}>Xác nhận ngừng sử dụng</Button>
-            </ToolbarActions>
-          </div>
-        </ModalDialog>
-      )}
       {verification && (
         <section className={styles.panel} aria-label="Xác thực bảo mật 2 lớp">
           <TwoFactorPanel mode="login" status={verification} onDone={() => { setVerification(null); setError(""); }} />

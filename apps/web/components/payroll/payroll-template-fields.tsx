@@ -68,7 +68,8 @@ function TemplatePeoplePicker({ label, value, people, onChange, disabled, limit 
   </div>;
 }
 
-export function PayrollTemplateGeneralFields({ value, onChange, disabled, initialPeople, initialOptions }: {
+export function PayrollTemplateGeneralFields({ value, onChange, disabled, initialPeople, initialOptions, status }: {
+  status?: { active: boolean; onChange: (active: boolean) => void };
   value: PayrollTemplateDefaults; onChange: (value: PayrollTemplateDefaults) => void; disabled: boolean; initialPeople: Person[]; initialOptions?: PayrollTemplateOptions;
 }) {
   const [options, setOptions] = useState<PayrollTemplateOptions>();
@@ -90,6 +91,10 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
       <FormInput value={value.keyword} required maxLength={64} placeholder=" " pattern="[A-Za-z_][A-Za-z0-9_]{0,63}"
         disabled={disabled} onChange={event => update({ keyword: event.currentTarget.value.toUpperCase() })} />
     </FormField>
+    {status && <fieldset className={styles.source} disabled={disabled}><legend>Trạng thái</legend>
+      <label><input type="radio" name="template-status" checked={!status.active} onChange={() => status.onChange(false)} /> Không hoạt động</label>
+      <label><input type="radio" name="template-status" checked={status.active} onChange={() => status.onChange(true)} /> Hoạt động</label>
+    </fieldset>}
     <fieldset className={styles.source} disabled={disabled}><legend>Danh sách nhân sự</legend>
       <label><input type="radio" name="template-source" checked={value.source === "attendance"} onChange={() => update({ source: "attendance" })} /> Lấy từ bảng chấm công</label>
       <label><input type="radio" name="template-source" checked={value.source === "manual"} onChange={() => update({ source: "manual" })} /> Cập nhật thủ công</label>

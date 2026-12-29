@@ -27,7 +27,7 @@ const invalidTemplate = { ok: false, status: 404, error: "Không tìm thấy m�
 
 async function requestPayrollTemplate<T>(
   path: string, method: "GET" | "POST" | "PATCH" | "DELETE", input?: unknown,
-  resource: "payroll-templates" | "payroll-cycles" | "payroll-items" | "payroll-settings" | "payroll-products" | "payroll-exports" | "payslips" | "payslips/me" | "payroll-consolidations" = "payroll-templates"
+  resource: "payroll-templates" | "payroll-cycles" | "payroll-items" | "payroll-settings" | "payroll-products" | "payroll-exports" | "payslips" | "payslips/me" | "payroll-consolidations" | "user-preferences" = "payroll-templates"
 ): Promise<PayrollResult<T>> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." };
@@ -145,6 +145,16 @@ export async function changePayrollRecords(kind: keyof typeof recordKinds, ids: 
   return result;
 }
 
+// Each account arranges its own menus and detail pages; without a saved choice the pages use Trial's defaults.
+export async function getPayrollRecordPreferences(kind: keyof typeof recordKinds) {
+  const read = async (name: string) => {
+    const result = await requestPayrollTemplate<{ value: unknown }>(`/payroll.${kind}.${name}`, "GET", undefined, "user-preferences");
+    return result.ok ? result.data.value : null;
+  };
+  const [rowActions, actions, layout] = await Promise.all([read("row-actions"), read("detail-actions"), read("detail-layout")]);
+  return { rowActions, actions, layout };
+}
+
 export async function getPayrollProductHistory(id: string) {
   return requestPayrollTemplate<PayrollActivityEntry[]>(`/${encodeURIComponent(id)}/history`, "GET", undefined, "payroll-products");
 }
@@ -211,18 +221,11 @@ export async function getPayrollTemplate(id: string, version?: number): Promise<
   return requestPayrollTemplate<PayrollTemplateDetail>(`/${encodeURIComponent(id)}${version ? `?version=${encodeURIComponent(version)}` : ""}`, "GET");
 }
 
-export async function savePayrollTemplateAction(configuration: PayrollTemplateConfiguration, target: { id: string; expectedVersion: number } | { code?: string }): Promise<PayrollResult<PayrollTemplateSummary>> {
+export async function savePayrollTemplateAction(configuration: PayrollTemplateConfiguration, target: { id: string; expectedVersion: number; active: boolean } | { code?: string }): Promise<PayrollResult<PayrollTemplateSummary>> {
   if ("id" in target && !templateIdPattern.test(target.id)) return invalidTemplate;
   const result = "id" in target
-    ? await requestPayrollTemplate<PayrollTemplateSummary>(`/${encodeURIComponent(target.id)}`, "PATCH", { ...configuration, expectedVersion: target.expectedVersion })
+    ? await requestPayrollTemplate<PayrollTemplateSummary>(`/${encodeURIComponent(target.id)}`, "PATCH", { ...configuration, expectedVersion: target.expectedVersion, active: target.active })
     : await requestPayrollTemplate<PayrollTemplateSummary>("", "POST", { ...configuration, code: target.code });
-  if (result.ok) revalidatePath(payrollTemplatePath);
-  return result;
-}
-
-export async function archivePayrollTemplateAction(id: string, expectedVersion: number): Promise<PayrollResult<PayrollTemplateSummary>> {
-  if (!templateIdPattern.test(id)) return invalidTemplate;
-  const result = await requestPayrollTemplate<PayrollTemplateSummary>(`/${encodeURIComponent(id)}?version=${encodeURIComponent(expectedVersion)}`, "DELETE");
   if (result.ok) revalidatePath(payrollTemplatePath);
   return result;
 }

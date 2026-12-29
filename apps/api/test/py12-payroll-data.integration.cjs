@@ -90,6 +90,14 @@ async function main() {
   assert.deepEqual(await templates.setStatus(user, [template.id], false), { count: 1 });
   assert.deepEqual(await templates.setStatus(user, [template.id], false), { count: 0 });
   assert.ok((await templates.detail(template.id)).archivedAt);
+  const { currentVersion, snapshot } = await templates.detail(template.id);
+  const edit = { name: `${snapshot.name} sửa`, columns: snapshot.columns };
+  const edited = await templates.update(user, template.id, { ...edit, expectedVersion: currentVersion });
+  assert.equal(edited.currentVersion, currentVersion + 1);
+  assert.ok(edited.archivedAt);
+  await templates.update(user, template.id, { ...edit, expectedVersion: edited.currentVersion, active: true });
+  assert.equal((await templates.detail(template.id)).archivedAt, null);
+  await templates.setStatus(user, [template.id], false);
   await templates.setStatus(user, [template.id], true);
   assert.equal((await templates.detail(template.id)).archivedAt, null);
   assert.deepEqual((await templates.detail(template.id)).activity.slice(0, 2).map(({ type }) => type), ["activate", "archive"]);

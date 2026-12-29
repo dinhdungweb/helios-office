@@ -190,22 +190,33 @@ export class PayrollTemplatesService {
     const name = input.name.trim();
     const columns = prepareColumns(input.columns);
     return this.prisma.$transaction(async (tx) => {
-      const template = await this.activeVersion(tx, id, input.expectedVersion);
+      // Inactive templates stay editable, like on Trial.
+      const template = await this.expectedVersion(tx, id, input.expectedVersion);
+      const archived = input.active === undefined ? Boolean(template.archivedAt) : !input.active;
+      const statusChanged = archived !== Boolean(template.archivedAt);
       const current = await tx.payrollTemplateVersion.findUniqueOrThrow({
         where: { templateId_number: { templateId: id, number: template.currentVersion } }
       });
       const configuration = input.configuration === undefined ? current.configuration
         : await this.prepareConfiguration(tx, user, { ...templateDefaults(current.configuration), ...input.configuration });
-      if (name === current.name && isDeepStrictEqual(columns, current.columns) && isDeepStrictEqual(configuration, current.configuration)) return template;
-      const number = template.currentVersion + 1;
+      const unchanged = name === current.name && isDeepStrictEqual(columns, current.columns) && isDeepStrictEqual(configuration, current.configuration);
+      if (unchanged && !statusChanged) return template;
+      const number = unchanged ? template.currentVersion : template.currentVersion + 1;
       const result = await tx.payrollTemplate.updateMany({
-        where: { id, currentVersion: input.expectedVersion, archivedAt: null },
-        data: { name, currentVersion: number }
+        where: { id, currentVersion: input.expectedVersion, archivedAt: template.archivedAt, deletedAt: null },
+        data: { name, currentVersion: number, ...(statusChanged && { archivedAt: archived ? new Date() : null }) }
       });
       if (!result.count) throw new ConflictException("Mẫu đã thay đổi. Hãy tải bản mới nhất rồi sửa lại.");
-      await tx.payrollTemplateVersion.create({ data: { templateId: id, number, name, columns, configuration: configuration ?? Prisma.DbNull } });
-      await this.writeAudit(tx, user, "payroll_template.update", id,
-        { version: input.expectedVersion, archived: false }, { version: number, archived: false });
+      const before = Boolean(template.archivedAt);
+      if (!unchanged) {
+        await tx.payrollTemplateVersion.create({ data: { templateId: id, number, name, columns, configuration: configuration ?? Prisma.DbNull } });
+        await this.writeAudit(tx, user, "payroll_template.update", id,
+          { version: input.expectedVersion, archived: before }, { version: number, archived: before });
+      }
+      if (statusChanged) {
+        await this.writeAudit(tx, user, archived ? "payroll_template.archive" : "payroll_template.activate", id,
+          { version: number, archived: before }, { version: number, archived });
+      }
       return tx.payrollTemplate.findUniqueOrThrow({ where: { id }, select: summary });
     });
   }
@@ -287,9 +298,14 @@ export class PayrollTemplatesService {
   }
 
   private async activeVersion(tx: Prisma.TransactionClient, id: string, expectedVersion: number) {
-    const template = await tx.payrollTemplate.findUnique({ where: { id }, select: summary });
-    if (!template) throw new NotFoundException("Không tìm thấy mẫu bảng lương.");
+    const template = await this.expectedVersion(tx, id, expectedVersion);
     if (template.archivedAt) throw new ConflictException("Mẫu bảng lương đã ngừng sử dụng.");
+    return template;
+  }
+
+  private async expectedVersion(tx: Prisma.TransactionClient, id: string, expectedVersion: number) {
+    const template = await tx.payrollTemplate.findUnique({ where: { id, deletedAt: null }, select: summary });
+    if (!template) throw new NotFoundException("Không tìm thấy mẫu bảng lương.");
     if (template.currentVersion !== expectedVersion) {
       throw new ConflictException("Mẫu đã thay đổi. Hãy tải bản mới nhất rồi thử lại.");
     }

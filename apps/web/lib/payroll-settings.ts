@@ -54,3 +54,9 @@ type PayrollSecondaryPerson = { id: string; fullName: string; code: string };
 type PayrollSecondaryDepartment = { id: string; name: string };
 export type PayrollSecondaryScreen = { items: { id: string; startsOn: string; endsOn: string | null;
   employee: PayrollSecondaryPerson; department: PayrollSecondaryDepartment }[]; people: PayrollSecondaryPerson[]; departments: PayrollSecondaryDepartment[] };
+
+export const payrollRateColumns = [{ key: "weekday", label: "Giá ngày thường" }, { key: "weekend", label: "Giá ngày nghỉ tuần" },
+  { key: "holiday", label: "Giá ngày nghỉ lễ" }] as const;
+
+// Prices are exact decimal strings, so only the integer part is grouped, as on Trial (1,000).
+export const groupPrice = (value: string) => value.replace(/^\d+/, (digits) => digits.replace(/\B(?=(\d{3})+$)/g, ","));

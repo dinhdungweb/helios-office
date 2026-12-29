@@ -128,13 +128,6 @@
   }
 }
 
-.audienceField { grid-column: 1 / -1; }
-
-.audienceOptions > label {
-  display: flex;
-  margin-block: var(--space-4);
-}
-
 .catalogForm[hidden] { display: none; }
 
 .sourceTable {

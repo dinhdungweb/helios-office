@@ -1,0 +1,44 @@
+.rates {
+  display: grid;
+  gap: var(--space-5);
+  width: min(590px, 100%);
+  margin-block-start: var(--space-5);
+}
+
+.rates[hidden] { display: none; }
+
+.rateHead,
+.rate {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) 32px;
+  gap: var(--space-5);
+  align-items: center;
+}
+
+.rateHead {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.rate :is(input, :global(.leave-control)) { min-height: 48px; }
+.rate input { text-align: end; }
+
+.photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border: 1px dashed var(--color-border-strong);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.photo:focus-within { outline: 2px solid var(--color-primary); }
+.photo img { object-fit: contain; }
+
+@media (max-width: 560px) {
+  .rateHead { display: none; }
+  .rate { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

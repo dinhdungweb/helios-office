@@ -82,8 +82,8 @@ export class PayrollDatasetsController {
           if (await tx.payrollCalculationRun.count({ where: { payrollCycleId: owner.cycleId, status: { in: ["queued", "running"] } } })) {
             throw new ConflictException("Bảng lương đang tính toán. Hãy chờ hoàn tất.");
           }
-        } else if ((await this.checkTemplate(tx, user, owner.templateId)).archivedAt) {
-          throw new ConflictException("Mẫu bảng lương đã ngừng sử dụng.");
+        } else {
+          await this.checkTemplate(tx, user, owner.templateId);
         }
         const data = { keyword, name: input.name, columns, rowsCipher: sealPayrollRows(this.pii, rows), rowCount: rows.length };
         if (input.datasetId && !(await tx.payrollDataset.count({ where: { id: input.datasetId, ...owner } }))) {
@@ -111,10 +111,8 @@ export class PayrollDatasetsController {
 
   // The rows hold pay data of anyone in the company, not only of the people in the caller's scope.
   private async checkTemplate(tx: Prisma.TransactionClient, user: AuthenticatedUser, id: string) {
-    const template = await tx.payrollTemplate.findUnique({ where: { id }, select: { archivedAt: true } });
-    if (!template) throw new NotFoundException("Không tìm thấy mẫu bảng lương.");
+    if (!(await tx.payrollTemplate.count({ where: { id, deletedAt: null } }))) throw new NotFoundException("Không tìm thấy mẫu bảng lương.");
     if ((await this.scopes.resolve(user, [manage])).level !== "company") throw new ForbiddenException("Cần quyền quản lý lương toàn công ty.");
-    return template;
   }
 
   private async checkCycle(tx: Prisma.TransactionClient, user: AuthenticatedUser, id: string) {

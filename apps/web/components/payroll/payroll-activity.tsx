@@ -11,7 +11,7 @@ import styles from "./payroll-detail.module.css";
 const timestamp = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
 const labels: Record<string, string> = {
   create: "đã tạo mới", update: "đã cập nhật", "dataset.import": "đã import dữ liệu tính toán lương", image: "đã cập nhật hình ảnh",
-  archive: "đã cập nhật trạng thái", activate: "đã cập nhật trạng thái", status: "đã cập nhật trạng thái"
+  archive: "đã thay đổi trạng thái", activate: "đã thay đổi trạng thái", status: "đã cập nhật trạng thái"
 };
 
 type Props = { entries: PayrollActivityEntry[]; versionHref?: (version: number) => Route; currentVersion?: number };
@@ -26,11 +26,12 @@ export function PayrollActivity({ entries, versionHref, currentVersion }: Props)
   if (!entries.length) return <p className={styles.activityEmpty}>Chưa có lịch sử hoạt động</p>;
   return <ol className={styles.history}>{entries.map((entry) => {
     const version = versionHref && (entry.type === "create" || entry.type === "update") ? entry.version : null;
+    const action = versionHref && entry.type === "update" ? "đã sửa" : labels[entry.type] ?? entry.type;
     const detail = version ? `Xem phiên bản ${version}` : note(entry);
     const text = <>
       <Clock size={17} aria-hidden="true" />
       <span className={styles.activityEntry}>
-        <span>{entry.actor && <strong>{entry.actor}</strong>} {labels[entry.type] ?? entry.type}</span>
+        <span>{entry.actor && <strong>{entry.actor}</strong>} {action}</span>
         <time dateTime={entry.createdAt}>{timestamp.format(new Date(entry.createdAt))}</time>
         {detail && <small>{detail}</small>}
       </span>

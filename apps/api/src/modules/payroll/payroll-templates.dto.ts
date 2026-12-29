@@ -20,6 +20,7 @@ export class CreatePayrollTemplateDto extends PayrollTemplateConfigurationDto {
 
 export class UpdatePayrollTemplateDto extends PayrollTemplateConfigurationDto {
   @IsInt() @Min(1) @Max(2147483647) expectedVersion!: number;
+  @IsOptional() @IsBoolean() active?: boolean;
 }
 
 export const payrollTemplateExportKeys = ["createdBy", "code", "name", "keyword", "status", "departments", "positions", "managers", "followers", "version", "updatedAt"] as const;
