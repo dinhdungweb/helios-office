@@ -45,16 +45,18 @@ function displayNumber(value: string) {
   return fraction === undefined ? grouped : `${grouped},${fraction}`;
 }
 
-export function PayrollTemplatePreview({ mode, template, allowManualCode = true }: {
-  mode: "preview" | "template"; template?: PayrollTemplateDetail; allowManualCode?: boolean;
+export function PayrollTemplatePreview({ mode, template: source, copy = false, allowManualCode = true }: {
+  mode: "preview" | "template"; template?: PayrollTemplateDetail; copy?: boolean; allowManualCode?: boolean;
 }) {
+  // "Nhân bản" fills a new form from the source and saves nothing until CẬP NHẬT.
+  const template = copy ? undefined : source;
   const router = useRouter();
   const archiveDialog = useRef<HTMLDialogElement>(null);
   const nameField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
   const columnFields = useRef<HTMLFieldSetElement>(null);
   const demo = mode === "preview";
-  const snapshot = template?.snapshot;
+  const snapshot = source?.snapshot;
   const readOnly = Boolean(template && (template.archivedAt || template.currentVersion !== snapshot?.number));
   const [name, setName] = useState(snapshot?.name ?? "");
   const [code, setCode] = useState(template?.code ?? "");
@@ -213,8 +215,8 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
                 </FormField>
                 </div>
                 <PayrollTemplateGeneralFields value={configuration} onChange={setConfiguration} disabled={readOnly || busy}
-                  initialPeople={template?.people ?? []} initialOptions={{ attendanceTemplates:template?.attendanceTemplates,people: template?.people ?? [], departments: template?.departments ?? [],
-                    positions: template?.positions ?? [], jobTitles: template?.jobTitles ?? [], permissionGroups: template?.permissionGroups ?? [] }} />
+                  initialPeople={source?.people ?? []} initialOptions={{ attendanceTemplates:source?.attendanceTemplates,people: source?.people ?? [], departments: source?.departments ?? [],
+                    positions: source?.positions ?? [], jobTitles: source?.jobTitles ?? [], permissionGroups: source?.permissionGroups ?? [] }} />
               </div>
             </section>
           )}

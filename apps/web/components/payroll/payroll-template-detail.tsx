@@ -1,51 +1,75 @@
 "use client";
 
+import type { Route } from "next";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ResponsiveTable } from "@/components/ui/primitives";
-import { CaretLeft, Clock, FileImport, PencilSimple, Plus } from "@/lib/icons";
+import { ArrowSquareOut, CaretDown, CaretLeft, Clock, Copy, FileImport, PencilSimple, Plus, Trash, X } from "@/lib/icons";
 import { payrollTemplatePath, type PayrollDataset, type PayrollTemplateDetail as Template } from "@/lib/payroll-template";
 import { PayrollCycleCreate } from "./payroll-cycle-create";
 import { PayrollFormulaColumns } from "./payroll-formula-columns";
-import { PayrollActiveStatus } from "./payroll-template-table";
+import { PayrollActivity, PayrollActivityDialog } from "./payroll-activity";
+import { PayrollActiveStatus } from "./payroll-cells";
+import { payrollRecordUrl, type PayrollListUrl } from "./payroll-list-controls";
+import { PayrollStatusMenu, usePayrollRecords } from "./payroll-records";
 import styles from "./payroll-detail.module.css";
 
 const timestamp = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
 
-const activityLabels: Record<string, string> = {
-  create: "đã tạo mới", update: "đã cập nhật", "dataset.import": "đã import dữ liệu tính toán lương", archive: "đã cập nhật trạng thái"
-};
-
-export function PayrollTemplateDetail({ template, currentYear, datasets = [], keyword }: {
+export function PayrollTemplateDetail({ template, currentYear, datasets = [], keyword, listUrl, mode }: {
   template: Template; currentYear: number; datasets?: PayrollDataset[]; keyword?: string;
+  listUrl: PayrollListUrl; mode: "full" | "slide" | "split";
 }) {
+  const records = usePayrollRecords();
+  const history = useRef<HTMLDialogElement>(null);
+  const more = useRef<HTMLDetailsElement>(null);
   const dataset = datasets.find((row) => row.keyword === keyword);
   const [creating, setCreating] = useState(false);
   const { snapshot, versions } = template;
   const canEdit = !template.archivedAt && snapshot.number === template.currentVersion;
-  const url = `${payrollTemplatePath}?id=${template.id}` as const;
+  const recordUrl = `${payrollTemplatePath}?id=${template.id}` as const;
+  const url = payrollRecordUrl(listUrl, template.id);
+  const activity = { entries: template.activity ?? [], currentVersion: snapshot.number,
+    versionHref: (version: number) => `${url}&version=${version}` as Route };
   const createdAt = versions.at(-1)?.createdAt;
 
+  const Root = mode === "full" ? "main" : "section";
+
   return (
-    <main aria-label="Chi tiết loại bảng lương">
+    <Root aria-label="Chi tiết loại bảng lương" className={mode === "full" ? undefined : `${styles.cycleDetail}${mode === "slide" ? ` ${styles.overlay}` : ""}`}>
       <div className={styles.detailBar}>
-        <Link className={styles.iconAction} href={payrollTemplatePath} aria-label="Danh sách loại bảng lương"><CaretLeft size={16} /></Link>
-        <Link className={dataset ? undefined : styles.currentTab} href={`${url}&version=${snapshot.number}`} aria-current={dataset ? undefined : "page"}>Chi tiết</Link>
+        {mode === "full" && <Link className={styles.iconAction} href={listUrl} aria-label="Danh sách loại bảng lương"><CaretLeft size={16} /></Link>}
+        <Link className={dataset ? undefined : styles.currentTab} href={`${url}&version=${snapshot.number}` as Route} scroll={false} aria-current={dataset ? undefined : "page"}>Chi tiết</Link>
         {datasets.map((row) => <Link key={row.id} className={row === dataset ? styles.currentTab : undefined} title={row.name}
-          href={`${url}&data=${row.keyword}`} aria-current={row === dataset ? "page" : undefined}>{row.keyword}</Link>)}
+          href={`${url}&data=${row.keyword}` as Route} scroll={false} aria-current={row === dataset ? "page" : undefined}>{row.keyword}</Link>)}
         <div className={styles.detailActions}>
           {canEdit && <>
             <button type="button" onClick={() => setCreating(true)}><Plus size={16} /> Bảng lương</button>
             <details className={styles.cycleActions}>
               <summary><FileImport size={16} aria-hidden="true" /> Import</summary>
               <div className={styles.actionMenu}><div className={styles.actionGroup}>
-                <Link href={`${url}&mode=import`}>Import dữ liệu tính toán lương</Link>
+                <Link href={`${recordUrl}&mode=import`}>Import dữ liệu tính toán lương</Link>
               </div></div>
             </details>
-            <Link href={`${url}&mode=edit`}><PencilSimple size={16} /> Sửa</Link>
           </>}
+          {!template.deletedAt && <>
+            <PayrollStatusMenu className={styles.cycleActions} panelClassName={`${styles.actionMenu} ${styles.actionGroup}`} current={!template.archivedAt}
+              disabled={records.pending} onSelect={(active) => records.setStatus([template.id], active)} />
+            {canEdit && <Link href={`${recordUrl}&mode=edit`}><PencilSimple size={16} /> Sửa</Link>}
+            <button type="button" onClick={() => records.askDelete([template.id], undefined, listUrl)}><Trash size={16} aria-hidden="true" /> Xóa</button>
+          </>}
+          {mode !== "full" && <Link href={recordUrl} title="Mở chi tiết toàn trang"><ArrowSquareOut size={16} aria-hidden="true" /> Chi tiết</Link>}
+          <details className={styles.cycleActions} ref={more}>
+            <summary aria-label="Thao tác khác"><CaretDown size={16} aria-hidden="true" /></summary>
+            <div className={`${styles.actionMenu} ${styles.actionGroup}`}>
+              <Link href={`${recordUrl}&mode=copy`}><Copy size={16} aria-hidden="true" /> Nhân bản</Link>
+              <button type="button" onClick={() => { if (more.current) more.current.open = false; history.current?.showModal(); }}><Clock size={16} aria-hidden="true" /> Lịch sử hoạt động</button>
+            </div>
+          </details>
+          {mode !== "full" && <Link className={styles.iconAction} href={listUrl} scroll={false} aria-label="Đóng chi tiết"><X size={19} /></Link>}
         </div>
       </div>
+      <div className={styles.recordBody}>
       {dataset ? <ResponsiveTable label={dataset.name}>
         <table className={styles.grid}>
           <thead><tr><th>STT</th>{dataset.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
@@ -88,23 +112,12 @@ export function PayrollTemplateDetail({ template, currentYear, datasets = [], ke
         </div>
         <details open className={styles.panel} aria-labelledby="payroll-template-history">
           <summary><h2 id="payroll-template-history">Lịch sử hoạt động</h2></summary>
-          <ol className={styles.history}>{(template.activity ?? []).map((entry) => {
-            const version = entry.type === "create" || entry.type === "update" ? entry.version : null;
-            const text = <>
-              <Clock size={17} aria-hidden="true" />
-              <span className={styles.activityEntry}>
-                <span>{entry.actor && <strong>{entry.actor}</strong>} {activityLabels[entry.type] ?? entry.type}</span>
-                <time dateTime={entry.createdAt}>{timestamp.format(new Date(entry.createdAt))}</time>
-                <small>{version ? `Xem phiên bản ${version}` : entry.keyword ? `${entry.keyword} · ${entry.rows ?? 0} dòng` : "Trạng thái: Không hoạt động"}</small>
-              </span>
-            </>;
-            return <li key={entry.id}>{version
-              ? <Link href={`${url}&version=${version}`} aria-current={version === snapshot.number ? "page" : undefined}>{text}</Link>
-              : <div className={styles.historyEntry}>{text}</div>}</li>;
-          })}</ol>
+          <PayrollActivity {...activity} />
         </details>
       </div>}
+      </div>
+      <PayrollActivityDialog ref={history} title={template.name} {...activity} />
       {creating && <PayrollCycleCreate template={template} currentYear={currentYear} onClose={() => setCreating(false)} />}
-    </main>
+    </Root>
   );
 }

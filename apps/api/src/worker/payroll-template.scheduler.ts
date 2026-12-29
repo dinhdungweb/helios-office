@@ -47,7 +47,11 @@ export class PayrollTemplateScheduler implements OnModuleInit, OnApplicationShut
           where: { entityType: "PayrollTemplate", entityId: template.id, action: { in: ["payroll_template.create", "payroll_template.update"] },
             afterValue: { path: ["version"], equals: enabledVersion } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { createdAt: true } });
         if (!enabled) continue;
-        const months = scheduledPayrollMonths(schedule, now, enabled.createdAt);
+        // Months that passed while the template was inactive are not created when it is switched back on.
+        const activated = await this.prisma.auditLog.findFirst({ where: { entityType: "PayrollTemplate", entityId: template.id, action: "payroll_template.activate" },
+          orderBy: { createdAt: "desc" }, select: { createdAt: true } });
+        const since = activated && activated.createdAt > enabled.createdAt ? activated.createdAt : enabled.createdAt;
+        const months = scheduledPayrollMonths(schedule, now, since);
         if (!months.length) continue;
         const account = await this.prisma.userAccount.findUnique({ where: { id: audit.actorAccountId }, select: { id: true, email: true, displayName: true,
           employee: { select: { id: true } }, adminRole: true, accountStatus: true } });

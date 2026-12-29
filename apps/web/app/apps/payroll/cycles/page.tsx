@@ -9,18 +9,20 @@ import { PayrollCycleShortcuts } from "@/components/payroll/payroll-cycle-shortc
 import { PayrollListExport, PayrollCycleSelection } from "@/components/payroll/payroll-cycle-selection";
 import { PayrollNavigation } from "@/components/payroll/payroll-navigation";
 import { PayrollListLayout, payrollListPage } from "@/components/payroll/payroll-list-layout";
-import { cycleColumns, listView, payrollFilterValues, payrollListUrl, visibleListColumns, type PayrollListParams } from "@/components/payroll/payroll-list-controls";
+import { cycleColumns, listView, matchesPayrollFilters, payrollFilterValues, payrollListUrl, visibleListColumns, type PayrollListParams } from "@/components/payroll/payroll-list-controls";
 import styles from "@/components/payroll/payroll-list.module.css";
 import { EmptyState, ErrorState } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
-import { canViewPayrollCycles, payrollCyclePath } from "@/lib/payroll-cycle";
+import { canViewPayrollCycles, payrollCyclePath, payrollCycleStatusLabels } from "@/lib/payroll-cycle";
 import { canManagePayroll } from "@/lib/payroll-template";
 import { listPayrollCycleSummaries } from "@/lib/payroll-template-actions";
 import { payrollSettingsPath } from "@/lib/payroll-settings";
 import { GearSix } from "@/lib/icons";
 
 type Params = PayrollListParams & { cycle?: string; tab?: string };
+
+const statusOptions = [{ value: "", label: "Tất cả trạng thái" }, ...Object.entries(payrollCycleStatusLabels).map(([value, label]) => ({ value, label }))];
 
 export default async function PayrollCyclesPage({ searchParams }: { searchParams: Promise<Params> }) {
   const account = (await getCurrentSessionUserOrSignOut())?.account;
@@ -39,7 +41,7 @@ export default async function PayrollCyclesPage({ searchParams }: { searchParams
     if (departments.length) checks.push(row.applicationDepartments === "Tất cả" || departments.some((name) => row.applicationDepartmentNames?.includes(name)));
     if (positions.length) checks.push(row.applicationPositions === "Tất cả" || positions.some((name) => row.applicationPositionNames?.includes(name)));
     if (params.status) checks.push(row.status === params.status);
-    return !checks.length || (params.match === "any" ? checks.some(Boolean) : checks.every(Boolean));
+    return matchesPayrollFilters(checks, params);
   });
   const sorted = params.sort === "oldest"
     ? filtered.sort((left, right) => left.periodStart.localeCompare(right.periodStart) || left.name.localeCompare(right.name, "vi"))
@@ -56,7 +58,7 @@ export default async function PayrollCyclesPage({ searchParams }: { searchParams
   const baseUrl = payrollListUrl(payrollCyclePath, params);
   const list = (
     <PayrollCycleSelection ids={info.rows.map(({ id }) => id)}>
-      <PayrollListLayout path={payrollCyclePath} info={info} params={params} columns={cycleColumns} viewMode
+      <PayrollListLayout path={payrollCyclePath} info={info} params={params} columns={cycleColumns}
         actions={<>{canManage && <>
           <PayrollListExport kind="cycles" filteredIds={info.matches.map(({ id }) => id)} />
           <PayrollCycleImportAction />
@@ -83,8 +85,10 @@ export default async function PayrollCyclesPage({ searchParams }: { searchParams
     </> : "Danh sách bảng lương"}
       moduleNavigation={<PayrollNavigation account={account} active="cycles" />}
       search={<PayrollCycleSearch key={`${info.query}:${params.departments}:${params.positions}:${params.status}:${params.match}`}
-        query={info.query} params={params} departments={departmentOptions} positions={positionOptions}
-        selectedDepartments={departments} selectedPositions={positions} />}>
+        path={payrollCyclePath} query={info.query} params={params} statusOptions={statusOptions} filters={[
+          { key: "departments", label: "Phòng ban áp dụng", options: departmentOptions, selected: departments },
+          { key: "positions", label: "Vị trí áp dụng", options: positionOptions, selected: positions }
+        ]} />}>
       <div className={active && mode === "split" ? styles.split : undefined}>
         {(!active || mode !== "full") && list}
         {active && <PayrollCycleDetail cycle={active} canManage={canManage} baseUrl={baseUrl} tab={params.tab} mode={mode} history={rows} />}

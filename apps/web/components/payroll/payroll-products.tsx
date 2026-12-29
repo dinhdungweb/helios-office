@@ -3,14 +3,20 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
-import { Button, EmptyState, FormField, FormInput, FormTextarea, IconButton, ModalDialog, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
-import { Copy, DotsThree, Export, FileImport, GearSix, PencilSimple, Trash, X } from "@/lib/icons";
+import { Button, FormField, FormInput, FormTextarea, IconButton, ModalDialog, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
+import { ArrowSquareOut, CaretLeft, Clock, Copy, DotsThree, FileImport, PencilSimple, Trash, X } from "@/lib/icons";
 import { payrollProductsPath, type PayrollProduct, type PayrollProductInput, type PayrollProductsScreen, type ProductAudience, type ProductRate } from "@/lib/payroll-settings";
-import { deletePayrollProduct, savePayrollProduct } from "@/lib/payroll-template-actions";
+import type { PayrollActivityEntry } from "@/lib/payroll-template";
+import { savePayrollProduct } from "@/lib/payroll-template-actions";
+import { PayrollActivity, PayrollActivityDialog } from "./payroll-activity";
+import { PayrollActiveStatus, PayrollCreator } from "./payroll-cells";
+import { PayrollCycleCheckbox } from "./payroll-cycle-selection";
+import { payrollRecordUrl, type ListColumn, type PayrollListUrl } from "./payroll-list-controls";
+import { PayrollDetailSubmenu, PayrollStatusMenu, PayrollStatusSubmenu, usePayrollRecords } from "./payroll-records";
 import { PayrollRowMenu, usePayrollRowMenu } from "./payroll-row-menu";
-import { PayrollActiveStatus, PayrollCreator } from "./payroll-template-table";
+import detail from "./payroll-detail.module.css";
 import list from "./payroll-list.module.css";
 import styles from "./payroll-settings-catalog.module.css";
 
@@ -23,31 +29,43 @@ const rateColumns = [{ key: "weekday", label: "Giá ngày thường" }, { key: "
   { key: "holiday", label: "Giá ngày nghỉ lễ" }] as const;
 const date = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
 
-export function PayrollProducts({ data, canOpenSettings, query = "", creating = false }: {
-  data: PayrollProductsScreen; canOpenSettings: boolean; query?: string; creating?: boolean;
+// Prices are exact decimal strings, so only the integer part is grouped, as on Trial (1,000).
+const price = (value: string) => value.replace(/^\d+/, (digits) => digits.replace(/\B(?=(\d{3})+$)/g, ","));
+
+function audienceNames(product: PayrollProduct, options: PayrollProductsScreen["audienceOptions"]) {
+  const { audience } = product;
+  if (!audience) return "Tất cả";
+  return audienceGroups.flatMap(({ key }) => audience[key].map((id) => options[key].find((option) => option.id === id)?.name ?? id)).join(", ") || "Tất cả";
+}
+
+const ProductFormsContext = createContext<{ open: (source?: PayrollProduct, duplicate?: boolean) => void; openImport: () => void } | null>(null);
+
+function useProductForms() {
+  const forms = useContext(ProductFormsContext);
+  if (!forms) throw new Error("PayrollProductForms is missing");
+  return forms;
+}
+
+export function PayrollProductForms({ data, listUrl, creating = false, children }: {
+  data: PayrollProductsScreen; listUrl: PayrollListUrl; creating?: boolean; children: ReactNode;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  const deleteDialog = useRef<HTMLDialogElement>(null);
   const importDialog = useRef<HTMLDialogElement>(null);
   const importForm = useRef<HTMLFormElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(blank);
   const [editing, setEditing] = useState<PayrollProduct | undefined>();
-  const [deleting, setDeleting] = useState<PayrollProduct | undefined>();
   const [error, setError] = useState("");
   const [audienceQuery, setAudienceQuery] = useState("");
   const [feedback, setFeedback] = useState("");
   const [pending, run] = useTransition();
-  const items = data.items.filter(({ code, name }) => `${code} ${name}`.toLocaleLowerCase("vi").includes(query.trim().toLocaleLowerCase("vi")));
-
-  const rowMenu = usePayrollRowMenu<PayrollProduct>();
 
   // The page remounts this component when ?new=1 changes, so the form always starts blank.
   useEffect(() => { if (creating) dialog.current?.showModal(); }, [creating]);
 
   function closed() {
-    if (creating) router.replace(query ? `${payrollProductsPath}?${new URLSearchParams({ q: query })}` : payrollProductsPath, { scroll: false });
+    if (creating) router.replace(listUrl, { scroll: false });
   }
 
   function open(source?: PayrollProduct, duplicate = false) {
@@ -58,6 +76,13 @@ export function PayrollProducts({ data, canOpenSettings, query = "", creating = 
     setDraft(source ? { code: duplicate ? undefined : source.code, name: source.name, unit: source.unit,
       variant: source.variant ?? "", description: source.description ?? "", active: source.active, rates: source.rates, audience: source.audience ?? emptyAudience() } : blank());
     dialog.current?.showModal();
+  }
+
+  function openImport() {
+    setError("");
+    setFeedback("");
+    importForm.current?.reset();
+    importDialog.current?.showModal();
   }
 
   const audience = draft.audience ?? emptyAudience();
@@ -73,37 +98,10 @@ export function PayrollProducts({ data, canOpenSettings, query = "", creating = 
     setDraft((current) => ({ ...current, rates: current.rates.map((rate, position) => position === index ? { ...rate, ...change } : rate) }));
   }
 
-  return <main className={`${list.workspace} ${list.cycleList}`}>
-    <div className={list.toolbar}>
-      <span>Hiển thị {items.length ? `1 - ${items.length}` : 0} / {items.length} bản ghi</span>
-      <div className={list.actions}>
-        <a className={list.toolbarButton} href="/api/payroll/products/export"><Export size={16} /> Export</a>
-        <button className={list.toolbarButton} onClick={() => { setError(""); setFeedback(""); importForm.current?.reset(); importDialog.current?.showModal(); }}><FileImport size={16} /> Import</button>
-        {canOpenSettings && <Link className={list.toolbarButton} href="/apps/payroll/settings?section=product-types&back=/apps/payroll/products"><GearSix size={16} /> Cài đặt</Link>}
-      </div>
-    </div>
-    {feedback && <p className={list.tableArea} role="status">{feedback}</p>}
-    <div className={list.tableArea}>
-      {items.length ? <ResponsiveTable label="Sản phẩm khoán">
-        <table className={`${list.table} ${list.templateTable}`}>
-          <thead><tr><th data-column="creator">Người tạo</th><th>Hình ảnh</th><th>Mã sản phẩm</th><th>Tên sản phẩm</th><th data-column="status">Trạng thái</th><th>Đơn vị</th><th>Ngày tạo</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
-          <tbody>{items.map((item) => <tr key={item.id} onContextMenu={(event) => rowMenu.open(event, item, true)} onDoubleClick={() => open(item)}>
-            <td data-column="creator"><PayrollCreator name={item.createdBy} /></td><td>{item.photoId ? <Image src={`/api/files/${encodeURIComponent(item.photoId)}`} width={34} height={34} alt="" unoptimized /> : "--"}</td>
-            <td>{item.code}</td><th scope="row"><button type="button" className={list.rowLink} onClick={() => open(item)}>{item.name}</button></th>
-            <td data-column="status"><PayrollActiveStatus active={item.active} /></td><td>{item.unit || "--"}</td><td>{date.format(new Date(item.createdAt))}</td>
-            <td className={list.rowActions}><IconButton label={`Thao tác cho ${item.name}`} onClick={(event) => rowMenu.open(event, item, false)}>
-              <DotsThree size={18} aria-hidden="true" /></IconButton></td>
-          </tr>)}</tbody>
-        </table>
-      </ResponsiveTable> : <EmptyState title={query ? "Không tìm thấy kết quả nào" : "Chưa có sản phẩm khoán"} />}
-    </div>
-    {rowMenu.menu && <PayrollRowMenu controller={rowMenu} label="Thao tác sản phẩm khoán">
-      <button type="button" onClick={() => { const { row } = rowMenu.menu!; rowMenu.close(); open(row); }}><PencilSimple size={16} aria-hidden="true" />Sửa</button>
-      <button type="button" onClick={() => { const { row } = rowMenu.menu!; rowMenu.close(); setDeleting(row); setError(""); deleteDialog.current?.showModal(); }}><Trash size={16} aria-hidden="true" />Xóa</button>
-      <button type="button" onClick={() => { const { row } = rowMenu.menu!; rowMenu.close(); open(row, true); }}><Copy size={16} aria-hidden="true" />Nhân bản</button>
-    </PayrollRowMenu>}
-
-    <ModalDialog ref={dialog} className={styles.ruleDialog} title={editing ? "Sửa sản phẩm khoán" : "Tạo mới sản phẩm khoán"} onClose={closed}
+  return <ProductFormsContext.Provider value={{ open, openImport }}>
+    {children}
+    {feedback && <div className={list.notice} role="status">{feedback}<button type="button" onClick={() => setFeedback("")}>Đóng</button></div>}
+    <ModalDialog ref={dialog} className={styles.ruleDialog} title={editing ? "Sửa sản phẩm khoán" : "Thêm mới sản phẩm khoán"} onClose={closed}
       onCloseRequest={() => { if (!pending) dialog.current?.close(); }} onCancel={(event) => { if (pending) event.preventDefault(); }}>
       <form className={`account-dialog-form ${styles.catalogForm}`} onSubmit={(event) => {
         event.preventDefault();
@@ -217,18 +215,117 @@ export function PayrollProducts({ data, canOpenSettings, query = "", creating = 
           <Button type="submit" variant="primary" isLoading={pending}>Import</Button></ToolbarActions>
       </form>
     </ModalDialog>
-    <ModalDialog ref={deleteDialog} title="Xóa sản phẩm" onCloseRequest={() => { if (!pending) deleteDialog.current?.close(); }} onCancel={(event) => { if (pending) event.preventDefault(); }}>
-      <div className="account-dialog-form">
-        <p>Xóa “{deleting?.name}” khỏi danh sách sản phẩm?</p>
-        {error && <p role="alert">{error}</p>}
-        <ToolbarActions><Button disabled={pending} onClick={() => deleteDialog.current?.close()}>Hủy bỏ</Button><Button variant="primary" isLoading={pending} onClick={() => {
-          if (!deleting) return;
-          run(async () => {
-            const result = await deletePayrollProduct(deleting.id);
-            if (result.ok) deleteDialog.current?.close(); else setError(result.error);
-          });
-        }}>Xóa</Button></ToolbarActions>
+  </ProductFormsContext.Provider>;
+}
+
+export function PayrollProductImport() {
+  const { openImport } = useProductForms();
+  return <button type="button" className={list.toolbarButton} onClick={openImport}><FileImport size={16} aria-hidden="true" /> Import</button>;
+}
+
+export function PayrollProductTable({ rows, columns, audienceOptions, listUrl, activeId }: {
+  rows: PayrollProduct[]; columns: readonly ListColumn[]; audienceOptions: PayrollProductsScreen["audienceOptions"]; listUrl: PayrollListUrl; activeId?: string;
+}) {
+  const router = useRouter();
+  const records = usePayrollRecords();
+  const { open } = useProductForms();
+  const rowMenu = usePayrollRowMenu<PayrollProduct>();
+  const row = rowMenu.menu?.row;
+  return <>
+    <ResponsiveTable label="Danh sách sản phẩm khoán">
+      <table className={`${list.table} ${list.templateTable} ${list.selectable}`}>
+        <thead><tr>
+          <th scope="col" className={list.selection}><PayrollCycleCheckbox label="Chọn tất cả sản phẩm khoán trên trang" /></th>
+          {columns.map(({ id, label }) => <th key={id} data-column={id} scope="col">{label}</th>)}
+          <th scope="col"><span className="sr-only">Thao tác</span></th>
+        </tr></thead>
+        <tbody>{rows.map((item) => {
+          const cells: Record<string, ReactNode> = {
+            creator: <PayrollCreator name={item.createdBy} />,
+            photo: item.photoId ? <Image src={`/api/files/${encodeURIComponent(item.photoId)}`} width={34} height={34} alt="" unoptimized /> : "--",
+            code: item.code, status: <PayrollActiveStatus active={item.active} />, unit: item.unit || "--",
+            created: date.format(new Date(item.createdAt)), variant: item.variant || "--",
+            departments: audienceNames(item, audienceOptions), description: item.description || "--"
+          };
+          const href = payrollRecordUrl(listUrl, item.id);
+          return <tr key={item.id} data-current={item.id === activeId || undefined} onContextMenu={(event) => rowMenu.open(event, item, true)}
+            onDoubleClick={(event) => { if (!(event.target as HTMLElement).closest("a, button, input")) router.push(href, { scroll: false }); }}>
+            <td className={list.selection}><PayrollCycleCheckbox label={`Chọn ${item.name}`} ids={[item.id]} /></td>
+            {columns.map(({ id }) => id === "name"
+              ? <th key={id} scope="row" data-column={id}><Link className={list.rowLink} href={href} scroll={false}>{item.name}</Link></th>
+              : <td key={id} data-column={id}>{cells[id]}</td>)}
+            <td className={list.rowActions}><IconButton label={`Thao tác cho ${item.name}`} onClick={(event) => rowMenu.open(event, item, false)}>
+              <DotsThree size={18} aria-hidden="true" /></IconButton></td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </ResponsiveTable>
+    {row && <PayrollRowMenu controller={rowMenu} label="Thao tác sản phẩm khoán">
+      <PayrollStatusSubmenu current={row.active} onSelect={(active) => { rowMenu.close(); records.setStatus([row.id], active); }} />
+      <button type="button" onClick={() => { rowMenu.close(); open(row); }}><PencilSimple size={16} aria-hidden="true" />Sửa</button>
+      <button type="button" onClick={() => { rowMenu.close(); records.askDelete([row.id]); }}><Trash size={16} aria-hidden="true" />Xóa</button>
+      <button type="button" onClick={() => { rowMenu.close(); open(row, true); }}><Copy size={16} aria-hidden="true" />Nhân bản</button>
+      <PayrollDetailSubmenu href={`${payrollProductsPath}?id=${row.id}`} onDone={rowMenu.close} />
+    </PayrollRowMenu>}
+  </>;
+}
+
+export function PayrollProductDetail({ product, data, history, listUrl, mode }: {
+  product: PayrollProduct; data: PayrollProductsScreen; history: PayrollActivityEntry[] | null; listUrl: PayrollListUrl; mode: "full" | "slide" | "split";
+}) {
+  const records = usePayrollRecords();
+  const { open } = useProductForms();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const Root = mode === "full" ? "main" : "section";
+  const typeName = (id: string) => data.types.find((type) => type.id === id)?.name ?? "--";
+  return <Root aria-label="Chi tiết sản phẩm khoán" className={mode === "full" ? undefined : `${detail.cycleDetail}${mode === "slide" ? ` ${detail.overlay}` : ""}`}>
+    <div className={detail.detailBar}>
+      {mode === "full" && <Link className={detail.iconAction} href={listUrl} aria-label="Danh sách sản phẩm khoán"><CaretLeft size={16} /></Link>}
+      <Link className={detail.currentTab} href={payrollRecordUrl(listUrl, product.id)} scroll={false} aria-current="page">Chi tiết</Link>
+      <div className={detail.detailActions}>
+        <PayrollStatusMenu className={detail.cycleActions} panelClassName={`${detail.actionMenu} ${detail.actionGroup}`} current={product.active}
+          disabled={records.pending} onSelect={(active) => records.setStatus([product.id], active)} />
+        <button type="button" onClick={() => open(product)}><PencilSimple size={16} aria-hidden="true" /> Sửa</button>
+        <button type="button" onClick={() => records.askDelete([product.id], undefined, listUrl)}><Trash size={16} aria-hidden="true" /> Xóa</button>
+        <button type="button" onClick={() => open(product, true)}><Copy size={16} aria-hidden="true" /> Nhân bản</button>
+        <button type="button" onClick={() => dialog.current?.showModal()}><Clock size={16} aria-hidden="true" /> Lịch sử</button>
+        {mode !== "full" && <>
+          <Link href={`${payrollProductsPath}?id=${product.id}`} title="Mở chi tiết toàn trang"><ArrowSquareOut size={16} aria-hidden="true" /> Chi tiết</Link>
+          <Link className={detail.iconAction} href={listUrl} scroll={false} aria-label="Đóng chi tiết"><X size={19} /></Link>
+        </>}
       </div>
-    </ModalDialog>
-  </main>;
+    </div>
+    <div className={detail.recordBody}><div className={detail.templateLayout}>
+      <div className={detail.stack}>
+        <details open className={detail.panel}>
+          <summary><h2>Thông tin chung</h2></summary>
+          <dl className={detail.definition}>
+            <div><dt>Tên sản phẩm</dt><dd>{product.name}</dd></div>
+            <div><dt>Mã sản phẩm</dt><dd>{product.code}</dd></div>
+            <div><dt>Trạng thái</dt><dd><PayrollActiveStatus active={product.active} /></dd></div>
+            <div><dt>Phòng ban áp dụng</dt><dd>{audienceNames(product, data.audienceOptions)}</dd></div>
+            <div><dt>Đơn vị</dt><dd>{product.unit || "--"}</dd></div>
+            <div><dt>Chủng loại/ phiên bản sản phẩm</dt><dd>{product.variant || "--"}</dd></div>
+            {product.photoId && <div><dt>Hình ảnh</dt><dd><Image src={`/api/files/${encodeURIComponent(product.photoId)}`} width={96} height={96} alt="" unoptimized style={{ objectFit: "contain" }} /></dd></div>}
+            <div className={detail.description}><dt>Mô tả</dt><dd>{product.description || "--"}</dd></div>
+          </dl>
+        </details>
+        <details open className={detail.panel}>
+          <summary><h2>Đơn giá</h2></summary>
+          <ResponsiveTable label="Đơn giá">
+            <table className={detail.grid}>
+              <thead><tr><th scope="col">Loại sản phẩm</th>{rateColumns.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}</tr></thead>
+              <tbody>{product.rates.map((rate) => <tr key={rate.typeId}><th scope="row">{typeName(rate.typeId)}</th>
+                {rateColumns.map(({ key }) => <td key={key}>{price(rate[key])}</td>)}</tr>)}</tbody>
+            </table>
+          </ResponsiveTable>
+        </details>
+      </div>
+      <details open className={detail.panel}>
+        <summary><h2>Lịch sử hoạt động</h2></summary>
+        {history ? <PayrollActivity entries={history} /> : <p className={detail.activityEmpty} role="alert">Không tải được lịch sử hoạt động</p>}
+      </details>
+    </div></div>
+    <PayrollActivityDialog ref={dialog} title={product.name} entries={history ?? []} />
+  </Root>;
 }

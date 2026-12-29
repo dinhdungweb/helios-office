@@ -1,9 +1,13 @@
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { CaretDown, Export, FileDownload, Trash } from "@/lib/icons";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { Button, ModalDialog, ToolbarActions } from "@/components/ui/primitives";
+import { payrollExportsPath, payrollListKinds, type PayrollExportKind } from "@/lib/payroll-list-kinds";
+import { PayrollStatusMenu, usePayrollRecords } from "./payroll-records";
 import { PayrollCycleMutationAction } from "./payroll-cycle-mutation";
 import detailStyles from "./payroll-detail.module.css";
 import styles from "./payroll-list.module.css";
@@ -64,25 +68,31 @@ export function PayrollMemberSelectionBar({ cycleId, count, allowRemove }: { cyc
   </>;
 }
 
-const cycleFields = [
-  { key: "createdBy", label: "Tạo bởi" }, { key: "progress", label: "% Tính toán" }, { key: "name", label: "Tên bảng lương" },
-  { key: "status", label: "Trạng thái" }, { key: "departments", label: "Phòng ban áp dụng" }, { key: "positions", label: "Vị trí áp dụng" },
-  { key: "employees", label: "Nhân sự" }, { key: "amount", label: "Tổng tiền" }, { key: "createdAt", label: "Ngày tạo" },
-  { key: "keyword", label: "Từ khóa" }, { key: "period", label: "Thời gian áp dụng" }, { key: "template", label: "Loại bảng lương" }
-];
-const templateFields = [
-  { key: "createdBy", label: "Người tạo" }, { key: "code", label: "Mã loại bảng lương" }, { key: "name", label: "Tên bảng lương" },
-  { key: "keyword", label: "Từ khoá đại diện" }, { key: "status", label: "Trạng thái" }, { key: "departments", label: "Phòng ban áp dụng" },
-  { key: "positions", label: "Vị trí áp dụng" }, { key: "managers", label: "Người quản lý" }, { key: "followers", label: "Người theo dõi" },
-  { key: "version", label: "Phiên bản" }, { key: "updatedAt", label: "Cập nhật" }
-];
-const exportKinds = {
-  cycles: { url: "/api/payroll/cycles/summary/export", idKey: "cycleIds", file: "danh-sach-bang-luong.xlsx", label: "Bảng lương", fields: cycleFields },
-  templates: { url: "/api/payroll/templates/export", idKey: "templateIds", file: "danh-sach-loai-bang-luong.xlsx", label: "Loại bảng lương", fields: templateFields }
-};
+// Selecting rows swaps the tab row for the bulk actions, like Trial.
+export function PayrollSelectionSwitch({ children, selected }: { children: ReactNode; selected: ReactNode }) {
+  return useContext(SelectionContext)?.selected.length ? selected : children;
+}
 
-export function PayrollListExport({ kind, filteredIds }: { kind: keyof typeof exportKinds; filteredIds: string[] }) {
-  const { url: endpoint, idKey, file, label: noun, fields: exportFields } = exportKinds[kind];
+export function PayrollSelectionCount({ children }: { children: ReactNode }) {
+  const count = useContext(SelectionContext)?.selected.length;
+  return count ? <span role="status">Đã chọn <strong>{count}</strong> bản ghi</span> : <span>{children}</span>;
+}
+
+export function PayrollBulkActions({ kind }: { kind: "templates" | "products" }) {
+  const selection = useContext(SelectionContext);
+  const { setStatus, askDelete, pending } = usePayrollRecords();
+  const selected = selection?.selected ?? [];
+  const clear = () => selection?.toggle(selected, false);
+  return <div className={styles.bulk} role="group" aria-label="Thao tác với bản ghi đã chọn">
+    <PayrollStatusMenu className={styles.menu} panelClassName={`${styles.options} ${styles.commands}`} disabled={pending}
+      onSelect={(active) => setStatus(selected, active, clear)} />
+    <button type="button" className={styles.toolbarButton} disabled={pending} onClick={() => askDelete(selected, clear)}><Trash size={15} aria-hidden="true" /> Xóa</button>
+    <PayrollListExport kind={kind} filteredIds={[]} />
+  </div>;
+}
+
+export function PayrollListExport({ kind, filteredIds }: { kind: PayrollExportKind; filteredIds: string[] }) {
+  const { url: endpoint, idKey, file, label: noun, fields: exportFields } = payrollListKinds[kind];
   const nounText = noun.toLocaleLowerCase("vi");
   const selection = useContext(SelectionContext);
   const [busy, setBusy] = useState(false);
@@ -142,7 +152,7 @@ export function PayrollListExport({ kind, filteredIds }: { kind: keyof typeof ex
           setError("");
           dialog.current?.showModal();
         }}>Chọn trường để export</button>
-        <button type="button" disabled title="Chưa có lịch sử xuất tệp">Lịch sử export {noun}</button>
+        <Link href={`${payrollExportsPath}?kind=${kind}` as Route}>Lịch sử export {noun}</Link>
       </div>
     </details>
     <ModalDialog ref={dialog} title="Xuất danh sách" className={styles.exportDialog}

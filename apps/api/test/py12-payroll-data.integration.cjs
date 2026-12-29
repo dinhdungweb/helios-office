@@ -9,6 +9,9 @@ assert.match(url.pathname, /^\/helios_py12_qa_\d+$/);
 const { PrismaService } = require("../src/common/prisma/prisma.service");
 const { PayrollDatasetsController } = require("../src/modules/payroll/payroll-datasets.controller");
 const { PayrollCycleCalculationService } = require("../src/modules/payroll/payroll-cycle-calculation.service");
+const { PayrollExportsController } = require("../src/modules/payroll/payroll-exports.controller");
+const { PayrollProductsController } = require("../src/modules/payroll/payroll-products.controller");
+const { PayrollProductTypesController } = require("../src/modules/payroll/payroll-product-types.controller");
 const { PayrollTemplatesService } = require("../src/modules/payroll/payroll-templates.service");
 
 const db = new PrismaService();
@@ -19,6 +22,8 @@ const user = { sub: "qa", claims: {}, roles: [], account: null };
 const datasets = new PayrollDatasetsController(db, scopes, pii, audit);
 const calculations = new PayrollCycleCalculationService(db, scopes, pii, audit, {});
 const templates = new PayrollTemplatesService(db, audit, scopes);
+const products = new PayrollProductsController(db, scopes, audit, {});
+const exportsHistory = new PayrollExportsController(db, scopes);
 
 async function file(rows) {
   const book = new Workbook();
@@ -78,6 +83,39 @@ async function main() {
   const logs = await db.auditLog.findMany({ where: { action: { endsWith: "dataset.import" } } });
   assert.equal(logs.length, 3);
   assert.ok(!JSON.stringify(logs).includes("500000"));
+
+  // PY-06: inactive templates come back, deleted ones leave the list but their cycles keep working.
+  await db.payrollCycle.update({ where: { id: cycle.id }, data: { status: "draft" } });
+  await templates.export(user, { templateIds: [template.id] });
+  assert.deepEqual(await templates.setStatus(user, [template.id], false), { count: 1 });
+  assert.deepEqual(await templates.setStatus(user, [template.id], false), { count: 0 });
+  assert.ok((await templates.detail(template.id)).archivedAt);
+  await templates.setStatus(user, [template.id], true);
+  assert.equal((await templates.detail(template.id)).archivedAt, null);
+  assert.deepEqual((await templates.detail(template.id)).activity.slice(0, 2).map(({ type }) => type), ["activate", "archive"]);
+  await templates.remove(user, [template.id]);
+  assert.deepEqual(await templates.list(), []);
+  await assert.rejects(templates.detail(template.id), /Không tìm thấy/);
+  assert.ok((await templates.detail(template.id, 1)).deletedAt);
+  await assert.rejects(templates.setStatus(user, [template.id], true), /không còn/);
+  await calculations.calculate(user, cycle.id, { employeeId: employee.id, expectedRevision: second.revision });
+  assert.equal((await totals()).NET, second.NET);
+
+  // PY-22: bulk status, delete, history and export.
+  const admin = { ...user, account: { id: null, displayName: "QA", adminRole: "system_admin" } };
+  const [type] = await new PayrollProductTypesController(db, audit).create(admin, { names: ["QA loại"] });
+  const input22 = { name: "QA sản phẩm", unit: "cái", active: true, rates: [{ typeId: type.id, weekday: "1000", weekend: "2000", holiday: "3000" }] };
+  const made = [await products.create(user, { ...input22, code: "QA_SP1" }), await products.create(user, { ...input22, code: "QA_SP2" })].map(({ id }) => id);
+  await products.export(user, { productIds: made });
+  assert.deepEqual(await products.setStatus(user, { productIds: made, active: false }), { count: 2 });
+  assert.deepEqual((await products.history(user, made[0])).map(({ type, active }) => [type, active])[0], ["status", false]);
+  assert.deepEqual(await products.removeMany(user, { productIds: made }), { count: 2 });
+  assert.deepEqual((await products.list(user)).items, []);
+  await assert.rejects(products.setStatus(user, { productIds: made, active: true }), /không còn/);
+  for (const [kind, rowCount] of [["products", 2], ["templates", 1]]) {
+    const { total, items } = await exportsHistory.list(user, kind);
+    assert.deepEqual([total, items[0].rowCount], [1, rowCount]);
+  }
   console.log("PY-12 integration OK");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => db.$disconnect());

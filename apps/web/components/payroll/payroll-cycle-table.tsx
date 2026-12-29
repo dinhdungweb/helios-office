@@ -13,7 +13,7 @@ import { PayrollCycleCheckbox } from "./payroll-cycle-selection";
 import { PayrollCycleMutation } from "./payroll-cycle-mutation";
 import { PayrollCycleMembers } from "./payroll-cycle-members";
 import { PayrollRowMenu, usePayrollRowMenu } from "./payroll-row-menu";
-import { PayrollCreator } from "./payroll-template-table";
+import { PayrollCreator } from "./payroll-cells";
 import styles from "./payroll-list.module.css";
 
 const dateFields = { day: "2-digit", month: "2-digit", year: "numeric" } as const;

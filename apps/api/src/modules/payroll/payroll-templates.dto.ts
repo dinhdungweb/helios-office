@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 import { PayrollTemplateDefaultsDto } from "./payroll-template-configuration";
 
@@ -24,10 +24,16 @@ export class UpdatePayrollTemplateDto extends PayrollTemplateConfigurationDto {
 
 export const payrollTemplateExportKeys = ["createdBy", "code", "name", "keyword", "status", "departments", "positions", "managers", "followers", "version", "updatedAt"] as const;
 
-export class ExportPayrollTemplatesDto {
+export class PayrollTemplateIdsDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000) @ArrayUnique() @IsUUID(undefined, { each: true })
   templateIds!: string[];
+}
 
+export class PayrollTemplateStatusDto extends PayrollTemplateIdsDto {
+  @IsBoolean() active!: boolean;
+}
+
+export class ExportPayrollTemplatesDto extends PayrollTemplateIdsDto {
   @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(payrollTemplateExportKeys.length) @ArrayUnique()
   @IsIn(payrollTemplateExportKeys, { each: true })
   fields?: typeof payrollTemplateExportKeys[number][];

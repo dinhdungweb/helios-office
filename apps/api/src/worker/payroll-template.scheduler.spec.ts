@@ -51,3 +51,11 @@ it("does not backdate a newly enabled or changed schedule", async () => {
   await scheduler.run(new Date("2027-01-06T02:00:00Z"));
   expect(cycles.create).not.toHaveBeenCalled();
 });
+
+it("does not create months that passed while the template was inactive", async () => {
+  const { scheduler, prisma, cycles } = setup();
+  prisma.auditLog.findFirst.mockImplementation(async ({ where }: { where: { action: unknown } }) => ({ actorAccountId: "actor",
+    createdAt: new Date(where.action === "payroll_template.activate" ? "2027-01-06T00:00:00Z" : "2027-01-01T00:00:00Z") }));
+  await scheduler.run(new Date("2027-01-06T02:00:00Z"));
+  expect(cycles.create).not.toHaveBeenCalled();
+});

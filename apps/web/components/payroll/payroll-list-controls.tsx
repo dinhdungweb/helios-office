@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CaretDown, Columns } from "@/lib/icons";
 import { payrollCyclePath } from "@/lib/payroll-cycle";
+import { payrollProductsPath } from "@/lib/payroll-settings";
 import { payrollTemplatePath } from "@/lib/payroll-template";
 import styles from "./payroll-list.module.css";
 import { PayrollCycleColumnMenu } from "./payroll-cycle-column-menu";
@@ -41,6 +42,18 @@ export const templateColumns: readonly ListColumn[] = [
   { id: "version", label: "Phiên bản", optional: true },
   { id: "updated", label: "Cập nhật", optional: true }
 ];
+export const productColumns: readonly ListColumn[] = [
+  { id: "creator", label: "Người tạo" },
+  { id: "photo", label: "Hình ảnh" },
+  { id: "code", label: "Mã sản phẩm" },
+  { id: "name", label: "Tên sản phẩm", required: true },
+  { id: "status", label: "Trạng thái" },
+  { id: "unit", label: "Đơn vị" },
+  { id: "created", label: "Ngày tạo" },
+  { id: "variant", label: "Chủng loại/ phiên bản sản phẩm", optional: true },
+  { id: "departments", label: "Phòng ban áp dụng", optional: true },
+  { id: "description", label: "Mô tả", optional: true }
+];
 export const listSorts = [
   { value: "newest", label: "Mới nhất trước" },
   { value: "oldest", label: "Cũ nhất trước" },
@@ -53,8 +66,8 @@ export const listViews = [
   { value: "split", label: "Chia đôi" }
 ] as const;
 
-export type PayrollListParams = { q?: string; page?: string; sort?: string; view?: string; cols?: string; departments?: string; positions?: string; status?: string; match?: string };
-export type PayrollListPath = typeof payrollCyclePath | typeof payrollTemplatePath;
+export type PayrollListParams = { q?: string; page?: string; sort?: string; view?: string; cols?: string; departments?: string; positions?: string; units?: string; status?: string; match?: string };
+export type PayrollListPath = typeof payrollCyclePath | typeof payrollTemplatePath | typeof payrollProductsPath;
 
 export function listView(value?: string) {
   return listViews.find((view) => view.value === value)?.value ?? "full";
@@ -73,11 +86,22 @@ export function visibleListColumns(all: readonly ListColumn[], raw?: string) {
 export function payrollListUrl<Path extends PayrollListPath>(path: Path, params: PayrollListParams, overrides: PayrollListParams = {}) {
   const query = new URLSearchParams();
   const values = { ...params, ...overrides };
-  for (const key of ["q", "page", "sort", "cols", "view", "departments", "positions", "status", "match"] as const) {
+  for (const key of ["q", "page", "sort", "cols", "view", "departments", "positions", "units", "status", "match"] as const) {
     const value = values[key];
     if (typeof value === "string" && value) query.set(key, value);
   }
   return query.size ? `${path}?${query}` as const : path;
+}
+
+export type PayrollListUrl = ReturnType<typeof payrollListUrl>;
+
+// The list and its open record share one URL, so "Trượt qua" and "Chia đôi" keep the filters.
+export function payrollRecordUrl(listUrl: PayrollListUrl, id: string) {
+  return `${listUrl}${listUrl.includes("?") ? "&" : "?"}id=${encodeURIComponent(id)}` as PayrollListUrl;
+}
+
+export function matchesPayrollFilters(checks: boolean[], { match }: PayrollListParams) {
+  return !checks.length || (match === "any" ? checks.some(Boolean) : checks.every(Boolean));
 }
 
 export function payrollFilterValues(value: string | undefined): string[] {
@@ -103,8 +127,8 @@ export function PayrollPagePicker({ path, params, currentPage, pageCount }: {
   </details>;
 }
 
-export function PayrollListControls({ path, params, columns, viewMode }: {
-  path: PayrollListPath; params: PayrollListParams; columns: readonly ListColumn[]; viewMode?: boolean;
+export function PayrollListControls({ path, params, columns }: {
+  path: PayrollListPath; params: PayrollListParams; columns: readonly ListColumn[];
 }) {
   return (
     <>
@@ -112,7 +136,7 @@ export function PayrollListControls({ path, params, columns, viewMode }: {
         baseUrl={payrollListUrl(path, params)} sorts={listSorts.map(({ value, label }) => ({
           label, href: payrollListUrl(path, params, { sort: value, page: undefined }), current: value === (params.sort ?? "newest")
         }))} />
-      {viewMode && <details className={styles.menu} key={params.view}>
+      <details className={styles.menu} key={params.view}>
         <summary aria-label="Chọn kiểu xem" title="Chọn kiểu xem"><Columns size={17} /></summary>
         <div className={styles.options}>
           <strong>Chọn kiểu xem</strong>
@@ -120,7 +144,7 @@ export function PayrollListControls({ path, params, columns, viewMode }: {
             <Link key={value} href={payrollListUrl(path, params, { view: value })} scroll={false} aria-current={value === listView(params.view) ? "true" : undefined}>{label}</Link>
           ))}
         </div>
-      </details>}
+      </details>
     </>
   );
 }

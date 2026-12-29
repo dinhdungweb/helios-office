@@ -91,15 +91,19 @@ export type PayrollTemplateSummary = {
   name: string;
   currentVersion: number;
   archivedAt: string | null;
+  deletedAt?: string | null;
   updatedAt: string;
   configuration?: PayrollTemplateDefaults | null;
   createdBy?: string | null;
   departmentNames?: string[]; positionNames?: string[]; managerNames?: string[]; followerNames?: string[];
 };
 
+export type PayrollActivityEntry = { id: string; type: string; createdAt: string; actor: string | null;
+  version?: number | null; keyword?: string | null; rows?: number | null; active?: boolean | null };
+
 export type PayrollTemplateDetail = PayrollTemplateSummary & {
   versions: { number: number; createdAt: string }[];
-  activity?: { id: string; type: string; createdAt: string; actor: string | null; version: number | null; keyword: string | null; rows: number | null }[];
+  activity?: PayrollActivityEntry[];
   snapshot: { number: number; name: string; columns: PayrollColumn[]; configuration?: PayrollTemplateDefaults | null };
   people?: PayrollTemplateOptions["people"];
   departments?: PayrollTemplateOptions["departments"];

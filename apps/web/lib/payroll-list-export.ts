@@ -3,7 +3,7 @@ import { getSessionAccessToken } from "@/lib/auth-session";
 
 const responseHeaders = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
-export async function exportPayrollList(request: Request, idKey: "cycleIds" | "templateIds", path: string) {
+export async function exportPayrollList(request: Request, idKey: "cycleIds" | "templateIds" | "productIds", path: string) {
   const token = await getSessionAccessToken();
   if (!token) return new Response(null, { status: 401, headers: responseHeaders });
 

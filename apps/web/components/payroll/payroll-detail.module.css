@@ -1174,3 +1174,23 @@
 .chartEmpty { min-height: 300px; display: grid; place-items: center; margin: 0; color: var(--color-text-secondary); font-size: var(--font-size-md); }
 .dashboardChart:not([open]) { min-height: 0; }
 @media (max-width: 560px) { .summaryTable, .summaryNotice { padding-inline: var(--space-7); } }
+
+.cycleDetail .templateLayout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.overlay .recordBody {
+  flex: 1;
+  overflow: auto;
+}
+
+.activityEmpty {
+  margin: 0;
+  padding: var(--space-8);
+  color: var(--color-text-secondary);
+}
+
+.actionGroup.actionMenu {
+  position: absolute;
+  min-width: 200px;
+}

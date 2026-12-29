@@ -6,14 +6,14 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import { createPortal } from "react-dom";
 import { Button, FormField, FormInput, IconButton, ModalDialog, ToolbarActions } from "@/components/ui/primitives";
 import { GearSix, List, Trash } from "@/lib/icons";
-import { payrollCyclePath } from "@/lib/payroll-cycle";
+import { payrollListKinds, type PayrollExportKind } from "@/lib/payroll-list-kinds";
 import styles from "./payroll-list.module.css";
 
 type Shortcut = { id: string; name: string; filters: string };
-const endpoint = "/api/user-preferences/payroll.list.shortcuts";
-const filterKeys = ["q", "departments", "positions", "status", "match"] as const;
+const filterKeys = ["q", "departments", "positions", "units", "status", "match"] as const;
 
 type Shortcuts = {
+  path: string;
   entries: Shortcut[];
   ready: boolean;
   write: (items: Shortcut[]) => Promise<void>;
@@ -31,7 +31,9 @@ function cleanFilters(filters: URLSearchParams) {
   return result.toString();
 }
 
-export function PayrollCycleShortcuts({ children }: { children: ReactNode }) {
+export function PayrollCycleShortcuts({ kind = "cycles", children }: { kind?: PayrollExportKind; children: ReactNode }) {
+  const { path, shortcuts } = payrollListKinds[kind];
+  const endpoint = `/api/user-preferences/${shortcuts}`;
   const [entries, setEntries] = useState<Shortcut[]>([]);
   const [ready, setReady] = useState(false);
 
@@ -46,7 +48,7 @@ export function PayrollCycleShortcuts({ children }: { children: ReactNode }) {
       setReady(true);
     }).catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [endpoint]);
 
   async function write(items: Shortcut[]) {
     const response = await fetch(endpoint, { method: "PATCH", headers: { "Content-Type": "application/json" },
@@ -55,7 +57,7 @@ export function PayrollCycleShortcuts({ children }: { children: ReactNode }) {
     setEntries(items);
   }
 
-  return <ShortcutsContext.Provider value={{ entries, ready, write }}>{children}</ShortcutsContext.Provider>;
+  return <ShortcutsContext.Provider value={{ path, entries, ready, write }}>{children}</ShortcutsContext.Provider>;
 }
 
 export function PayrollSaveShortcut({ filters }: { filters: () => URLSearchParams }) {
@@ -108,7 +110,7 @@ export function PayrollSaveShortcut({ filters }: { filters: () => URLSearchParam
   </>;
 }
 
-export function PayrollShortcutMenu({ allHref, total }: { allHref: Route; total: number }) {
+export function PayrollShortcutMenu({ baseHref, tabs }: { baseHref: Route; tabs: { label: string; href: Route }[] }) {
   const shortcuts = usePayrollShortcuts();
   const menu = useRef<HTMLDetailsElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -130,11 +132,11 @@ export function PayrollShortcutMenu({ allHref, total }: { allHref: Route; total:
     <details className={styles.menu} ref={menu}>
       <summary aria-label="Danh sách lối tắt"><List size={16} aria-hidden="true" /></summary>
       <div className={`${styles.options} ${styles.commands}`}>
-        <Link href={allHref} onClick={() => { if (menu.current) menu.current.open = false; }}>Tất cả ({total})</Link>
+        {tabs.map(({ label, href }) => <Link key={label} href={href} onClick={() => { if (menu.current) menu.current.open = false; }}>{label}</Link>)}
         {shortcuts?.entries.map(({ id, name, filters }) => {
-          const url = new URLSearchParams(allHref.split("?")[1]);
+          const url = new URLSearchParams(baseHref.split("?")[1]);
           for (const [key, value] of new URLSearchParams(cleanFilters(new URLSearchParams(filters)))) url.set(key, value);
-          return <Link key={id} href={`${payrollCyclePath}?${url}`} onClick={() => { if (menu.current) menu.current.open = false; }}>{name}</Link>;
+          return <Link key={id} href={`${shortcuts.path}?${url}` as Route} onClick={() => { if (menu.current) menu.current.open = false; }}>{name}</Link>;
         })}
         <button type="button" disabled={!shortcuts?.ready} onClick={() => {
           if (menu.current) menu.current.open = false;

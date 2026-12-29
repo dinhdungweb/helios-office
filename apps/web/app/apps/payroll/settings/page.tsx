@@ -34,8 +34,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
   const integration = view === "api" ? await getPayrollIntegrationStatus() : null;
   const secondary = view === "secondary" ? await getPayrollSecondaryAssignments() : null;
   const result = general ?? rules ?? productTypes ?? integration ?? secondary;
-  const backHref = back === payrollProductsPath ? payrollProductsPath
-    : typeof back === "string" && (back.startsWith(`${payrollCyclePath}?`) || back === payrollTemplatePath || back.startsWith(`${payrollTemplatePath}?`)) ? back as PayrollCycleListUrl : payrollCyclePath;
+  const backHref = typeof back === "string" && (back === payrollProductsPath || back.startsWith(`${payrollProductsPath}?`) || back.startsWith(`${payrollCyclePath}?`) || back === payrollTemplatePath || back.startsWith(`${payrollTemplatePath}?`)) ? back as PayrollCycleListUrl : payrollCyclePath;
   const backLink = <Link href={backHref} className="personnel-settings-back"><CaretLeft size={16} aria-hidden="true" />Quay lại phân hệ</Link>;
   const link = (section: string, label: string) => <Link
     href={`${payrollSettingsPath}?${new URLSearchParams({ back: backHref, ...(section !== "general" && { section }) })}`}

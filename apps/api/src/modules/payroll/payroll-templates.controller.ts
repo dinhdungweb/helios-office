@@ -8,7 +8,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { RequireTwoFactorStepUp } from "../auth/two-factor.decorators";
-import { CreatePayrollTemplateDto, ExportPayrollTemplatesDto, UpdatePayrollTemplateDto } from "./payroll-templates.dto";
+import { CreatePayrollTemplateDto, ExportPayrollTemplatesDto, PayrollTemplateIdsDto, PayrollTemplateStatusDto, UpdatePayrollTemplateDto } from "./payroll-templates.dto";
 import { PayrollTemplatesService } from "./payroll-templates.service";
 
 function validateVersion(version: number) {
@@ -48,6 +48,18 @@ export class PayrollTemplatesController {
   async export(@CurrentUser() user: AuthenticatedUser, @Body() dto: ExportPayrollTemplatesDto) {
     const { body, fileName } = await this.templates.export(user, dto);
     return new StreamableFile(body, { type: XLSX_MIME_TYPE, disposition: `attachment; filename="${fileName}"` });
+  }
+
+  @Post("status")
+  @SkipAudit()
+  setStatus(@CurrentUser() user: AuthenticatedUser, @Body() dto: PayrollTemplateStatusDto) {
+    return this.templates.setStatus(user, dto.templateIds, dto.active);
+  }
+
+  @Post("delete")
+  @SkipAudit()
+  remove(@CurrentUser() user: AuthenticatedUser, @Body() dto: PayrollTemplateIdsDto) {
+    return this.templates.remove(user, dto.templateIds);
   }
 
   @Get(":id")

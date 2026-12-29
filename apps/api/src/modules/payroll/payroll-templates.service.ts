@@ -31,7 +31,7 @@ const exportColumns = [
   { key: "updatedAt", header: "Cập nhật" }
 ];
 
-const historyActions = ["payroll_template.create", "payroll_template.update", "payroll_template.dataset.import", "payroll_template.archive"];
+const historyActions = ["payroll_template.create", "payroll_template.update", "payroll_template.dataset.import", "payroll_template.archive", "payroll_template.activate"];
 
 function prepareColumns(columns: CreatePayrollTemplateDto["columns"]) {
   try {
@@ -48,6 +48,7 @@ export class PayrollTemplatesService {
 
   async list() {
     const rows = await this.prisma.payrollTemplate.findMany({
+      where: { deletedAt: null },
       orderBy: [{ archivedAt: { sort: "asc", nulls: "first" } }, { updatedAt: "desc" }, { id: "asc" }],
       select: { ...summary, versions: { orderBy: { number: "desc" }, take: 1, select: { configuration: true } } }
     });
@@ -111,9 +112,10 @@ export class PayrollTemplatesService {
   async detail(id: string, version?: number) {
     const template = await this.prisma.payrollTemplate.findUnique({
       where: { id },
-      select: { ...summary, versions: { orderBy: { number: "desc" }, select: { number: true, createdAt: true } } }
+      select: { ...summary, deletedAt: true, versions: { orderBy: { number: "desc" }, select: { number: true, createdAt: true } } }
     });
-    if (!template) throw new NotFoundException("Không tìm thấy mẫu bảng lương.");
+    // Cycles still open the exact version they pinned after the template is deleted.
+    if (!template || (template.deletedAt && version === undefined)) throw new NotFoundException("Không tìm thấy mẫu bảng lương.");
     const snapshot = await this.prisma.payrollTemplateVersion.findUnique({
       where: { templateId_number: { templateId: id, number: version ?? template.currentVersion } },
       select: { number: true, name: true, columns: true, configuration: true }
@@ -248,6 +250,40 @@ export class PayrollTemplatesService {
         { version: expectedVersion, archived: false }, { version: expectedVersion, archived: true });
       return tx.payrollTemplate.findUniqueOrThrow({ where: { id }, select: summary });
     });
+  }
+
+  async setStatus(user: AuthenticatedUser, ids: string[], active: boolean) {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await this.existing(tx, ids);
+      const changed = rows.filter(row => Boolean(row.archivedAt) === active);
+      await tx.payrollTemplate.updateMany({ where: { id: { in: changed.map(row => row.id) }, deletedAt: null }, data: { archivedAt: active ? null : new Date() } });
+      for (const row of changed) {
+        await this.writeAudit(tx, user, active ? "payroll_template.activate" : "payroll_template.archive", row.id,
+          { version: row.currentVersion, archived: active }, { version: row.currentVersion, archived: !active });
+      }
+      return { count: changed.length };
+    });
+  }
+
+  async remove(user: AuthenticatedUser, ids: string[]) {
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await this.existing(tx, ids);
+      const now = new Date();
+      for (const row of rows) {
+        await tx.payrollTemplate.update({ where: { id: row.id }, data: { deletedAt: now, archivedAt: row.archivedAt ?? now } });
+        await this.writeAudit(tx, user, "payroll_template.delete", row.id,
+          { version: row.currentVersion, archived: Boolean(row.archivedAt) }, { version: row.currentVersion, deleted: true });
+      }
+      return { count: rows.length };
+    });
+  }
+
+  private async existing(tx: Prisma.TransactionClient, ids: string[]) {
+    // Lock in a fixed order so a concurrent cycle or edit sees one consistent state.
+    await tx.$queryRaw`SELECT "id" FROM "PayrollTemplate" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`;
+    const rows = await tx.payrollTemplate.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true, currentVersion: true, archivedAt: true } });
+    if (rows.length !== ids.length) throw new NotFoundException("Có loại bảng lương không còn trong danh sách.");
+    return rows;
   }
 
   private async activeVersion(tx: Prisma.TransactionClient, id: string, expectedVersion: number) {

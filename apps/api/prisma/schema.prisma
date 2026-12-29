@@ -2078,6 +2078,8 @@ model PayrollTemplate {
   name           String
   currentVersion Int                      @default(1)
   archivedAt     DateTime?
+  // Deleted templates are also archived; cycles keep the version they were created from.
+  deletedAt      DateTime?
   createdAt      DateTime                 @default(now())
   updatedAt      DateTime                 @updatedAt
   versions       PayrollTemplateVersion[]

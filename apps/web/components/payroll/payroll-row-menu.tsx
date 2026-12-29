@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { CaretRight } from "@/lib/icons";
 
 export function usePayrollRowMenu<Row>() {
   const popover = useRef<HTMLDivElement>(null);
@@ -58,4 +59,36 @@ export function PayrollRowMenu({ controller, label, children }: {
       {children}
     </div>, document.body
   ) : null;
+}
+
+export function PayrollRowSubmenu({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    const element = panel.current;
+    const bounds = trigger.current?.getBoundingClientRect();
+    if (!open || !element || !bounds) return;
+    const right = bounds.right + 4;
+    const left = right + element.offsetWidth + 8 > window.innerWidth ? bounds.left - element.offsetWidth - 4 : right;
+    element.style.left = `${Math.max(8, left)}px`;
+    element.style.top = `${Math.max(8, Math.min(bounds.top, window.innerHeight - element.offsetHeight - 8))}px`;
+  }, [open]);
+
+  return <div onPointerEnter={(event) => { if (event.pointerType === "mouse") setOpen(true); }}
+    onPointerLeave={(event) => { if (event.pointerType === "mouse") setOpen(false); }}
+    onKeyDown={(event) => {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      setOpen(event.key === "ArrowRight");
+      if (event.key === "ArrowLeft") trigger.current?.focus();
+      else requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>("button:not(:disabled), a")?.focus());
+    }}>
+    <button type="button" ref={trigger} aria-expanded={open} style={{ width: "100%" }}
+      onClick={(event) => setOpen((value) => event.detail && window.matchMedia("(hover: hover)").matches ? true : !value)}>
+      {icon}{label}<CaretRight size={14} aria-hidden="true" style={{ marginInlineStart: "auto" }} />
+    </button>
+    {open && <div ref={panel} className="payroll-template-row-menu" role="group" aria-label={label} style={{ position: "fixed" }}>{children}</div>}
+  </div>;
 }

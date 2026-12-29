@@ -9,10 +9,11 @@ import {
   type PayrollCycleScopeOptions, type PayrollCycleSummary, type PayrollMemberOption, type CycleCalculationInput, type CycleCalculationPreview
 } from "@/lib/payroll-cycle";
 import {
-  payrollTemplatePath, type PayrollDataset, type PayrollDatasetSummary, type PayrollPreview, type PayrollPreviewInput, type PayrollTemplateOptions,
+  payrollTemplatePath, type PayrollActivityEntry, type PayrollDataset, type PayrollDatasetSummary, type PayrollPreview, type PayrollPreviewInput, type PayrollTemplateOptions,
   type PayrollTemplateConfiguration, type PayrollTemplateDetail, type PayrollTemplateSummary
 } from "@/lib/payroll-template";
 import { getTwoFactorStatus, type TwoFactorStatus } from "@/lib/two-factor-actions";
+import type { PayrollExportHistory, PayrollExportKind } from "@/lib/payroll-list-kinds";
 import { payrollProductsPath, payrollSettingsPath, type PayrollGeneralOptions, type PayrollGeneralSettings, type PayrollIntegrationStatus, type PayrollLockRule, type PayrollLockRulesScreen, type PayrollProduct, type PayrollProductInput, type PayrollProductsScreen, type PayrollProductType, type PayrollSecondaryAssignmentInput, type PayrollSecondaryScreen, type Payslip, type PayslipDetail, type PayslipFeedback } from "@/lib/payroll-settings";
 
 import { payrollConsolidationsPath, type ConsolidationDetail, type ConsolidationInput, type ConsolidationScreen, type PieceworkInput, type PieceworkScreen } from "@/lib/payroll-reporting";
@@ -26,7 +27,7 @@ const invalidTemplate = { ok: false, status: 404, error: "Không tìm thấy m�
 
 async function requestPayrollTemplate<T>(
   path: string, method: "GET" | "POST" | "PATCH" | "DELETE", input?: unknown,
-  resource: "payroll-templates" | "payroll-cycles" | "payroll-items" | "payroll-settings" | "payroll-products" | "payslips" | "payslips/me" | "payroll-consolidations" = "payroll-templates"
+  resource: "payroll-templates" | "payroll-cycles" | "payroll-items" | "payroll-settings" | "payroll-products" | "payroll-exports" | "payslips" | "payslips/me" | "payroll-consolidations" = "payroll-templates"
 ): Promise<PayrollResult<T>> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." };
@@ -130,10 +131,26 @@ export async function savePayrollProduct(input: PayrollProductInput, id?: string
   return result;
 }
 
-export async function deletePayrollProduct(id: string) {
-  const result = await requestPayrollTemplate<{ id: string }>(`/${encodeURIComponent(id)}`, "DELETE", undefined, "payroll-products");
-  if (result.ok) revalidatePath(payrollProductsPath);
+const recordKinds = {
+  templates: { path: payrollTemplatePath, resource: "payroll-templates", idKey: "templateIds" },
+  products: { path: payrollProductsPath, resource: "payroll-products", idKey: "productIds" }
+} as const;
+
+export async function changePayrollRecords(kind: keyof typeof recordKinds, ids: string[], change: { active: boolean } | "delete", refresh = true) {
+  const { path, resource, idKey } = recordKinds[kind];
+  const result = change === "delete"
+    ? await requestPayrollTemplate<{ count: number }>("/delete", "POST", { [idKey]: ids }, resource)
+    : await requestPayrollTemplate<{ count: number }>("/status", "POST", { [idKey]: ids, active: change.active }, resource);
+  if (result.ok && refresh) revalidatePath(path);
   return result;
+}
+
+export async function getPayrollProductHistory(id: string) {
+  return requestPayrollTemplate<PayrollActivityEntry[]>(`/${encodeURIComponent(id)}/history`, "GET", undefined, "payroll-products");
+}
+
+export async function getPayrollExportHistory(kind: PayrollExportKind, page: number) {
+  return requestPayrollTemplate<PayrollExportHistory>(`?${new URLSearchParams({ kind, page: String(page) })}`, "GET", undefined, "payroll-exports");
 }
 
 export async function getPayrollIntegrationStatus() {
