@@ -97,7 +97,7 @@ export function PayrollDetailShell({ kind, mode, label, listUrl, url, recordUrl,
         {inBar.map((key) => render(key, true))}
         {mode !== "full" && <Link href={recordUrl} title="Mở chi tiết toàn trang"><ArrowSquareOut size={16} aria-hidden="true" /> Chi tiết</Link>}
         <details className={styles.cycleActions}>
-          <summary aria-label="Thao tác khác"><CaretDown size={16} aria-hidden="true" /></summary>
+          <summary className={styles.actionToggle} aria-label="Thao tác khác"><CaretDown size={16} aria-hidden="true" /></summary>
           <div className={styles.actionMenu}>
             {more.map((group) => <div className={styles.actionGroup} key={group[0]}>{group.map((key) => render(key, false))}</div>)}
             <div className={styles.actionGroup}><button type="button" onClick={(event) => { close(event); setConfiguring(true); }}>
