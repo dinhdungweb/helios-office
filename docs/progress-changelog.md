@@ -1,3 +1,11 @@
+## 29/12/2026 · AU-05, AU-07, AU-14, AU-15 · Tách thư kích hoạt và đặt lại mật khẩu
+
+Chrome HELIOSOFFICIAL đã mở Người dùng → Chưa kích hoạt → Kích hoạt tài khoản trên 1Office Trial và production. Cả hai cùng bật sẵn ba mục tạo tên, mật khẩu ngẫu nhiên và gửi email. Hủy cả hai biểu mẫu. Không gửi thư trên Trial hoặc cấp lại tài khoản thật. Không có bản thư kích hoạt Trial để so nội dung.
+
+Thư cấp mới từ hồ sơ hoặc quản lý tài khoản, kích hoạt theo lịch và gửi lại lời mời dùng mẫu HOffice – Kích hoạt tài khoản. Có tên đăng nhập, liên kết thiết lập mật khẩu lần đầu, thời hạn và URL đăng nhập. Quên mật khẩu và quản trị viên đặt lại dùng mẫu cũ. Màn hình xác nhận sau khi bấm liên kết dùng câu trung tính cho cả hai trường hợp.
+
+Đã kiểm tra 41 ca API liên quan và chạy Keycloak 26.6.2, PostgreSQL 18, SMTP nội bộ tách riêng. Tạo hồ sơ QA, cấp tài khoản với cả ba lựa chọn, quên mật khẩu, gửi lại lời mời, quản trị viên đặt lại. Bốn lượt đúng tiêu đề và nội dung HTML, văn bản, ghi nhận đủ nhật ký và đăng nhập thành công bằng mật khẩu mới. Kiểm tra thêm hết hạn, liên kết đã dùng, xác nhận sai và mật khẩu ngắn. Dọn dịch vụ và dữ liệu thử. Không gửi mật khẩu qua email.
+
 ## 29/12/2026 · CORE-31 / CORE-29 · Lưu tùy chỉnh khi chuyển phiên bản
 
 Chrome trên production, cùng phiên đăng nhập. Máy dự phòng nhận lưu lượng từ 15h01m41 đến 15h03m36. Lưu ẩn Dashboard trong menu Chấm công lúc 15h02m36. Tải lại, đối chiếu đủ năm mục còn bật và JSON đã lưu. Khôi phục lúc 15h03m17 khi web, API và worker chính đang được tạo lại. Cả hai PATCH đều trả 200 ở web và API. Sau DEPLOY_OK 071d2f5, tải lại thấy đủ sáu mục ban đầu, cùng bản ghi và giá trị gốc, thời điểm cập nhật thay đổi theo lần lưu. Trong khoảng dự phòng có 425 yêu cầu, không ghi nhận 5xx. Một kết nối lâu tới API chính kết thúc sau khi tải lại tab thử. Chưa kiểm tra các luồng lưu nghiệp vụ khác.

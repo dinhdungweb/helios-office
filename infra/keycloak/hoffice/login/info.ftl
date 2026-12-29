@@ -3,8 +3,8 @@
 <#assign updated = !actionUri?has_content && (!pageRedirectUri?has_content || pageRedirectUri == properties.hofficeLogin) && message?? && message.type == "success" &&
   (message.summary == msg("accountUpdatedMessage") || message.summary == msg("accountPasswordUpdatedMessage"))>
 <#if confirming>
-  <@hoff.card title="Đặt lại mật khẩu">
-    <p class="login-card-intro">Bạn đã yêu cầu đặt lại mật khẩu HOffice. Chọn Tiếp tục để tạo mật khẩu mới.</p>
+  <@hoff.card title="Thiết lập mật khẩu">
+    <p class="login-card-intro">Chọn Tiếp tục để tạo mật khẩu mới cho tài khoản HOffice của bạn.</p>
     <#if requiredActions?size gt 1>
       <ul><#list requiredActions as action><li>${msg("requiredAction." + action)}</li></#list></ul>
     </#if>

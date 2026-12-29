@@ -3,7 +3,15 @@ services:
   keycloak:
     environment:
       HOFFICE_LOGIN_URL: "${HOFFICE_LOGIN_URL:-/login}"
+      HOFFICE_EMAIL_LOGIN_URL: "${HOFFICE_EMAIL_LOGIN_URL:?Set the public HTTPS login URL for activation emails}"
+      KC_SPI_EMAIL_TEMPLATE__PROVIDER: hoffice
     volumes:
+      - type: bind
+        source: "${HOFFICE_THEME_DIR}/../hoffice-email.jar"
+        target: /opt/keycloak/providers/hoffice-email.jar
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: "${HOFFICE_THEME_DIR:?Set HOFFICE_THEME_DIR to the absolute path of the packaged hoffice directory}"
         target: /opt/keycloak/themes/hoffice

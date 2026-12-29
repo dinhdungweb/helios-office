@@ -639,7 +639,7 @@ export class AccountAccessService {
         });
       }
 
-      await this.keycloakAdmin.sendRequiredActionsEmail(keycloakUserId, ["UPDATE_PASSWORD"]);
+      await this.keycloakAdmin.sendActivationEmail(keycloakUserId);
 
       const updated = await this.prisma.userAccount.update({
         where: { id: account.id },
@@ -1271,7 +1271,7 @@ export class AccountAccessService {
     }
 
     try {
-      await this.keycloakAdmin.sendRequiredActionsEmail(account.keycloakUserId, ["UPDATE_PASSWORD"]);
+      await this.keycloakAdmin.sendActivationEmail(account.keycloakUserId);
       const updated = await this.prisma.userAccount.update({
         where: { id: account.id },
         data: {

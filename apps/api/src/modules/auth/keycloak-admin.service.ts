@@ -187,7 +187,11 @@ export class KeycloakAdminService {
     await this.updateUser(userId, { enabled });
   }
 
-  async sendRequiredActionsEmail(userId: string, actions: string[]) {
+  sendActivationEmail(userId: string) {
+    return this.sendRequiredActionsEmail(userId, ["UPDATE_PASSWORD"], "activation");
+  }
+
+  async sendRequiredActionsEmail(userId: string, actions: string[], purpose?: "activation") {
     const token = await this.getAdminToken();
     const url = this.adminUrl(`users/${encodeURIComponent(userId)}/execute-actions-email`);
     const clientId = this.config.get<string>("KEYCLOAK_ACCOUNT_CLIENT_ID") || this.config.get<string>("KEYCLOAK_CLIENT_ID");
@@ -210,7 +214,9 @@ export class KeycloakAdminService {
       method: "PUT",
       headers: {
         Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
+        // Request-local only. Forgot/admin resets use the unchanged Keycloak template.
+        ...(purpose === "activation" ? { "X-Helios-Mail-Purpose": "activation" } : {})
       },
       body: JSON.stringify(actions)
     });

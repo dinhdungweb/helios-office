@@ -1,3 +1,7 @@
+## 29/12/2026 · AU-05 · Thư kích hoạt
+
+Đóng gói và cài cả theme lẫn provider theo `infra/keycloak/README.md` trước khi chuyển API. Khi thay hoặc nâng Keycloak phải giữ hai mount, cấu hình provider và URL đăng nhập HTTPS. CORE-31 chỉ chuyển web, API và worker. Chạy `python3 infra/keycloak/test_theme.py -v` khi đổi theme hoặc phiên bản Keycloak. Không gửi lại hàng loạt thư cũ.
+
 ## 29/12/2026 · CORE-31 · Giữ dịch vụ trong khi chuyển bản
 
 Đã cài bộ điều khiển và cấu hình Nginx trên VPS. Đã thử chuyển lưu lượng qua cặp dự phòng và trở về bản chính d6504b2. Production đã chuyển sang f75e045 chứa 723a014 lúc 14h05m11. Không có 5xx trong 37 giây thay cả ba container. Đã dọn cặp dự phòng và xác minh timer hoạt động.

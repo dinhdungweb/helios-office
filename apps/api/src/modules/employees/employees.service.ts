@@ -2270,7 +2270,7 @@ export class EmployeesService {
     }
 
     try {
-      await this.keycloakAdmin.sendRequiredActionsEmail(account.keycloakUserId, ["UPDATE_PASSWORD"]);
+      await this.keycloakAdmin.sendActivationEmail(account.keycloakUserId);
       const updated = await this.prisma.userAccount.update({
         where: { id: account.id },
         data: {
