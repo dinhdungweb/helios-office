@@ -104,6 +104,17 @@
 }
 
 .fieldImportMapping > button { margin-bottom: var(--space-3); }
+.datasetColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 550px) minmax(0, 1fr);
+  gap: calc(var(--space-8) * 2);
+  width: 100%;
+}
+.datasetGuide { display: grid; gap: var(--space-5); align-content: start; }
+.datasetGuide h3 { margin: 0; font-size: var(--font-size-md); }
+.datasetGuide ul { display: grid; gap: var(--space-3); margin: 0; padding-inline-start: var(--space-8); }
+.datasetGuide code { overflow-wrap: anywhere; color: var(--color-primary-strong); }
+.required { color: var(--color-danger); font-style: normal; }
 .fieldImportError { color: var(--color-danger); }
 
 .fieldImportFooter {
@@ -217,6 +228,8 @@
 }
 
 @media (max-width: 950px) {
+  .datasetColumns { grid-template-columns: minmax(0, 1fr); }
+
   .workspace {
     grid-template-columns: minmax(0, 1fr);
   }

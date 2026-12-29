@@ -10,6 +10,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { monthChunks } from "../attendance/attendance-recalc.service";
 import { payrollStandardUnits } from "./payroll-standard-units";
 import { localDate } from "../attendance/engine/zoned-time";
+import { payrollDependents, payrollEmployeeContext, usesDependents } from "./payroll-datasets";
 import { PIECEWORK_AMOUNT, pieceworkTotals, usesPiecework } from "./payroll-piecework";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { SALARY_PII, SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
@@ -18,7 +19,7 @@ import { rowAt } from "../salary-profiles/salary-timeline";
 import type { PayrollCyclePreviewDto } from "./payroll-cycle-preview.dto";
 import { PayrollDecimal, PayrollFormulaError } from "./payroll-expression";
 import type { PayrollPreviewColumnDto, PayrollPreviewSegmentDto } from "./payroll-template-preview.dto";
-import { previewPayrollTemplate } from "./payroll-template-preview";
+import { NUMBER_DEPENDENT, previewPayrollTemplate, type PayrollRowContext } from "./payroll-template-preview";
 
 const payrollManage = "permission.payroll.manage";
 const toDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -168,15 +169,16 @@ export class PayrollCyclePreviewService {
         }
       }
       const piecework = usesPiecework(columns) ? await pieceworkTotals(tx, id, employee.id, segments) : null;
+      const dependents = usesDependents(columns) ? String(await payrollDependents(tx, employee.id, cycle)) : null;
       const imports = importedInputs(input, segments, columns.some(({ source }) => source === "import"));
       const standardWorkdays = input.standardWorkdays ?? (!selectedSource&&columns.some(column => column.source === "system" && column.value === "NUMBER_WORKDAY") ? await payrollStandardUnits(tx, employee.id, start, end) : undefined);
       const requested = new Set(columns.filter(column => column.source === "system").map(column => column.value ?? ""));
       const inputs = segments.map(({ from, to, systemValues }, index) => ({
         from, to,
-        systemValues: { ...systemValues, ...payrollAttendanceValues(days.filter(day => toDay(day.workDate) >= from && toDay(day.workDate) <= to), requested), ...(selectedSource?payrollTemplateSourceValues(selectedSource,employee.id,from,to,requested):{}), ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(standardWorkdays != null && { NUMBER_WORKDAY: standardWorkdays }) },
+        systemValues: { ...systemValues, ...payrollAttendanceValues(days.filter(day => toDay(day.workDate) >= from && toDay(day.workDate) <= to), requested), ...(selectedSource?payrollTemplateSourceValues(selectedSource,employee.id,from,to,requested):{}), ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(dependents !== null && { [NUMBER_DEPENDENT]: dependents }), ...(standardWorkdays != null && { NUMBER_WORKDAY: standardWorkdays }) },
         importedValues: imports[index]
       }));
-      const result = this.evaluate(columns, inputs);
+      const result = this.evaluate(columns, inputs, await payrollEmployeeContext(tx, this.pii, id, cycle.periodEnd, columns, employee.id));
       const template = { id: cycle.pinnedTemplate.templateId, version: cycle.pinnedTemplate.number };
       const salarySegments = segments.map(({ from, to, profileId }) => ({ from, to, profileId }));
       return { cycleId: id, employeeId: employee.id, template, sources, from, to, attendance, salarySegments, inputs, result };
@@ -240,9 +242,9 @@ export class PayrollCyclePreviewService {
     return periods.map(({ month, lockedAt }) => ({ month, lockedAt: lockedAt!.toISOString() }));
   }
 
-  private evaluate(columns: PayrollPreviewColumnDto[], segments: PayrollPreviewSegmentDto[]) {
+  private evaluate(columns: PayrollPreviewColumnDto[], segments: PayrollPreviewSegmentDto[], context: PayrollRowContext) {
     try {
-      return previewPayrollTemplate({ columns, segments });
+      return previewPayrollTemplate({ columns, segments }, [], context);
     } catch (error) {
       if (!(error instanceof PayrollFormulaError)) throw error;
       throw new BadRequestException(error.message);

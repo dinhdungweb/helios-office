@@ -30,6 +30,7 @@ import { PayrollIntegrationController } from "./payroll-integration.controller";
 import { PayrollIntegrationGuard } from "./payroll-integration.guard";
 import { PayrollIntegrationSettingsController } from "./payroll-integration-settings.controller";
 import { PayrollSecondaryAssignmentsController } from "./payroll-secondary-assignments.controller";
+import { PayrollDatasetsController } from "./payroll-datasets.controller";
 import { PayslipsController } from "./payslips.controller";
 import { PayslipFeedbackController } from "./payslip-feedback.controller";
 
@@ -41,7 +42,7 @@ import { PayslipFeedbackController } from "./payslip-feedback.controller";
     PayrollController, PayrollCyclesController, PayrollCycleAttachmentsController, PayrollWorkbookController, PayrollCyclePreviewController,
     PayrollTemplatePreviewController, PayrollTemplatesController, PayrollCycleMutationsController, PayrollItemMutationsController,
     PayrollSettingsController, PayrollLockRulesController, PayrollProductTypesController, PayrollProductsController, PayslipsController,
-    PayrollIntegrationController, PayrollIntegrationSettingsController, PayslipFeedbackController, PayrollSecondaryAssignmentsController, PayrollPieceworkController, PayrollConsolidationsController
+    PayrollIntegrationController, PayrollIntegrationSettingsController, PayslipFeedbackController, PayrollSecondaryAssignmentsController, PayrollPieceworkController, PayrollConsolidationsController, PayrollDatasetsController
   ],
   providers: [PayrollService, PayrollCyclesService, PayrollTemplatesService, PayrollWorkbookService, PayrollCycleMutationsService, PayrollCycleAttachmentsService, PayrollIntegrationGuard, PayrollProductPhotoPolicy],
   exports: [PayrollCyclesService]

@@ -1793,10 +1793,10 @@ modules:
         note: "Phase 4 task 4: danh mục tối thiểu (Lương / Phụ cấp, tính thuế TNCN, tính BHXH, 11 khoản mặc định), sửa / ngừng dùng / xoá khi chưa dùng; ghi cần permission.salary.manage. Còn (Phase 5): khấu trừ, công thức"
       - id: PY-06
         title: Mẫu bảng lương + công thức
-        api: ["GET /payroll-templates", "GET /payroll-templates/code-policy", "GET /payroll-templates/options", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview"]
+        api: ["GET /payroll-templates", "GET /payroll-templates/code-policy", "GET /payroll-templates/options", "GET /payroll-templates/:id", "POST /payroll-templates", "PATCH /payroll-templates/:id", "DELETE /payroll-templates/:id", "POST /payroll-templates/preview", "GET /payroll-templates/:id/datasets", "POST /payroll-templates/:id/datasets"]
         ui: ["/apps/payroll/templates (danh sách, cấu hình, lịch sử và tính thử)"]
         status: partial
-        note: "Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Tạo mẫu hỗ trợ mã tự sinh theo cấu trúc cấu hình, bộ đếm tuần tự và tùy chọn cho nhập mã tay. Kỳ mới ghim phiên bản đã chọn. 08/12 đã nối nguồn công đã chốt, công chuẩn và hồ sơ lương hiệu lực theo PY-08, nghiệm thu Safari QA hai giai đoạn. 09/12 Admin tự cấu hình nguồn/phạm vi/quản lý/phiếu/mô tả cùng phiên bản, kỳ kế thừa; thêm average và THUC_LINH tường minh. Safari QA tạo mẫu và kỳ2người53triệu, sửa mẫu v2 không đổi kỳ v1. 09/12 bổ sung lịch tự tạo có kiểm lại quyền, quyền xem theo 5 đối tượng/4 phạm vi giao quyền phân hệ, liên kết báo cáo và tổng/min/max/trung bình theo cột. Safari QA lưu mẫu → worker tạo kỳ tháng trước → kỳ công 2 người tính 1.000/người, tổng hợp trung bình 1.000 → mẫu v2 đổi quyền, Khang vẫn xem kỳ v1 và bị chặn kỳ v2. Còn sửa quyền/công thức riêng tại kỳ, đối chiếu đầy đủ tách dòng Trial và sửa cột Excel; chưa xác nhận Trial có tự cấp quyền phân hệ khi gán người xem. Xem docs/test-reports/2026-12-09-payroll-template-advanced.md. 09/12 sửa UI theo form Trial hiện hành: ô chọn 48px, nhóm thu gọn, nhãn nổi, nút thêm cột tròn, bỏ hướng dẫn kỹ thuật/tính thử khỏi form chính, bỏ shortcut dư trong danh sách; thứ tự chi tiết và lịch sử hoạt động theo mẫu. Safari desktop và 574px/zoom115% đạt. Không đánh dấu parity toàn bộ khi chức năng còn mở."
+        note: "29/12 thêm hàm SA_PIT, GET/SUM/MIN/MAX/AVG_DATA_VALUE, DATA_FIELD, toán tử && và ||, dùng thẳng PERSONNEL_CODE/PERSONNEL_NAME/JOB_TITLE; import dữ liệu tính toán lương vào mẫu, mỗi bộ một tab; cần quyền lương toàn công ty, dữ liệu mã hóa. Đã có danh sách, lưu mẫu, phiên bản bất biến, kiểm tra công thức và tính thử bốn nguồn cột dạng số. Tạo mẫu hỗ trợ mã tự sinh theo cấu trúc cấu hình, bộ đếm tuần tự và tùy chọn cho nhập mã tay. Kỳ mới ghim phiên bản đã chọn. 08/12 đã nối nguồn công đã chốt, công chuẩn và hồ sơ lương hiệu lực theo PY-08, nghiệm thu Safari QA hai giai đoạn. 09/12 Admin tự cấu hình nguồn/phạm vi/quản lý/phiếu/mô tả cùng phiên bản, kỳ kế thừa; thêm average và THUC_LINH tường minh. Safari QA tạo mẫu và kỳ2người53triệu, sửa mẫu v2 không đổi kỳ v1. 09/12 bổ sung lịch tự tạo có kiểm lại quyền, quyền xem theo 5 đối tượng/4 phạm vi giao quyền phân hệ, liên kết báo cáo và tổng/min/max/trung bình theo cột. Safari QA lưu mẫu → worker tạo kỳ tháng trước → kỳ công 2 người tính 1.000/người, tổng hợp trung bình 1.000 → mẫu v2 đổi quyền, Khang vẫn xem kỳ v1 và bị chặn kỳ v2. Còn sửa quyền/công thức riêng tại kỳ, đối chiếu đầy đủ tách dòng Trial và sửa cột Excel; chưa xác nhận Trial có tự cấp quyền phân hệ khi gán người xem. Xem docs/test-reports/2026-12-09-payroll-template-advanced.md. 09/12 sửa UI theo form Trial hiện hành: ô chọn 48px, nhóm thu gọn, nhãn nổi, nút thêm cột tròn, bỏ hướng dẫn kỹ thuật/tính thử khỏi form chính, bỏ shortcut dư trong danh sách; thứ tự chi tiết và lịch sử hoạt động theo mẫu. Safari desktop và 574px/zoom115% đạt. Không đánh dấu parity toàn bộ khi chức năng còn mở."
         depends: [PY-05]
       - id: PY-07
         title: Hồ sơ lương nhân sự (lương cơ bản, phụ cấp, lịch sử thay đổi)
@@ -1829,8 +1829,9 @@ modules:
         status: todo
       - id: PY-12
         title: Thuế TNCN luỹ tiến + giảm trừ gia cảnh
-        api: ["GET /payroll-settings/pit", "PATCH /payroll-settings/pit"]
-        status: todo
+        api: []
+        status: partial
+        note: "29/12 làm theo Trial: thuế và giảm trừ nằm trong công thức mẫu, không có trang cấu hình riêng. Hàm SA_PIT(thu nhập tính thuế) theo tháng kết thúc kỳ: từ 01/2026 dùng 5 bậc của Luật 109/2025/QH15 điều 9 (10/30/60/100 triệu; 5-35%), trước đó 7 bậc cũ; không làm tròn. Cột hệ thống NUMBER_DEPENDENT (Số người phụ thuộc) đếm người thân đánh dấu phụ thuộc còn hiệu lực bất kỳ ngày nào trong kỳ (HR-23), lấy lại mỗi lần tính. Kiểm bằng apps/api/test/py12-payroll-data.integration.cjs. Còn trang Thuế TNCN và báo cáo thuế của Trial; chưa đối chiếu số SA_PIT với Trial; chờ kế toán xác nhận biểu và mức giảm trừ."
         depends: [HR-23]
       - id: PY-13
         title: Thưởng / phạt / khấu trừ trong kỳ
@@ -1862,10 +1863,10 @@ modules:
         note: "Luồng trao đổi nhân viên và HCNS áp hạn theo lần chốt gần nhất, mã hóa nội dung, audit sự kiện gửi, kiểm tra phạm vi quản lý và xem phiếu cá nhân. Còn thông báo tin nhắn mới. 09/12 sửa tương thích mã kỳ cũ pay-YYYY-MM ở lớp tham số API, vẫn giữ UUID mới và guard/phạm vi/2FA hiện có; không đổi ID hoặc dữ liệu cũ."
       - id: PY-18
         title: Import / export bảng lương
-        api: ["POST /payroll-cycles/import/preview", "POST /payroll-cycles/import/commit", "GET /payroll-cycles/import/history", "POST /payroll-cycles/:id/import", "POST /payroll-cycles/:id/import-notes", "GET /payroll-cycles/:id/export"]
+        api: ["POST /payroll-cycles/import/preview", "POST /payroll-cycles/import/commit", "GET /payroll-cycles/import/history", "POST /payroll-cycles/:id/import", "POST /payroll-cycles/:id/import-notes", "GET /payroll-cycles/:id/datasets", "POST /payroll-cycles/:id/datasets", "GET /payroll-cycles/:id/export"]
         ui: ["/apps/payroll/cycles (Import, Export)", "/apps/payroll/cycles/import", "/apps/payroll/cycles/import/history", "/apps/payroll/cycles/:id/import"]
         status: partial
-        note: "Tạo kỳ nháp từ Excel với từ khóa, ánh xạ cột, lỗi theo hàng, xem trước, lịch sử, chống gửi lại, mã hóa và xuất cột bổ sung. Kỳ nháp hiện có nhận giá trị và ghi chú theo mã nhân sự, cột và dòng tách. Ghi chú mã hóa và hỗ trợ quyền xem riêng theo ô. Còn Import dữ liệu dùng trong hàm tính lương và quyền xem cấp kỳ."
+        note: "Tạo kỳ nháp từ Excel với từ khóa, ánh xạ cột, lỗi theo hàng, xem trước, lịch sử, chống gửi lại, mã hóa và xuất cột bổ sung. Kỳ nháp hiện có nhận giá trị và ghi chú theo mã nhân sự, cột và dòng tách. Ghi chú mã hóa và hỗ trợ quyền xem riêng theo ô. 29/12 thêm Import dữ liệu tính toán lương cho kỳ nháp, bộ của kỳ ưu tiên hơn bộ cùng từ khóa của mẫu. Còn quyền xem cấp kỳ."
         depends: [CORE-18, CORE-19]
       - id: PY-19
         title: Quyền xem lương theo phạm vi + mã hoá dữ liệu lương

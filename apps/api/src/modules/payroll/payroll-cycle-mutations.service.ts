@@ -25,7 +25,7 @@ const activityActions = [
   "payroll_cycle.create", "payroll_cycle.rename", "payroll_cycle.configuration.update", "payroll_cycle.lock", "payroll_cycle.unlock",
   "payroll_cycle.submit", "payroll_cycle.approve", "payroll_cycle.return", "payroll_cycle.publish",
   "payroll_cycle.calculate", "payroll_cycle.recalculate", ...memberHistoryActions,
-  "payroll_cycle.item.create", "payroll_cycle.item.update", "payroll_cycle.fields.import", "payroll_cycle.notes.import",
+  "payroll_cycle.item.create", "payroll_cycle.item.update", "payroll_cycle.fields.import", "payroll_cycle.notes.import", "payroll_cycle.dataset.import",
   "payroll_cycle.attachment.add"
 ];
 const memberSelect = {

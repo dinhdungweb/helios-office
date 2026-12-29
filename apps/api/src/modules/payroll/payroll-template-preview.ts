@@ -1,12 +1,16 @@
-import { compilePayrollExpression, parsePayrollNumber, PayrollDecimal, PayrollFormulaError, payrollNumeric, type PayrollScalar } from "./payroll-expression";
+import { compilePayrollExpression, parsePayrollNumber, PayrollDecimal, PayrollFormulaError, payrollNumeric, type PayrollFormulaContext, type PayrollScalar } from "./payroll-expression";
 import { PIECEWORK_AMOUNT } from "./payroll-piecework";
 import type { PayrollPreviewColumnDto, PayrollTemplatePreviewDto } from "./payroll-template-preview.dto";
 
+export const NUMBER_DEPENDENT = "NUMBER_DEPENDENT";
 const systemKeys = new Set([
   "SALARY_TYPE_CB", "SALARY_TYPE_HQ", "SALARY_TYPE_LD", "NUMBER_WORKDAY", "CAL_WORKDAY", "WORKDAY_ON", "OVERTIME_MINUTES",
   "PAID_LEAVE_UNITS", "INSURANCE_SALARY", "CAL_HOUR_OVERTIME_SHIFTDAY", "CAL_HOUR_OVERTIME_LEAVEDAY",
-  "CAL_HOUR_OVERTIME_HOLIDAY", "CONG_PCXANG", PIECEWORK_AMOUNT
+  "CAL_HOUR_OVERTIME_HOLIDAY", "CONG_PCXANG", NUMBER_DEPENDENT, PIECEWORK_AMOUNT
 ]);
+// Every payroll row carries these, so formulas may use them without a column of their own.
+export const PERSON_KEYS = ["PERSONNEL_CODE", "PERSONNEL_NAME", "JOB_TITLE"] as const;
+export type PayrollRowContext = PayrollFormulaContext & { person?: Partial<Record<(typeof PERSON_KEYS)[number], string>> };
 type CompiledColumn = PayrollPreviewColumnDto & {
   formula?: ReturnType<typeof compilePayrollExpression>;
   totalFormula?: ReturnType<typeof compilePayrollExpression>;
@@ -30,6 +34,9 @@ function compile(column: PayrollPreviewColumnDto): CompiledColumn {
         if (!value || !systemKeys.has(value)) throw new PayrollFormulaError("Chọn một nguồn hệ thống hợp lệ.");
         if (value === PIECEWORK_AMOUNT && (normalized.aggregate !== "sum" || aggregateFormula)) {
           throw new PayrollFormulaError("Nguồn tiền sản lượng cần tổng hợp bằng Tổng.");
+        }
+        if (value === NUMBER_DEPENDENT && normalized.aggregate === "sum" && !aggregateFormula) {
+          throw new PayrollFormulaError("Số người phụ thuộc giống nhau ở mọi dòng, chọn Giá trị của hàng cuối cùng.");
         }
         return normalized;
       case "constant": return { ...normalized, constant: parsePayrollNumber(value) };
@@ -60,6 +67,7 @@ function computationOrder(columns: CompiledColumn[], formula: "formula" | "total
     visiting.add(column.key);
     for (const key of column[formula]?.references ?? []) {
       const dependency = byKey.get(key);
+      if (!dependency && (PERSON_KEYS as readonly string[]).includes(key)) continue;
       if (!dependency) throw new PayrollFormulaError(`Cột ${column.key} tham chiếu từ khóa không có trong mẫu: ${key}.`);
       visit(dependency);
     }
@@ -108,7 +116,7 @@ export function validatePayrollTemplateColumns(input: PayrollPreviewColumnDto[])
     try {
       if (column.constant) {
         known.set(column.key, checked(column.constant));
-      } else if (column.formula && [...column.formula.references].every((key) => known.has(key))) {
+      } else if (column.formula && !column.formula.usesData && !column.formula.usesMonth && [...column.formula.references].every((key) => known.has(key))) {
         known.set(column.key, checked(column.formula.evaluate(known)));
       }
     } catch (error) {
@@ -124,16 +132,16 @@ export function validatePayrollTemplateColumns(input: PayrollPreviewColumnDto[])
   }));
 }
 
-export function previewPayrollTemplate(input: PayrollTemplatePreviewDto, overrides: Record<string, string>[] = []) {
+export function previewPayrollTemplate(input: PayrollTemplatePreviewDto, overrides: Record<string, string>[] = [], context: PayrollRowContext = {}) {
   const columns = input.columns.map(compile);
   const order = computationOrder(columns);
   const rows = input.segments.map((segment, index) => {
-    const values = new Map<string, PayrollScalar>();
+    const values = new Map<string, PayrollScalar>(Object.entries(context.person ?? {}));
     for (const column of order) {
       try {
         const manual = column.formula && overrides[index] && Object.hasOwn(overrides[index], column.key);
         const value = manual ? parsePayrollNumber(overrides[index][column.key])
-          : column.formula ? column.formula.evaluate(values)
+          : column.formula ? column.formula.evaluate(values, context)
           : column.constant ?? (column.source === "system"
             ? readInput(segment.systemValues, column.value!)
             : readInput(segment.importedValues, column.key, column.inputType));
@@ -145,12 +153,12 @@ export function previewPayrollTemplate(input: PayrollTemplatePreviewDto, overrid
     }
     return values;
   });
-  const totals = new Map<string, PayrollScalar>();
+  const totals = new Map<string, PayrollScalar>(Object.entries(context.person ?? {}));
   const toCell = (value: PayrollScalar) => typeof value === "string" ? value : value.toFixed();
   for (const column of computationOrder(columns, "totalFormula")) {
     try {
       const manual = rows.length === 1 && column.formula && overrides[0] && Object.hasOwn(overrides[0], column.key);
-      const value = column.totalFormula && !manual ? column.totalFormula.evaluate(totals) : aggregate(rows.map((row) => row.get(column.key)!), column.aggregate);
+      const value = column.totalFormula && !manual ? column.totalFormula.evaluate(totals, context) : aggregate(rows.map((row) => row.get(column.key)!), column.aggregate);
       totals.set(column.key, checked(value));
     } catch (error) {
       if (!(error instanceof PayrollFormulaError)) throw error;

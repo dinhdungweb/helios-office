@@ -10,6 +10,7 @@ export function canManagePayroll(account: {
 }
 
 export const pieceworkAmountKey = "PIECEWORK_AMOUNT";
+export const dependentCountKey = "NUMBER_DEPENDENT";
 
 export const payrollSystems = [
   { value: "SALARY_TYPE_CB", label: "Lương cơ bản" },
@@ -25,6 +26,7 @@ export const payrollSystems = [
   { value: "OVERTIME_MINUTES", label: "Phút làm thêm" },
   { value: "PAID_LEAVE_UNITS", label: "Công nghỉ có lương" },
   { value: "INSURANCE_SALARY", label: "Lương đóng bảo hiểm" },
+  { value: dependentCountKey, label: "Số người phụ thuộc" },
   { value: pieceworkAmountKey, label: "Tiền sản lượng" }
 ];
 
@@ -104,5 +106,8 @@ export type PayrollTemplateDetail = PayrollTemplateSummary & {
   positions?: PayrollTemplateOptions["positions"];
   jobTitles?: PayrollTemplateOptions["jobTitles"]; permissionGroups?: PayrollTemplateOptions["permissionGroups"];
 };
+
+export type PayrollDatasetSummary = { id: string; keyword: string; name: string };
+export type PayrollDataset = PayrollDatasetSummary & { columns: string[]; rows: string[][] };
 
 export type PayrollTemplateConfiguration = { name: string; columns: PayrollColumn[]; configuration?: PayrollTemplateDefaults };

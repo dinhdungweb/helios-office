@@ -2,15 +2,19 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CaretLeft, Clock, PencilSimple, Plus } from "@/lib/icons";
-import { payrollTemplatePath, type PayrollTemplateDetail as Template } from "@/lib/payroll-template";
+import { ResponsiveTable } from "@/components/ui/primitives";
+import { CaretLeft, Clock, FileImport, PencilSimple, Plus } from "@/lib/icons";
+import { payrollTemplatePath, type PayrollDataset, type PayrollTemplateDetail as Template } from "@/lib/payroll-template";
 import { PayrollCycleCreate } from "./payroll-cycle-create";
 import { PayrollFormulaColumns } from "./payroll-formula-columns";
 import styles from "./payroll-detail.module.css";
 
 const timestamp = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
 
-export function PayrollTemplateDetail({ template, currentYear }: { template: Template; currentYear: number }) {
+export function PayrollTemplateDetail({ template, currentYear, datasets = [], keyword }: {
+  template: Template; currentYear: number; datasets?: PayrollDataset[]; keyword?: string;
+}) {
+  const dataset = datasets.find((row) => row.keyword === keyword);
   const [creating, setCreating] = useState(false);
   const { snapshot, versions } = template;
   const canEdit = !template.archivedAt && snapshot.number === template.currentVersion;
@@ -21,16 +25,29 @@ export function PayrollTemplateDetail({ template, currentYear }: { template: Tem
     <main aria-label="Chi tiết loại bảng lương">
       <div className={styles.detailBar}>
         <Link className={styles.iconAction} href={payrollTemplatePath} aria-label="Danh sách loại bảng lương"><CaretLeft size={16} /></Link>
-        <Link className={styles.currentTab} href={`${url}&version=${snapshot.number}`} aria-current="page">Chi tiết</Link>
+        <Link className={dataset ? undefined : styles.currentTab} href={`${url}&version=${snapshot.number}`} aria-current={dataset ? undefined : "page"}>Chi tiết</Link>
+        {datasets.map((row) => <Link key={row.id} className={row === dataset ? styles.currentTab : undefined} title={row.name}
+          href={`${url}&data=${row.keyword}`} aria-current={row === dataset ? "page" : undefined}>{row.keyword}</Link>)}
         <div className={styles.detailActions}>
           {canEdit && <>
             <button type="button" onClick={() => setCreating(true)}><Plus size={16} /> Bảng lương</button>
+            <details className={styles.cycleActions}>
+              <summary><FileImport size={16} aria-hidden="true" /> Import</summary>
+              <div className={styles.actionMenu}><div className={styles.actionGroup}>
+                <Link href={`${url}&mode=import`}>Import dữ liệu tính toán lương</Link>
+              </div></div>
+            </details>
             <Link href={`${url}&mode=edit`}><PencilSimple size={16} /> Sửa</Link>
           </>}
         </div>
       </div>
       {template.archivedAt && <p role="status" className={styles.cycleNotice}>Loại bảng lương đã ngừng sử dụng.</p>}
-      <div className={styles.templateLayout}>
+      {dataset ? <ResponsiveTable label={dataset.name}>
+        <table className={styles.grid}>
+          <thead><tr><th>STT</th>{dataset.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
+          <tbody>{dataset.rows.map((row, index) => <tr key={index}><td>{index + 1}</td>{row.map((cell, column) => <td key={column}>{cell}</td>)}</tr>)}</tbody>
+        </table>
+      </ResponsiveTable> : <div className={styles.templateLayout}>
         <div className={styles.stack}>
           <details open className={styles.panel} aria-labelledby="payroll-template-summary">
             <summary><h2 id="payroll-template-summary">Thông tin chung</h2></summary>
@@ -75,7 +92,7 @@ export function PayrollTemplateDetail({ template, currentYear }: { template: Tem
             </li>
           ))}</ol>
         </details>
-      </div>
+      </div>}
       {creating && <PayrollCycleCreate template={template} currentYear={currentYear} onClose={() => setCreating(false)} />}
     </main>
   );

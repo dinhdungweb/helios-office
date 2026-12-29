@@ -1026,6 +1026,20 @@
   white-space: nowrap;
 }
 
+.cycleActions > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 36px;
+  padding-inline: var(--space-2);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.cycleActions > summary::-webkit-details-marker { display: none; }
+.cycleActions > summary:hover { color: var(--color-primary-strong); }
+
 .cycleActions > .actionToggle {
   display: grid;
   place-items: center;

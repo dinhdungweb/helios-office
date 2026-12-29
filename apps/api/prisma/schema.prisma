@@ -2081,6 +2081,27 @@ model PayrollTemplate {
   createdAt      DateTime                 @default(now())
   updatedAt      DateTime                 @updatedAt
   versions       PayrollTemplateVersion[]
+  datasets       PayrollDataset[]
+}
+
+// PY-06: rows imported from Excel for GET_DATA_VALUE & co. Belongs to a template or to one cycle (CHECK in the migration).
+model PayrollDataset {
+  id          String           @id @default(uuid())
+  templateId  String?
+  cycleId     String?
+  keyword     String
+  name        String
+  columns     Json
+  rowsCipher  String // encrypted JSON string[][]
+  rowCount    Int
+  createdById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  template    PayrollTemplate? @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  cycle       PayrollCycle?    @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, keyword])
+  @@unique([cycleId, keyword])
 }
 
 model PayrollTemplateVersion {
@@ -2125,6 +2146,7 @@ model PayrollCycle {
   deletedAt          DateTime?
   members            PayrollCycleMember[]
   items              PayrollItem[]
+  datasets           PayrollDataset[]
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 

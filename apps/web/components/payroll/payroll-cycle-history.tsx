@@ -26,6 +26,7 @@ const labels: Record<string, string> = {
   "item.update": "đã sửa số liệu lương",
   "fields.import": "đã import giá trị các trường",
   "notes.import": "đã import ghi chú các trường",
+  "dataset.import": "đã import dữ liệu tính toán lương",
   "attachment.add": "đã thêm tài liệu"
 };
 const time = new Intl.DateTimeFormat("vi-VN", {

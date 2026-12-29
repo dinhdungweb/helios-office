@@ -118,7 +118,8 @@ export function PayrollCycleToolbarMenus({ id, name, status, canManage, hasTempl
             : <button type="button" disabled>Import giá trị các trường</button>}
           {draft ? <Link href={`${payrollCyclePath}/${encodeURIComponent(id)}/import?mode=notes` as Route} onClick={close}>Import ghi chú các trường</Link>
             : <button type="button" disabled>Import ghi chú các trường</button>}
-          <button type="button" disabled>Import dữ liệu tính toán lương</button>
+          {draft && hasTemplate ? <Link href={`${payrollCyclePath}/${encodeURIComponent(id)}/import?mode=data` as Route} onClick={close}>Import dữ liệu tính toán lương</Link>
+            : <button type="button" disabled>Import dữ liệu tính toán lương</button>}
         </div>
       </div>}
     </div>}

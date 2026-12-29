@@ -8,7 +8,7 @@ import { FormSelect } from "@/components/ui/form-controls";
 import { Button, FormField, FormInput, ModalDialog, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
 import { CaretDown, Plus, X } from "@/lib/icons";
 import {
-  payrollAggregates, payrollSources, payrollSystems, payrollTemplatePath, pieceworkAmountKey,
+  dependentCountKey, payrollAggregates, payrollSources, payrollSystems, payrollTemplatePath, pieceworkAmountKey,
   type PayrollColumn, type PayrollPreview, type PayrollSegment, type PayrollTemplateDetail, type PayrollTemplateDefaults
 } from "@/lib/payroll-template";
 import { archivePayrollTemplateAction, previewPayrollAction, savePayrollTemplateAction } from "@/lib/payroll-template-actions";
@@ -237,7 +237,8 @@ export function PayrollTemplatePreview({ mode, template, allowManualCode = true 
                           const [source, variable] = value.split(":");
                           if (source === column.source && (source !== "system" || variable === column.value)) return;
                           updateColumn(column.id, { source: source as PayrollColumn["source"], value: variable, inputType: undefined,
-                            ...(variable === pieceworkAmountKey && { aggregate: "sum", aggregateFormula: undefined }) });
+                            ...(variable === pieceworkAmountKey && { aggregate: "sum", aggregateFormula: undefined }),
+                            ...(variable === dependentCountKey && { aggregate: "last", aggregateFormula: undefined }) });
                         }} />
                       </td>
                       <td><FormInput aria-label={`Tiêu đề cột ${index + 1}`} required maxLength={100} placeholder="Tiêu đề cột" value={column.label} onChange={(event) => updateColumn(column.id, { label: event.target.value })} /></td>

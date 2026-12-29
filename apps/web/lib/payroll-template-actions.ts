@@ -9,7 +9,7 @@ import {
   type PayrollCycleScopeOptions, type PayrollCycleSummary, type PayrollMemberOption, type CycleCalculationInput, type CycleCalculationPreview
 } from "@/lib/payroll-cycle";
 import {
-  payrollTemplatePath, type PayrollPreview, type PayrollPreviewInput, type PayrollTemplateOptions,
+  payrollTemplatePath, type PayrollDataset, type PayrollDatasetSummary, type PayrollPreview, type PayrollPreviewInput, type PayrollTemplateOptions,
   type PayrollTemplateConfiguration, type PayrollTemplateDetail, type PayrollTemplateSummary
 } from "@/lib/payroll-template";
 import { getTwoFactorStatus, type TwoFactorStatus } from "@/lib/two-factor-actions";
@@ -73,6 +73,15 @@ export async function updatePayrollGeneralSettings(input: Omit<PayrollGeneralOpt
   const result = await requestPayrollTemplate<PayrollGeneralOptions>("", "PATCH", input, "payroll-settings");
   if (result.ok) revalidatePath(payrollSettingsPath);
   return result;
+}
+
+export async function getPayrollTemplateDatasets(id: string): Promise<PayrollResult<PayrollDataset[]>> {
+  if (!templateIdPattern.test(id)) return invalidTemplate;
+  return requestPayrollTemplate<PayrollDataset[]>(`/${id}/datasets`, "GET");
+}
+
+export async function getPayrollCycleDatasets(id: string) {
+  return requestPayrollTemplate<PayrollDatasetSummary[]>(`/${encodeURIComponent(id)}/datasets`, "GET", undefined, "payroll-cycles");
 }
 
 export async function getPayrollTemplateCodePolicy() {

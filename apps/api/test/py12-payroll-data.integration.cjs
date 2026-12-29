@@ -1,0 +1,83 @@
+// PY-06 / PY-12. From apps/api, use an empty, migrated local database named helios_py12_qa_<number>:
+// DATABASE_URL=… node -r ts-node/register/transpile-only test/py12-payroll-data.integration.cjs
+require("reflect-metadata");
+const assert = require("node:assert/strict");
+const { Workbook } = require("exceljs");
+const url = new URL(process.env.DATABASE_URL);
+assert.equal(url.hostname, "127.0.0.1");
+assert.match(url.pathname, /^\/helios_py12_qa_\d+$/);
+const { PrismaService } = require("../src/common/prisma/prisma.service");
+const { PayrollDatasetsController } = require("../src/modules/payroll/payroll-datasets.controller");
+const { PayrollCycleCalculationService } = require("../src/modules/payroll/payroll-cycle-calculation.service");
+const { PayrollTemplatesService } = require("../src/modules/payroll/payroll-templates.service");
+
+const db = new PrismaService();
+const pii = { encrypt: (value) => Buffer.from(value).toString("base64"), decrypt: (value) => Buffer.from(value, "base64").toString() };
+const audit = { contextFields: () => ({}) };
+const scopes = { resolve: async () => ({ level: "company" }), viaEmployee: () => ({}), employeeWhere: () => ({}) };
+const user = { sub: "qa", claims: {}, roles: [], account: null };
+const datasets = new PayrollDatasetsController(db, scopes, pii, audit);
+const calculations = new PayrollCycleCalculationService(db, scopes, pii, audit, {});
+const templates = new PayrollTemplatesService(db, audit, scopes);
+
+async function file(rows) {
+  const book = new Workbook();
+  book.addWorksheet("A").addRows(rows);
+  return { originalname: "qa.xlsx", buffer: Buffer.from(await book.xlsx.writeBuffer()) };
+}
+const upload = { name: "Phụ cấp", keyword: "data_pc", firstRow: 2 };
+
+async function main() {
+  const department = await db.department.create({ data: { code: "QA-PY12", name: "Kho" } });
+  const position = await db.jobPosition.create({ data: { code: "QA-PY12", name: "Nhân viên kho" } });
+  const employee = await db.employee.create({ data: { code: "QA01", fullName: "QA Một", title: "Nhân viên kho", startDate: new Date("2026-01-01"),
+    departmentId: department.id, positionId: position.id, relatives: { create: [
+      { fullName: "Con 1", relation: "child", isDependent: true },
+      { fullName: "Con 2", relation: "child", isDependent: true, dependentFrom: new Date("2026-12-31") },
+      { fullName: "Hết hạn", relation: "mother", isDependent: true, dependentTo: new Date("2026-11-30") },
+      { fullName: "Không phụ thuộc", relation: "spouse" }
+    ] } } });
+  const template = await templates.create(user, { code: "QA_PY12", name: "QA", columns: [
+    { key: "GROSS", label: "Thu nhập", source: "import", aggregate: "sum" },
+    { key: "NPT", label: "Số người phụ thuộc", source: "system", value: "NUMBER_DEPENDENT", aggregate: "last" },
+    { key: "KPI", label: "Thưởng", source: "formula", aggregate: "sum",
+      value: 'GET_DATA_VALUE("DATA_PC", "Thưởng KPI", DATA_FIELD("Mã nhân viên") = PERSONNEL_CODE && DATA_FIELD("Tháng") = 12)' },
+    { key: "TAX", label: "Thuế TNCN", source: "formula", value: "SA_PIT(GROSS + KPI - 15500000 - NPT * 6200000)", aggregate: "sum" },
+    { key: "NET", label: "Thực lĩnh", source: "formula", value: "GROSS + KPI - TAX", aggregate: "sum" }
+  ] });
+  const cycle = await db.payrollCycle.create({ data: { name: "QA 12/2026", periodStart: new Date("2026-12-01"), periodEnd: new Date("2026-12-31"),
+    templateId: template.id, templateVersion: 1, members: { create: { employeeId: employee.id } } } });
+
+  const input = { employeeId: employee.id, netKey: "NET", segments: [{ systemValues: {}, importedValues: { GROSS: "47400000" } }] };
+  await assert.rejects(calculations.calculate(user, cycle.id, input), /Chưa import dữ liệu có từ khóa DATA_PC/);
+
+  const header = ["Mã nhân viên", "Tháng", "Thưởng KPI"];
+  await datasets.importTemplate(user, template.id, upload, await file([header, ["QA01", 11, 999], ["QA01", 12, 500000]]));
+  await assert.rejects(datasets.importTemplate(user, template.id, upload, await file([header, ["QA01", 12, 1]])), /Chọn dữ liệu đó ở ô DATA/);
+  const totals = async () => {
+    const row = await db.payrollItem.findFirstOrThrow({ where: { payrollCycleId: cycle.id } });
+    return { ...JSON.parse(pii.decrypt(row.calculationCipher)).totals, revision: row.updatedAt.toISOString() };
+  };
+  await calculations.calculate(user, cycle.id, input);
+  const first = await totals();
+  assert.deepEqual([first.NPT, first.KPI, first.TAX, first.NET], ["2", "500000", "1500000", "46400000"]);
+
+  // A cycle dataset wins, and recalculation picks up the current dependents.
+  await datasets.importCycle(user, cycle.id, upload, await file([header, ["QA01", 12, 0]]));
+  await db.employeeRelative.updateMany({ where: { employeeId: employee.id, fullName: "Con 1" }, data: { isDependent: false } });
+  await calculations.calculate(user, cycle.id, { employeeId: employee.id, expectedRevision: first.revision });
+  const second = await totals();
+  assert.deepEqual([second.NPT, second.KPI, second.TAX], ["1", "0", "2070000"]);
+
+  const [saved] = await datasets.templateDatasets(user, template.id);
+  await datasets.importTemplate(user, template.id, { ...upload, keyword: "DATA_PT", datasetId: saved.id }, await file([header, ["QA01", 12, 7]]));
+  assert.deepEqual((await datasets.templateDatasets(user, template.id)).map(({ keyword, rows }) => [keyword, rows]), [["DATA_PT", [["QA01", "12", "7"]]]]);
+  await assert.rejects(db.$executeRaw`UPDATE "PayrollDataset" SET "templateId" = ${template.id}, "cycleId" = ${cycle.id}`, /PayrollDataset_owner_check/);
+  await db.payrollCycle.update({ where: { id: cycle.id }, data: { status: "locked" } });
+  await assert.rejects(datasets.importCycle(user, cycle.id, upload, await file([header, ["QA01", 12, 1]])), /chưa chốt/);
+  const logs = await db.auditLog.findMany({ where: { action: { endsWith: "dataset.import" } } });
+  assert.equal(logs.length, 3);
+  assert.ok(!JSON.stringify(logs).includes("500000"));
+  console.log("PY-12 integration OK");
+}
+main().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => db.$disconnect());
