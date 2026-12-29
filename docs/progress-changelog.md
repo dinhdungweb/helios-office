@@ -1,3 +1,7 @@
+## 29/12/2026 · CORE-31 / CORE-29 · Lưu tùy chỉnh khi chuyển phiên bản
+
+Chrome trên production, cùng phiên đăng nhập. Máy dự phòng nhận lưu lượng từ 15h01m41 đến 15h03m36. Lưu ẩn Dashboard trong menu Chấm công lúc 15h02m36. Tải lại, đối chiếu đủ năm mục còn bật và JSON đã lưu. Khôi phục lúc 15h03m17 khi web, API và worker chính đang được tạo lại. Cả hai PATCH đều trả 200 ở web và API. Sau DEPLOY_OK 071d2f5, tải lại thấy đủ sáu mục ban đầu, cùng bản ghi và giá trị gốc, thời điểm cập nhật thay đổi theo lần lưu. Trong khoảng dự phòng có 425 yêu cầu, không ghi nhận 5xx. Một kết nối lâu tới API chính kết thúc sau khi tải lại tab thử. Chưa kiểm tra các luồng lưu nghiệp vụ khác.
+
 ## 29/12/2026 · CORE-31 · Giữ dịch vụ trong khi chuyển bản
 
 36 kiểm thử cục bộ đạt, gồm 9 ca dự phòng. Đã kiểm tra đường đi của web, API và socket trong cấu hình, giữ nguyên Keycloak và MinIO. Thử chuyển dự phòng trên VPS vào 13h08, HTTPS đăng nhập và health trả 200, kiểm tra quyền trả 401. Không có 5xx trong phút thử. Giữ nguyên chính sách migration hiện có trên VPS. Bản 723a014 được thay bằng đầu main f75e045 trước khi kích hoạt. Ngày 29/12/2026 từ 14h04m34 đến hết 14h05m10 ghi nhận 206 yêu cầu trong nhật ký Nginx, không có 5xx. 37 lượt đo trong VPS và 18 lượt đo ngoài VPS qua HTTPS cho trang đăng nhập, health và API kiểm tra phiên bản bảng công không có phiên, lần lượt nhận 200, 200, 401. Không thử ghi dữ liệu hay kiểm tra phiên đã đăng nhập khi chuyển bản. Web, API và worker cùng f75e045, health OK và đã dọn dự phòng.
