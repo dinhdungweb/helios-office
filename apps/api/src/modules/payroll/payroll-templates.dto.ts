@@ -1,5 +1,5 @@
 import { Type } from "class-transformer";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 import { PayrollTemplateDefaultsDto } from "./payroll-template-configuration";
 
@@ -20,4 +20,15 @@ export class CreatePayrollTemplateDto extends PayrollTemplateConfigurationDto {
 
 export class UpdatePayrollTemplateDto extends PayrollTemplateConfigurationDto {
   @IsInt() @Min(1) @Max(2147483647) expectedVersion!: number;
+}
+
+export const payrollTemplateExportKeys = ["createdBy", "code", "name", "keyword", "status", "departments", "positions", "managers", "followers", "version", "updatedAt"] as const;
+
+export class ExportPayrollTemplatesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000) @ArrayUnique() @IsUUID(undefined, { each: true })
+  templateIds!: string[];
+
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(payrollTemplateExportKeys.length) @ArrayUnique()
+  @IsIn(payrollTemplateExportKeys, { each: true })
+  fields?: typeof payrollTemplateExportKeys[number][];
 }

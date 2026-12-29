@@ -38,7 +38,7 @@ test('page may hide actions or narrow their order without duplicates', () => {
 });
 test('payroll creation requires payroll management, not salary view rights', () => {
   assert.deepEqual(getQuickCreateMenuKeys('payroll', account(['permission.payroll.view'])), []);
-  assert.deepEqual(getQuickCreateMenuKeys('payroll', account(['permission.payroll.manage'])), ['payroll-template']);
+  assert.deepEqual(getQuickCreateMenuKeys('payroll', account(['permission.payroll.manage'])), ['payroll-template', 'payroll-product']);
 });
 test('signed-out or inactive accounts get no shortcuts; admin configuration is separate', () => {
   assert.deepEqual(getQuickCreateMenuKeys('requests', null), []);

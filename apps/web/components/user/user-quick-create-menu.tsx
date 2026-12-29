@@ -8,6 +8,7 @@ import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
 import { FormField, FormInput, FormTextarea, ModalDialog } from "@/components/ui/primitives";
 import { createDepartmentAction, type DepartmentFormState } from "@/lib/org-chart-actions";
 import type { OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
+import { payrollProductsPath } from "@/lib/payroll-settings";
 import { payrollTemplatePath } from "@/lib/payroll-template";
 import { requestCreationTargetsAction, requestFormRulesAction } from "@/lib/request-actions";
 import { useRequestNavigation } from "./request-navigation";
@@ -101,6 +102,7 @@ const dynamicQuickCreateItems: DynamicQuickCreateItem[] = [
     moduleKeys: ["payroll-template"],
     type: "link"
   },
+  { href: `${payrollProductsPath}?new=1`, key: "payroll-product", label: "Sản phẩm khoán", moduleKeys: ["payroll-product"], type: "link" },
   {
     href: "/apps/personnel-profile-profile/add",
     key: "employee-profile",

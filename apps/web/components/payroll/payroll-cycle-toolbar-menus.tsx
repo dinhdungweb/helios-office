@@ -3,10 +3,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import {
-  CaretDown, CaretRight, Check, Clock, CloudUpload, Columns, Copy, FileClock, FileImport,
-  FormTemplate, Lock, MagicWand, PencilSimple, Reload, Trash, UploadSimple
-} from "@/lib/icons";
+import { CaretDown, CaretRight, Check, Clock, CloudUpload, Columns, Copy, FileClock, FileImport, FlowConnection, FormTemplate, Lock, MagicWand, PencilSimple, Reload, Trash, UploadSimple } from "@/lib/icons";
 import { payrollCycleEditUrl, payrollCyclePath, type PayrollCycleListUrl, type PayrollCycleSummary } from "@/lib/payroll-cycle";
 import { PayrollCycleDisplayEditor, type PayrollDetailAction, type usePayrollCycleDisplay } from "./payroll-cycle-display";
 import { PayrollCycleHistory } from "./payroll-cycle-history";
@@ -134,7 +131,7 @@ export function PayrollCycleToolbarMenus({ id, name, status, canManage, hasTempl
           {items.map((key) => <div key={key}>{actions[key]}</div>)}
         </div>)}
         <div className={styles.actionGroup}>
-          {approvalUrl && <Link href={approvalUrl} prefetch={false} scroll={false} onClick={close}>Quy trình duyệt</Link>}
+          {approvalUrl && <Link href={approvalUrl} prefetch={false} scroll={false} onClick={close}><FlowConnection size={16} aria-hidden="true" /> Quy trình duyệt</Link>}
           {canManage && <button type="button" disabled={!display.ready} onClick={() => mutate("customize")}>
             <MagicWand size={16} aria-hidden="true" /> Tùy chỉnh
           </button>}

@@ -64,14 +64,26 @@ export function PayrollMemberSelectionBar({ cycleId, count, allowRemove }: { cyc
   </>;
 }
 
-const exportFields = [
+const cycleFields = [
   { key: "createdBy", label: "Tạo bởi" }, { key: "progress", label: "% Tính toán" }, { key: "name", label: "Tên bảng lương" },
   { key: "status", label: "Trạng thái" }, { key: "departments", label: "Phòng ban áp dụng" }, { key: "positions", label: "Vị trí áp dụng" },
   { key: "employees", label: "Nhân sự" }, { key: "amount", label: "Tổng tiền" }, { key: "createdAt", label: "Ngày tạo" },
   { key: "keyword", label: "Từ khóa" }, { key: "period", label: "Thời gian áp dụng" }, { key: "template", label: "Loại bảng lương" }
 ];
+const templateFields = [
+  { key: "createdBy", label: "Người tạo" }, { key: "code", label: "Mã loại bảng lương" }, { key: "name", label: "Tên bảng lương" },
+  { key: "keyword", label: "Từ khoá đại diện" }, { key: "status", label: "Trạng thái" }, { key: "departments", label: "Phòng ban áp dụng" },
+  { key: "positions", label: "Vị trí áp dụng" }, { key: "managers", label: "Người quản lý" }, { key: "followers", label: "Người theo dõi" },
+  { key: "version", label: "Phiên bản" }, { key: "updatedAt", label: "Cập nhật" }
+];
+const exportKinds = {
+  cycles: { url: "/api/payroll/cycles/summary/export", idKey: "cycleIds", file: "danh-sach-bang-luong.xlsx", label: "Bảng lương", fields: cycleFields },
+  templates: { url: "/api/payroll/templates/export", idKey: "templateIds", file: "danh-sach-loai-bang-luong.xlsx", label: "Loại bảng lương", fields: templateFields }
+};
 
-export function PayrollCycleListExport({ filteredIds }: { filteredIds: string[] }) {
+export function PayrollListExport({ kind, filteredIds }: { kind: keyof typeof exportKinds; filteredIds: string[] }) {
+  const { url: endpoint, idKey, file, label: noun, fields: exportFields } = exportKinds[kind];
+  const nounText = noun.toLocaleLowerCase("vi");
   const selection = useContext(SelectionContext);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -79,37 +91,37 @@ export function PayrollCycleListExport({ filteredIds }: { filteredIds: string[] 
   const menu = useRef<HTMLDetailsElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [fields, setFields] = useState<string[]>([]);
-  const cycleIds = selected.length ? selected : filteredIds;
+  const ids = selected.length ? selected : filteredIds;
 
   async function download(requested?: string[]) {
-    if (!cycleIds.length || busy) return;
-    if (cycleIds.length > 1000) {
-      setError("Chọn hoặc lọc còn tối đa 1.000 bảng lương để xuất.");
+    if (!ids.length || busy) return;
+    if (ids.length > 1000) {
+      setError(`Chọn hoặc lọc còn tối đa 1.000 ${nounText} để xuất.`);
       return;
     }
     setError("");
     setBusy(true);
     try {
-      const response = await fetch("/api/payroll/cycles/summary/export", {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cycleIds, fields: requested })
+        body: JSON.stringify({ [idKey]: ids, fields: requested })
       });
       if (!response.ok) {
-        setError(response.status === 403 ? "Cần quyền quản lý lương và xác thực bảo mật." : "Không xuất được danh sách bảng lương.");
+        setError(response.status === 403 ? "Cần quyền quản lý lương và xác thực bảo mật." : `Không xuất được danh sách ${nounText}.`);
         return;
       }
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");
       link.href = url;
-      link.download = "danh-sach-bang-luong.xlsx";
+      link.download = file;
       document.body.append(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       dialog.current?.close();
     } catch {
-      setError("Không xuất được danh sách bảng lương.");
+      setError(`Không xuất được danh sách ${nounText}.`);
     } finally {
       setBusy(false);
     }
@@ -120,17 +132,17 @@ export function PayrollCycleListExport({ filteredIds }: { filteredIds: string[] 
     <details className={`${styles.menu} ${styles.settingsMenu}`} ref={menu}>
       <summary><Export size={15} aria-hidden="true" /> {busy ? "Đang xuất…" : selected.length ? `Export (${selected.length})` : "Export"}</summary>
       <div className={`${styles.options} ${styles.commands}`}>
-        <button type="button" disabled={busy || !cycleIds.length} onClick={() => {
+        <button type="button" disabled={busy || !ids.length} onClick={() => {
           if (menu.current) menu.current.open = false;
           void download();
-        }}>{selected.length ? "Xuất các bảng lương đã chọn" : "Xuất tất cả"}</button>
-        <button type="button" disabled={busy || !cycleIds.length} onClick={() => {
+        }}>{selected.length ? `Xuất các ${nounText} đã chọn` : "Xuất tất cả"}</button>
+        <button type="button" disabled={busy || !ids.length} onClick={() => {
           if (menu.current) menu.current.open = false;
           setFields([]);
           setError("");
           dialog.current?.showModal();
         }}>Chọn trường để export</button>
-        <button type="button" disabled title="Chưa có lịch sử xuất tệp">Lịch sử export Bảng lương</button>
+        <button type="button" disabled title="Chưa có lịch sử xuất tệp">Lịch sử export {noun}</button>
       </div>
     </details>
     <ModalDialog ref={dialog} title="Xuất danh sách" className={styles.exportDialog}

@@ -19,8 +19,7 @@ export default async function PayrollImportHistoryPage() {
   if (!account) redirect(`/login?redirectTo=${payrollImportHistoryPath}`);
   if (!canManagePayroll(account)) notFound();
   const result = await getPayrollImportHistory();
-  return <UserFrame activeModule="payroll" title="Bảng lương" moduleNavigation={<PayrollNavigation account={account} active="cycles" />}
-    moduleQuickCreateKeys={["payroll-template"]}>
+  return <UserFrame activeModule="payroll" title="Bảng lương" moduleNavigation={<PayrollNavigation account={account} active="cycles" />}>
     <main className={styles.page}>
       <div className={styles.topBar}>
         <h2>Lịch sử import bảng lương</h2>

@@ -15,6 +15,7 @@ import { getApprovalWorkflowData } from "@/lib/approval-workflow-api";
 import { CaretDown, CaretLeft, GearSix, House } from "@/lib/icons";
 import { currentUser } from "@/lib/mock-data";
 import { payrollCyclePath, type PayrollCycleListUrl } from "@/lib/payroll-cycle";
+import { payrollTemplatePath } from "@/lib/payroll-template";
 import { payrollProductsPath, payrollSettingsPath } from "@/lib/payroll-settings";
 import { getPayrollGeneralSettings, getPayrollIntegrationStatus, getPayrollLockRules, getPayrollProductTypes, getPayrollSecondaryAssignments } from "@/lib/payroll-template-actions";
 import styles from "@/components/payroll/payroll-general-settings.module.css";
@@ -34,7 +35,7 @@ export default async function PayrollSettingsPage({ searchParams }: { searchPara
   const secondary = view === "secondary" ? await getPayrollSecondaryAssignments() : null;
   const result = general ?? rules ?? productTypes ?? integration ?? secondary;
   const backHref = back === payrollProductsPath ? payrollProductsPath
-    : typeof back === "string" && back.startsWith(`${payrollCyclePath}?`) ? back as PayrollCycleListUrl : payrollCyclePath;
+    : typeof back === "string" && (back.startsWith(`${payrollCyclePath}?`) || back === payrollTemplatePath || back.startsWith(`${payrollTemplatePath}?`)) ? back as PayrollCycleListUrl : payrollCyclePath;
   const backLink = <Link href={backHref} className="personnel-settings-back"><CaretLeft size={16} aria-hidden="true" />Quay lại phân hệ</Link>;
   const link = (section: string, label: string) => <Link
     href={`${payrollSettingsPath}?${new URLSearchParams({ back: backHref, ...(section !== "general" && { section }) })}`}

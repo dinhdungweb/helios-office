@@ -9,6 +9,11 @@
 }
 
 .cycleList .tabs > .listTab {
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.cycleList .tabs > .listTab[aria-current] {
   border-color: var(--list-accent);
   color: var(--list-accent);
 }
@@ -141,7 +146,7 @@
   box-shadow: 0 8px 22px var(--color-overlay-muted);
 }
 
-.options :is(a, strong, .requiredColumn) {
+.options :is(a, strong) {
   padding: var(--space-4) var(--space-5);
 }
 
@@ -160,14 +165,9 @@
   color: var(--color-primary-strong);
 }
 
-.options strong,
-.requiredColumn {
+.options strong {
   color: var(--color-text-tertiary);
   font-size: var(--font-size-sm);
-}
-
-.check {
-  inline-size: .9rem;
 }
 
 .split {
@@ -244,7 +244,7 @@
 .cycleTable [data-column="total"] { width: 125px; }
 .cycleTable [data-column="created"] { width: 100px; }
 
-.cycleTable .selection {
+.selectable .selection {
   width: 46px;
   padding-inline: 0;
   text-align: center;
@@ -307,6 +307,15 @@
   text-decoration: none;
 }
 
+button.rowLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
 .rowLink:hover,
 .rowLink:focus-visible {
   color: var(--color-primary-strong);
@@ -347,6 +356,26 @@
   font-size: var(--font-size-sm);
 }
 
+.status[data-active] {
+  border-color: transparent;
+  background: #c2f3d8;
+  color: #12804a;
+}
+
+.templateTable [data-column="creator"],
+.templateTable [data-column="status"] {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.templateTable [data-column="creator"] {
+  width: 90px;
+}
+
+.table.templateTable [data-column="name"] {
+  width: 24%;
+}
+
 @media (max-width: 820px) {
   .split {
     grid-template-columns: minmax(0, 1fr);
@@ -374,6 +403,14 @@
   padding-inline: 16px 10px;
 }
 
+.cycleList .actions a.toolbarButton {
+  color: inherit;
+}
+
+.cycleList .actions a.toolbarButton:hover {
+  color: var(--list-accent);
+}
+
 .cycleList .tableArea {
   padding-inline-end: 6px;
 }
@@ -398,7 +435,7 @@
   text-align: start;
 }
 
-.cycleTable .selection input {
+.selectable .selection input {
   appearance: none;
   display: inline-grid;
   place-items: center;
@@ -409,14 +446,14 @@
   cursor: pointer;
 }
 
-.cycleTable .selection input:is(:checked, :indeterminate) {
+.selectable .selection input:is(:checked, :indeterminate) {
   background: var(--list-accent);
   border-color: var(--list-accent);
   color: #fff;
 }
 
-.cycleTable .selection input:checked::before { content: "✓"; }
-.cycleTable .selection input:indeterminate::before { content: "–"; }
+.selectable .selection input:checked::before { content: "✓"; }
+.selectable .selection input:indeterminate::before { content: "–"; }
 
 .cycleTable .rowActions button {
   opacity: 0;
@@ -589,6 +626,12 @@
   border: 1px solid #e85d04;
   border-radius: 3px;
   color: #e85d04;
+  padding: 0;
+}
+
+:global(.user-shell):has(.payrollRail) :global(.user-quick-create) svg {
+  width: 14px;
+  height: 14px;
 }
 
 .cycleSearch {

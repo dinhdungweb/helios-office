@@ -1,4 +1,5 @@
-import { BadRequestException } from "@nestjs/common";
+import { BadRequestException, NotFoundException } from "@nestjs/common";
+import { Workbook } from "exceljs";
 import { PayrollTemplatesService } from "./payroll-templates.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { PayrollTemplateDefaultsDto } from "./payroll-template-configuration";
@@ -87,4 +88,38 @@ it("allows the Admin to explicitly remove scheduling and viewer rules", async ()
   await service.update(user, "template", { expectedVersion: 1, name: "QA", columns,
     configuration: { ...defaults, autoCreate: { mode: "none", month: "current" }, viewerRules: [] } });
   expect(tx.payrollTemplateVersion.create.mock.calls[0][0].data.configuration).toMatchObject({ autoCreate: { mode: "none", month: "current" }, viewerRules: [] });
+});
+
+it("lists imports and archiving in the history and keeps versions that were never logged", async () => {
+  const at = (day: number) => new Date(Date.UTC(2026, 11, day));
+  const auditLog = { findMany: jest.fn().mockResolvedValue([
+    { id: "c", action: "payroll_template.archive", createdAt: at(4), afterValue: { version: 2, archived: true }, actorAccount: { displayName: "Admin" }, employee: null },
+    { id: "b", action: "payroll_template.dataset.import", createdAt: at(3), afterValue: { keyword: "DATA_QA", rows: 2 }, actorAccount: null, employee: { fullName: "Kế toán" } },
+    { id: "a", action: "payroll_template.update", createdAt: at(2), afterValue: { version: 2, archived: false }, actorAccount: null, employee: null }
+  ]) };
+  const none = { findMany: jest.fn().mockResolvedValue([]) };
+  const prisma = { auditLog, department: none, jobPosition: none, employee: none,
+    payrollTemplate: { findUnique: jest.fn().mockResolvedValue({ id: "template", currentVersion: 2, versions: [{ number: 2, createdAt: at(2) }, { number: 1, createdAt: at(1) }] }) },
+    payrollTemplateVersion: { findUnique: jest.fn().mockResolvedValue({ number: 2, name: "QA", columns, configuration: null }) } };
+  const service = new PayrollTemplatesService(prisma as never, {} as never, {} as never);
+  const { activity } = await service.detail("template");
+  expect(activity.map(({ type, actor, version }) => [type, actor, version])).toEqual([
+    ["archive", "Admin", 2], ["dataset.import", "Kế toán", null], ["update", null, 2], ["create", null, 1]]);
+  expect(activity[1]).toMatchObject({ keyword: "DATA_QA", rows: 2 });
+  expect(auditLog.findMany.mock.calls[0][0].where).toMatchObject({ entityType: "PayrollTemplate", entityId: "template" });
+});
+
+it("exports only the requested payroll types and fields, and records the export", async () => {
+  const none = { findMany: jest.fn().mockResolvedValue([]) };
+  const row = { id: "one", code: "BL1", name: "QA", currentVersion: 1, archivedAt: new Date(), updatedAt: new Date(), versions: [{ configuration: null }] };
+  const auditLog = { findMany: jest.fn().mockResolvedValue([]), create: jest.fn() };
+  const prisma = { auditLog, department: none, jobPosition: none, employee: none, payrollTemplate: { findMany: jest.fn().mockResolvedValue([row]) } };
+  const service = new PayrollTemplatesService(prisma as never, { contextFields: () => ({}) } as never, {} as never);
+  const { body } = await service.export(user, { templateIds: ["one"], fields: ["code", "status"] });
+  const workbook = new Workbook();
+  await workbook.xlsx.load(body as never);
+  const values = workbook.worksheets[0].getSheetValues().flatMap(line => Array.isArray(line) ? [line.slice(1)] : []);
+  expect(values).toEqual([["Mã loại bảng lương", "Trạng thái"], ["BL1", "Không hoạt động"]]);
+  expect(auditLog.create.mock.calls[0][0].data).toMatchObject({ action: "payroll_template.export", afterValue: { templateIds: ["one"], fields: ["code", "status"] } });
+  await expect(service.export(user, { templateIds: ["one", "gone"] })).rejects.toBeInstanceOf(NotFoundException);
 });

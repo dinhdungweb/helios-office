@@ -8,8 +8,8 @@ import { FormSwitch } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import type { LauncherDestinations } from "@/lib/app-launcher";
 import {
-  Archive, CalendarBlank, CalendarCheck, ChartLineSquare, ClipboardText, Clock, CurrencyDollar, FileText,
-  FormTemplate, IdentificationBadge, ListBullets, MagicWand, Phone, UserCircle, Users, WarningCircle
+  CalendarBlank, CalendarCheck, ChartLineSquare, ClipboardText, Clock, CurrencyDollar, FileText,
+  IdentificationBadge, ListBullets, MagicWand, PayrollSheet, Phone, PieChart, ProductBox, UserCircle, Users, WarningCircle
 } from "@/lib/icons";
 import type { ModuleSidebarConfig, ModuleSidebarPreference, SidebarIcon, SidebarItem } from "@/lib/module-sidebar";
 import styles from "./module-sidebar.module.css";
@@ -17,7 +17,8 @@ import styles from "./module-sidebar.module.css";
 const icons = {
   dashboard: ChartLineSquare, requests: ClipboardText, warning: WarningCircle, attendance: Clock,
   calendar: CalendarBlank, device: Phone, leave: CalendarCheck, reports: ListBullets, people: Users,
-  contracts: FileText, decisions: IdentificationBadge, payroll: CurrencyDollar, templates: FormTemplate, products: Archive
+  contracts: FileText, decisions: IdentificationBadge, payroll: CurrencyDollar, templates: PayrollSheet, products: ProductBox,
+  chart: PieChart
 };
 
 function ItemIcon({ icon, size = 18 }: { icon: SidebarIcon; size?: number }) {

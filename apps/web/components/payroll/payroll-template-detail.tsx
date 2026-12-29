@@ -7,9 +7,14 @@ import { CaretLeft, Clock, FileImport, PencilSimple, Plus } from "@/lib/icons";
 import { payrollTemplatePath, type PayrollDataset, type PayrollTemplateDetail as Template } from "@/lib/payroll-template";
 import { PayrollCycleCreate } from "./payroll-cycle-create";
 import { PayrollFormulaColumns } from "./payroll-formula-columns";
+import { PayrollActiveStatus } from "./payroll-template-table";
 import styles from "./payroll-detail.module.css";
 
 const timestamp = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short" });
+
+const activityLabels: Record<string, string> = {
+  create: "đã tạo mới", update: "đã cập nhật", "dataset.import": "đã import dữ liệu tính toán lương", archive: "đã cập nhật trạng thái"
+};
 
 export function PayrollTemplateDetail({ template, currentYear, datasets = [], keyword }: {
   template: Template; currentYear: number; datasets?: PayrollDataset[]; keyword?: string;
@@ -41,7 +46,6 @@ export function PayrollTemplateDetail({ template, currentYear, datasets = [], ke
           </>}
         </div>
       </div>
-      {template.archivedAt && <p role="status" className={styles.cycleNotice}>Loại bảng lương đã ngừng sử dụng.</p>}
       {dataset ? <ResponsiveTable label={dataset.name}>
         <table className={styles.grid}>
           <thead><tr><th>STT</th>{dataset.columns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
@@ -55,6 +59,7 @@ export function PayrollTemplateDetail({ template, currentYear, datasets = [], ke
               <div><dt>Mã loại bảng lương</dt><dd>{template.code}</dd></div>
               <div><dt>Tên bảng lương</dt><dd>{snapshot.name}</dd></div>
               <div><dt>Từ khoá đại diện</dt><dd>{snapshot.configuration?.keyword || "—"}</dd></div>
+              <div><dt>Trạng thái</dt><dd><PayrollActiveStatus active={!template.archivedAt} /></dd></div>
               <div><dt>Người theo dõi</dt><dd>{template.people?.filter(row => snapshot.configuration?.followerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
               <div><dt>Người quản lý</dt><dd>{template.people?.filter(row => snapshot.configuration?.managerIds.includes(row.id)).map(row => row.fullName).join(", ") || "—"}</dd></div>
               <div><dt>Quyền xem loại bảng lương</dt><dd>{snapshot.configuration?.viewerRules?.length ? snapshot.configuration.viewerRules.map((rule, index) => (
@@ -83,14 +88,20 @@ export function PayrollTemplateDetail({ template, currentYear, datasets = [], ke
         </div>
         <details open className={styles.panel} aria-labelledby="payroll-template-history">
           <summary><h2 id="payroll-template-history">Lịch sử hoạt động</h2></summary>
-          <ol className={styles.history}>{versions.map((version) => (
-            <li key={version.number}>
-              <Link href={`${url}&version=${version.number}`} aria-current={version.number === snapshot.number ? "page" : undefined}>
-                <Clock size={17} aria-hidden="true" />
-                <span className={styles.activityEntry}><span>{version.number === 1 ? "Đã tạo mới loại bảng lương" : "Đã cập nhật loại bảng lương"}</span><time dateTime={version.createdAt}>{timestamp.format(new Date(version.createdAt))}</time><small>Xem phiên bản {version.number}</small></span>
-              </Link>
-            </li>
-          ))}</ol>
+          <ol className={styles.history}>{(template.activity ?? []).map((entry) => {
+            const version = entry.type === "create" || entry.type === "update" ? entry.version : null;
+            const text = <>
+              <Clock size={17} aria-hidden="true" />
+              <span className={styles.activityEntry}>
+                <span>{entry.actor && <strong>{entry.actor}</strong>} {activityLabels[entry.type] ?? entry.type}</span>
+                <time dateTime={entry.createdAt}>{timestamp.format(new Date(entry.createdAt))}</time>
+                <small>{version ? `Xem phiên bản ${version}` : entry.keyword ? `${entry.keyword} · ${entry.rows ?? 0} dòng` : "Trạng thái: Không hoạt động"}</small>
+              </span>
+            </>;
+            return <li key={entry.id}>{version
+              ? <Link href={`${url}&version=${version}`} aria-current={version === snapshot.number ? "page" : undefined}>{text}</Link>
+              : <div className={styles.historyEntry}>{text}</div>}</li>;
+          })}</ol>
         </details>
       </div>}
       {creating && <PayrollCycleCreate template={template} currentYear={currentYear} onClose={() => setCreating(false)} />}

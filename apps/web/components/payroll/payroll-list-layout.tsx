@@ -21,15 +21,15 @@ export function PayrollListSearch({ path, query, params }: { path: string; query
   return (
     <form className="user-top-search" role="search" action={path}>
       <MagnifyingGlass size={17} weight="duotone" aria-hidden="true" />
-      <input aria-label="Tìm kiếm bảng lương" name="q" type="search" placeholder="Tìm kiếm" defaultValue={query} maxLength={120} />
-      {(["sort", "view", "cols"] as const).map((key) => (
+      <input aria-label="Tìm kiếm" name="q" type="search" placeholder="Tìm kiếm" defaultValue={query} maxLength={120} />
+      {(["sort", "view", "cols", "status"] as const).map((key) => (
         typeof params[key] === "string" && params[key] ? <input key={key} type="hidden" name={key} value={params[key]} /> : null
       ))}
     </form>
   );
 }
 
-export function PayrollListLayout({ path, params, columns, info, actions, children, viewMode }: {
+export function PayrollListLayout({ path, params, columns, info, actions, children, viewMode, tabs }: {
   path: PayrollListPath;
   params: PayrollListParams;
   columns: readonly ListColumn[];
@@ -37,6 +37,7 @@ export function PayrollListLayout({ path, params, columns, info, actions, childr
   actions?: ReactNode;
   children: ReactNode;
   viewMode?: boolean;
+  tabs?: { label: string; href: string; current: boolean }[];
 }) {
   function href(page?: number) {
     return payrollListUrl(path, params, page
@@ -44,10 +45,11 @@ export function PayrollListLayout({ path, params, columns, info, actions, childr
       : { q: undefined, page: undefined, departments: undefined, positions: undefined, status: undefined, match: undefined });
   }
   return (
-    <main className={`${styles.workspace}${viewMode ? ` ${styles.cycleList}` : ""}`}>
+    <main className={`${styles.workspace} ${styles.cycleList}`}>
       <div className={styles.tabs}>
         {viewMode && <PayrollShortcutMenu allHref={href()} total={info.total} />}
-        <a className={styles.listTab} href={href()} aria-current={!info.query ? "page" : undefined}>Tất cả ({info.total})</a>
+        {(tabs ?? [{ label: `Tất cả (${info.total})`, href: href(), current: true }]).map((tab) =>
+          <a key={tab.label} className={styles.listTab} href={tab.href} aria-current={tab.current ? "page" : undefined}>{tab.label}</a>)}
       </div>
       <div className={styles.toolbar}>
         <PayrollListControls path={path} params={params} columns={columns} viewMode={viewMode} />

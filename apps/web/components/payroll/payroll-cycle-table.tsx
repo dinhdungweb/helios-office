@@ -13,6 +13,7 @@ import { PayrollCycleCheckbox } from "./payroll-cycle-selection";
 import { PayrollCycleMutation } from "./payroll-cycle-mutation";
 import { PayrollCycleMembers } from "./payroll-cycle-members";
 import { PayrollRowMenu, usePayrollRowMenu } from "./payroll-row-menu";
+import { PayrollCreator } from "./payroll-template-table";
 import styles from "./payroll-list.module.css";
 
 const dateFields = { day: "2-digit", month: "2-digit", year: "numeric" } as const;
@@ -52,7 +53,7 @@ export function PayrollCycleTable({ rows, canManage, columns, baseUrl, activeId 
   return (
     <>
       <ResponsiveTable label="Danh sách bảng lương">
-        <table className={`${styles.table} ${styles.cycleTable}`}>
+        <table className={`${styles.table} ${styles.cycleTable} ${styles.selectable}`}>
           <thead><tr>
             <th scope="col" className={styles.selection}><PayrollCycleCheckbox label="Chọn tất cả kỳ trên trang" /></th>
             {columns.map(({ id, label }) => <th key={id} data-column={id} scope="col">{label}</th>)}
@@ -79,10 +80,7 @@ export function PayrollCycleTable({ rows, canManage, columns, baseUrl, activeId 
                     cycle.importedKind ? (cycle.importedKind === "primary" ? "Chính" : "Phụ") : "Chưa gắn mẫu";
                   const progress = cycle.calculationProgress;
                   const cells: Record<string, ReactNode> = {
-                    creator: cycle.createdBy ? <span className={styles.creatorBadge} title={cycle.createdBy}>
-                      <span aria-hidden="true">{cycle.createdBy.trim().slice(0, 1).toLocaleUpperCase("vi")}</span>
-                      <span className="sr-only">{cycle.createdBy}</span>
-                    </span> : "—",
+                    creator: <PayrollCreator name={cycle.createdBy} />,
                     progress: progress == null ? <span title="Chưa ghi nhận tiến độ">—</span> :
                       <span className={progress === 100 ? styles.complete : undefined}>{progress}%</span>,
                     status: <span className={styles.status}>{payrollCycleStatusLabels[cycle.status]}</span>,

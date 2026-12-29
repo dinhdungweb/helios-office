@@ -4,17 +4,34 @@ import { Prisma } from "@prisma/client";
 import { isDeepStrictEqual } from "node:util";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { writeSheet } from "../../common/import-export/spreadsheet";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { PayrollFormulaError } from "./payroll-expression";
 import { identifyPayrollTemplate, readPayrollSettings } from "./payroll-settings";
 import { validatePayrollTemplateColumns } from "./payroll-template-preview";
-import type { CreatePayrollTemplateDto, UpdatePayrollTemplateDto } from "./payroll-templates.dto";
+import type { CreatePayrollTemplateDto, ExportPayrollTemplatesDto, UpdatePayrollTemplateDto } from "./payroll-templates.dto";
 import { templateDefaults, type PayrollTemplateDefaultsDto } from "./payroll-template-configuration";
 
 const summary = {
   id: true, code: true, name: true, currentVersion: true, archivedAt: true, updatedAt: true
 } satisfies Prisma.PayrollTemplateSelect;
+
+const exportColumns = [
+  { key: "createdBy", header: "Người tạo", width: 24 },
+  { key: "code", header: "Mã loại bảng lương", width: 20 },
+  { key: "name", header: "Tên bảng lương", width: 48 },
+  { key: "keyword", header: "Từ khoá đại diện", width: 24 },
+  { key: "status", header: "Trạng thái" },
+  { key: "departments", header: "Phòng ban áp dụng", width: 32 },
+  { key: "positions", header: "Vị trí áp dụng", width: 32 },
+  { key: "managers", header: "Người quản lý", width: 24 },
+  { key: "followers", header: "Người theo dõi", width: 24 },
+  { key: "version", header: "Phiên bản" },
+  { key: "updatedAt", header: "Cập nhật" }
+];
+
+const historyActions = ["payroll_template.create", "payroll_template.update", "payroll_template.dataset.import", "payroll_template.archive"];
 
 function prepareColumns(columns: CreatePayrollTemplateDto["columns"]) {
   try {
@@ -46,6 +63,27 @@ export class PayrollTemplatesService {
         departmentNames: names(configuration?.departmentIds, references.departments), positionNames: names(configuration?.positionIds, references.positions),
         managerNames: names(configuration?.managerIds, personNames), followerNames: names(configuration?.followerIds, personNames) };
     });
+  }
+
+  async export(user: AuthenticatedUser, { templateIds, fields }: ExportPayrollTemplatesDto) {
+    const available = new Map((await this.list()).map(row => [row.id, row]));
+    const rows = templateIds.flatMap(id => available.get(id) ?? []);
+    if (rows.length !== templateIds.length) throw new NotFoundException("Có loại bảng lương không còn trong danh sách.");
+    const columns = fields ? fields.map(key => exportColumns.find(column => column.key === key)!) : exportColumns.slice(0, 9);
+    const body = await writeSheet("Danh sách loại bảng lương", columns, rows.map(row => {
+      const scoped = row.configuration?.source === "attendance";
+      return {
+        createdBy: row.createdBy, code: row.code, name: row.name, keyword: row.configuration?.keyword || null,
+        status: row.archivedAt ? "Không hoạt động" : "Hoạt động",
+        departments: scoped ? row.departmentNames.join(", ") || "Tất cả" : null,
+        positions: scoped ? row.positionNames.join(", ") || "Tất cả" : null,
+        managers: row.managerNames.join(", ") || null, followers: row.followerNames.join(", ") || null,
+        version: row.currentVersion, updatedAt: row.updatedAt
+      };
+    }));
+    await this.writeAudit(this.prisma, user, "payroll_template.export", "list", null,
+      { templateIds, fields: columns.map(({ key }) => key) });
+    return { body, fileName: "danh-sach-loai-bang-luong.xlsx" };
   }
 
   async options(user: AuthenticatedUser, search = "") {
@@ -83,7 +121,27 @@ export class PayrollTemplatesService {
     if (!snapshot) throw new NotFoundException("Không tìm thấy phiên bản mẫu bảng lương.");
     const configuration = templateDefaults(snapshot.configuration);
     const references = await this.references([configuration]);
-    return { ...template, snapshot, ...references };
+    return { ...template, snapshot, ...references, activity: await this.activity(id, template.versions) };
+  }
+
+  // Versions are the source for create/update so templates saved before auditing still show them; the log adds who, imports and archiving.
+  private async activity(id: string, versions: { number: number; createdAt: Date }[]) {
+    const logs = await this.prisma.auditLog.findMany({
+      where: { entityType: "PayrollTemplate", entityId: id, action: { in: historyActions } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      select: { id: true, action: true, createdAt: true, afterValue: true,
+        actorAccount: { select: { displayName: true } }, employee: { select: { fullName: true } } }
+    });
+    const entries = logs.map(log => {
+      const after = (log.afterValue ?? {}) as { version?: number; keyword?: string; rows?: number };
+      return { id: log.id, type: log.action.replace("payroll_template.", ""), createdAt: log.createdAt,
+        actor: log.actorAccount?.displayName ?? log.employee?.fullName ?? null,
+        version: after.version ?? null, keyword: after.keyword ?? null, rows: after.rows ?? null };
+    });
+    const recorded = new Set(entries.filter(({ type }) => type === "create" || type === "update").map(({ version }) => version));
+    const unrecorded = versions.filter(({ number }) => !recorded.has(number)).map(({ number, createdAt }) => ({
+      id: `version-${number}`, type: number === 1 ? "create" : "update", createdAt, actor: null, version: number, keyword: null, rows: null
+    }));
+    return [...entries, ...unrecorded].sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
   }
 
   private async references(configurations: (PayrollTemplateDefaultsDto | null)[]) {

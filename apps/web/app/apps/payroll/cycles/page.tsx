@@ -6,7 +6,7 @@ import { PayrollCycleImportAction } from "@/components/payroll/payroll-cycle-imp
 import { PayrollCycleTable } from "@/components/payroll/payroll-cycle-table";
 import { PayrollCycleSearch } from "@/components/payroll/payroll-cycle-search";
 import { PayrollCycleShortcuts } from "@/components/payroll/payroll-cycle-shortcuts";
-import { PayrollCycleListExport, PayrollCycleSelection } from "@/components/payroll/payroll-cycle-selection";
+import { PayrollListExport, PayrollCycleSelection } from "@/components/payroll/payroll-cycle-selection";
 import { PayrollNavigation } from "@/components/payroll/payroll-navigation";
 import { PayrollListLayout, payrollListPage } from "@/components/payroll/payroll-list-layout";
 import { cycleColumns, listView, payrollFilterValues, payrollListUrl, visibleListColumns, type PayrollListParams } from "@/components/payroll/payroll-list-controls";
@@ -58,7 +58,7 @@ export default async function PayrollCyclesPage({ searchParams }: { searchParams
     <PayrollCycleSelection ids={info.rows.map(({ id }) => id)}>
       <PayrollListLayout path={payrollCyclePath} info={info} params={params} columns={cycleColumns} viewMode
         actions={<>{canManage && <>
-          <PayrollCycleListExport filteredIds={info.matches.map(({ id }) => id)} />
+          <PayrollListExport kind="cycles" filteredIds={info.matches.map(({ id }) => id)} />
           <PayrollCycleImportAction />
         </>}{account.adminRole === "system_admin" && (
           <Link className={styles.toolbarButton} href={`${payrollSettingsPath}?${new URLSearchParams({ back: baseUrl })}`}>
@@ -82,7 +82,6 @@ export default async function PayrollCyclesPage({ searchParams }: { searchParams
         data-complete={active.calculationProgress === 100 || undefined}> {active.calculationProgress}%</span>}
     </> : "Danh sách bảng lương"}
       moduleNavigation={<PayrollNavigation account={account} active="cycles" />}
-      moduleQuickCreateKeys={canManage ? ["payroll-template"] : []}
       search={<PayrollCycleSearch key={`${info.query}:${params.departments}:${params.positions}:${params.status}:${params.match}`}
         query={info.query} params={params} departments={departmentOptions} positions={positionOptions}
         selectedDepartments={departments} selectedPositions={positions} />}>

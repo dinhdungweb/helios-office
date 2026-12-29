@@ -86,6 +86,7 @@ import {
   News01Icon,
   PackageIcon,
   PencilEdit02Icon,
+  PieChart01Icon,
   PinIcon,
   ReloadIcon,
   PlayIcon,
@@ -139,6 +140,18 @@ function createIcon(icon: IconSvgElement) {
   });
 }
 
+const stroke = { stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round", strokeWidth: "1.5" } as const;
+
+// Closed outlines first, open details after: the rail fills the former and whitens the latter on the current item.
+export const PayrollSheet = createIcon([
+  ["path", { ...stroke, key: "0", d: "M7 2.5H17C18.6569 2.5 20 3.84315 20 5.5V18.5C20 20.1569 18.6569 21.5 17 21.5H7C5.34315 21.5 4 20.1569 4 18.5V5.5C4 3.84315 5.34315 2.5 7 2.5Z" }],
+  ["path", { ...stroke, key: "1", d: "M7.5 7.5L8.5 8.5L10 6.5M13 7.5H16.5M7.5 12.25L8.5 13.25L10 11.25M13 12.25H16.5M7.5 17L8.5 18L10 16M13 17H16.5" }]
+]);
+export const ProductBox = createIcon([
+  ["path", { ...stroke, key: "0", d: "M4 9H20V18C20 19.6569 18.6569 21 17 21H7C5.34315 21 4 19.6569 4 18V9Z" }],
+  ["path", { ...stroke, key: "1", d: "M4 3.5H20C20.5523 3.5 21 3.94772 21 4.5V8C21 8.55228 20.5523 9 20 9H4C3.44772 9 3 8.55228 3 8V4.5C3 3.94772 3.44772 3.5 4 3.5Z" }],
+  ["path", { ...stroke, key: "2", d: "M3 9H21M10 13.5H14" }]
+]);
 export const PlusCircle = createIcon(AddCircleIcon);
 export const ArrowRight = createIcon(ArrowRight02Icon);
 export const ArrowBack = createIcon(ArrowTurnBackwardIcon);
@@ -224,6 +237,7 @@ export const PaperPlaneTilt = createIcon(SentIcon);
 export const Paperclip = createIcon(Attachment01Icon);
 export const PencilSimple = createIcon(PencilEdit02Icon);
 export const Phone = createIcon(Call02Icon);
+export const PieChart = createIcon(PieChart01Icon);
 export const Pin = createIcon(PinIcon);
 export const Play = createIcon(PlayIcon);
 export const PlayStore = createIcon(PlayStoreIcon);

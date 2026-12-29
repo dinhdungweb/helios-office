@@ -32,13 +32,13 @@ export const templateColumns: readonly ListColumn[] = [
   { id: "creator", label: "Người tạo" },
   { id: "code", label: "Mã loại bảng lương" },
   { id: "name", label: "Tên bảng lương", required: true },
-  { id: "keyword", label: "Từ khóa đại diện" },
+  { id: "keyword", label: "Từ khoá đại diện" },
+  { id: "status", label: "Trạng thái" },
   { id: "departments", label: "Phòng ban áp dụng" },
   { id: "positions", label: "Vị trí áp dụng" },
   { id: "managers", label: "Người quản lý" },
   { id: "followers", label: "Người theo dõi" },
   { id: "version", label: "Phiên bản", optional: true },
-  { id: "status", label: "Trạng thái", optional: true },
   { id: "updated", label: "Cập nhật", optional: true }
 ];
 export const listSorts = [
@@ -108,19 +108,10 @@ export function PayrollListControls({ path, params, columns, viewMode }: {
 }) {
   return (
     <>
-      {viewMode ? <PayrollCycleColumnMenu columns={columns} visible={visibleListColumns(columns, params.cols).map(({ id }) => id)}
+      <PayrollCycleColumnMenu key={params.cols} columns={columns} visible={visibleListColumns(columns, params.cols).map(({ id }) => id)}
         baseUrl={payrollListUrl(path, params)} sorts={listSorts.map(({ value, label }) => ({
           label, href: payrollListUrl(path, params, { sort: value, page: undefined }), current: value === (params.sort ?? "newest")
-        }))} /> : <details className={styles.menu} key={`${params.sort}:${params.cols}`}>
-        <summary aria-label="Sắp xếp và chọn cột" title="Sắp xếp và chọn cột"><Columns size={17} /></summary>
-        <div className={styles.options}>
-          <strong>Sắp xếp danh sách</strong>
-          {listSorts.map(({ value, label }) => (
-            <Link key={value} href={payrollListUrl(path, params, { sort: value, page: undefined })} scroll={false} aria-current={value === (params.sort ?? "newest") ? "true" : undefined}>{label}</Link>
-          ))}
-          <PayrollColumnChoices path={path} params={params} columns={columns} />
-        </div>
-      </details>}
+        }))} />
       {viewMode && <details className={styles.menu} key={params.view}>
         <summary aria-label="Chọn kiểu xem" title="Chọn kiểu xem"><Columns size={17} /></summary>
         <div className={styles.options}>
@@ -130,25 +121,6 @@ export function PayrollListControls({ path, params, columns, viewMode }: {
           ))}
         </div>
       </details>}
-    </>
-  );
-}
-
-function PayrollColumnChoices({ path, params, columns }: {
-  path: PayrollListPath; params: PayrollListParams; columns: readonly ListColumn[];
-}) {
-  const visible = visibleListColumns(columns, params.cols);
-  return (
-    <>
-      <strong>Chọn cột hiển thị</strong>
-      {columns.map((column) => {
-        const active = visible.includes(column);
-        const next = active ? visible.filter(({ id }) => id !== column.id) : [...visible, column];
-        return column.required ? <span key={column.id} className={styles.requiredColumn} aria-label={`${column.label}, luôn hiển thị`}>✓ {column.label}</span> :
-          <Link key={column.id} href={payrollListUrl(path, params, { cols: next.map(({ id }) => id).join(",") })} scroll={false}
-            aria-label={`${active ? "Ẩn" : "Hiện"} cột ${column.label}`}><span className={styles.check}>{active ? "✓" : ""}</span>{column.label}</Link>;
-      })}
-      <Link href={payrollListUrl(path, params, { cols: undefined })} scroll={false}>Khôi phục cột mặc định</Link>
     </>
   );
 }

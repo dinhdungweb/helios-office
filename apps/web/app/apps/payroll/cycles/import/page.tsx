@@ -15,8 +15,7 @@ export default async function PayrollImportPage() {
   const parts = month.formatToParts(new Date());
   const currentMonth = `${parts.find(({ type }) => type === "month")?.value}/${parts.find(({ type }) => type === "year")?.value}`;
 
-  return <UserFrame activeModule="payroll" title="Bảng lương" moduleNavigation={<PayrollNavigation account={account} active="cycles" />}
-    moduleQuickCreateKeys={["payroll-template"]}>
+  return <UserFrame activeModule="payroll" title="Bảng lương" moduleNavigation={<PayrollNavigation account={account} active="cycles" />}>
     <PayrollCycleImport currentMonth={currentMonth} />
   </UserFrame>;
 }

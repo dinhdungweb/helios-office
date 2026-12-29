@@ -572,7 +572,8 @@
   list-style: none;
 }
 
-.history a {
+.history a,
+.historyEntry {
   display: flex;
   align-items: center;
   gap: var(--space-6);
@@ -1150,6 +1151,7 @@
 .definition dd a { color: var(--color-primary); text-decoration: none; }
 .definition > .description { grid-column: 1 / -1; }
 .activityEntry { display: grid; gap: var(--space-3); font-weight: var(--font-weight-base); }
+.activityEntry > span::first-letter { text-transform: uppercase; }
 .activityEntry small { color: var(--color-text-secondary); }
 .cycleNotice { padding: var(--space-8) 0; margin: 0; font-size: var(--font-size-sm); }
 

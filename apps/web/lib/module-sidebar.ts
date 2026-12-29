@@ -10,7 +10,7 @@ import { describeRequestAccess } from "@/lib/request-api";
 
 export type SidebarGroup = "attendance" | "requests" | "personnel" | "payroll";
 export type SidebarIcon = "dashboard" | "requests" | "warning" | "attendance" | "calendar" | "device"
-  | "leave" | "reports" | "people" | "contracts" | "decisions" | "payroll" | "templates" | "tax" | "products";
+  | "leave" | "reports" | "people" | "contracts" | "decisions" | "payroll" | "templates" | "tax" | "products" | "chart";
 
 export type SidebarItem = { key: string; label: string; icon: SidebarIcon; href?: Route; children?: readonly { label: string; href: Route }[] };
 
@@ -83,7 +83,7 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
         ...(canManagePayroll(account) ? [{ key: "templates", label: "Bảng lương", icon: "templates", href: payrollTemplatePath }] as const : []),
         { key: "tax", label: "Thuế TNCN", icon: "tax" },
         { key: "products", label: "Sản phẩm", icon: "products", ...(canManagePayroll(account) && { href: payrollProductsPath }) },
-        { ...reports, ...(canManagePayroll(account) && { href: payrollConsolidationsPath }) }
+        { ...reports, icon: "chart", ...(canManagePayroll(account) && { href: payrollConsolidationsPath }) }
       ] };
   }
 }
