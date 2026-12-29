@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import type { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import type { PayrollData } from "./payroll-expression";
-import { NUMBER_DEPENDENT, PERSON_KEYS, type PayrollRowContext } from "./payroll-template-preview";
+import { NUMBER_DEPENDENT, payrollSystemKeys } from "./payroll-system-keys";
+import { PERSON_KEYS, type PayrollRowContext } from "./payroll-template-preview";
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 
 const rowsField = { table: "PayrollDataset", column: "rowsCipher" };
@@ -46,7 +47,7 @@ export async function payrollEmployeeContext(tx: Prisma.TransactionClient, pii: 
 }
 
 export function usesDependents(columns: PayrollPreviewColumnDto[]) {
-  return columns.some(({ source, value }) => source === "system" && value === NUMBER_DEPENDENT);
+  return payrollSystemKeys(columns).has(NUMBER_DEPENDENT);
 }
 
 // PY-12: a dependent counts for the whole period when registered on any day of it.

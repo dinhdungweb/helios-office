@@ -1,13 +1,7 @@
 import { compilePayrollExpression, parsePayrollNumber, PayrollDecimal, PayrollFormulaError, payrollNumeric, type PayrollFormulaContext, type PayrollScalar } from "./payroll-expression";
-import { PIECEWORK_AMOUNT } from "./payroll-piecework";
+import { implicitPayrollSystemKeys, NUMBER_DEPENDENT, payrollSystemRules, PIECEWORK_AMOUNT } from "./payroll-system-keys";
 import type { PayrollPreviewColumnDto, PayrollTemplatePreviewDto } from "./payroll-template-preview.dto";
 
-export const NUMBER_DEPENDENT = "NUMBER_DEPENDENT";
-const systemKeys = new Set([
-  "SALARY_TYPE_CB", "SALARY_TYPE_HQ", "SALARY_TYPE_LD", "NUMBER_WORKDAY", "CAL_WORKDAY", "WORKDAY_ON", "OVERTIME_MINUTES",
-  "PAID_LEAVE_UNITS", "INSURANCE_SALARY", "CAL_HOUR_OVERTIME_SHIFTDAY", "CAL_HOUR_OVERTIME_LEAVEDAY",
-  "CAL_HOUR_OVERTIME_HOLIDAY", "CONG_PCXANG", NUMBER_DEPENDENT, PIECEWORK_AMOUNT
-]);
 // Every payroll row carries these, so formulas may use them without a column of their own.
 export const PERSON_KEYS = ["PERSONNEL_CODE", "PERSONNEL_NAME", "JOB_TITLE"] as const;
 export type PayrollRowContext = PayrollFormulaContext & { person?: Partial<Record<(typeof PERSON_KEYS)[number], string>> };
@@ -24,16 +18,16 @@ function compile(column: PayrollPreviewColumnDto): CompiledColumn {
   if (!label) throw new PayrollFormulaError(`Cột ${key} cần tiêu đề.`);
   try {
     const aggregateFormula = column.aggregateFormula?.trim();
-    if (column.inputType === "text" && (column.source !== "import" || column.aggregate !== "last" || aggregateFormula)) {
-      throw new PayrollFormulaError("Cột chữ nhận từ dữ liệu nhập và lấy giá trị dòng cuối.");
+    if (column.inputType === "text" && (!["import", "formula"].includes(column.source) || column.aggregate !== "last" || aggregateFormula)) {
+      throw new PayrollFormulaError("Cột chữ nhận từ dữ liệu nhập hoặc công thức và lấy giá trị dòng cuối.");
     }
     const normalized = { ...column, key, label, value, aggregateFormula,
       totalFormula: aggregateFormula ? compilePayrollExpression(aggregateFormula) : undefined };
     switch (column.source) {
       case "system":
-        if (!value || !systemKeys.has(value)) throw new PayrollFormulaError("Chọn một nguồn hệ thống hợp lệ.");
+        if (!value || !payrollSystemRules.has(value)) throw new PayrollFormulaError("Chọn một nguồn hệ thống hợp lệ.");
         if (value === PIECEWORK_AMOUNT && (normalized.aggregate !== "sum" || aggregateFormula)) {
-          throw new PayrollFormulaError("Nguồn tiền sản lượng cần tổng hợp bằng Tổng.");
+          throw new PayrollFormulaError("Nguồn Tổng tiền sản phẩm cần tổng hợp bằng Tổng.");
         }
         if (value === NUMBER_DEPENDENT && normalized.aggregate === "sum" && !aggregateFormula) {
           throw new PayrollFormulaError("Số người phụ thuộc giống nhau ở mọi dòng, chọn Giá trị của hàng cuối cùng.");
@@ -49,6 +43,15 @@ function compile(column: PayrollPreviewColumnDto): CompiledColumn {
     if (!(error instanceof PayrollFormulaError)) throw error;
     throw new PayrollFormulaError(`Cột ${key}: ${error.message}`);
   }
+}
+
+// Adds the system keywords that formulas read directly; they are computed but never shown.
+function compileAll(input: PayrollPreviewColumnDto[]) {
+  const implicit = implicitPayrollSystemKeys(input).map((key): PayrollPreviewColumnDto => ({
+    key, label: key, source: "system", value: key, aggregate: payrollSystemRules.get(key)!
+  }));
+  const columns = input.map(compile);
+  return { columns, all: [...columns, ...implicit.map(compile)] };
 }
 
 function computationOrder(columns: CompiledColumn[], formula: "formula" | "totalFormula" = "formula") {
@@ -109,10 +112,10 @@ function aggregate(values: PayrollScalar[], rule: PayrollPreviewColumnDto["aggre
 }
 
 export function validatePayrollTemplateColumns(input: PayrollPreviewColumnDto[]) {
-  const columns = input.map(compile);
-  computationOrder(columns, "totalFormula");
+  const { columns, all } = compileAll(input);
+  computationOrder(all, "totalFormula");
   const known = new Map<string, PayrollScalar>();
-  for (const column of computationOrder(columns)) {
+  for (const column of computationOrder(all)) {
     try {
       if (column.constant) {
         known.set(column.key, checked(column.constant));
@@ -126,15 +129,15 @@ export function validatePayrollTemplateColumns(input: PayrollPreviewColumnDto[])
   }
   return columns.map(({ key, label, source, value, aggregate, aggregateFormula, inputType, showOnPayslip, description, showInSummary, summaryAggregate }) => ({
     key, label, source, ...(value ? { value } : {}), aggregate, ...(aggregateFormula ? { aggregateFormula } : {}),
-    ...(inputType === "text" ? { inputType } : {}), showOnPayslip: showOnPayslip ?? true,
+    ...(inputType && { inputType }), showOnPayslip: showOnPayslip ?? true,
     ...(description?.trim() && { description: description.trim() }),
     ...(showInSummary !== undefined && { showInSummary }), ...(summaryAggregate && { summaryAggregate })
   }));
 }
 
 export function previewPayrollTemplate(input: PayrollTemplatePreviewDto, overrides: Record<string, string>[] = [], context: PayrollRowContext = {}) {
-  const columns = input.columns.map(compile);
-  const order = computationOrder(columns);
+  const { columns, all } = compileAll(input.columns);
+  const order = computationOrder(all);
   const rows = input.segments.map((segment, index) => {
     const values = new Map<string, PayrollScalar>(Object.entries(context.person ?? {}));
     for (const column of order) {
@@ -155,7 +158,7 @@ export function previewPayrollTemplate(input: PayrollTemplatePreviewDto, overrid
   });
   const totals = new Map<string, PayrollScalar>(Object.entries(context.person ?? {}));
   const toCell = (value: PayrollScalar) => typeof value === "string" ? value : value.toFixed();
-  for (const column of computationOrder(columns, "totalFormula")) {
+  for (const column of computationOrder(all, "totalFormula")) {
     try {
       const manual = rows.length === 1 && column.formula && overrides[0] && Object.hasOwn(overrides[0], column.key);
       const value = column.totalFormula && !manual ? column.totalFormula.evaluate(totals, context) : aggregate(rows.map((row) => row.get(column.key)!), column.aggregate);

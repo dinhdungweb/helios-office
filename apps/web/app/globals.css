@@ -19712,6 +19712,21 @@ small {
   line-height: 16px;
 }
 
+.form-select-option.is-accent > span { color: var(--color-primary-strong); }
+
+.form-select-clear {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-5);
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
 .leave-field--compact .leave-reason-menu {
   right: auto;
   width: max(100%, 144px);

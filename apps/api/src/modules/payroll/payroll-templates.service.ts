@@ -8,7 +8,7 @@ import { writeSheet } from "../../common/import-export/spreadsheet";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { PayrollFormulaError } from "./payroll-expression";
-import { identifyPayrollTemplate, readPayrollSettings } from "./payroll-settings";
+import { identifyPayrollTemplate, readPayrollSettings, suggestPayrollTemplateCode } from "./payroll-settings";
 import { validatePayrollTemplateColumns } from "./payroll-template-preview";
 import type { CreatePayrollTemplateDto, ExportPayrollTemplatesDto, UpdatePayrollTemplateDto } from "./payroll-templates.dto";
 import { templateDefaults, type PayrollTemplateDefaultsDto } from "./payroll-template-configuration";
@@ -92,7 +92,7 @@ export class PayrollTemplatesService {
     const access = this.scopes.employeeWhere(scope);
     const catalogAccess = scope.level === "company" ? {} : { employees: { some: access } };
     const [departments, positions, people, jobTitles, permissionGroups] = await Promise.all([
-      this.prisma.department.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      this.prisma.department.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true, parentId: true }, orderBy: { name: "asc" } }),
       this.prisma.jobPosition.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       this.prisma.employee.findMany({ where: { AND: [access, { status: "active" }, ...(search.trim() ? [{ OR: [
         { code: { contains: search.trim().slice(0, 120), mode: "insensitive" as const } },
@@ -104,9 +104,9 @@ export class PayrollTemplatesService {
     return { departments, positions, people, jobTitles, permissionGroups,attendanceTemplates:await payrollAttendanceTemplateOptions(this.prisma,this.scopes,user) };
   }
 
-  async codePolicy() {
-    const { templateCode: { allowManual } } = await readPayrollSettings(this.prisma);
-    return { allowManual };
+  async codePolicy(user: AuthenticatedUser) {
+    const { templateCode } = await readPayrollSettings(this.prisma);
+    return { allowManual: templateCode.allowManual, pattern: templateCode.pattern, suggestion: await suggestPayrollTemplateCode(this.prisma, user, templateCode) };
   }
 
   async detail(id: string, version?: number) {
@@ -180,7 +180,9 @@ export class PayrollTemplatesService {
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException("Mã loại bảng lương đã tồn tại.");
+        const code = input.code?.toUpperCase();
+        const existing = code ? await this.prisma.payrollTemplate.findUnique({ where: { code }, select: { name: true, deletedAt: true } }) : null;
+        throw new ConflictException(existing && !existing.deletedAt ? `Mã loại bảng lương ${code} đã được sử dụng cho ${existing.name}` : "Mã loại bảng lương đã tồn tại.");
       }
       throw error;
     }

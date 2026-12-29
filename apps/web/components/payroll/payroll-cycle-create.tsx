@@ -5,10 +5,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { TwoFactorPanel } from "@/components/auth/two-factor-panel";
 import { FormMonthPicker } from "@/components/ui/form-month-picker";
 import { Button, ModalDialog, ToolbarActions } from "@/components/ui/primitives";
-import { payrollCyclePath } from "@/lib/payroll-cycle";
+import { payrollCycleDetailUrl, payrollCyclePath } from "@/lib/payroll-cycle";
 import type { PayrollTemplateSummary, PayrollTemplateDefaults } from "@/lib/payroll-template";
 import { createPayrollCycleAction } from "@/lib/payroll-template-actions";
 import type { TwoFactorStatus } from "@/lib/two-factor-actions";
+import { PayrollNotice } from "./payroll-form-parts";
 import styles from "./payroll-template-preview.module.css";
 
 export function PayrollCycleCreate({
@@ -18,6 +19,7 @@ export function PayrollCycleCreate({
   const dialog = useRef<HTMLDialogElement>(null);
   const [month, setMonth] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [verification, setVerification] = useState<TwoFactorStatus | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,7 +36,7 @@ export function PayrollCycleCreate({
     if (busy || verification) return;
     const [number, year] = month.split("/");
     if (!/^(0[1-9]|1[0-2])\/(20\d{2}|2100)$/.test(month)) {
-      setError("Hãy chọn tháng tạo bảng lương theo định dạng mm/yyyy.");
+      setNotice(month ? "Tháng tạo bảng lương không đúng định dạng mm/yyyy" : "Tháng tạo bảng lương chưa nhập");
       return;
     }
     setBusy(true);
@@ -49,7 +51,8 @@ export function PayrollCycleCreate({
         return;
       }
       dialog.current?.close();
-      router.push(payrollCyclePath);
+      // 1Office opens the payroll that was just created.
+      router.push(payrollCycleDetailUrl(payrollCyclePath, result.data.id));
     } catch {
       setError("Không tạo được kỳ lương. Vui lòng thử lại.");
     } finally {
@@ -76,6 +79,7 @@ export function PayrollCycleCreate({
             </form>
           )}
           {error && <p className={styles.error} role="alert">{error}</p>}
+          {notice && <PayrollNotice messages={[notice]} onClose={() => setNotice("")} />}
         </div>
       </ModalDialog>
   );

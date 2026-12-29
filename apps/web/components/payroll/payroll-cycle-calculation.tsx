@@ -7,7 +7,7 @@ import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { Button, FormInput, ModalDialog, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
 import { formatPayrollAmount, type CycleCalculationPreview, type PayrollCycleItems } from "@/lib/payroll-cycle";
 import type { PayrollColumn, PayrollSegment, PayrollValues } from "@/lib/payroll-template";
-import { dependentCountKey, payrollSystems, pieceworkAmountKey } from "@/lib/payroll-template";
+import { dependentCountKey, payrollSystemInputs, payrollSystems, pieceworkAmountKey } from "@/lib/payroll-template";
 import { previewCycleCalculation, saveCycleCalculation } from "@/lib/payroll-template-actions";
 import type { TwoFactorStatus } from "@/lib/two-factor-actions";
 import styles from "./payroll-detail.module.css";
@@ -51,7 +51,7 @@ export function PayrollCycleInputDialog({ cycleId, employeeId, name, columns, ou
   const [error, setError] = useState("");
   const [verification, setVerification] = useState<TwoFactorStatus | null>(null);
   const candidates = columns.filter(({ inputType }) => inputType !== "text").map(({ key, label }) => ({ value: key, label }));
-  const systemKeys = [...new Set(columns.flatMap(({ source, value }) => source === "system" && value ? [value] : []))];
+  const systemKeys = payrollSystemInputs(columns);
   const datesRequired = systemKeys.includes(pieceworkAmountKey) && segments.length > 1;
   const fields = [
     ...systemKeys.filter((key) => !automatic && key !== pieceworkAmountKey && key !== dependentCountKey).map((key) => ({ key, label: payrollSystems.find(({ value }) => value === key)?.label ?? key, bucket: "systemValues" as const, text: false })),

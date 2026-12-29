@@ -1,0 +1,52 @@
+.help { display: inline-flex; position: relative; pointer-events: auto; }
+.help > button { display: inline-flex; padding: 0; border: 0; background: transparent; color: var(--color-warning); cursor: pointer; }
+.helpText { position: fixed; z-index: 180; box-sizing: border-box; overflow: auto; padding: var(--space-6) var(--space-7); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface-muted); box-shadow: var(--shadow-popover); color: var(--color-text-primary); font-size: var(--font-size-sm); font-weight: var(--font-weight-base); line-height: 1.5; text-align: start; white-space: normal; }
+.helpText :is(strong, span) { display: block; font-size: inherit; margin-block-end: var(--space-3); }
+
+.field { position: relative; min-width: 0; }
+.fieldLabel { position: absolute; z-index: 1; inset-inline-start: var(--space-6); inset-block-start: -0.55em; display: flex; align-items: center; gap: var(--space-2); padding-inline: var(--space-2); background: var(--color-surface-muted); color: var(--color-text-tertiary); font-size: var(--font-size-sm); line-height: 1; pointer-events: none; }
+.fieldText { white-space: nowrap; }
+.fieldText em, .required { color: var(--color-danger); font-style: normal; }
+.field:focus-within > .fieldLabel { color: var(--color-primary-strong); }
+/* An empty field shows its label inside the box; the "?" stays on the border. */
+.field[data-empty]:not(:focus-within) .fieldText { position: absolute; inset-inline-start: var(--space-2); inset-block-start: calc(24px + 0.5em); transform: translateY(-50%); font-size: var(--font-size-md); }
+.field[data-empty]:not(:focus-within) :is(input, textarea)::placeholder { color: transparent; }
+.field[data-empty]:not(:focus-within) :global(.leave-control) > span,
+.field[data-empty]:not(:focus-within) :is(.placeholder, [data-placeholder]) { visibility: hidden; }
+.field :is(input[type="text"], input:not([type]), textarea) { width: 100%; min-height: 48px; font-size: var(--font-size-md); }
+.field :global(.leave-control) { min-height: 48px; font-size: var(--font-size-md); }
+.field[data-invalid] :global(:is(.form-input, .form-textarea, .leave-control)) { border-color: var(--color-danger); }
+.fieldError { display: block; margin-block-start: var(--space-2); color: var(--color-danger); font-size: var(--font-size-sm); white-space: normal; }
+
+.notice:global(.account-dialog) { width: min(420px, calc(100vw - 32px)); border: 0; border-radius: var(--radius-md); }
+.notice :global(.account-dialog-header) { min-height: 46px; padding: 12px 16px; }
+.notice :global(.account-dialog-header) h2 { font-size: var(--font-size-md); }
+.notice :global(.account-dialog-header) > button { width: 24px; height: 24px; min-height: 24px; padding: 0; color: var(--color-primary-strong); }
+.notice p { margin: 0; padding: var(--space-7) 16px; font-size: var(--font-size-md); }
+.notice ul { margin: 0; padding: var(--space-7) 16px var(--space-7) 34px; max-height: 60vh; overflow: auto; font-size: var(--font-size-md); line-height: 1.6; }
+
+.formula { position: relative; min-width: 0; }
+.formulaBox { position: relative; }
+.formulaBox > :is(input, textarea) { width: 100%; }
+.formulaBox > input { padding-inline-end: 36px; }
+.formulaBox > button { position: absolute; inset-inline-end: 8px; inset-block-start: 50%; transform: translateY(-50%); display: inline-flex; padding: 4px; border: 0; background: transparent; color: var(--color-text-tertiary); cursor: pointer; }
+.formulaBox > button:disabled { cursor: default; opacity: 0.4; }
+.suggestions { position: fixed; z-index: 175; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-surface-muted); box-shadow: var(--shadow-popover); font-weight: var(--font-weight-base); text-align: start; }
+.suggestions > input { flex-shrink: 0; border: 0 !important; border-block-end: 1px solid var(--color-border-subtle) !important; border-radius: 0; min-height: 40px !important; }
+.signature { flex-shrink: 0; padding: var(--space-5) var(--space-7); background: var(--color-surface-strong); font-size: var(--font-size-sm); }
+.groupHead { flex-shrink: 0; display: flex; align-items: center; gap: var(--space-5); padding: var(--space-5) var(--space-7); border-block-end: 1px solid var(--color-border-subtle); }
+.groupHead > button { display: inline-flex; padding: 4px; border: 0; background: transparent; cursor: pointer; }
+.groupHead small, .items small { display: block; color: var(--color-text-tertiary); font-size: var(--font-size-sm); white-space: normal; }
+.items { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; }
+.items button { display: flex; align-items: center; justify-content: space-between; gap: var(--space-5); width: 100%; padding: var(--space-5) var(--space-7); border: 0; border-block-end: 1px solid var(--color-border-subtle); background: transparent; color: var(--color-text-primary); font: inherit; font-size: var(--font-size-md); text-align: start; cursor: pointer; }
+.items button:is(:hover, [aria-selected="true"]) { background: var(--color-surface-strong); }
+.items p { margin: 0; padding: var(--space-7); }
+.parameter { color: var(--color-text-tertiary); }
+.operatorTitle { padding: var(--space-5) var(--space-7) var(--space-2); color: var(--color-text-tertiary); font-size: var(--font-size-sm); }
+.operatorGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.operatorGrid button { border: 0; }
+
+.expanded { width: min(960px, calc(100vw - 48px)); margin: 18vh auto auto; padding: 24px; border: 0; border-radius: var(--radius-md); background: var(--color-surface-muted); overflow: visible; }
+.expanded::backdrop { background: rgb(0 0 0 / 35%); }
+.expandedTitle { display: flex; align-items: center; gap: var(--space-3); margin-block-end: var(--space-5); font-size: var(--font-size-sm); }
+.expanded textarea { min-height: 96px; font-size: var(--font-size-md); resize: vertical; }

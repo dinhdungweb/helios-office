@@ -12,7 +12,7 @@ import {
   type ReactNode,
   type RefObject
 } from "react";
-import { CalendarBlank, CaretDown, Check, Plus } from "@/lib/icons";
+import { CalendarBlank, CaretDown, Check, Plus, X } from "@/lib/icons";
 
 export type FormSelectOption = {
   searchTerms?: readonly string[];
@@ -22,6 +22,7 @@ export type FormSelectOption = {
   description?: string;
   value?: string;
   disabled?: boolean;
+  accent?: boolean;
 };
 
 type FormSelectProps = {
@@ -29,6 +30,7 @@ type FormSelectProps = {
   onCreateOption?: (search:string)=>void;
   createOptionLabel?:string;
   creatable?: boolean;
+  clearable?: boolean;
   maxLength?: number;
   ariaLabel: string;
   className?: string;
@@ -182,6 +184,7 @@ export function FormSelect({
   onCreateOption,
   createOptionLabel="Tạo mới",
   creatable = false,
+  clearable = false,
   maxLength = 1000,
   ariaLabel,
   className,
@@ -213,6 +216,10 @@ export function FormSelect({
     option.label.toLocaleLowerCase("vi").includes(query) ||
     option.searchTerms?.some(term => term.toLocaleLowerCase("vi").includes(query))
   ) : options;
+  // Filtering may drop the option that carries the section title, so every option remembers its section.
+  const sections = new Map<FormSelectOption, string | undefined>();
+  let section: string | undefined;
+  for (const option of options) sections.set(option, section = option.sectionLabel ?? section);
   function selectCustom() {
     const next = search.trim();
     if (!next) return;
@@ -273,7 +280,7 @@ export function FormSelect({
       event.preventDefault();
       if(!onCreateOption&&!registeredOnly){selectCustom();return;}
       const match=choices.find(option=>!option.disabled && (option.label.toLocaleLowerCase("vi")===query ||
-        option.searchTerms?.some(term=>term.toLocaleLowerCase("vi")===query)));
+        option.searchTerms?.some(term=>term.toLocaleLowerCase("vi")===query)))??(registeredOnly&&query&&choices.length===1&&!choices[0].disabled?choices[0]:undefined);
       if(match){const next=getOptionValue(match);if(value===undefined)setInternalValue(next);onValueChange?.(next);setIsOpen(false);trigger.current?.focus();}
     }
     if(event.key==="Escape")trigger.current?.focus();
@@ -294,18 +301,24 @@ export function FormSelect({
         onClick={toggleMenu}
       >
         <span>{selectedOption?.triggerLabel ?? selectedOption?.label ?? (creatable && !registeredOnly && selectedValue ? selectedValue : placeholder)}</span>
-        <CaretDown size={16} weight="duotone" aria-hidden="true" />
+        {clearable && selectedOption && !disabled ? null : <CaretDown size={16} weight="duotone" aria-hidden="true" />}
       </button>
+      {clearable && selectedOption && !disabled ? <button type="button" className="form-select-clear" aria-label={`Bỏ chọn ${ariaLabel}`} onClick={() => {
+        if (value === undefined) setInternalValue("");
+        onValueChange?.("");
+        trigger.current?.focus();
+      }}><X size={14} aria-hidden="true" /></button> : null}
 
       {isOpen ? (
         <div className={joinClassNames("form-select-menu", "leave-reason-menu", floating && "form-menu-floating", `is-${placement}`)} ref={menuRef} id={menuId} role={creatable ? "dialog" : "listbox"} aria-label={menuLabel}>
           {onCreateOption?<div className="form-select-create-tools">{searchInput}<button type="button" className="icon-button" aria-label={createOptionLabel} title={createOptionLabel} onClick={()=>{setIsOpen(false);onCreateOption(search);}}><Plus size={16} aria-hidden="true"/></button></div>:searchInput}
           <div role={creatable ? "listbox" : undefined} aria-label={creatable ? menuLabel : undefined}>
-          {choices.map((option) => (
+          {choices.map((option, index) => (
             <Fragment key={getOptionValue(option)}>
-            {option.sectionLabel&&<div className="form-select-section" role="presentation">{option.sectionLabel}</div>}
+            {sections.get(option) && (option.sectionLabel || !index || sections.get(option) !== sections.get(choices[index - 1])) &&
+              <div className="form-select-section" role="presentation">{sections.get(option)}</div>}
             <button
-              className="form-select-option leave-reason-option"
+              className={joinClassNames("form-select-option", "leave-reason-option", option.accent && "is-accent")}
               type="button"
               role="option"
               aria-selected={selectedValue === getOptionValue(option)}

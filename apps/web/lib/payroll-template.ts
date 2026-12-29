@@ -27,8 +27,26 @@ export const payrollSystems = [
   { value: "PAID_LEAVE_UNITS", label: "Công nghỉ có lương" },
   { value: "INSURANCE_SALARY", label: "Lương đóng bảo hiểm" },
   { value: dependentCountKey, label: "Số người phụ thuộc" },
-  { value: pieceworkAmountKey, label: "Tiền sản lượng" }
+  { value: pieceworkAmountKey, label: "Tổng tiền sản phẩm" }
 ];
+
+const profileKeys = ["SALARY_TYPE_CB", "SALARY_TYPE_HQ", "SALARY_TYPE_LD", "INSURANCE_SALARY", dependentCountKey];
+export const payrollProfileSystems = payrollSystems.filter(({ value }) => profileKeys.includes(value));
+export const payrollTimesheetSystems = payrollSystems.filter(({ value }) => value !== pieceworkAmountKey && !profileKeys.includes(value));
+export const payrollPersonKeywords = [
+  { value: "PERSONNEL_CODE", label: "Mã nhân sự" }, { value: "PERSONNEL_NAME", label: "Tên nhân sự" }, { value: "JOB_TITLE", label: "Chức vụ" }
+];
+
+// System values a template needs: its system columns plus the keywords its formulas read directly. Mirrors the API.
+export function payrollSystemInputs(columns: { key: string; source: string; value?: string; aggregateFormula?: string }[]) {
+  const own = new Set(columns.map(({ key }) => key.trim().toUpperCase()));
+  const names = columns.flatMap(({ source, value, aggregateFormula }) =>
+    `${source === "formula" ? value ?? "" : ""} ${aggregateFormula ?? ""}`.replace(/"(?:[^"]|"")*"/g, " ").toUpperCase().match(/[A-Z][A-Z0-9_]*/g) ?? []);
+  return [...new Set([
+    ...columns.flatMap(({ source, value }) => source === "system" && value ? [value] : []),
+    ...names.filter((name) => !own.has(name) && payrollSystems.some(({ value }) => value === name))
+  ])];
+}
 
 export const payrollSources = [
   { value: "system", label: "Hệ thống" },
@@ -71,7 +89,7 @@ export type PayrollViewerSubject = { type: "employee" | "department" | "position
 export type PayrollViewerRule = { subjects: PayrollViewerSubject[]; scope: "all" | "company" | "branch" | "department" };
 export type PayrollTemplateOptions = {
   attendanceTemplates?:{id:string;name:string}[];
-  departments: { id: string; name: string }[]; positions: { id: string; name: string }[];
+  departments: { id: string; name: string; parentId?: string | null }[]; positions: { id: string; name: string }[];
   people: { id: string; code: string; fullName: string }[];
   jobTitles?: { id: string; name: string }[]; permissionGroups?: { id: string; name: string }[];
 };

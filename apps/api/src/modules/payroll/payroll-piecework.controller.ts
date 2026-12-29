@@ -143,7 +143,7 @@ export class PayrollPieceworkController {
     const cycle = await tx.payrollCycle.findFirst({ where: { id, deletedAt: null }, select: cycleSelect });
     if (!cycle) throw new NotFoundException("Không tìm thấy kỳ lương.");
     const columns = (cycle.pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[];
-    if (!usesPiecework(columns)) throw new ConflictException("Loại bảng lương cần có cột nguồn Tiền sản lượng.");
+    if (!usesPiecework(columns)) throw new ConflictException("Loại bảng lương cần có cột nguồn Tổng tiền sản phẩm.");
     return { ...cycle, columns };
   }
 

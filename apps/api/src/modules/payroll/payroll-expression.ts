@@ -4,11 +4,12 @@ import { personalIncomeTax } from "./personal-income-tax";
 export const PayrollDecimal = Prisma.Decimal.clone({ precision: 40 });
 export class PayrollFormulaError extends Error {}
 
-const operators = { "||": -2, "&&": -1, "=": 0, "<>": 0, "<": 0, ">": 0, "<=": 0, ">=": 0, "+": 1, "-": 1, "*": 2, "/": 2 } as const;
+const operators = { "||": -2, "&&": -1, "=": 0, "<>": 0, "!=": 0, "<": 0, ">": 0, "<=": 0, ">=": 0, IN: 0, "NOT IN": 0, CONTAIN: 0, START: 0, END: 0,
+  "+": 1, "-": 1, "*": 2, "/": 2, "%": 2, "^": 3 } as const;
 type Operator = keyof typeof operators;
 const dataFunctions = ["GET_DATA_VALUE", "SUM_DATA_VALUE", "MIN_DATA_VALUE", "MAX_DATA_VALUE", "AVG_DATA_VALUE"] as const;
 type DataFunction = (typeof dataFunctions)[number];
-type FunctionName = "SUM" | "MIN" | "MAX" | "ROUND" | "IF" | "SA_PIT" | "DATA_FIELD" | DataFunction;
+type FunctionName = "SUM" | "MIN" | "MAX" | "ROUND" | "IF" | "CEIL" | "SA_PIT" | "DATA_FIELD" | DataFunction;
 const isDataFunction = (name: string): name is DataFunction => (dataFunctions as readonly string[]).includes(name);
 export type PayrollScalar = Prisma.Decimal | string;
 export type PayrollData = { columns: string[]; rows: string[][] };
@@ -21,14 +22,15 @@ type DataRow = { data: PayrollData; cells: string[] };
 type Expression =
   | { kind: "literal"; value: PayrollScalar }
   | { kind: "reference"; name: string }
-  | { kind: "negative"; expression: Expression }
+  | { kind: "negative" | "not"; expression: Expression }
+  | { kind: "list"; items: Expression[] }
   | { kind: "binary"; operator: Operator; left: Expression; right: Expression }
   | { kind: "call"; name: FunctionName; args: Expression[] };
 
 const isNumber = /^\d{1,20}(?:\.\d{1,10})?$/;
 const isSignedNumber = (text: string) => isNumber.test(text.startsWith("-") ? text.slice(1) : text);
 const isName = /^[A-Z][A-Z0-9_]{0,39}$/;
-const functions: Record<FunctionName, [number, number]> = { SUM: [1, 20], MIN: [1, 20], MAX: [1, 20], ROUND: [2, 2], IF: [3, 3], SA_PIT: [1, 1], DATA_FIELD: [1, 1],
+const functions: Record<FunctionName, [number, number]> = { SUM: [1, 20], MIN: [1, 20], MAX: [1, 20], ROUND: [2, 2], IF: [3, 3], CEIL: [1, 1], SA_PIT: [1, 1], DATA_FIELD: [1, 1],
   GET_DATA_VALUE: [2, 3], SUM_DATA_VALUE: [2, 3], MIN_DATA_VALUE: [2, 3], MAX_DATA_VALUE: [2, 3], AVG_DATA_VALUE: [2, 3] };
 
 export function parsePayrollNumber(text: unknown) {
@@ -41,7 +43,7 @@ export function parsePayrollNumber(text: unknown) {
 export function compilePayrollExpression(input: string) {
   const source = input.trim().replace(/^=/, "");
   if (!source || source.length > 500) throw new PayrollFormulaError("Công thức cần có từ 1 đến 500 ký tự.");
-  const tokens = source.match(/"(?:[^"]|"")*"|\d+(?:\.\d+)?|[A-Z][A-Z0-9_]*|<=|>=|<>|&&|\|\||[^\s]/gi) ?? [];
+  const tokens = source.match(/"(?:[^"]|"")*"|\d+(?:\.\d+)?|[A-Z][A-Z0-9_]*|<=|>=|<>|!=|&&|\|\||[^\s]/gi) ?? [];
   const references = new Set<string>();
   let cursor = 0;
   let inCondition = false;
@@ -50,6 +52,23 @@ export function compilePayrollExpression(input: string) {
   const next = () => tokens[cursor++];
   const consume = (token: string) => tokens[cursor] === token && Boolean(next());
 
+  // Word operators only count after an operand, so a column may still be named IN or END.
+  function operator() {
+    const token = tokens[cursor]?.toUpperCase();
+    const name = token === "NOT" && tokens[cursor + 1]?.toUpperCase() === "IN" ? "NOT IN" : token;
+    if (!name || !Object.hasOwn(operators, name)) return null;
+    const words = name === "NOT IN" || ((name === "START" || name === "END") && tokens[cursor + 1]?.toUpperCase() === "WITH") ? 2 : 1;
+    return { name: name as Operator, words };
+  }
+
+  function parseList(): Expression {
+    if (!consume("[")) throw new PayrollFormulaError("Phép in và not in cần một mảng, ví dụ [1, 2].");
+    const items: Expression[] = [];
+    do items.push(parse()); while (consume(",") || consume(";"));
+    if (!consume("]")) throw new PayrollFormulaError("Mảng thiếu dấu đóng ].");
+    return { kind: "list", items };
+  }
+
   function parse(min = -2): Expression {
     const raw = next();
     const token = raw?.startsWith('"') ? raw : raw?.toUpperCase();
@@ -57,6 +76,8 @@ export function compilePayrollExpression(input: string) {
     if (token === "-" || token === "+") {
       const expression = parse(3);
       left = token === "-" ? { kind: "negative", expression } : expression;
+    } else if (token === "!") {
+      left = { kind: "not", expression: parse(3) };
     } else if (token === "(") {
       left = parse();
       if (!consume(")")) throw new PayrollFormulaError("Công thức thiếu dấu đóng ngoặc.");
@@ -90,6 +111,8 @@ export function compilePayrollExpression(input: string) {
           }
         }
         left = { kind: "call", name, args };
+      } else if (token === "TRUE" || token === "FALSE") {
+        left = { kind: "literal", value: new PayrollDecimal(token === "TRUE" ? 1 : 0) };
       } else {
         references.add(token);
         left = { kind: "reference", name: token };
@@ -98,12 +121,11 @@ export function compilePayrollExpression(input: string) {
       throw new PayrollFormulaError("Công thức sai cú pháp.");
     }
 
-    while (Object.hasOwn(operators, tokens[cursor])) {
-      const operator = tokens[cursor] as Operator;
-      const priority = operators[operator];
+    for (let found = operator(); found; found = operator()) {
+      const priority = operators[found.name];
       if (priority < min) break;
-      next();
-      left = { kind: "binary", operator, left, right: parse(priority + 1) };
+      cursor += found.words;
+      left = { kind: "binary", operator: found.name, left, right: found.name === "IN" || found.name === "NOT IN" ? parseList() : parse(priority + 1) };
     }
     return left;
   }
@@ -175,6 +197,15 @@ function comparison(left: PayrollScalar, right: PayrollScalar) {
   return left.comparedTo(right);
 }
 
+const plainText = (value: PayrollScalar) => (typeof value === "string" ? value : value.toFixed()).toUpperCase();
+
+function power(base: Prisma.Decimal, exponent: Prisma.Decimal) {
+  if (exponent.abs().gt(100)) throw new PayrollFormulaError("Số mũ cần nằm trong khoảng -100 đến 100.");
+  const value = base.pow(exponent);
+  if (!value.isFinite() || value.abs().gte("1e30")) throw new PayrollFormulaError("Phép mũ cho kết quả không hợp lệ.");
+  return value;
+}
+
 function evaluate(expression: Expression, values: ReadonlyMap<string, PayrollScalar>, context: PayrollFormulaContext, row?: DataRow): PayrollScalar {
   switch (expression.kind) {
     case "literal": return expression.value;
@@ -184,6 +215,8 @@ function evaluate(expression: Expression, values: ReadonlyMap<string, PayrollSca
       return value;
     }
     case "negative": return payrollNumeric(evaluate(expression.expression, values, context, row)).negated();
+    case "not": return new PayrollDecimal(payrollNumeric(evaluate(expression.expression, values, context, row)).isZero() ? 1 : 0);
+    case "list": throw new PayrollFormulaError("Mảng chỉ dùng với phép in và not in.");
     case "binary": {
       const left = evaluate(expression.left, values, context, row);
       if (expression.operator === "&&" || expression.operator === "||") {
@@ -192,15 +225,23 @@ function evaluate(expression: Expression, values: ReadonlyMap<string, PayrollSca
         return new PayrollDecimal(payrollNumeric(evaluate(expression.right, values, context, row)).isZero() ? 0 : 1);
       }
       const compare = row ? dataComparison : comparison;
+      if (expression.right.kind === "list") {
+        const found = expression.right.items.some((item) => compare(left, evaluate(item, values, context, row)) === 0);
+        return new PayrollDecimal(found === (expression.operator === "IN") ? 1 : 0);
+      }
       const right = evaluate(expression.right, values, context, row);
       let result: boolean;
       switch (expression.operator) {
         case "=": result = compare(left, right) === 0; break;
-        case "<>": result = compare(left, right) !== 0; break;
+        case "<>":
+        case "!=": result = compare(left, right) !== 0; break;
         case "<": result = compare(left, right) < 0; break;
         case ">": result = compare(left, right) > 0; break;
         case "<=": result = compare(left, right) <= 0; break;
         case ">=": result = compare(left, right) >= 0; break;
+        case "CONTAIN": result = plainText(left).includes(plainText(right)); break;
+        case "START": result = plainText(left).startsWith(plainText(right)); break;
+        case "END": result = plainText(left).endsWith(plainText(right)); break;
         case "+": return payrollNumeric(left).plus(payrollNumeric(right));
         case "-": return payrollNumeric(left).minus(payrollNumeric(right));
         case "*": return payrollNumeric(left).times(payrollNumeric(right));
@@ -209,6 +250,13 @@ function evaluate(expression: Expression, values: ReadonlyMap<string, PayrollSca
           if (divisor.isZero()) throw new PayrollFormulaError("Không thể chia cho 0.");
           return payrollNumeric(left).div(divisor);
         }
+        case "%": {
+          const divisor = payrollNumeric(right);
+          if (divisor.isZero()) throw new PayrollFormulaError("Không thể chia cho 0.");
+          return payrollNumeric(left).mod(divisor);
+        }
+        case "^": return power(payrollNumeric(left), payrollNumeric(right));
+        default: throw new PayrollFormulaError("Công thức sai cú pháp.");
       }
       return new PayrollDecimal(result ? 1 : 0);
     }
@@ -230,6 +278,7 @@ function evaluate(expression: Expression, values: ReadonlyMap<string, PayrollSca
         case "SUM": return PayrollDecimal.sum(...args);
         case "MIN": return PayrollDecimal.min(...args);
         case "MAX": return PayrollDecimal.max(...args);
+        case "CEIL": return args[0].toDecimalPlaces(0, PayrollDecimal.ROUND_CEIL);
         case "ROUND": {
           const places = args[1];
           if (!places.isInteger() || places.lt(-10) || places.gt(10)) {

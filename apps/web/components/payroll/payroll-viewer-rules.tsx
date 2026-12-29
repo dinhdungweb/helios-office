@@ -5,7 +5,10 @@ import { FormSelect, useFloatingMenu } from "@/components/ui/form-controls";
 import { FormInput } from "@/components/ui/primitives";
 import { MagnifyingGlass, Plus, X } from "@/lib/icons";
 import { getPayrollTemplateOptions } from "@/lib/payroll-template-actions";
-import type { PayrollTemplateOptions, PayrollViewerRule, PayrollViewerSubject } from "@/lib/payroll-template";
+import type { PayrollTemplateOptions, PayrollViewerSubject } from "@/lib/payroll-template";
+import type { DraftErrors, PayrollViewerDraft } from "@/lib/payroll-template-draft";
+import { PayrollHelp } from "./payroll-form-parts";
+import partStyles from "./payroll-form-parts.module.css";
 import styles from "./payroll-template-preview.module.css";
 
 const tabs = [{ type: "employee", label: "Nhân sự" }, { type: "department", label: "Phòng ban" }, { type: "position", label: "Vị trí" },
@@ -57,7 +60,7 @@ function ViewerSubjects({ value, onChange, options, disabled, index }: {
         <button type="button" disabled={disabled} aria-label={`Bỏ ${names.get(key(subject)) ?? subject.id}`}
           onClick={() => onChange(value.filter(row => key(row) !== key(subject)))}><X size={13} /></button></span>)}
       <button type="button" ref={trigger} disabled={disabled || value.length >= 100} aria-label={`Nhân sự có quyền xem ${index + 1}`} aria-expanded={open} aria-controls={id}
-        onClick={() => { setOpen(!open); setQuery(""); setResult(undefined); }}>{!value.length && <span>Chọn…</span>}<MagnifyingGlass size={16} /></button>
+        onClick={() => { setOpen(!open); setQuery(""); setResult(undefined); }}>{!value.length && <span>Chọn...</span>}<MagnifyingGlass size={16} /></button>
     </div>
     {open && <div id={id} ref={menu} className={`${styles.peopleMenu} ${styles.viewerMenu}`} role="group" aria-label="Chọn đối tượng được xem">
       <div className={styles.subjectTabs}>{tabs.map(item => <button type="button" key={item.type} aria-pressed={tab === item.type}
@@ -71,18 +74,19 @@ function ViewerSubjects({ value, onChange, options, disabled, index }: {
   </div>;
 }
 
-export function PayrollViewerRules({ value, onChange, options, disabled }: {
-  value: PayrollViewerRule[]; onChange: (value: PayrollViewerRule[]) => void; options?: PayrollTemplateOptions; disabled: boolean;
+export function PayrollViewerRules({ value, onChange, options, disabled, errors }: {
+  errors: DraftErrors; value: PayrollViewerDraft[]; onChange: (value: PayrollViewerDraft[]) => void; options?: PayrollTemplateOptions; disabled: boolean;
 }) {
-  const rows = value.length ? value : [{ subjects: [], scope: "all" as const }];
-  const update = (index: number, patch: Partial<PayrollViewerRule>) => onChange(rows.map((row, at) => at === index ? { ...row, ...patch } : row));
+  const rows = value.length ? value : [{ subjects: [], scope: "" as const }];
+  const update = (index: number, patch: Partial<PayrollViewerDraft>) => onChange(rows.map((row, at) => at === index ? { ...row, ...patch } : row));
   return <div className={styles.viewerRules}>
     {rows.map((row, index) => <div key={index} className={styles.viewerRule}>
-      <div className={styles.viewerControl}><label>Nhân sự có quyền xem</label><ViewerSubjects index={index} value={row.subjects} options={options} disabled={disabled} onChange={subjects => update(index, { subjects })} /></div>
-      <div className={styles.viewerControl}><label>Xem theo</label><FormSelect ariaLabel={`Xem theo ${index + 1}`} menuLabel="Xem theo" placeholder="Chọn…" floating value={row.scope}
-        disabled={disabled} options={scopes} onValueChange={scope => update(index, { scope: scope as PayrollViewerRule["scope"] })} /></div>
+      <div className={styles.viewerControl}><div className={styles.viewerLabel}>Nhân sự có quyền xem<PayrollHelp label="Nhân sự có quyền xem">Nhân sự chỉ có quyền xem danh sách bảng lương tại trang cá nhân</PayrollHelp></div><ViewerSubjects index={index} value={row.subjects} options={options} disabled={disabled} onChange={subjects => update(index, { subjects })} /></div>
+      <div className={styles.viewerControl}><div className={styles.viewerLabel}>Xem theo</div><FormSelect ariaLabel={`Xem theo ${index + 1}`} menuLabel="Xem theo" placeholder="Chọn..." clearable floating value={row.scope}
+        disabled={disabled} options={scopes} onValueChange={scope => update(index, { scope: scope as PayrollViewerDraft["scope"] })} />
+        {errors[`viewer:${index}`] && <small className={partStyles.fieldError}>{errors[`viewer:${index}`]}</small>}</div>
       <button type="button" disabled={disabled} aria-label={`Xóa quyền xem ${index + 1}`} onClick={() => onChange(rows.filter((_, at) => at !== index))}><X size={16} /></button>
     </div>)}
-    <button type="button" disabled={disabled || rows.length >= 30} aria-label="Thêm quyền xem" onClick={() => onChange([...rows, { subjects: [], scope: "all" }])}><Plus size={16} /></button>
+    <button type="button" disabled={disabled || rows.length >= 30} aria-label="Thêm quyền xem" onClick={() => onChange([...rows, { subjects: [], scope: "" }])}><Plus size={16} /></button>
   </div>;
 }

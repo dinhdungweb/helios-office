@@ -1,14 +1,15 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { PayrollDecimal } from "./payroll-expression";
+import { payrollSystemKeys, PIECEWORK_AMOUNT } from "./payroll-system-keys";
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 
-export const PIECEWORK_AMOUNT = "PIECEWORK_AMOUNT";
+export { PIECEWORK_AMOUNT };
 
 export type WorkRange = { from: string; to: string };
 
 export function usesPiecework(columns: PayrollPreviewColumnDto[]) {
-  return columns.some(({ source, value }) => source === "system" && value === PIECEWORK_AMOUNT);
+  return payrollSystemKeys(columns).has(PIECEWORK_AMOUNT);
 }
 
 export function dayKey(date: Date) {

@@ -95,14 +95,31 @@ async function identifyPayrollCode(tx: Prisma.TransactionClient, user: Authentic
   await lockPayrollSettings(tx);
   const settings = await readPayrollSettings(tx);
   const policy = settings[key];
-  const identifier = key === "templateCode" ? templateIdentifier : productIdentifier;
   if (requested) {
+    const identifier = key === "templateCode" ? templateIdentifier : productIdentifier;
     if (!policy.allowManual) throw new BadRequestException("Mã được tạo tự động theo cài đặt.");
     const code = requested.toUpperCase();
     if (!identifier.test(code)) throw new BadRequestException("Mã đã nhập không hợp lệ.");
     return code;
   }
 
+  const { code, number } = await nextPayrollCode(tx, user, key, policy);
+  await writePayrollSettings(tx, { ...settings, [key]: { ...policy, next: number + 1 } });
+  return code;
+}
+
+// Shown on the create form. The counter only moves when a template is saved, so two people may see the same suggestion.
+export async function suggestPayrollTemplateCode(db: Prisma.TransactionClient, user: AuthenticatedUser, policy: PayrollCodePolicy) {
+  try {
+    return (await nextPayrollCode(db, user, "templateCode", policy)).code;
+  } catch (error) {
+    if (error instanceof BadRequestException || error instanceof ConflictException) return null;
+    throw error;
+  }
+}
+
+async function nextPayrollCode(tx: Prisma.TransactionClient, user: AuthenticatedUser, key: "templateCode" | "productCode", policy: PayrollCodePolicy) {
+  const identifier = key === "templateCode" ? templateIdentifier : productIdentifier;
   const context = await creatorCodes(tx, user, policy.pattern);
   const date = Object.fromEntries(codeDate.formatToParts(new Date()).map(({ type, value }) => [type, value]));
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -123,9 +140,7 @@ async function identifyPayrollCode(tx: Prisma.TransactionClient, user: Authentic
     if (!identifier.test(code)) throw new BadRequestException("Mã tự sinh sau khi thay từ khóa phải có tối đa 40 ký tự hợp lệ.");
     const existing = key === "templateCode" ? await tx.payrollTemplate.findUnique({ where: { code }, select: { id: true } })
       : await tx.payrollProduct.findUnique({ where: { code }, select: { id: true } });
-    if (existing) continue;
-    await writePayrollSettings(tx, { ...settings, [key]: { ...policy, next: number + 1 } });
-    return code;
+    if (!existing) return { code, number };
   }
   throw new ConflictException("Không tìm được mã chưa sử dụng.");
 }

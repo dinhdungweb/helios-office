@@ -15,7 +15,8 @@ import { parsePayrollNumber, PayrollFormulaError } from "./payroll-expression";
 import { openPayrollCalculation, openPayrollFieldNotes, openPayrollImportData, payrollAmounts,
   sealPayrollCalculation, sealPayrollFieldNotes, sealPayrollImport } from "./payroll-money";
 import { calculationWorkRanges, dayKey, PIECEWORK_AMOUNT, pieceworkTotals, usesPiecework } from "./payroll-piecework";
-import { NUMBER_DEPENDENT, previewPayrollTemplate, type PayrollRowContext } from "./payroll-template-preview";
+import { NUMBER_DEPENDENT, payrollSystemKeys } from "./payroll-system-keys";
+import { previewPayrollTemplate, type PayrollRowContext } from "./payroll-template-preview";
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 
 function pickInputs(record: Record<string, string>, keys: Set<string>) {
@@ -282,7 +283,7 @@ export class PayrollCycleCalculationService {
   }
 
   private inputs(columns: PayrollPreviewColumnDto[], segments: PayrollCycleCalculationSegmentDto[]) {
-    const system = new Set(columns.flatMap(({ source, value }) => source === "system" && value ? [value] : []));
+    const system = payrollSystemKeys(columns);
     const imported = new Set(columns.flatMap(({ source, key }) => source === "import" ? [key] : []));
     const formulas = new Set(columns.flatMap(({ source, key }) => source === "formula" ? [key] : []));
     return segments.map(({ systemValues, importedValues, formulaOverrides, from, to }) => {

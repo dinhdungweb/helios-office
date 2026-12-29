@@ -1,6 +1,7 @@
 import { compilePayrollExpression, payrollNumeric } from "./payroll-expression";
 import type { PayrollPreviewColumnDto, PayrollPreviewSegmentDto } from "./payroll-template-preview.dto";
 import { previewPayrollTemplate, validatePayrollTemplateColumns } from "./payroll-template-preview";
+import { payrollSystemKeys } from "./payroll-system-keys";
 
 const column = (key: string, source: PayrollPreviewColumnDto["source"], aggregate: PayrollPreviewColumnDto["aggregate"], value?: string) => ({
   key, label: key, source, aggregate, value
@@ -109,4 +110,40 @@ it("rejects a constant formula chain that divides by zero before saving", () => 
     column("A", "constant", "last", "0"),
     column("B", "formula", "sum", "100 / A")
   ])).toThrow("Cột B: Không thể chia cho 0.");
+});
+
+it.each([
+  ["7 % 4 + 2 ^ 3 * 2", "19"], ["-2^2", "-4"], ["2^-1", "0.5"], ["CEIL(2.1)", "3"], ["CEIL(-2.1)", "-2"],
+  ["1 != 2 && !(1 <> 2)", "0"], ["!FALSE && TRUE", "1"], ["3 in [1, 2, 1+2]", "1"], ['"b" not in ["A"; "B"]', "0"],
+  ['"Trưởng phòng" contain "PHÒNG"', "1"], ['"Trưởng phòng" start with "phòng"', "0"], ['"Trưởng phòng" end with "phòng"', "1"],
+  ['IF("NV01" start "NV", 5, 6) + 1', "6"]
+])("PY-06 evaluates the 1Office operators in %s", (formula, expected) => {
+  expect(payrollNumeric(compilePayrollExpression(formula).evaluate(new Map())).toFixed()).toBe(expected);
+});
+
+it.each([
+  ["1 in 2", "cần một mảng"], ["1 in [1", "thiếu dấu đóng ]"], ["[1, 2]", "sai cú pháp"], ["5 % 0", "Không thể chia cho 0"],
+  ["0 ^ -1", "Phép mũ"], ["2 ^ 101", "Số mũ"], ["10 ^ 50", "Phép mũ"], ["1 not 2", "còn ký tự"], ["1 !", "còn ký tự"]
+])("PY-06 rejects %s", (formula, message) => {
+  expect(() => compilePayrollExpression(formula).evaluate(new Map())).toThrow(message);
+});
+
+it("PY-06 keeps columns named like a word operator", () => {
+  const compiled = compilePayrollExpression("END + IN");
+  expect([...compiled.references]).toEqual(["END", "IN"]);
+});
+
+it("PY-06 reads system keywords in formulas without a column of their own", () => {
+  const columns: PayrollPreviewColumnDto[] = [
+    { ...column("LUONG", "formula", "last", 'SALARY_TYPE_CB / NUMBER_WORKDAY * cal_workday + IF("WORKDAY_ON" = "", 1, 0)'), aggregateFormula: "SALARY_TYPE_CB / NUMBER_WORKDAY * CAL_WORKDAY" },
+    column("CONG_PCXANG", "constant", "last", "5"), column("XANG", "formula", "last", "CONG_PCXANG * 2")
+  ];
+  expect([...payrollSystemKeys(columns)]).toEqual(["SALARY_TYPE_CB", "NUMBER_WORKDAY", "CAL_WORKDAY"]);
+  expect(validatePayrollTemplateColumns(columns).map(({ key }) => key)).toEqual(["LUONG", "CONG_PCXANG", "XANG"]);
+  const result = previewPayrollTemplate({ columns, segments: [
+    segment({ SALARY_TYPE_CB: "200", NUMBER_WORKDAY: "20", CAL_WORKDAY: "4" }), segment({ SALARY_TYPE_CB: "400", NUMBER_WORKDAY: "20", CAL_WORKDAY: "6" })
+  ] });
+  expect(result.segments.map(({ LUONG }) => LUONG)).toEqual(["40", "120"]);
+  expect(result.totals).toEqual({ LUONG: "200", CONG_PCXANG: "5", XANG: "10" });
+  expect(result.columns).toHaveLength(3);
 });

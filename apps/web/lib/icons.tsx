@@ -60,6 +60,7 @@ import {
   GraduationCapIcon,
   HeartIcon,
   HelpCircleIcon,
+  Refresh01Icon,
   Home03Icon,
   Home04Icon,
   IdIcon,
@@ -208,6 +209,7 @@ export const GenderMale = createIcon(MaleSymbolIcon);
 export const GlobeHemisphereWest = createIcon(Globe02Icon);
 export const GraduationCap = createIcon(GraduationCapIcon);
 export const Heart = createIcon(HeartIcon);
+export const Refresh = createIcon(Refresh01Icon);
 export const HelpCircle = createIcon(HelpCircleIcon);
 export const House = createIcon(Home04Icon);
 export const HouseLine = createIcon(Home03Icon);

@@ -32,8 +32,8 @@ export class PayrollTemplatesController {
 
   @Get("code-policy")
   @SkipAudit()
-  codePolicy() {
-    return this.templates.codePolicy();
+  codePolicy(@CurrentUser() user: AuthenticatedUser) {
+    return this.templates.codePolicy(user);
   }
 
   @Get("options")

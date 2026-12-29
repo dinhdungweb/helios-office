@@ -87,7 +87,7 @@ export default async function PayrollTemplatesPage({ searchParams }: { searchPar
   return (
     <PayrollCycleShortcuts kind="templates">
     <UserFrame activeModule="payroll" title={title} moduleNavigation={<PayrollNavigation account={account} active="templates" />}
-      moduleQuickCreateKeys={editing || importing ? [] : undefined} search={showingTemplate ? undefined : <PayrollCycleSearch key={listUrl} path={payrollTemplatePath} query={info.query} params={params} statusOptions={statusOptions} filters={[
+      moduleQuickCreateKeys={importing ? [] : undefined} search={showingTemplate && !editing ? undefined : <PayrollCycleSearch key={listUrl} path={payrollTemplatePath} query={info.query} params={params} statusOptions={statusOptions} filters={editing ? [] : [
         { key: "departments", label: "Phòng ban áp dụng", options: departmentOptions, selected: departments },
         { key: "positions", label: "Vị trí áp dụng", options: positionOptions, selected: positions }
       ]} />}>
@@ -100,7 +100,7 @@ export default async function PayrollTemplatesPage({ searchParams }: { searchPar
           mode={mode === "preview" && !id ? "preview" : "template"}
           template={detail?.ok ? detail.data : undefined}
           copy={copying}
-          allowManualCode={policy?.ok ? policy.data.allowManual : undefined}
+          codePolicy={policy?.ok ? policy.data : undefined}
         />
       ) : showingTemplate ? (
         <main className={styles.workspace}>

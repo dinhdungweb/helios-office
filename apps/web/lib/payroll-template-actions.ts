@@ -86,7 +86,7 @@ export async function getPayrollCycleDatasets(id: string) {
 }
 
 export async function getPayrollTemplateCodePolicy() {
-  return requestPayrollTemplate<{ allowManual: boolean }>("/code-policy", "GET");
+  return requestPayrollTemplate<{ allowManual: boolean; pattern: string; suggestion: string | null }>("/code-policy", "GET");
 }
 
 export async function getPayrollTemplateOptions(search = "") {

@@ -19,7 +19,8 @@ import { rowAt } from "../salary-profiles/salary-timeline";
 import type { PayrollCyclePreviewDto } from "./payroll-cycle-preview.dto";
 import { PayrollDecimal, PayrollFormulaError } from "./payroll-expression";
 import type { PayrollPreviewColumnDto, PayrollPreviewSegmentDto } from "./payroll-template-preview.dto";
-import { NUMBER_DEPENDENT, previewPayrollTemplate, type PayrollRowContext } from "./payroll-template-preview";
+import { NUMBER_DEPENDENT, payrollSystemKeys } from "./payroll-system-keys";
+import { previewPayrollTemplate, type PayrollRowContext } from "./payroll-template-preview";
 
 const payrollManage = "permission.payroll.manage";
 const toDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -128,10 +129,11 @@ export class PayrollCyclePreviewService {
       const columns = cycle.pinnedTemplate.columns as unknown as PayrollPreviewColumnDto[];
       const attendance = selectedSource?payrollTemplateSourceValues(selectedSource,employee.id,from,to,new Set(["CAL_WORKDAY","PAID_LEAVE_UNITS","OVERTIME_MINUTES"])):attendanceTotals(days);
       const manual = input.basicSalary != null || input.insuranceSalary != null;
-      const needsBasic = columns.some(({ source, value }) => source === "system" && value === "SALARY_TYPE_CB");
-      const needsInsurance = columns.some(({ source, value }) => source === "system" && value === "INSURANCE_SALARY");
+      const requested = payrollSystemKeys(columns);
+      const needsBasic = requested.has("SALARY_TYPE_CB");
+      const needsInsurance = requested.has("INSURANCE_SALARY");
       // AT-54: SALARY_TYPE_LD = the basic salary when the policy says so, else the profile's mobile salary (0 when none).
-      const needsMobile = columns.some(({ source, value }) => source === "system" && value === MOBILE_SALARY);
+      const needsMobile = requested.has(MOBILE_SALARY);
       const loadBasic = needsBasic || (needsMobile && policy.mobileSalaryFromMain);
       const useProfiles = !manual && (loadBasic || needsInsurance);
       const baseSegments = useProfiles
@@ -171,8 +173,7 @@ export class PayrollCyclePreviewService {
       const piecework = usesPiecework(columns) ? await pieceworkTotals(tx, id, employee.id, segments) : null;
       const dependents = usesDependents(columns) ? String(await payrollDependents(tx, employee.id, cycle)) : null;
       const imports = importedInputs(input, segments, columns.some(({ source }) => source === "import"));
-      const standardWorkdays = input.standardWorkdays ?? (!selectedSource&&columns.some(column => column.source === "system" && column.value === "NUMBER_WORKDAY") ? await payrollStandardUnits(tx, employee.id, start, end) : undefined);
-      const requested = new Set(columns.filter(column => column.source === "system").map(column => column.value ?? ""));
+      const standardWorkdays = input.standardWorkdays ?? (!selectedSource&&requested.has("NUMBER_WORKDAY") ? await payrollStandardUnits(tx, employee.id, start, end) : undefined);
       const inputs = segments.map(({ from, to, systemValues }, index) => ({
         from, to,
         systemValues: { ...systemValues, ...payrollAttendanceValues(days.filter(day => toDay(day.workDate) >= from && toDay(day.workDate) <= to), requested), ...(selectedSource?payrollTemplateSourceValues(selectedSource,employee.id,from,to,requested):{}), ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(dependents !== null && { [NUMBER_DEPENDENT]: dependents }), ...(standardWorkdays != null && { NUMBER_WORKDAY: standardWorkdays }) },
