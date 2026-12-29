@@ -1,3 +1,7 @@
+## 29/12/2026 · AT-01 · Phát hành đường dẫn kiểm tra bảng công
+
+Production efcd587 đã chứa bản sửa 16e8811. Sau khi đăng nhập, tab cũ từ trước bản sửa vẫn gọi Server Action và nhận 404. Giữ nguyên tab này. Đã mở cùng bảng tháng 12 trong tab đăng nhập, xác nhận cả web và API trả 200 mỗi 5 giây. Giữ tab đã nhận bản sửa qua lần chuyển build kế tiếp và so sánh chuỗi GET trước và sau khi chuyển.
+
 ## 29/12/2026 · AT-01 / CORE-31 · Kiểm tra phiên bản bảng công độc lập với bản build
 
 Mã mới gọi GET /api/attendance/report-version. Tab tải từ 3b92776 vẫn dùng Server Action cũ cho tới khi nhận mã mới. Cần giữ tab của bản sửa đang hiển thị qua một lần chuyển build kế tiếp, kiểm tra nhật ký trước và sau khi chuyển mà không điều hướng.

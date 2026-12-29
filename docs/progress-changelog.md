@@ -1,3 +1,7 @@
+## 29/12/2026 · AT-01 · Phát hành đường dẫn kiểm tra bảng công
+
+Đã đẩy 16e8811 lên main, production DEPLOY_OK efcd587 lúc 08h51m08 ngày 29/12/2026. Web, API và worker cùng revision, health OK. Kiểm thử API 2841, tích hợp 164, UI 232 và audit strict đạt. Tệp JS công khai của cả hai đường vào bảng khớp bản build W6Mjr3usxqWJ4YdZodvD-, chứa URL mới, không còn getAttendanceReportVersion. Kiểm tra không đăng nhập trả 401, private, no-store. Giữ nguyên tab tháng 12 qua triển khai. Phiên hết hạn từ trước khi chuyển bản, POST bị chuyển về đăng nhập. Sau khi đăng nhập, tab cũ vẫn POST 404. Mở cùng bảng trong tab đăng nhập trên Chrome, 19/19 nhân sự, tiến trình 100%. Từ 08h57m16, GET /api/attendance/report-version và yêu cầu đến API cùng trả 200 theo chu kỳ 5 giây. Không sửa dữ liệu chấm công.
+
 ## 29/12/2026 · ST-08 · Cài đặt tự động gửi lại email lỗi
 
 Đối chiếu Chrome HELIOSOFFICIAL trên 1Office Trial và bản build QA Helios ở 390×844, 768×1024, 1024×768, 1280×720, 1366×768, 1440×900, 1920×1080 và 2560×1440. Từ 768 px dùng cột trái 230 px, căn tiêu đề, công tắc, bốn ô chọn, Lịch sử hoạt động và Cập nhật theo mẫu. Ở 390 px Trial chỉ dành 128 px cho nội dung, ô chọn rộng 280 px tràn ngang. Helios thu gọn cột trái dưới 768 px, xếp ô chọn dưới nhãn, giữ nút lưu và cuộn trong biểu mẫu. Giữ thương hiệu, thanh thao tác tài khoản Helios và hướng dẫn đúng điều kiện gửi lại.
