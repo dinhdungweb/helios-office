@@ -1,3 +1,7 @@
+## 29/12/2026 · CORE-31 / AT-15 · Đọc chi tiết ngày công qua các phiên bản
+
+Production 91f3e02 đã dùng URL cố định để đọc ngày công. Tab mở trước khi có bản sửa cần tải lại bình thường một lần. Kiểm tra lần triển khai tiếp theo bằng cách giữ nguyên tab đã nhận 91f3e02, đóng chi tiết và mở các ngày khác, đối chiếu GET /api/attendance/day với nhật ký Nginx. Không ghi dữ liệu. Xem docs/progress-changelog.md.
+
 ## 29/12/2026 · CORE-31 / AT-37 / AT-01 · Chấm bổ sung khi chuyển phiên bản
 
 Production đã lên 28114b9. Chấm bổ sung thành công trong lúc thay worker, đã gỡ chốt thử và xác minh phục hồi. Còn lỗi trên tab mở từ bản cũ. Khi tải chi tiết ngày bằng loadAttendanceDayAction sau khi chuyển bản, hai lần 404 khiến Tổng hợp giữ dữ liệu cũ hoặc kẹt Đang tải. Bản sửa AT-15 chuyển riêng phần đọc sang GET /api/attendance/day, không tải lại trang hay phát lại thao tác ghi. Cần kiểm chứng với tab đã nhận bản sửa qua lần triển khai kế tiếp. Xem docs/progress-changelog.md.

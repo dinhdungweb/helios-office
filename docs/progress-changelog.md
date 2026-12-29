@@ -1,3 +1,9 @@
+## 29/12/2026 · CORE-31 / AT-15 · Đọc chi tiết ngày công qua các phiên bản
+
+Bản 950c6f1 chuyển riêng phần đọc ngày sang GET /api/attendance/day, giữ kiểm tra phạm vi của GET /attendance/:id, không lưu bộ nhớ đệm và không tự gửi lại thay đổi. Đóng cửa sổ hoặc đổi ngày sẽ hủy yêu cầu cũ. 89c10a2 đặt ngưỡng 1400 MiB cho mỗi tiến trình Jest sau khi chạy xong một bộ kiểm thử vì bản trước bị hệ điều hành dừng trong container 5 GiB. Đã chạy thành công 307 bộ kiểm thử API cục bộ và trên VPS.
+
+Production 91f3e02 lúc 18h49m55. Trên Chrome, tab mở từ 28114b9 vẫn gọi Server Action đã hết hiệu lực lúc 18h50m40 và nhận 404. Tab đã nhận bản sửa mở ngày 24 và 25/12 qua GET lúc 18h51m05 và 18h51m06 đều trả 200. Không thay đổi dữ liệu. Giữ nguyên cửa sổ Phạt ngày 25 để kiểm tra qua lần triển khai tiếp theo.
+
 ## 29/12/2026 · CORE-31 / AT-37 / AT-01 · Chấm bổ sung khi chuyển phiên bản
 
 Chrome production, phiên Admin, ca thử ngày 25/12. Hệ thống chuyển qua dự phòng lúc 17h03m51 và thay web, API, worker từ 17h03m53. PATCH thêm một chốt Vào 08h30 lúc 17h04m00 trả 200. Tác vụ tính lại hoàn thành sau 22,082 giây, trong đó chờ worker 21,710 giây. Production chuyển về máy chính lúc 17h04m30 với bản 28114b9. Nhật ký Nginx ghi nhận 182 yêu cầu từ giây chuyển sang dự phòng đến hết giây chuyển về, không có 5xx.
