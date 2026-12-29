@@ -1,3 +1,11 @@
+## 29/12/2026 · AT-01 / CORE-31 · Kiểm tra phiên bản bảng công độc lập với bản build
+
+Mã mới gọi GET /api/attendance/report-version. Tab tải từ 3b92776 vẫn dùng Server Action cũ cho tới khi nhận mã mới. Cần giữ tab của bản sửa đang hiển thị qua một lần chuyển build kế tiếp, kiểm tra nhật ký trước và sau khi chuyển mà không điều hướng.
+
+## 29/12/2026 · CORE-31 · Giữ 5 tab Chrome khi chuyển phiên bản production
+
+Production đã triển khai 3b92776. Cả 5 tab cũ hoạt động sau điều hướng. Còn lỗi kiểm tra phiên bản bảng công trong PunchRecalculationStatus khi mã Server Action đổi. Xem progress-changelog. Khi sửa, cân nhắc đường dẫn đọc ổn định cho report-version có kiểm tra phiên và quyền hiện hành. Cần kiểm thử giữ bảng công trên màn hình qua lần triển khai tiếp theo mà không chuyển trang.
+
 ## 28/12/2026 · CORE-31 · Kiểm tra cache production trên 5 phân hệ
 
 Đã kiểm tra production 06b89cd trên Chrome sau đăng nhập ở Nhân sự, Chấm công, Phân ca, Đơn từ và Tiền lương. Điều hướng và tải lại bình thường đạt cả 5. Tài nguyên của 89 đường dẫn khớp bản đang chạy. Xem progress-changelog. Chưa kiểm tra giữ nguyên tab của 5 phân hệ xuyên hai lần phát hành. Không thay đổi cấu hình hoặc dữ liệu nghiệp vụ.

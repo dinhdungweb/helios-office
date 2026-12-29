@@ -46,3 +46,63 @@ test("AU-14: do not repeat a request on missing or invalid responses", async t =
     fetchMock.mock.restore();
   }
 });
+
+test("AT-01: an existing tab polls a stable URL after deployment, preserving its page and search", async t => {
+  const { attendanceReportChanged } = await import("./attendance-report-version.ts");
+  const controller = new AbortController();
+  const poll = () => attendanceReportChanged("board", "2026-12", 2, "Hà & An", "before", controller.signal);
+  const responses = [
+    Response.json({ version: "before" }), new Response(null, { status: 503 }),
+    Response.json({}), Response.json({ version: "after" }), Response.json({ version: null })
+  ];
+  const mock = t.mock.method(globalThis, "fetch", async () => responses.shift());
+  for (const expected of [false, false, false, true, true]) assert.equal(await poll(), expected);
+  assert.equal(mock.mock.callCount(), 5);
+  for (const { arguments: [url, options] } of mock.mock.calls) {
+    assert.equal(url, "/api/attendance/report-version?id=board&month=2026-12&page=2&q=H%C3%A0+%26+An");
+    assert.equal(options.cache, "no-store");
+    assert.equal(options.credentials, "same-origin");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.signal, controller.signal);
+  }
+});
+
+test("AT-01: version endpoint forwards only the authenticated report scope and returns no cached data", async t => {
+  const { registerHooks } = await import("node:module");
+  const stubs = new Map([
+    ["@/lib/api-base", 'export const getApiBaseUrl = () => "https://api.test/api/v1"'],
+    ["@/lib/auth-session", 'export let token = null; export const getSessionAccessToken = () => token; export const login = () => { token = "fixture" }']
+  ]);
+  const hooks = registerHooks({
+    resolve(name, context, next) {
+      if (stubs.has(name)) return { url: "data:text/javascript," + encodeURIComponent(stubs.get(name)), shortCircuit: true };
+      return next(name, context);
+    }
+  });
+  t.after(() => hooks.deregister());
+  const { GET } = await import("../app/api/attendance/report-version/route.ts");
+  const { login } = await import("@/lib/auth-session");
+  const id = "00000000-0000-4000-8000-000000000001";
+  const url = "https://office.test/api/attendance/report-version?id=" + id + "&month=2026-12&page=2&q=A%26B&limit=200&shared=1";
+  const read = async (input, status) => {
+    const response = await GET(new Request(input));
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    return response;
+  };
+  const upstream = t.mock.method(globalThis, "fetch", async () => Response.json({ version: "new", privateData: "ignored" }));
+  await read(url, 401);
+  login();
+  await read(url.replace(id, ".."), 400);
+  await read(url.replace("page=2", "page=0"), 400);
+  assert.equal(upstream.mock.callCount(), 0);
+  assert.deepEqual(await (await read(url, 200)).json(), { version: "new" });
+  const [path, options] = upstream.mock.calls[0].arguments;
+  assert.equal(path, "https://api.test/api/v1/attendance-templates/" + id + "/report-version?month=2026-12&page=2&limit=50&q=A%26B");
+  assert.equal(options.headers.Authorization, "Bearer fixture");
+  assert.equal(options.cache, "no-store");
+  upstream.mock.mockImplementation(async () => new Response(null, { status: 403 }));
+  await read(url, 403);
+  upstream.mock.mockImplementation(async () => Response.json({ version: null }));
+  assert.deepEqual(await (await read(url, 200)).json(), { version: null });
+});

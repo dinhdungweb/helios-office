@@ -34,10 +34,6 @@ export async function getAttendanceTemplateReport(id:string,month:string,page:nu
   return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+reportQuery(month,page,q,filter,shared));
 }
 
-export async function getAttendanceReportVersion(id: string, month: string, page: number, q: string) {
-  return request<{ version: string | null }>("/"+encodeURIComponent(id)+"/report-version?"+reportQuery(month,page,q));
-}
-
 export async function getMealTemplateReport(id:string,month:string,page:number,q:string,filter:string,sorting?:{sort:string;order:"asc"|"desc"},organization?:{departmentId?:string;positionId?:string}) {
   const params = new URLSearchParams({month,page:String(page),limit:"100",q,...sorting,...organization,...(filter?{filter}:{})});
   return request<TemplateReport>("/"+encodeURIComponent(id)+"/report?"+params);

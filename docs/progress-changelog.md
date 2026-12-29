@@ -1,3 +1,15 @@
+## 29/12/2026 · AT-01 / CORE-31 · Kiểm tra phiên bản bảng công độc lập với bản build
+
+Thay Server Action của bộ kiểm tra 5 giây bằng GET /api/attendance/report-version cùng nguồn. Route dùng phiên hiện hành, chuyển mã bảng, tháng, trang, từ khóa và giới hạn 50 sang API kiểm tra phạm vi xem. Không lưu cache, không chuyển token sang trình duyệt. Khi khóa kỳ, phiên bản null yêu cầu tải lại báo cáo để dừng theo dõi. Hủy yêu cầu khi rời bảng. Giữ điều kiện tab hiện, kết nối mạng và xử lý riêng khi có chốt vân tay đang tính. TypeScript web, lint các tệp thay đổi, 232 kiểm thử UI và audit strict đạt. GitNexus đánh giá HIGH ở PunchRecalculationStatus do TimesheetReportPage dùng chung hai đường vào bảng. Không thay giao diện, cơ chế phân quyền hoặc tính công.
+
+## 29/12/2026 · CORE-31 · Giữ 5 tab Chrome khi chuyển phiên bản production
+
+Production chuyển từ 165f79d sang 3b92776 lúc 06h52m22 ngày 29/12/2026 giờ Việt Nam. Commit chỉ đưa hai ghi chép kiểm thử lên main. Build ID đổi từ 9nbvbPizy0tTFSMpGqKYu sang zJZ6lPqwRgxG99C17N4b_. Cả 452 mã Server Action thay đổi. Các kiểm thử API 2838, tích hợp 164 và UI 230 đều đạt. Lint có 83 cảnh báo, 0 lỗi. Web, API và worker khớp revision, kiểm tra sức khỏe đạt.
+
+Giữ đúng 5 tab Chrome đã đăng nhập từ trước khi push. Sau triển khai, không tải lại thủ công, không xóa cache. Nhân sự lọc từ 19 về 14 rồi trở lại 19, Chấm công mở chi tiết rồi về bảng 19 người, Phân ca mở 1 kế hoạch rồi về 14 dòng, Đơn từ chuyển từ 0 sang 8 rồi trở lại 0, Lương nhấp đúp mở kỳ 06/2026 rồi quay lại. Cả 5 tab thao tác được, không báo lỗi trên màn hình. Chỉ thử thao tác xem.
+
+Còn lỗi nền Chấm công. 06h53m02, 06h53m03 và 06h53m08 có ba POST 404 trên /user/attendance/timesheet. Cả ba mã khớp getAttendanceReportVersion trong manifest bản 165f79d. PunchRecalculationStatus bắt mọi lỗi và thử lại sau 5 giây, nên bảng cũ có thể không nhận thay đổi khi đứng yên. Sau thao tác mở chi tiết và quay về bảng, report-version và POST trả 200 liên tục cách nhau 5 giây từ 06h53m35 tới ít nhất 06h54m05. Chưa kiểm thử ghi hoặc tạo chốt vân tay thật.
+
 ## 29/12/2026 · ST-08 · Vị trí Cài đặt trên thanh lịch sử email
 
 Thay đổi cách co bộ đếm khi danh sách có dữ liệu một trang và người xem có quyền Cài đặt. Giữ tối thiểu 120 px cho bộ đếm và 12 px cho khoảng đệm linh hoạt. Vẫn cuộn ngang riêng thanh công cụ. Giữ nguyên bố cục có phân trang, quyền và cấu hình gửi lại.

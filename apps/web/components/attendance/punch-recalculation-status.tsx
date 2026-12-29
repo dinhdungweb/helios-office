@@ -2,7 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { getAttendanceReportVersion } from "@/lib/attendance-template-actions";
+import { attendanceReportChanged } from "@/lib/attendance-report-version";
 
 type Props = {
   id: string;
@@ -18,19 +18,19 @@ export function PunchRecalculationStatus({ id, month, page, q, version, pending 
   const [refreshing, startTransition] = useTransition();
   useEffect(() => {
     if (refreshing || (!pending && !version)) return;
-    let disposed = false;
+    const controller = new AbortController();
+    const { signal } = controller;
     let checking = false;
     const check = async () => {
-      if (document.hidden || checking || disposed || !navigator.onLine) return;
+      if (document.hidden || checking || signal.aborted || !navigator.onLine) return;
       checking = true;
       try {
         // Manual punches may finish without changing the figures. Device punches
         // only need a full report refresh after the calculated page changes.
         if (!pending) {
-          const result = await getAttendanceReportVersion(id, month, page, q);
-          if (!result.ok || result.data.version === version) return;
+          if (!version || !await attendanceReportChanged(id, month, page, q, version, signal)) return;
         }
-        if (!disposed && !document.hidden) startTransition(() => router.refresh());
+        if (!signal.aborted && !document.hidden) startTransition(() => router.refresh());
       } catch {
         // Retry interrupted server requests on the next tick.
       } finally {
@@ -41,7 +41,7 @@ export function PunchRecalculationStatus({ id, month, page, q, version, pending 
     document.addEventListener("visibilitychange", check);
     window.addEventListener("online", check);
     return () => {
-      disposed = true;
+      controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("online", check);
