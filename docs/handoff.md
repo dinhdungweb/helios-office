@@ -1,3 +1,11 @@
+## 29/12/2026 · CORE-31 · Giữ dịch vụ trong khi chuyển bản
+
+Đã cài bộ điều khiển và cấu hình Nginx trên VPS. Đã thử chuyển lưu lượng qua cặp dự phòng và trở về bản chính d6504b2. Cần đo lại HTTP khi thay cả ba container.
+
+## 29/12/2026 · AT-01 · Xác minh cập nhật bảng công qua lần đổi build
+
+Đã xác minh chuyển build efcd587 → d6504b2 trên production. Tab có bản sửa tự kiểm tra lại mỗi 5 giây sau khi dịch vụ khởi động lại. Tab tải từ trước 16e8811 vẫn dùng POST cũ và cần tải lại thông thường một lần để nhận mã mới.
+
 ## 29/12/2026 · AT-01 · Phát hành đường dẫn kiểm tra bảng công
 
 Production efcd587 đã chứa bản sửa 16e8811. Sau khi đăng nhập, tab cũ từ trước bản sửa vẫn gọi Server Action và nhận 404. Giữ nguyên tab này. Đã mở cùng bảng tháng 12 trong tab đăng nhập, xác nhận cả web và API trả 200 mỗi 5 giây. Giữ tab đã nhận bản sửa qua lần chuyển build kế tiếp và so sánh chuỗi GET trước và sau khi chuyển.

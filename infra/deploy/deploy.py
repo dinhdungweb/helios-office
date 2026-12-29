@@ -121,6 +121,100 @@ def additive_sql(sql, existing_tables):
     return created
 
 
+class Standby:
+    """Keep the incumbent web and API reachable while Compose replaces the primary."""
+    services = {"api": (14001, 4000), "web": (13001, 3000)}
+    label = "vn.sunrockgroup.office.standby=core31"
+    host = "office.sunrockgroup.vn"
+
+    def __init__(self, deploy):
+        self.deploy = deploy
+        self.flag = deploy.root / ".serve-standby"
+
+    def containers(self):
+        result = self.deploy.command(["docker", "ps", "-aq", "--filter", "label=" + self.label],
+                                     capture=True, timeout=15)
+        return result.split()
+
+    def start(self, pending):
+        release = Path(pending["previous_release"])
+        if self.flag.exists() or self.containers() or self.deploy.source.resolve() != release:
+            raise RuntimeError("Unexpected standby or primary state before deployment")
+        self.verify_route(False)
+        for service, (port, target) in self.services.items():
+            # Compose one-offs inherit runtime settings but do not claim the primary DNS aliases.
+            name = "hoff-standby-" + service
+            self.deploy.compose("run", "-d", "-T", "--no-deps", "--pull", "never",
+                                "--name", name, "--label", self.label,
+                                "-v", f"{release}:/workspace", "-p", f"127.0.0.1:{port}:{target}",
+                                service, timeout=60)
+            self.deploy.command(["docker", "update", "--restart=unless-stopped", name], timeout=15)
+        self.ready(pending["previous_sha"])
+
+    def ready(self, sha):
+        for service in self.services:
+            revision = self.deploy.command(["docker", "exec", "hoff-standby-" + service,
+                                            "cat", "/workspace/.helios-revision"], capture=True, timeout=10)
+            if revision != sha:
+                raise RuntimeError("Standby revision mismatch")
+        consecutive = 0
+        for _ in range(45):
+            try:
+                status, body = self.deploy.request("http://127.0.0.1:14001/api/v1/health")
+                good = (status == 200 and json.loads(body)["status"] == "ok"
+                        and self.deploy.request("http://127.0.0.1:13001/login")[0] == 200
+                        and self.deploy.request("http://127.0.0.1:14001/api/v1/employees")[0] == 401)
+                consecutive = consecutive + 1 if good else 0
+                if consecutive >= 3:
+                    return
+            except (OSError, ValueError, KeyError, TypeError):
+                consecutive = 0
+            time.sleep(1)
+        raise RuntimeError("Standby login, API or authorization check failed")
+
+    def verify_route(self, standby):
+        # Exercise the live TLS virtual host. A missing or stale include must fail closed.
+        marker = "13001:14001" if standby else "13000:14000"
+        for path, required in (("/.hoff-deploy-route", marker), ("/login", "200"),
+                               ("/api/v1/health", "200"), ("/api/v1/employees", "401")):
+            output = [] if path == "/.hoff-deploy-route" else ["-o", "/dev/null", "-w", "%{http_code}"]
+            value = self.deploy.command(["curl", "-fsS" if not output else "-sS", "--noproxy", "*",
+                                         "--max-time", "6", "--resolve", self.host + ":443:127.0.0.1",
+                                         *output, "https://" + self.host + path], capture=True, timeout=10)
+            if value != required:
+                raise RuntimeError("Unexpected production routing or status at " + path)
+
+    def drain(self, standby):
+        ports = (13001, 14001) if standby else (13000, 14000)
+        quiet = 0
+        for _ in range(120):
+            connections = self.deploy.command(["ss", "-Hnt", "state", "established",
+                                               f"( dport = :{ports[0]} or dport = :{ports[1]} )"],
+                                              capture=True, timeout=10)
+            quiet = 0 if connections else quiet + 1
+            if quiet >= 3:
+                return
+            time.sleep(1)
+        raise RuntimeError("HTTP or socket connections still active, retaining serving containers")
+
+    def route(self, standby):
+        if standby:
+            self.flag.touch(mode=0o600)
+        else:
+            self.flag.unlink(missing_ok=True)
+        self.verify_route(standby)
+        print("TRAFFIC", "standby" if standby else "primary", flush=True)
+
+    def cleanup(self):
+        if self.flag.exists():
+            raise RuntimeError("Refusing to remove a serving standby")
+        ids = self.containers()
+        if ids:
+            self.verify_route(False)
+            self.drain(True)
+            self.deploy.command(["docker", "rm", "-f", *ids], timeout=45)
+
+
 class Deployment:
     def __init__(self, root, retry=False):
         self.root = Path(root).resolve()
@@ -345,16 +439,32 @@ FROM "_prisma_migrations" WHERE rolled_back_at IS NULL ORDER BY started_at;'''
                 path.unlink()
 
     def rollback(self, pending):
-        started = time.time()
-        self.switch(Path(pending["previous_release"]))
-        self.recreate()
-        self.health(started, pending["previous_sha"])
+        bridge = Standby(self) if pending.get("standby") else None
+        if bridge and pending["standby"] == "preparing":
+            # Failure before the primary was touched, including interrupted warm-up.
+            bridge.route(False)
+        else:
+            if bridge:
+                if not bridge.flag.exists():
+                    bridge.ready(pending["previous_sha"])
+                    bridge.route(True)
+                bridge.drain(False)
+            self.switch(Path(pending["previous_release"]))
+            self.recreate()
+            self.health(time.time(), pending["previous_sha"])
+            if bridge:
+                bridge.route(False)
+        if bridge:
+            bridge.cleanup()
         self.save(pending=None, failed_sha=pending["sha"], last_result="rolled_back", last_failure_at=now())
         print("ROLLBACK_OK", pending["previous_sha"], flush=True)
 
     def run(self):
         if self.state.get("pending"):
             self.rollback(self.state["pending"])
+        bridge = Standby(self) if self.config.get("standby") else None
+        if bridge:
+            bridge.cleanup()
         self.prune()
         sha = self.latest()
         if sha == self.state["active_sha"]:
@@ -384,14 +494,24 @@ FROM "_prisma_migrations" WHERE rolled_back_at IS NULL ORDER BY started_at;'''
             backup = self.backup(sha)
             pending = {"sha": sha, "release": str(release), "previous_sha": self.state["active_sha"],
                        "previous_release": self.state["active_release"], "backup": str(backup)}
+            if bridge:
+                pending["standby"] = "preparing"
             self.save(pending=pending, building_sha=None)
-            started = time.time()
+            if bridge:
+                bridge.start(pending)
             if pending_migrations:
-                self.compose("stop", "-t", "20", "api", "web", "worker", timeout=90)
+                if not bridge:
+                    self.compose("stop", "-t", "20", "api", "web", "worker", timeout=90)
                 self.apply_migrations(release)
+            if bridge:
+                bridge.route(True)
+                bridge.drain(False)
+                self.save(pending=dict(pending, standby="replacing"))
             self.switch(release)
             self.recreate()
-            self.health(started, sha)
+            self.health(time.time(), sha)
+            if bridge:
+                bridge.route(False)
             self.save(active_sha=sha, active_release=str(release), previous_release=pending["previous_release"],
                       previous_sha=pending["previous_sha"], pending=None, failed_sha=None, failed_backup=None,
                       last_result="deployed", deployed_at=now())
@@ -409,6 +529,9 @@ FROM "_prisma_migrations" WHERE rolled_back_at IS NULL ORDER BY started_at;'''
         finally:
             subprocess.run(["docker", "rm", "-f", "helios-office-build"],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        # Cleanup is deliberately outside rollback. A long connection may drain next tick.
+        if bridge:
+            bridge.cleanup()
         self.prune()
 
 

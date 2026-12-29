@@ -1,0 +1,16 @@
+# CORE-31. Included at server scope, before the three proxy locations.
+# Only root controls the marker. Evaluate it on every request, including keep-alive.
+open_file_cache off;
+set $hoff_web_port 13000;
+set $hoff_api_port 14000;
+if (-f /opt/helios-office-test/.serve-standby) {
+    set $hoff_web_port 13001;
+    set $hoff_api_port 14001;
+}
+
+location = /.hoff-deploy-route {
+    if ($remote_addr != 127.0.0.1) { return 404; }
+    default_type text/plain;
+    add_header Cache-Control no-store;
+    return 200 "$hoff_web_port:$hoff_api_port";
+}

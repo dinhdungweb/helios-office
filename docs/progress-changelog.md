@@ -1,3 +1,11 @@
+## 29/12/2026 · CORE-31 · Giữ dịch vụ trong khi chuyển bản
+
+36 kiểm thử cục bộ đạt, gồm 9 ca dự phòng. Đã kiểm tra đường đi của web, API và socket trong cấu hình, giữ nguyên Keycloak và MinIO. Thử chuyển dự phòng trên VPS vào 13h08, HTTPS đăng nhập và health trả 200, kiểm tra quyền trả 401. Không có 5xx trong phút thử. Giữ nguyên chính sách migration hiện có trên VPS.
+
+## 29/12/2026 · AT-01 · Xác minh cập nhật bảng công qua lần đổi build
+
+Giữ cùng tab Chrome đã nhận bản sửa từ efcd587 khi triển khai d6504b2 (chỉ tài liệu). DEPLOY_OK lúc 09h26m38, web, API và worker cùng phiên bản, health OK. Tách theo trình duyệt và đường dẫn trong log. Từ 08h57m16 đến 09h26m01 có 346 GET thành công cách nhau 5 giây. Khi dịch vụ khởi động lại có 6 phản hồi 502. Từ 09h26m36 đến 09h27m21 có 10 GET liên tiếp trả 200 cách nhau 5 giây. Không tải lại trang hay đăng nhập lại. Vẫn hiển thị tháng 12, 19/19 nhân sự và tiến trình 100%. Tab có từ trước bản sửa vẫn POST 404. Không tạo chốt vân tay thử để kiểm tra thay đổi ô công.
+
 ## 29/12/2026 · AT-01 · Phát hành đường dẫn kiểm tra bảng công
 
 Đã đẩy 16e8811 lên main, production DEPLOY_OK efcd587 lúc 08h51m08 ngày 29/12/2026. Web, API và worker cùng revision, health OK. Kiểm thử API 2841, tích hợp 164, UI 232 và audit strict đạt. Tệp JS công khai của cả hai đường vào bảng khớp bản build W6Mjr3usxqWJ4YdZodvD-, chứa URL mới, không còn getAttendanceReportVersion. Kiểm tra không đăng nhập trả 401, private, no-store. Giữ nguyên tab tháng 12 qua triển khai. Phiên hết hạn từ trước khi chuyển bản, POST bị chuyển về đăng nhập. Sau khi đăng nhập, tab cũ vẫn POST 404. Mở cùng bảng trong tab đăng nhập trên Chrome, 19/19 nhân sự, tiến trình 100%. Từ 08h57m16, GET /api/attendance/report-version và yêu cầu đến API cùng trả 200 theo chu kỳ 5 giây. Không sửa dữ liệu chấm công.
