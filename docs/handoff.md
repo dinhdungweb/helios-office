@@ -1,3 +1,7 @@
+## 29/12/2026 · CORE-31 / AT-37 / AT-01 · Chấm bổ sung khi chuyển phiên bản
+
+Production đã lên 28114b9. Chấm bổ sung thành công trong lúc thay worker, đã gỡ chốt thử và xác minh phục hồi. Còn lỗi trên tab mở từ bản cũ. Khi tải chi tiết ngày bằng loadAttendanceDayAction sau khi chuyển bản, hai lần 404 khiến Tổng hợp giữ dữ liệu cũ hoặc kẹt Đang tải. Bản sửa AT-15 chuyển riêng phần đọc sang GET /api/attendance/day, không tải lại trang hay phát lại thao tác ghi. Cần kiểm chứng với tab đã nhận bản sửa qua lần triển khai kế tiếp. Xem docs/progress-changelog.md.
+
 ## 29/12/2026 · AU-05 · Thư kích hoạt
 
 Đóng gói và cài cả theme lẫn provider theo `infra/keycloak/README.md` trước khi chuyển API. Khi thay hoặc nâng Keycloak phải giữ hai mount, cấu hình provider và URL đăng nhập HTTPS. CORE-31 chỉ chuyển web, API và worker. Chạy `python3 infra/keycloak/test_theme.py -v` khi đổi theme hoặc phiên bản Keycloak. Không gửi lại hàng loạt thư cũ.

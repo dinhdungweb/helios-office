@@ -1,3 +1,9 @@
+## 29/12/2026 · CORE-31 / AT-37 / AT-01 · Chấm bổ sung khi chuyển phiên bản
+
+Chrome production, phiên Admin, ca thử ngày 25/12. Hệ thống chuyển qua dự phòng lúc 17h03m51 và thay web, API, worker từ 17h03m53. PATCH thêm một chốt Vào 08h30 lúc 17h04m00 trả 200. Tác vụ tính lại hoàn thành sau 22,082 giây, trong đó chờ worker 21,710 giây. Production chuyển về máy chính lúc 17h04m30 với bản 28114b9. Nhật ký Nginx ghi nhận 182 yêu cầu từ giây chuyển sang dự phòng đến hết giây chuyển về, không có 5xx.
+
+Ô công tự đổi từ x sang 0V, chốt tay xuất hiện một lần, tab Phạt hết khoản nghỉ không lý do. Tổng hợp đang mở vẫn hiện Vắng. Mở lại trên tab cũ bị kẹt ở Đang tải. Hai POST nhận 404 lúc 17h04m31 và 17h05m08. Nhật ký web và manifest của 071d2f5 xác nhận mã loadAttendanceDayAction cũ không còn trong 28114b9. Tải lại trang thấy Thiếu giờ ra, 0 công. Gỡ chốt thử lúc 17h06m02, PATCH trả 200, tính lại trong 0,169 giây. Xác nhận trên giao diện Vắng, 0 chốt, 0 công, phạt 200.000 đồng. Đối chiếu đủ 25 bản ghi ngày tháng 12 của nhân sự thử khớp trước khi thêm, trừ thời điểm cập nhật và tính lại. Không còn log chấm công thử. Giữ nguyên lịch sử thao tác.
+
 ## 29/12/2026 · AU-05, AU-07, AU-14, AU-15 · Tách thư kích hoạt và đặt lại mật khẩu
 
 Chrome HELIOSOFFICIAL đã mở Người dùng → Chưa kích hoạt → Kích hoạt tài khoản trên 1Office Trial và production. Cả hai cùng bật sẵn ba mục tạo tên, mật khẩu ngẫu nhiên và gửi email. Hủy cả hai biểu mẫu. Không gửi thư trên Trial hoặc cấp lại tài khoản thật. Không có bản thư kích hoạt Trial để so nội dung.

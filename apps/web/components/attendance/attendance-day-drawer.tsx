@@ -1,5 +1,6 @@
 "use client";
 
+import { readAttendanceDay } from "@/lib/attendance-day-client";
 import { dayAmount, dayFigures, type DayReportCell } from "@/lib/attendance-day-figures";
 import { penaltyDisplay, type PenaltyMinutes } from "@/lib/attendance-day-penalties";
 import type { DayPenalty } from "@/lib/attendance-template-types";
@@ -8,7 +9,6 @@ import type { TimesheetCell } from "@/lib/timesheet-api";
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import {
   adjustAttendanceDayAction,
-  loadAttendanceDayAction,
   revokeAttendanceAdjustmentAction,
   type AdjustAttendancePayload,
   type AttendanceDayDetail
@@ -153,18 +153,20 @@ export function AttendanceDayDrawer({ dayId, reportCell, calculatedAt, penalties
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    loadAttendanceDayAction(dayId).then((result) => {
-      if (cancelled) return;
-      if (result.ok) {
-        setError(null);
-        setDetail(result.data);
-        setForm(initialForm(result.data));
-      } else {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]);
+    void readAttendanceDay(dayId, signal).then((result) => {
+      if (controller.signal.aborted) return;
+      if (!result.ok) {
+        setDetail(null);
         setError(result.error);
+        return;
       }
+      setError(null);
+      setDetail(result.data);
+      setForm(initialForm(result.data));
     });
-    return () => { cancelled = true; };
+    return () => controller.abort();
   }, [dayId, calculatedAt]);
 
   useEffect(() => {

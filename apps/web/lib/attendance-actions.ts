@@ -89,10 +89,6 @@ async function call<T>(path: string, method: "GET" | "PATCH" | "DELETE", body?: 
   }
 }
 
-export async function loadAttendanceDayAction(id: string) {
-  return call<AttendanceDayDetail>(`/attendance/${encodeURIComponent(id)}`, "GET");
-}
-
 export async function adjustAttendanceDayAction(id: string, payload: AdjustAttendancePayload) {
   const result = await call<AttendanceDayDetail>(`/attendance/${encodeURIComponent(id)}`, "PATCH", payload);
   if (result.ok) revalidatePath("/user/attendance/timesheet");
