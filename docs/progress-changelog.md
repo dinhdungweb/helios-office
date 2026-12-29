@@ -1,6 +1,6 @@
 ## 29/12/2026 · CORE-31 · Giữ dịch vụ trong khi chuyển bản
 
-36 kiểm thử cục bộ đạt, gồm 9 ca dự phòng. Đã kiểm tra đường đi của web, API và socket trong cấu hình, giữ nguyên Keycloak và MinIO. Thử chuyển dự phòng trên VPS vào 13h08, HTTPS đăng nhập và health trả 200, kiểm tra quyền trả 401. Không có 5xx trong phút thử. Giữ nguyên chính sách migration hiện có trên VPS.
+36 kiểm thử cục bộ đạt, gồm 9 ca dự phòng. Đã kiểm tra đường đi của web, API và socket trong cấu hình, giữ nguyên Keycloak và MinIO. Thử chuyển dự phòng trên VPS vào 13h08, HTTPS đăng nhập và health trả 200, kiểm tra quyền trả 401. Không có 5xx trong phút thử. Giữ nguyên chính sách migration hiện có trên VPS. Bản 723a014 được thay bằng đầu main f75e045 trước khi kích hoạt. Ngày 29/12/2026 từ 14h04m34 đến hết 14h05m10 ghi nhận 206 yêu cầu trong nhật ký Nginx, không có 5xx. 37 lượt đo trong VPS và 18 lượt đo ngoài VPS qua HTTPS cho trang đăng nhập, health và API kiểm tra phiên bản bảng công không có phiên, lần lượt nhận 200, 200, 401. Không thử ghi dữ liệu hay kiểm tra phiên đã đăng nhập khi chuyển bản. Web, API và worker cùng f75e045, health OK và đã dọn dự phòng.
 
 ## 29/12/2026 · AT-01 · Xác minh cập nhật bảng công qua lần đổi build
 
