@@ -1,7 +1,9 @@
 import { ApiPropertyOptional, ApiProperty } from "@nestjs/swagger";
 import { AttendanceDayStatus } from "@prisma/client";
 import { Type } from "class-transformer";
-import { IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from "class-validator";
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from "class-validator";
+
+const manualStatuses = Object.values(AttendanceDayStatus).filter(status => status !== "pending");
 
 // Wall-clock time in the company time zone; the date lets a check-out fall on the next day.
 const LOCAL_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -31,10 +33,10 @@ export class AdjustAttendanceDto {
   @Max(3)
   workUnits?: number | null;
 
-  @ApiPropertyOptional({ enum: AttendanceDayStatus, nullable: true, description: "null = back to the calculated status" })
+  @ApiPropertyOptional({ enum: manualStatuses, nullable: true, description: "null = back to the calculated status" })
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
-  @IsEnum(AttendanceDayStatus)
+  @IsIn(manualStatuses)
   status?: AttendanceDayStatus | null;
 
   @ApiProperty({ example: "Máy chấm công hỏng, có xác nhận của quản lý" })

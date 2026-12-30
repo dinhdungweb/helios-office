@@ -1,3 +1,21 @@
+## 30/12/2026 · AT-09, AT-12, AT-24, AT-25 · Lịch công của nhân viên
+
+1Office Trial trên Chrome HELIOSOFFICIAL và phiên nhân viên BASIC tách riêng. Nhân viên không có menu Đơn từ vẫn mở được tám mẫu từ ngày 15/12. Kiểm tra checkin/out, nghỉ, vắng mặt, làm thêm, công tác, đổi ca, tăng ca và làm theo chế độ. Không gửi duyệt. Người dùng thử 13155 giữ nhóm cũ, đã khóa lại. Bốn mẫu cá nhân và danh sách chia sẻ trống của tài khoản này khác dữ liệu quản trị.
+
+Chrome HOFF QA dùng nhân viên tạm có 5 chốt giả và 30 ngày tính công. Đã mở, kiểm tra ngày và hủy cả 8 loại đơn. Chọn 31/12 cho đơn xin nghỉ. Lưu nháp checkin/out 08:05 ngày 15/12, đối chiếu chi tiết và cơ sở dữ liệu, không phát sinh chốt hay gửi duyệt. Chuyển năm và tháng, kiểm tra hai tab thống kê, mở bảng theo mẫu và nút GPS/Wi-Fi. Hộp ngày khi thu gọn 524 × 228 px, menu 240 × 328 px. Giữ lối xem chi tiết tính công và lưu nháp của HOFF. Banner xác nhận chỉ hiện khi có yêu cầu xác nhận. Giữ nguyên công thức và quyền hiển thị từng cột.
+
+Trong cơ sở dữ liệu QA tách biệt, thiếu quyền đọc hoặc thiếu chia sẻ đều cho danh sách trống. Khi được chia sẻ và có quyền đọc trong phạm vi bản thân, xem đúng một dòng. Thu hồi chia sẻ lúc đang mở rồi bấm Export đã chặn xuất, bỏ dòng cũ. Không cấp quyền quản trị.
+
+Bổ sung trạng thái hệ thống pending. Trước cuối ca, chưa chấm không tính vắng, chấm vào chưa tới giờ ra không tính quên chấm ra. Khi hết ca, worker tính lại ở lượt quét 5 phút kế tiếp. Kiểm thử ca đêm, giờ linh hoạt, nhiều ca, nghỉ, sửa tay và khóa kỳ. Không tự sửa kỳ đã khóa, không ghi thêm chốt hoặc tự thay đổi chính sách GPS. Đã thử migration trên PostgreSQL QA. Khi phát hành cần thực hiện migration bổ sung giá trị enum theo quy trình có sao lưu.
+
+## 30/12/2026 · AT-09, AT-13, AT-24, AT-25 · Đối chiếu bảng công cá nhân
+
+Chrome rộng 1920 px, HOFF production bằng nhân viên QA thuộc nhóm Nhân viên STANDARD, 1Office Trial bằng trang Công cá nhân của phiên hiện có. Đã thử chuyển 11 ↔ 12/2026, các tab bảng, hai nhóm thống kê, Danh sách và chi tiết 30–31/12. Trial mở 8 loại đơn tại ngày đã chọn, xác nhận ngày điền sẵn trên đơn checkin/out. HOFF cho mở đơn qua Tạo nhanh nhưng thiếu lối vào từ ô ngày. Khung thiết bị và GPS/Wi-Fi ở tab mặc định đẩy hàng tiêu đề thứ xuống vị trí 439 px, so với 129 px trên Trial và 131 px ở tab theo mẫu HOFF.
+
+Hai tab HOFF trùng tên. Hồ sơ vào làm 30/12 có chuẩn theo lịch 2 công / 16 giờ, mẫu dùng công thức cả tháng cho 26 công / 208 giờ. Cả 14 dòng công thức đều tắt hiển thị cá nhân. Lúc 15 giờ 55, hệ thống tự tính 1 ngày vắng khi ca HC còn đến 18 giờ và chưa có chốt. Cần phân biệt trạng thái trong ca với kết quả cuối ca. Quyền chia sẻ và dữ liệu trên hai hệ thống khác nhau nên chưa thể kết luận về quyền xem dòng chia sẻ hoặc tính công cùng đầu vào.
+
+Chỉ đối chiếu. Không gửi đơn, không chấm vào/ra, không đổi chính sách. Đã sao lưu phần thử, thu hồi phiên và dọn tài khoản, hồ sơ, kết quả ngày và dữ liệu phép tự sinh. Kiểm tra lại không còn dữ liệu nghiệp vụ QA, giữ nhật ký đăng nhập và kiểm toán.
+
 ## 30/12/2026 · CT-02 · Khung viết thảo luận
 
 Đối chiếu Chrome trên 1Office Trial và HOFF production. Khung HOFF cao 54 px, có tay kéo và viền trong khi nhập. Bản sửa CSS dùng khung 48 px cùng chiều cao với Trial, căn giữa nút Gửi, chuyển chỉ báo tiêu điểm ra khung ngoài. Không thay đổi cách gửi hay bổ sung công cụ đính kèm, biểu tượng cảm xúc.

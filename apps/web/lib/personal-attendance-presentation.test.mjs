@@ -22,6 +22,11 @@ test("late or early: red hours and time, no V just for lateness", () => {
   assert.equal(display({ status: "early_leave", earlyMinutes: 2 }).tone, "danger");
 });
 test("absence and incomplete attendance distinguish actual absence and today", () => {
+  for (const when of ["today", "past"]) {
+    const open = display({ status: "pending", workedMinutes: 0, workUnits: 0 }, when);
+    assert.deepEqual([open.score, open.tone, open.symbols], ["0", "info", []]);
+    assert.deepEqual(display({ status: "absent" }, when).symbols, ["V"]);
+  }
   const d = display({ status: "absent", workedMinutes: 0, workUnits: 0 });
   assert.deepEqual([d.score, d.tone, d.symbols], ["0", "warning", ["V"]]);
   assert.equal(display({ status: "missing_checkout", workedMinutes: 0 }, "today").tone, "info");
@@ -30,6 +35,7 @@ test("absence and incomplete attendance distinguish actual absence and today", (
     assert.deepEqual([absence.score, absence.symbols, absence.tone], [score, ["V"], workedMinutes < 480 ? "warning" : "success"]);
   }
   assert.equal(display({ flags: ["absence"], workedMinutes: 390 }).tone, "warning");
+  assert.deepEqual(display({ flags: ["absence", "business_trip"] }).symbols, ["CT"]);
   assert.equal(display({ flags: ["absence"] }).tone, "success");
 });
 test("past rest green, future grey, no false absence on uncalculated day", () => {

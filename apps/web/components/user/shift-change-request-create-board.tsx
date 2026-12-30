@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestFormRules } from "./request-form-rules";
 import { useEffect, useState } from "react";
 import { Plus, X } from "@/lib/icons";
@@ -45,8 +46,9 @@ function ShiftChangeRow({ row, index, mode, colleagueId, onColleagueChange, upda
 }
 
 export function ShiftChangeRequestCreateBoard({ request, loadError }: { request?: RequestDetail | null; loadError?: string }) {
+  const selectedDate = useAttendanceRequest()?.date ?? today();
   const initial = request?.payload as Partial<ShiftChangePayload> | undefined;
-  const [rows, setRows] = useState<Row[]>(() => (initial?.entries?.length ? initial.entries : [initial]).map((entry, key) => ({key, date: entry?.date ?? today(), exchangeDate: entry?.exchange?.date ?? entry?.date ?? today(), toShiftId: entry?.toShift?.id ?? ""})));
+  const [rows, setRows] = useState<Row[]>(() => (initial?.entries?.length ? initial.entries : [initial]).map((entry, key) => ({key, date: entry?.date ?? selectedDate, exchangeDate: entry?.exchange?.date ?? entry?.date ?? selectedDate, toShiftId: entry?.toShift?.id ?? ""})));
   const [mode, setMode] = useState(initial?.exchange?.employeeName ? "colleague" : "self");
   const [colleagueId, setColleagueId] = useState(initial?.exchange?.employeeName ? initial.exchange.employeeId : "");
   const [reason, setReason] = useState(initial?.reason ?? "");

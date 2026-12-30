@@ -9,6 +9,11 @@ const priority: DayResult["status"][] = [
 
 export function combinedShiftStatus(parts: readonly { status: string }[], late: number, early: number) {
   if (late > 0 && early > 0) return "late_and_early";
+  // A missed first shift must not mark the whole day absent while the
+  // second shift is open. Preserve completed work and violations, if any.
+  if (parts.some(part => part.status === "pending")) {
+    return priority.find(status => status !== "absent" && parts.some(part => part.status === status)) ?? "pending";
+  }
   return priority.find(status => parts.some(part => part.status === status)) ?? "on_time";
 }
 

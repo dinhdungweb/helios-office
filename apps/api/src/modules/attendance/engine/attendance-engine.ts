@@ -129,6 +129,7 @@ export type AttendanceDayStatus =
   | "late_and_early"
   | "missing_checkin"
   | "missing_checkout"
+  | "pending"
   | "absent"
   | "holiday"
   | "day_off"

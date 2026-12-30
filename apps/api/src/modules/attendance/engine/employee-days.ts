@@ -561,6 +561,20 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
   return dates.filter(date => date >= input.from && date <= input.to).map(date => {
     const parts = days.filter(day => day.date === date);
     const first = parts[0];
+    // AT-24. Resolve against the actual scheduled instant, including overnight
+    // and flexible endpoints. Leave and approved time corrections have already
+    // been applied. Never reinterpret a status set explicitly by HR.
+    if (input.now != null && input.manual.get(date)?.status == null) {
+      for (const { result: part } of parts) {
+        if (!part?.scheduledEnd || part.scheduledEnd.getTime() <= input.now || part.checkOut) continue;
+        const empty = part.status === "absent" && !part.checkIn;
+        const awaitingExit = part.status === "missing_checkout" && part.checkIn && !part.flags.includes("missing_mid_punch");
+        if (!empty && !awaitingExit) continue;
+        part.status = "pending";
+        part.flags = part.flags.filter(flag => flag !== "needs_explanation");
+        part.flags.push("shift_pending");
+      }
+    }
     const result = combineShiftResults(parts.map(part => part.result));
     if(result){
       // Read original physical intervals, not the already allocated result of

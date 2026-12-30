@@ -12,7 +12,7 @@ const done = { from: date(3), to: date(4), employeeIds: ["a"] };
 
 describe("AT-12 automatic calculations", () => {
   it("waits for 01:15 in the policy timezone", async () => {
-    const db = { attendancePolicy: { findUnique: async () => ({ timezone: zone }) },
+    const db = { attendanceDay: { findFirst: jest.fn().mockResolvedValue(null) }, attendancePolicy: { findUnique: async () => ({ timezone: zone }) },
       attendanceTemplate: { findMany: jest.fn().mockResolvedValue([]) }, $transaction: jest.fn().mockResolvedValue([]) };
     const recoverHandPunches = jest.fn();
     const worker = new AttendanceDailyScheduler(db as never, { recoverHandPunches } as never, {} as never);
@@ -21,6 +21,25 @@ describe("AT-12 automatic calculations", () => {
     expect(recoverHandPunches).toHaveBeenCalledWith(new Date("2026-12-03T18:09:59Z"));
     await worker.tick(Date.parse("2026-12-03T18:15:00Z"));
     expect(db.$transaction).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes an open shift once, including before 01:15, without touching closed periods", () => {
+    const end = Date.parse("2026-12-03T17:30:00Z");
+    function batches(status: string, now: number, flags: string[] = [], locked = false, blocked = false, early = false) {
+      const a = { ...person("a"), attendanceDays: [{ workDate: date(3), status, flags, scheduledEnd: new Date(end) }] };
+      return dailyBatches([a], today, zone, new Map(), new Set(locked ? ["2026-12"] : []),
+        blocked ? [done] : [], [done], now, early).filter(b => b.reason === "daily");
+    }
+    expect(batches("pending", end-1)).toEqual([]);
+    expect(batches("pending", end, [], false, false, true)).toEqual([
+      { employeeIds: ["a"], from: "2026-12-03", to: "2026-12-03", reason: "daily" }
+    ]);
+    expect(batches("on_time", end, ["shift_pending"])).toHaveLength(1);
+    expect(batches("absent", end)).toEqual([]);
+    expect(batches("absent", end-1)).toHaveLength(1);
+    expect(batches("absent", end-1, ["manual"])).toEqual([]);
+    expect(batches("pending", end, [], true)).toEqual([]);
+    expect(batches("pending", end, [], false, true)).toEqual([]);
   });
 
   it("groups shared gaps, revisits yesterday once and catches hires after the daily run", () => {

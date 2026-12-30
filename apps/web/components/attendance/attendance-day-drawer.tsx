@@ -29,6 +29,7 @@ export const STATUS_LABELS: Record<AttendanceDayStatus, string> = {
   late_and_early: "Đi muộn, về sớm",
   missing_checkin: "Thiếu giờ vào",
   missing_checkout: "Thiếu giờ ra",
+  pending: "Chưa hết ca",
   absent: "Vắng",
   holiday: "Nghỉ lễ",
   day_off: "Ngày nghỉ",
@@ -402,7 +403,7 @@ export function AttendanceDayDrawer({ dayId, reportCell, calculatedAt, penalties
                   </label>
                   <label className="account-dialog-field">
                     <span>Trạng thái</span>
-                    <FormSelect ariaLabel="Trạng thái" menuLabel="Chọn trạng thái" placeholder="Theo tính toán" value={form.status} onValueChange={(status) => setForm({ ...form, status })} options={[{ value: "", label: `Theo tính toán (${STATUS_LABELS[detail.status]})` }, ...(Object.keys(STATUS_LABELS) as AttendanceDayStatus[]).map((status) => ({ value: status, label: STATUS_LABELS[status] }))]} />
+                    <FormSelect ariaLabel="Trạng thái" menuLabel="Chọn trạng thái" placeholder="Theo tính toán" value={form.status} onValueChange={(status) => setForm({ ...form, status })} options={[{ value: "", label: `Theo tính toán (${STATUS_LABELS[detail.status]})` }, ...(Object.keys(STATUS_LABELS) as AttendanceDayStatus[]).filter(status => status !== "pending").map((status) => ({ value: status, label: STATUS_LABELS[status] }))]} />
                   </label>
                 </div>
                 <label className="account-dialog-field">

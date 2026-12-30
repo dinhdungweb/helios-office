@@ -17,6 +17,7 @@ const STATUS_LABELS: Record<AttendanceDayStatus, string> = {
   late_and_early: "Đi muộn, về sớm",
   missing_checkin: "Thiếu giờ vào",
   missing_checkout: "Thiếu giờ ra",
+  pending: "Chưa hết ca",
   absent: "Vắng",
   holiday: "Nghỉ lễ",
   day_off: "Ngày nghỉ",

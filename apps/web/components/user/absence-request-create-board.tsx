@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
@@ -26,10 +27,11 @@ const minutesOf = (row: Row) => {
 // LV-17: time out during working hours. Company business counts as worked; personal time out
 // comes off the hours worked. Lateness / leaving early inside the approved time is not a violation.
 export function AbsenceRequestCreateBoard({ request, loadError }: { request?: RequestDetail | null; loadError?: string }) {
+  const selectedDate = useAttendanceRequest()?.date ?? today();
   const initial = request?.payload as Partial<AbsencePayload> | undefined;
-  const {options,error:optionsError}=useDayOptions(today());
+  const {options,error:optionsError}=useDayOptions(selectedDate);
   const [rows, setRows] = useState<Row[]>(
-    initial?.ranges?.length ? initial.ranges.map((range, index) => ({ key: index, ...range, selected:range.reasonId??range.kind??initial.kind })) : [{ key: 0, date: today(), fromTime: "", toTime: "" }]
+    initial?.ranges?.length ? initial.ranges.map((range, index) => ({ key: index, ...range, selected:range.reasonId??range.kind??initial.kind })) : [{ key: 0, date: selectedDate, fromTime: "", toTime: "" }]
   );
   const choices = options?.absenceReasons??[];
   const reasons = [...absenceReasons,...choices.map(choice=>({value:choice.id,label:choice.name,

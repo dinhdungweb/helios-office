@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 import { RequestCatalogField } from "./request-catalog-field";
@@ -18,8 +19,9 @@ const entryOptions = [
 // LV-20: explanation of a missing or wrong check-in / check-out. Approved, the times count as punches
 // of that work date and the day is recalculated.
 export function CheckinOutRequestCreateBoard({ request, loadError }: { request?: RequestDetail | null; loadError?: string }) {
+  const selectedDate = useAttendanceRequest()?.date ?? today();
   const initial = request?.payload as Partial<CheckinOutPayload> | undefined;
-  const [date, setDate] = useState(initial?.date ?? today());
+  const [date, setDate] = useState(initial?.date ?? selectedDate);
   const [checkIn, setCheckIn] = useState(initial?.checkIn ?? "");
   const [checkOut, setCheckOut] = useState(initial?.checkOut ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");

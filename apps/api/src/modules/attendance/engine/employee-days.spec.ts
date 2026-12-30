@@ -86,6 +86,45 @@ function run(overrides: Partial<EmployeeDaysInput>) {
 
 const byDate = (days: ReturnType<typeof run>) => new Map(days.map((day) => [day.workDate, day]));
 
+describe("AT-24 unfinished shifts", () => {
+  const date = "2026-10-19";
+  const now = +vn(date, "16:59");
+  const base = { from: date, to: date, now };
+  it("marks no absence before the endpoint, then counts a missed shift", () => {
+    for (const time of ["01:15", "08:00", "16:59"]) {
+      expect(run({ ...base, now: +vn(date, time) })[0].result).toMatchObject({
+        status: "pending", workUnits: 0, workedMinutes: 0, flags: expect.arrayContaining(["shift_pending"])
+      });
+    }
+    expect(run({ ...base, now: +vn(date, "17:00") })[0].result?.status).toBe("absent");
+  });
+  it("waits until tomorrow for the night shift", () => {
+    const data = { ...base, assignments: new Map([[date, "night"]]) };
+    expect(run({ ...data, now: +vn("2026-10-20", "05:59") })[0].result?.status).toBe("pending");
+    expect(run({ ...data, now: +vn("2026-10-20", "06:00") })[0].result?.status).toBe("absent");
+  });
+  it("keeps leave, manual status, days off and actual punches", () => {
+    expect(run({ ...base, manual: new Map([[date, { status: "absent" }]]) })[0].result?.status).toBe("absent");
+    expect(run({ ...base, leave: new Map([[date, { paidUnits: 1, unpaidUnits: 0, windows: [] }]]) })[0].result?.status).toBe("leave");
+    expect(run({ ...base, assignments: new Map([[date, null]]) })[0].result?.status).toBe("day_off");
+    const punched = { ...base, punches: [vn(date, "08:00")] };
+    const open = run(punched)[0].result;
+    expect(open).toMatchObject({ checkIn: vn(date, "08:00"), status: "pending" });
+    expect(open?.flags).not.toContain("needs_explanation");
+    expect(run({ ...punched, now: +vn(date, "17:00") })[0].result?.status).toBe("missing_checkout");
+  });
+  it("retains the first shift's hours while the second shift is open", () => {
+    const data = { ...base, now: +vn(date, "19:00"), planned: new Map([[date,
+      { kind: "shifts" as const, shiftIds: ["hc", "night"], title: "QA", planId: "qa", autoAttendance: false }
+    ]]) };
+    const missed = run(data)[0];
+    expect(missed.shiftParts?.map(p => p.status)).toEqual(["absent", "pending"]);
+    expect(missed.result?.status).toBe("pending");
+    const worked = run({ ...data, punches: [vn(date, "08:00"), vn(date, "17:00")] })[0];
+    expect(worked.result).toMatchObject({ status: "on_time", workedMinutes: 480, flags: expect.arrayContaining(["shift_pending"]) });
+  });
+});
+
 describe("AT-38 Trial sliding clocks",()=>{
   const date="2026-10-19";
   function check(times:string[], config:Partial<CalcShift>, extra:Partial<EmployeeDaysInput>={}) {

@@ -10,14 +10,16 @@ import { EmployeeFieldsService } from "../modules/employee-fields/employee-field
 const interval = 5 * 60_000;
 const dailyMinute = 75; // 01:15, company time
 type Range = { from: Date; to: Date; employeeIds: unknown };
-type Person = { id: string; startDate: Date; endDate: Date | null; attendanceDays: { workDate: Date }[] };
+type Person = { id: string; startDate: Date; endDate: Date | null; attendanceDays: {
+  workDate: Date; scheduledEnd?: Date | null; status?: string; flags?: string[];
+}[] };
 type Batch = { from: string; to: string; employeeIds: string[]; reason: "daily" | "backfill" };
 
 // Revisit yesterday for overnight shifts. Earlier days are only filled when absent.
 // Split at every closed or already processed date, even in the middle of a gap.
 export function dailyBatches(
   people: Person[], today: string, zone: string, starts: Map<string, string>,
-  lockedMonths: Set<string>, blocked: Range[], completed: Range[]
+  lockedMonths: Set<string>, blocked: Range[], completed: Range[], now = Date.now(), closingOnly = false
 ) {
   const yesterday = addDays(today, -1);
   const first = today.slice(0, 7) + "-01";
@@ -29,13 +31,23 @@ export function dailyBatches(
   const excluded = ranges(blocked), done = ranges(completed);
   for (const person of people) {
     const window = employmentWindow(person, starts.get(person.id) ?? start, today, zone);
-    const existing = new Set(person.attendanceDays.map(day => civil(day.workDate)));
+    const existing = new Map(person.attendanceDays.map(day => [civil(day.workDate), day]));
     const covers = (date: string, rows: typeof excluded) =>
       rows.some(row => row.from <= date && date <= row.to && (!row.ids || row.ids.has(person.id)));
     let run: Batch | undefined;
     for (let date = window.first; date <= window.last; date = addDays(date, 1)) {
       if (lockedMonths.has(date.slice(0, 7)) || covers(date, excluded)) continue;
-      const reason = date >= yesterday && !covers(date, done) ? "daily" : "backfill";
+      const day = existing.get(date);
+      const end = day?.scheduledEnd?.getTime();
+      // Revisit the final endpoint even when the normal daily job ran already.
+      // Mixed days keep the worked shift's status and carry the pending flag.
+      const closing = end != null && end <= now &&
+        (day?.status === "pending" || day?.flags?.includes("shift_pending"));
+      if (closingOnly && !closing) continue;
+      // Repair results computed by an older worker, never explicit HR decisions.
+      const premature = end != null && end > now && (day?.status === "absent" || day?.status === "missing_checkout") &&
+        !day.flags?.includes("manual") && !day.flags?.includes("shift_pending") && !day.flags?.includes("missing_mid_punch");
+      const reason = closing || premature || (date >= yesterday && !covers(date, done)) ? "daily" : "backfill";
       if (reason === "backfill" && existing.has(date)) continue;
       if (run && run.reason === reason && addDays(run.to, 1) === date) {
         run.to = date;
@@ -117,7 +129,11 @@ export class AttendanceDailyScheduler implements OnModuleInit, OnApplicationShut
     if (!policy) return;
     const zone = policy.timezone, today = localDate(now, zone);
     const due = zonedInstant(today, dailyMinute, zone);
-    if (now < due) return;
+    if (now < due && !await this.db.attendanceDay.findFirst({
+      where: { workDate: { gte: new Date(addDays(today, -1)), lte: new Date(today) },
+        scheduledEnd: { lte: new Date(now) }, OR: [{ status: "pending" }, { flags: { has: "shift_pending" } }] },
+      select: { id: true }
+    })) return;
     const starts = await this.cycleStarts(today);
     const first = today.slice(0, 7) + "-01", yesterday = addDays(today, -1);
     let from = yesterday < first ? yesterday : first;
@@ -146,10 +162,10 @@ export class AttendanceDailyScheduler implements OnModuleInit, OnApplicationShut
         where: { startDate: { lt: new Date(zonedInstant(addDays(today, 1), 0, zone)) },
           OR: [{ endDate: null }, { endDate: { gte: new Date(zonedInstant(from, 0, zone)) } }] },
         select: { id: true, startDate: true, endDate: true, attendanceDays: {
-          where: { workDate: { gte: new Date(from), lte: new Date(today) } }, select: { workDate: true }
+          where: { workDate: { gte: new Date(from), lte: new Date(today) } }, select: { workDate: true, status: true, scheduledEnd: true, flags: true }
         } }
       });
-      const batches = dailyBatches(people, today, zone, starts, new Set(months.map(m => m.month)), [...locked, ...pending], completed);
+      const batches = dailyBatches(people, today, zone, starts, new Set(months.map(m => m.month)), [...locked, ...pending], completed, now, now < due);
       const ids: string[] = [];
       for (const batch of batches) {
         const job = await tx.attendanceRecalcJob.create({ data: {

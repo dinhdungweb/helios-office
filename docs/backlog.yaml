@@ -898,7 +898,7 @@ modules:
         api: ["GET /shift-assignments/me"]
         ui: /user/attendance
         status: done
-        note: Chỉ cần đăng nhập. Bảng công cá nhân hiện ca từng ngày (mã ca, giờ ca, nguồn xếp), ngày lễ, ngày ngoài thời gian làm việc; công chuẩn và giờ chuẩn tính từ lịch ca thay cho số cố định; chuyển tháng theo URL. Thử trình duyệt 2026-10-22 với khanglm (tháng 10 có 22 công chuẩn, tháng 11 có 21) và admin chưa gắn hồ sơ (thông báo rõ)
+        note: Chỉ cần đăng nhập. Bảng công cá nhân hiện ca từng ngày (mã ca, giờ ca, nguồn xếp), ngày lễ, ngày ngoài thời gian làm việc; công chuẩn và giờ chuẩn tính từ lịch ca thay cho số cố định; chuyển tháng theo URL. Thử trình duyệt 2026-10-22 với khanglm (tháng 10 có 22 công chuẩn, tháng 11 có 21) và admin chưa gắn hồ sơ (thông báo rõ) Chọn ngày để mở biểu mẫu cá nhân theo cấu hình, giữ ngày đã chọn khi khởi tạo đơn. Nút GPS/Wi-Fi vẫn áp dụng chính sách thiết bị.
       - id: AT-10
         title: Ngày lễ, ngày làm bù
         api: ["GET /holidays", "POST /holidays", "PATCH /holidays/:id", "DELETE /holidays/:id", "POST /holidays/fixed"]
@@ -915,7 +915,7 @@ modules:
         api: ["POST /attendance/recalculate", "GET /attendance/recalculations", "GET /attendance/recalculations/:id"]
         ui: /user/attendance/timesheet/history
         status: done
-        note: 25/12 Tự tính lại sau khi sửa chốt tay, theo dõi tiến trình và thử lại khi hàng đợi gián đoạn. 24/12 Worker tính lại hôm qua và hôm nay từ 01:15 giờ công ty, rà ngày thiếu mỗi 5 phút trong tháng và chu kỳ đang áp dụng qua tháng, kể cả nhân sự mới hoặc nhập Excel. Bỏ qua kỳ chốt và ghi lịch sử từng lần. Job ghi lại từng lần tính lại; nhỏ chạy ngay, lớn vào hàng đợi attendance-recalc; tự tính lại khi đổi lịch ca, ngày lễ, chính sách, ca đang dùng, ca mặc định phòng ban; không tính ngày chưa tới. Thử trình duyệt 2026-10-22 (ngưỡng muộn 15 phút làm ngày vào 08:10 hết muộn, trả về 0 thì muộn 10 phút lại). Bỏ qua kỳ đã chốt làm cùng AT-17
+        note: 25/12 Tự tính lại sau khi sửa chốt tay, theo dõi tiến trình và thử lại khi hàng đợi gián đoạn. 24/12 Worker tính lại hôm qua và hôm nay từ 01:15 giờ công ty, rà ngày thiếu mỗi 5 phút trong tháng và chu kỳ đang áp dụng qua tháng, kể cả nhân sự mới hoặc nhập Excel. Bỏ qua kỳ chốt và ghi lịch sử từng lần. Job ghi lại từng lần tính lại; nhỏ chạy ngay, lớn vào hàng đợi attendance-recalc; tự tính lại khi đổi lịch ca, ngày lễ, chính sách, ca đang dùng, ca mặc định phòng ban; không tính ngày chưa tới. Thử trình duyệt 2026-10-22 (ngưỡng muộn 15 phút làm ngày vào 08:10 hết muộn, trả về 0 thì muộn 10 phút lại). Bỏ qua kỳ đã chốt làm cùng AT-17 Chờ đúng giờ kết thúc ca trước khi tính vắng hoặc thiếu giờ ra. Worker quét 5 phút, tính lại ca đến hạn kể cả qua nửa đêm, giữ trạng thái HR chỉ định và bỏ qua kỳ đã khóa.
         depends: [AT-11]
       - id: AT-13
         title: Check-in / check-out trên web và app
@@ -993,7 +993,7 @@ modules:
         api: ["GET /attendance/me/timesheet", "POST /attendance/me/timesheet/:month/confirm", "POST /attendance/timesheets/:month/confirmation", "POST /attendance/timesheets/:month/confirmations/:employeeId/resolve"]
         ui: /user/attendance
         status: done
-        note: HR mở / đóng xác nhận công theo tháng trên bảng chấm công, thấy cột Xác nhận và bộ đếm, đọc và ghi cách xử lý phản hồi; nhân viên xác nhận hoặc phản hồi trên bảng công cá nhân, đổi được tới khi chốt. Chính sách bắt buộc xác nhận thì chặn chốt kỳ khi còn người chưa xác nhận. Thử trình duyệt 2026-10-23 hai vai (admin, khanglm)
+        note: HR mở / đóng xác nhận công theo tháng trên bảng chấm công, thấy cột Xác nhận và bộ đếm, đọc và ghi cách xử lý phản hồi; nhân viên xác nhận hoặc phản hồi trên bảng công cá nhân, đổi được tới khi chốt. Chính sách bắt buộc xác nhận thì chặn chốt kỳ khi còn người chưa xác nhận. Thử trình duyệt 2026-10-23 hai vai (admin, khanglm) Đã đối chiếu Chrome với nhân viên Trial ngày 30/12/2026. Tách Theo lịch ca khi trùng tên mẫu, phân nhóm chỉ tiêu theo số phát sinh, cho tạo 8 loại đơn theo ngày và kiểm tra lại quyền chia sẻ khi mở hoặc xuất bảng.
         depends: [AT-16]
       - id: AT-25
         title: Công chuẩn theo phòng ban / vị trí

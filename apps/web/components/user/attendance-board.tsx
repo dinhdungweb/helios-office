@@ -1,4 +1,7 @@
 "use client";
+import { FormMonthPicker } from "@/components/ui/form-month-picker";
+import { AttendanceRequestMenu } from "@/components/attendance/attendance-request-menu";
+import type { AttendanceRequestOptions } from "@/lib/attendance-request-options";
 import type {PersonalTemplateReport} from "@/lib/personal-attendance-templates";
 import {PersonalTemplateStats} from "@/components/attendance/personal-template-stats";
 
@@ -7,11 +10,7 @@ import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { AttendanceData, AttendanceDayResult, AttendanceDayStatus, MonthStandard, MyScheduleData, MyScheduleDay, MyScheduleShift } from "@/lib/attendance-api";
 import {
-  CalendarBlank,
   CalendarCheck,
-  CaretDown,
-  CaretLeft,
-  CaretRight,
   CheckCircle,
   Clock,
   X
@@ -55,7 +54,6 @@ type AttendanceDetailPosition = {
 
 const weekdays = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
 const longWeekdays = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-const months = Array.from({ length: 12 }, (_, index) => index + 1);
 const SOURCE_LABELS: Record<MyScheduleDay["source"], string> = {
   assignment: "Xếp riêng cho bạn",
   department: "Ca mặc định của phòng ban",
@@ -102,6 +100,7 @@ const STATUS_LABELS: Record<AttendanceDayStatus, string> = {
   late_and_early: "Đi muộn, về sớm",
   missing_checkin: "Thiếu giờ vào",
   missing_checkout: "Thiếu giờ ra",
+  pending: "Chưa hết ca",
   absent: "Vắng",
   holiday: "Nghỉ lễ",
   day_off: "Ngày nghỉ",
@@ -161,7 +160,7 @@ function buildAttendanceDays(month: string, results: AttendanceDayResult[], sche
       scoreTone: display.tone,
       symbols: display.symbols,
       description: [display.description, result && VIOLATIONS.has(result.status) ? violationCaption(result) : undefined].filter(Boolean).join(" · "),
-      time: display.leaveLabel ?? base.time ?? (result && !base.isToday && result.status !== "day_off" && result.status !== "holiday" ? "Chưa có giờ chấm" : shift && !isDayOffHoliday(schedule) ? shiftHours(shift) : undefined),
+      time: display.leaveLabel ?? base.time ?? (result && !base.isToday && result.status !== "pending" && result.status !== "day_off" && result.status !== "holiday" ? "Chưa có giờ chấm" : shift && !isDayOffHoliday(schedule) ? shiftHours(shift) : undefined),
       timeTone: display.leaveLabel ? (display.tone === "warning" ? "warning" : "success") : base.time ? display.timeTone : undefined,
       caption: shift?.name ?? display.description,
       captionTone: "muted"
@@ -189,42 +188,6 @@ function buildPersonalTemplateDays(report:PersonalTemplateReport,results:Attenda
  while(result.length%7)result.push({isEmpty:true});
  return result;
 }
-
-const inactiveAttendanceStats: AttendanceStat[] = [
-  { label: "Số lần đi muộn", value: "0" },
-  { label: "Số lần về sớm", value: "0" },
-  { label: "Số phút đi muộn", value: "0" },
-  { label: "Số phút về sớm", value: "0" },
-  { label: "Số lần quên check in/out", value: "0" },
-  { label: "Giờ làm việc thực tính ban đêm", value: "0" },
-  { label: "Công làm thêm", value: "0" },
-  { label: "Giờ làm thêm", value: "0" },
-  { label: "Công ăn làm thêm", value: "0" },
-  { label: "Công ăn theo ca", value: "0" },
-  { label: "Công ăn", value: "0" },
-  { label: "Tiền phạt đi muộn", value: "0" },
-  { label: "Tiền phạt về sớm", value: "0" },
-  { label: "Tiền phạt quên check in/out", value: "0" },
-  { label: "Công phạt đi muộn", value: "0" },
-  { label: "Công phạt về sớm", value: "0" },
-  { label: "Công phạt nghỉ không lý do", value: "0" },
-  { label: "Công phạt quên check in/out", value: "0" },
-  { label: "Công lễ", value: "0" },
-  { label: "Công công tác", value: "0" },
-  { label: "Giờ làm thêm ban đêm", value: "0" },
-  { label: "Giờ làm thêm trong ngày lễ", value: "0" },
-  { label: "Giờ làm thêm trong ngày nghỉ tuần", value: "0" },
-  { label: "Giờ làm thêm trong ngày đi làm", value: "0" },
-  { label: "Làm thêm ngày thường ca ngày", value: "0" },
-  { label: "Làm thêm ngày thường ca đêm", value: "0" },
-  { label: "Làm thêm ngày nghỉ ca ngày", value: "0" },
-  { label: "Làm thêm ngày nghỉ ca đêm", value: "0" },
-  { label: "Làm thêm ngày lễ ca ngày", value: "0" },
-  { label: "Làm thêm ngày lễ ca đêm", value: "0" },
-  { label: "Số công tăng ca", value: "" },
-  { label: "Số giờ tăng ca", value: "" },
-  { label: "Số công nghỉ phép", value: "0" }
-];
 
 function ShiftChip({ shift }: { shift: MyScheduleShift }) {
   return (
@@ -285,13 +248,29 @@ function AttendanceDetailDialog({
   day,
   onClose,
   position,
+  requestOptions,
   timeFormat = "24h"
 }: {
   day: AttendanceDay;
   onClose: () => void;
   position: AttendanceDetailPosition;
+  requestOptions?: AttendanceRequestOptions | null;
   timeFormat?: TimeFormat;
 }) {
+  const popup = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState(!requestOptions);
+  const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    const element = popup.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => {
+      const box = element.getBoundingClientRect();
+      const anchor = element.offsetParent?.getBoundingClientRect().top ?? 0;
+      setOffset(Math.min(0, window.innerHeight - 16 - box.height - anchor - position.top));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [position]);
   const result = day.result ?? null;
   const schedule = day.schedule;
   const credit = result ? attendanceCredit(result, schedule) : null;
@@ -305,25 +284,38 @@ function AttendanceDetailDialog({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) onClose();
+    };
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest("[data-attendance-popup]") ||
+          popup.current?.contains(target) || document.querySelector("dialog[open]")) return;
+      onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", outside);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", outside);
+    };
   }, [onClose]);
 
   return (
     <div className="attendance-detail-layer" role="presentation">
       <section
+        ref={popup}
         className="attendance-detail-dialog"
-        style={{ top: position.top, left: position.left }}
+        style={{ top: position.top + offset, left: position.left }}
         role="dialog"
-        aria-modal="true"
         aria-labelledby="attendance-detail-title"
       >
         <header className="attendance-detail-header">
           <h2 id="attendance-detail-title">
-            {day.weekday}, {day.fullDate}
+            Chấm công, ngày {day.fullDate}
           </h2>
+          <button className="attendance-inspect" type="button" aria-expanded={expanded}
+            aria-controls="attendance-extra" onClick={() => setExpanded(value => !value)}
+            aria-label="Chi tiết ca và cách tính">{expanded ? "Thu gọn" : "Chi tiết"}</button>
           <button className="icon-button" type="button" aria-label="Đóng chi tiết chấm công" onClick={onClose}>
             <X size={18} weight="duotone" aria-hidden="true" />
           </button>
@@ -332,21 +324,20 @@ function AttendanceDetailDialog({
         <div className="attendance-detail-summary">
           <article className={cardClass(checkIn, Boolean(result?.lateMinutes))}>
             <span>Giờ vào</span>
-            <strong>{checkIn ?? "--:--"}</strong>
+            <strong>{checkIn ?? "__:__"}</strong>
             {inNote ? <small>{inNote}</small> : null}
             {checkIn && !result?.lateMinutes ? <CheckCircle size={23} weight="duotone" aria-hidden="true" /> : null}
           </article>
 
           <article className={cardClass(checkOut, Boolean(result?.earlyMinutes))}>
             <span>Giờ ra</span>
-            <strong>{checkOut ?? "--:--"}</strong>
+            <strong>{checkOut ?? "__:__"}</strong>
             {outNote ? <small>{outNote}</small> : null}
             {checkOut && !result?.earlyMinutes ? <CheckCircle size={23} weight="duotone" aria-hidden="true" /> : null}
           </article>
 
           <article className="attendance-detail-card attendance-detail-card--workday">
             <span>
-              <Clock size={17} weight="duotone" aria-hidden="true" />
               {credit && credit.minutes > 0 ? `${formatHours(credit.minutes)}h` : "-"}
             </span>
             <div aria-hidden="true" />
@@ -354,6 +345,8 @@ function AttendanceDetailDialog({
           </article>
         </div>
 
+        {requestOptions && day.date && <AttendanceRequestMenu date={day.date} options={requestOptions} close={onClose}/>}
+        <div id="attendance-extra" className="attendance-extra" hidden={!expanded}>
         <p className="attendance-detail-shift">Ca làm việc</p>
         {shift ? (
           <>
@@ -441,6 +434,7 @@ function AttendanceDetailDialog({
         ) : (
           <p className="attendance-detail-empty">{day.isFuture ? "Chưa tới ngày này." : "Ngày này chưa được tính công."}</p>
         )}
+        </div>
       </section>
     </div>
   );
@@ -475,6 +469,14 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
   const today = vietnamDate(new Date());
   const remainingUnits = scheduled.filter((day) => day.date && day.date > today).reduce((total, day) => total + day.schedule!.shift!.workUnits, 0);
   const showAdvance = advance && scheduleAvailable && month >= today.slice(0, 7);
+  const overtime = [
+    ["otNormalDayMinutes", "Làm thêm ngày thường ca ngày"],
+    ["otNormalNightMinutes", "Làm thêm ngày thường ca đêm"],
+    ["otRestDayMinutes", "Làm thêm ngày nghỉ ca ngày"],
+    ["otRestNightMinutes", "Làm thêm ngày nghỉ ca đêm"],
+    ["otHolidayDayMinutes", "Làm thêm ngày lễ ca ngày"],
+    ["otHolidayNightMinutes", "Làm thêm ngày lễ ca đêm"]
+  ] as const;
   const generatedStats: AttendanceStat[] = [
     ...(showAdvance ? [{ label: "Công tạm tính đến cuối tháng", value: round(creditedUnits + remainingUnits) }] : []),
     { label: "Công làm việc", value: round(workUnits) },
@@ -483,7 +485,7 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
     { label: "Công làm online", value: round(total("onlinePaid")) },
     { label: "Công nghỉ không lương", value: round(total("leaveUnpaid")) },
     { label: "Số công nghỉ phép", value: round(total("leavePaid") + total("leaveUnpaid")) },
-    { label: "Giờ làm việc thực tính", value: workedHours.toFixed(2) },
+    { label: "Giờ làm việc thực tính", value: round(workedHours) },
     { label: groupStandard ? `Số công chuẩn (${groupStandard.rule ?? "theo nhóm"})` : "Số công chuẩn (theo lịch ca)", value: standard(standardUnits) },
     { label: "Số ngày có ca", value: scheduleAvailable ? String(scheduled.length) : "--" },
     { label: "Số lần đi muộn", value: String(results.filter((result) => result.lateMinutes > 0).length) },
@@ -492,13 +494,16 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
     { label: "Số phút về sớm", value: String(sum((result) => result.earlyMinutes)) },
     { label: "Số lần quên check in/out", value: String(results.filter((result) => result.status === "missing_checkin" || result.status === "missing_checkout").length) },
     { label: "Số ngày vắng", value: String(results.filter((result) => result.status === "absent").length) },
-    { label: "Giờ làm việc thực tính ban đêm", value: (sum((result) => result.nightMinutes) / 60).toFixed(2) },
-    { label: "Giờ ngoài ca", value: (sum((result) => result.outsideShiftMinutes) / 60).toFixed(2) }
+    { label: "Giờ làm việc thực tính ban đêm", value: round(sum((result) => result.nightMinutes) / 60) },
+    { label: "Giờ ngoài ca", value: round(sum((result) => result.outsideShiftMinutes) / 60) },
+    { label: "Giờ làm thêm", value: round(sum(result => result.overtimeMinutes ?? 0) / 60) },
+    ...overtime.map(([key, label]) => ({ label, value: round(sum(result => result[key] ?? 0) / 60) }))
   ];
-  const generatedLabels = new Set(generatedStats.map((item) => item.label));
-  const visibleStats = compact && results.length === 0
-    ? []
-    : activeStatTab === "active" ? generatedStats : inactiveAttendanceStats.filter((item) => !generatedLabels.has(item.label));
+  const standardSource = groupStandard ? groupStandard.rule ?? "Theo nhóm" : "Theo lịch ca";
+  const populated = (item: AttendanceStat) => Number.isFinite(Number(item.value)) && Number(item.value) !== 0;
+  const visibleStats = compact && results.length === 0 ? [] : activeStatTab === "active"
+    ? generatedStats.filter(populated)
+    : generatedStats.filter(item => !populated(item));
 
   return (
     <aside className="attendance-stats-panel" aria-labelledby="attendance-stats-title">
@@ -514,7 +519,7 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
           <div>
             <p>Công thực tế</p>
             <strong>
-              {round(creditedUnits)}/{standard(standardUnits)}
+              {round(creditedUnits)}<span title={"Công chuẩn · " + standardSource}>/{standard(standardUnits)}</span>
             </strong>
           </div>
         </article>
@@ -525,7 +530,7 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
           <div>
             <p>Giờ làm thực tế</p>
             <strong>
-              {round(creditedHours)}/{standard(standardHours)}
+              {round(creditedHours)}<span title={"Giờ chuẩn · " + standardSource}>/{standard(standardHours)}</span>
             </strong>
           </div>
         </article>
@@ -581,16 +586,12 @@ export function DashboardAttendanceStats({ data, schedule, standard }: {
   );
 }
 
-function shiftMonth(month: string, delta: number) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const date = new Date(Date.UTC(year, monthNumber - 1 + delta, 1));
-  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}`;
-}
-
 // AT-09: personal monthly attendance calendar with each day's shift from the schedule. Pages key it
 // by month, so selection and the picker reset when the month changes.
 export function AttendanceBoard({
   banner,
+  device,
+  requestOptions,
   data,
   moduleTabs,
   schedule,
@@ -603,6 +604,8 @@ export function AttendanceBoard({
   className?:string;
   templateReport?:PersonalTemplateReport;
   banner?: ReactNode;
+  device?: ReactNode;
+  requestOptions?: AttendanceRequestOptions | null;
   data: AttendanceData;
   moduleTabs: ReactNode;
   schedule: MyScheduleData;
@@ -618,8 +621,7 @@ export function AttendanceBoard({
   const [year, monthNumber] = month.split("-").map(Number);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [detailPosition, setDetailPosition] = useState<AttendanceDetailPosition>({ top: 0, left: 0 });
-  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
-  const [monthPickerYear, setMonthPickerYear] = useState(year);
+  const [deviceOpen, setDeviceOpen] = useState(false);
   const [isNavigating, startNavigation] = useTransition();
   const scheduleDays = schedule.source === "api" ? schedule.days : null;
   const attendanceDays = useMemo(() => templateReport?buildPersonalTemplateDays(templateReport,data.days,scheduleDays,timeFormat):buildAttendanceDays(month, data.days, scheduleDays, timeFormat), [data.days, month, scheduleDays, timeFormat,templateReport]);
@@ -628,9 +630,17 @@ export function AttendanceBoard({
   function goToMonth(target: string) {
     const params = new URLSearchParams(searchParams.toString());
     params.set("month", target);
-    setIsMonthPickerOpen(false);
+    setSelectedDate(null);
     startNavigation(() => router.push(`${pathname}?${params.toString()}` as Route, { scroll: false }));
   }
+
+  useEffect(() => {
+    const resized = () => {
+      if (!document.querySelector("dialog[open]")) setSelectedDate(null);
+    };
+    window.addEventListener("resize", resized);
+    return () => window.removeEventListener("resize", resized);
+  }, []);
 
   function handleSelectDay(day: AttendanceDay, event: MouseEvent<HTMLButtonElement>) {
     const panel = calendarPanelRef.current;
@@ -640,12 +650,12 @@ export function AttendanceBoard({
       const cellRect = event.currentTarget.getBoundingClientRect();
       const edge = 16;
       const dialogWidth = 524;
-      const dialogHeight = day.result ? 660 : day.schedule?.shift ? 480 : 380;
+      const dialogHeight = requestOptions ? 228 : 465;
       const hasRightSpace = cellRect.right + dialogWidth <= window.innerWidth - edge;
       const rawLeft = hasRightSpace ? cellRect.right - panelRect.left : cellRect.left - panelRect.left - dialogWidth;
       const minLeft = edge - panelRect.left;
       const maxLeft = window.innerWidth - edge - dialogWidth - panelRect.left;
-      const rawTop = cellRect.top - panelRect.top - 4;
+      const rawTop = cellRect.top - panelRect.top;
       const maxTop = window.innerHeight - edge - dialogHeight - panelRect.top;
 
       setDetailPosition({
@@ -674,53 +684,15 @@ export function AttendanceBoard({
       <header className="attendance-board-toolbar">
         {moduleTabs}
 
-        <div className="attendance-month-picker">
-          <button className="attendance-month-step" type="button" aria-label="Tháng trước" disabled={isNavigating} onClick={() => goToMonth(shiftMonth(month, -1))}>
-            <CaretLeft size={16} weight="bold" aria-hidden="true" />
-          </button>
-          <button
-            className="attendance-month-select"
-            type="button"
-            aria-label="Chọn tháng"
-            aria-expanded={isMonthPickerOpen}
-            onClick={() => setIsMonthPickerOpen((current) => !current)}
-          >
-            <CalendarBlank size={16} weight="duotone" aria-hidden="true" />
-            {pad(monthNumber)}/{year}
-            <CaretDown size={14} weight="duotone" aria-hidden="true" />
-          </button>
-          <button className="attendance-month-step" type="button" aria-label="Tháng sau" disabled={isNavigating} onClick={() => goToMonth(shiftMonth(month, 1))}>
-            <CaretRight size={16} weight="bold" aria-hidden="true" />
-          </button>
-
-          {isMonthPickerOpen ? (
-            <div className="attendance-month-menu" role="dialog" aria-label="Chọn tháng chấm công">
-              <header>
-                <button type="button" aria-label="Năm trước" onClick={() => setMonthPickerYear((current) => current - 1)}>
-                  <CaretLeft size={18} weight="bold" aria-hidden="true" />
-                </button>
-                <strong>{monthPickerYear}</strong>
-                <button type="button" aria-label="Năm sau" onClick={() => setMonthPickerYear((current) => current + 1)}>
-                  <CaretRight size={18} weight="bold" aria-hidden="true" />
-                </button>
-              </header>
-
-              <div className="attendance-month-grid">
-                {months.map((item) => (
-                  <button
-                    className={item === monthNumber && monthPickerYear === year ? "is-active" : undefined}
-                    type="button"
-                    key={item}
-                    onClick={() => goToMonth(`${monthPickerYear}-${pad(item)}`)}
-                  >
-                    {item}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
+        {device && <button className="attendance-device-toggle" type="button" aria-expanded={deviceOpen}
+          onClick={() => { setSelectedDate(null); setDeviceOpen(open => !open); }}>
+          <Clock size={16} aria-hidden/> Chấm công<span> GPS/Wi-Fi</span>
+        </button>}
+        <FormMonthPicker compact required={false} disabled={isNavigating} label={pad(monthNumber) + "/" + year}
+          value={pad(monthNumber) + "/" + year} currentYear={year}
+          onChange={value => goToMonth(value.slice(3) + "-" + value.slice(0, 2))}/>
       </header>
+      {deviceOpen && device}
 
       {banner}
 
@@ -739,7 +711,7 @@ export function AttendanceBoard({
               <AttendanceDayCell day={day} isSelected={Boolean(day.date) && day.date === selectedDate} key={day.date ?? `empty-${index}`} onSelect={handleSelectDay} />
             ))}
           </div>
-          <div className="attendance-calendar-legend" aria-label="Chú thích">
+          <details className="attendance-key"><summary>Chú thích</summary><div className="attendance-calendar-legend">
             <span><strong className="attendance-day-score--warning">4<sup>V</sup></strong> Vắng / thiếu chấm</span>
             <span><strong className="attendance-day-score--danger">8</strong> Đi muộn / về sớm</span>
             <span><strong className="attendance-day-score--success">P</strong> Nghỉ phép có lương</span>
@@ -749,8 +721,9 @@ export function AttendanceBoard({
             <span><strong className="attendance-day-score--danger">L</strong> Nghỉ lễ</span>
             <span><strong className="attendance-day-score--info">0</strong> Hôm nay, chưa chấm</span>
             <span><strong>0</strong> Chưa tới ngày</span>
-          </div>
-          {detailDay ? <AttendanceDetailDialog day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} timeFormat={timeFormat} /> : null}
+            <span><strong className="attendance-day-score--success">CT</strong> Công tác</span>
+          </div></details>
+          {detailDay ? <AttendanceDetailDialog key={detailDay.date} requestOptions={requestOptions} day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} timeFormat={timeFormat} /> : null}
         </div>
 
         {templateReport?<PersonalTemplateStats data={templateReport} month={month}/>:<AttendanceStatsPanel advance={advance} days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />}

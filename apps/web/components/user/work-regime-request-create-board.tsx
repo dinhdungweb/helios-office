@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestFormRules } from "./request-form-rules";
 import Link from "next/link";
 import { useState } from "react";
@@ -31,10 +32,11 @@ export function WorkRegimeRequestCreateBoard({ reasons, canManage, request, load
   request?: RequestDetail | null;
   loadError?: string;
 }) {
+  const selectedDate = useAttendanceRequest()?.date ?? today();
   const initial = request?.payload as Partial<FormValues> | undefined;
   const [form, setForm] = useState<FormValues>(() => ({
     reasonCode: initial?.reasonCode ?? "", flexible: initial?.flexible ?? false,
-    fromDate: initial?.fromDate ?? today(), toDate: initial?.toDate ?? today(),
+    fromDate: initial?.fromDate ?? selectedDate, toDate: initial?.toDate ?? selectedDate,
     late: initial?.late ?? 0, early: initial?.early ?? 0, total: initial?.total ?? 0,
     reason: initial?.reason ?? ""
   }));

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestFormRules } from "./request-form-rules";
 import { AssignmentMultiSelect } from "@/components/hcns/assignment-multi-select";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
@@ -102,12 +103,13 @@ function OvertimeRangeFields({ row, index, remove, update, terms, onTermsChange,
 // LV-18: overtime. Whether it is weekday / day off / holiday overtime comes from the schedule on the
 // server; the form shows the shift of the day so the hours can be picked outside it.
 export function OvertimeRequestCreateBoard({ request, loadError }: { request?: RequestDetail | null; loadError?: string }) {
+  const selectedDate = useAttendanceRequest()?.date ?? today();
   const initial = request?.payload as Partial<OvertimePayload> | undefined;
   const [rows, setRows] = useState<OvertimeRow[]>(() => initial?.ranges?.length
     ? initial.ranges.map((range, key) => ({ key, ...range,compensationMode:range.compensationMode??(initial.compensatory?"leave":"work"),attendanceCloseRequested:range.attendanceCloseRequested??initial.attendanceCloseRequested??false }))
     : [{ key: 0, gpsLocationIds: initial?.gpsLocationIds, wifiLocationIds: initial?.wifiLocationIds,
         attendanceLocation: initial?.attendanceLocation, attendancePosition: initial?.attendancePosition,
-        reasonId: initial?.reasonId, breaks: initial?.breaks, rowReason: initial?.rowReason, note: initial?.note, date: initial?.date ?? today(), fromTime: initial?.fromTime ?? "", toTime: initial?.toTime ?? "",compensationMode:initial?.compensatory?"leave":"work",attendanceCloseRequested:initial?.attendanceCloseRequested }]);
+        reasonId: initial?.reasonId, breaks: initial?.breaks, rowReason: initial?.rowReason, note: initial?.note, date: initial?.date ?? selectedDate, fromTime: initial?.fromTime ?? "", toTime: initial?.toTime ?? "",compensationMode:initial?.compensatory?"leave":"work",attendanceCloseRequested:initial?.attendanceCloseRequested }]);
   const [reason, setReason] = useState(initial?.reason ?? "");
   const [revision, setRevision] = useState(0);
   const { save, saving, error, setError, attachments } = useRequestSave("overtime", request, loadError);

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 
@@ -50,6 +51,7 @@ export type LeaveRequestCreateBoardProps = {
 // LV-16: the leave form. Days are counted on the server from the shifts worked (preview), so what
 // the form shows is what the request will take.
 export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, request, loadError }: LeaveRequestCreateBoardProps) {
+  const selectedDate = useAttendanceRequest()?.date ?? today();
   const editing = Boolean(request);
   const initialRows: Row[] = request?.payload.ranges?.length
     ? request.payload.ranges.map((range, index) => ({
@@ -57,7 +59,7 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
         fromHalf: range.fromHalf ?? (range.fromTime || range.toTime ? undefined : firstHalf),
         toHalf: range.toHalf ?? (range.fromTime || range.toTime ? undefined : secondHalf)
       }))
-    : [newRow(0)];
+    : [{ ...newRow(0), fromDate: selectedDate, toDate: selectedDate }];
   const [leaveTypeCode, setLeaveTypeCode] = useState(request?.payload.leaveTypeCode ?? "");
   const [rows, setRows] = useState<Row[]>(initialRows);
   const [followerIds, setFollowerIds] = useState(request?.followers.filter((person) => person.source === "requester_choice").map((person) => person.id) ?? []);

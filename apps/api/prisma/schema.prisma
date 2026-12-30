@@ -1265,6 +1265,8 @@ enum AttendanceDayStatus {
   day_off
   // A full day of approved leave (AT-22).
   leave
+  // AT-24: unfinished shift. Calculated only, never a manual status.
+  pending
 }
 
 // Engine result for one person on one work date (AT-11), recomputed from AttendanceRawLog, the

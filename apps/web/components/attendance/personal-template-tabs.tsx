@@ -7,7 +7,7 @@ type Props = { items: PersonalTemplateChoice[]; selected?: string; month: string
 export function PersonalTemplateTabs({ items, selected, month, shared }: Props) {
   const base = "/user/attendance?month=" + month;
   const links = [
-    { href: base, label: "Bảng công toàn bộ công ty", active: !selected && !shared },
+    { href: base, label: items.some(item => item.name.trim().toLocaleLowerCase("vi") === "bảng công toàn bộ công ty") ? "Theo lịch ca" : "Bảng công toàn bộ công ty", active: !selected && !shared },
     ...items.map(item => ({ href: base + "&template=" + item.id, label: item.name, active: selected === item.id && !shared })),
     { href: base + "&view-list=1", label: "Danh sách", active: shared }
   ];

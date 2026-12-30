@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -239,6 +240,7 @@ export function RequestFormHeading({ id, title = "Thông tin chung", request }: 
 const reveal = (message: HTMLElement | null) => message?.scrollIntoView({ block: "center" });
 
 export function RequestFormFooter({ saving, disabled, onDraft, request, error, attachments }: { saving: boolean; disabled?: boolean; onDraft: () => void; request?: RequestDetail | null; error: string | null; attachments?: RequestAttachmentsProps }) {
+  const calendar = useAttendanceRequest();
   const { backUrl, detailUrl } = useRequestNavigation();
   return (
     <>
@@ -254,9 +256,11 @@ export function RequestFormFooter({ saving, disabled, onDraft, request, error, a
         <button className="primary-button" type="submit" disabled={saving || disabled || Boolean(attachments?.result)}>
           {saving ? "ĐANG LƯU…" : "CẬP NHẬT"}
         </button>
-        <Link className="secondary-button" href={request ? detailUrl(request.id) : backUrl as Route}>
+        {calendar ? (
+          <button className="secondary-button" type="button" disabled={saving} onClick={calendar.close}>HỦY BỎ</button>
+        ) : <Link className="secondary-button" href={request ? detailUrl(request.id) : backUrl as Route}>
           {attachments?.result ? "VỀ DANH SÁCH" : "HỦY BỎ"}
-        </Link>
+        </Link>}
         <button className="secondary-button" type="button" disabled={saving || Boolean(attachments?.result)} onClick={onDraft}>
           LƯU NHÁP
         </button>

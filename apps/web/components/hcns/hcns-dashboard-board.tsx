@@ -23,6 +23,7 @@ type HcnsDashboardBoardProps = {
 };
 
 const attendanceStatusLabel: Record<string, string> = {
+  pending: "Chưa hết ca",
   absent: "Vắng",
   early_leave: "Về sớm",
   late: "Đi muộn",

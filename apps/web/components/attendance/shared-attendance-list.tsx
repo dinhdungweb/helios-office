@@ -118,7 +118,7 @@ export function SharedAttendanceList({ items, month, error, children }: ListProp
   return <>
     <header className="attendance-board-toolbar">
       {children}
-      <FormMonthPicker compact required={false} label="Tháng" currentYear={Number(month.slice(0, 4))} value={label}
+      <FormMonthPicker compact required={false} label={label} currentYear={Number(month.slice(0, 4))} value={label}
         onChange={value => {
           if (/^(0[1-9]|1[0-2])\/20\d\d$/.test(value)) {
             router.push(`/user/attendance?month=${value.slice(3)}-${value.slice(0, 2)}&view-list=1`);
@@ -127,7 +127,7 @@ export function SharedAttendanceList({ items, month, error, children }: ListProp
     </header>
     <section className={css.panel}>
       <h2>Danh sách bảng chấm công {label}</h2>
-      <div className={css.scroll}>
+      {!!items.length && <div className={css.scroll}>
         <table>
           <thead><tr><th><input type="checkbox" disabled aria-label="Chọn tất cả"/></th>
             <th>Tên bảng chấm công</th><th>Trạng thái</th><th>Phòng ban áp dụng</th><th>Vị trí áp dụng</th>
@@ -140,9 +140,9 @@ export function SharedAttendanceList({ items, month, error, children }: ListProp
             <td>{item.positions.join(", ") || "--"}</td>
           </tr>)}</tbody>
         </table>
-      </div>
+      </div>}
       {error ? <p role="alert">{error} <button type="button" onClick={() => router.refresh()}>Thử lại</button></p>
-        : !items.length && <p role="status">Không có bảng chấm công được chia sẻ trong tháng này.</p>}
+        : !items.length && <p role="status">Không có dữ liệu</p>}
     </section>
     {selected && <SharedDetail board={selected} month={month} close={() => select(undefined)}/>}
   </>;

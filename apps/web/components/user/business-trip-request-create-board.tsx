@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField, RequestTimeField } from "./request-date-time-fields";
 import { CollapseButton } from "./collapse-button";
@@ -21,11 +22,12 @@ function chargeAmount(value: string) {
 
 // LV-22: business trip. Working days away count as worked on the timesheet once approved.
 export function BusinessTripRequestCreateBoard({ request, loadError }: { request?: RequestDetail | null; loadError?: string }) {
+  const selectedDate = useAttendanceRequest()?.date ?? today();
   const initial = request?.payload as Partial<BusinessTripPayload> | undefined;
   const [rows, setRows] = useState<Row[]>(
     initial?.ranges?.length
       ? initial.ranges.map((range, index) => ({ key: index, fromDate: range.fromDate, toDate: range.toDate, fromTime: range.fromTime ?? "", toTime: range.toTime ?? "" }))
-      : [{ key: 0, fromDate: today(), toDate: today(), fromTime: "", toTime: "" }]
+      : [{ key: 0, fromDate: selectedDate, toDate: selectedDate, fromTime: "", toTime: "" }]
   );
   const [address, setAddress] = useState(initial?.address ?? "");
   const [tripReason, setTripReason] = useState<{ id?: string; name: string; requiredPunches?: boolean } | undefined>(initial?.tripReason

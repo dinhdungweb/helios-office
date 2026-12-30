@@ -1,5 +1,6 @@
 "use client";
 
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestFormRules } from "./request-form-rules";
 import { RequestDateField } from "./request-date-time-fields";
 import { CollapseButton } from "./collapse-button";
@@ -76,9 +77,10 @@ function ShiftPlanFields({ row, index, update, remove, type, editableDate, terms
 }
 
 export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type: ShiftPlanType; request?: RequestDetail | null; loadError?: string }) {
+  const selectedDate = useAttendanceRequest()?.date ?? today();
   const initial = request?.payload as { entries?: Omit<Row, "key">[]; reason?: string; registrationMode?: RegistrationMode } | undefined;
   const [rows, setRows] = useState<Row[]>(() => {
-    if (!initial?.entries?.length) return [{ key: 0, date: today(), shiftId: "", ...(type === "shift_registration" ? { shiftIds: [] } : {}) }];
+    if (!initial?.entries?.length) return [{ key: 0, date: selectedDate, shiftId: "", ...(type === "shift_registration" ? { shiftIds: [] } : {}) }];
     if (type !== "shift_registration") return initial.entries.map((entry, key) => ({ key, ...entry }));
     const dates = [...new Set(initial.entries.map(({ date }) => date))];
     return dates.map((date, key) => ({ key, date, shiftId: "", shiftIds: initial.entries!.filter((entry) => entry.date === date).map(({ shiftId }) => shiftId) }));

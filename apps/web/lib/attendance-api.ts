@@ -9,6 +9,7 @@ export type AttendanceDayStatus =
   | "late_and_early"
   | "missing_checkin"
   | "missing_checkout"
+  | "pending"
   | "absent"
   | "holiday"
   | "day_off"
@@ -28,6 +29,13 @@ export type AttendanceDayResult = {
   earlyMinutes: number;
   outsideShiftMinutes: number;
   nightMinutes: number;
+  overtimeMinutes?: number;
+  otNormalDayMinutes?: number;
+  otNormalNightMinutes?: number;
+  otRestDayMinutes?: number;
+  otRestNightMinutes?: number;
+  otHolidayDayMinutes?: number;
+  otHolidayNightMinutes?: number;
   workUnits: number;
   paidLeaveUnits: number;
   leave?: Array<{ code: string; name: string; paid: boolean; units: number; symbol: string }>;
