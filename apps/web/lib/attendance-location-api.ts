@@ -6,7 +6,19 @@ import { getSessionAccessToken } from "@/lib/auth-session";
 
 export type AttendanceLocationType = "gps" | "wifi" | "ip";
 
+export type LocationTarget = {id:string; name:string; code:string};
+export type LocationTargets = {employees:LocationTarget[];departments:LocationTarget[]};
+export type LocationImportSummary = {kind:"gps"|"wifi";fileName:string;total:number;created:number;results:{row:number;code?:string;error?:string}[]};
+export type LocationHistoryRow = {id:string;createdAt:string;actor:string;action:string;changes:{field:string;before:unknown;after:unknown}[]};
+export type LocationImportLog = {id:string;createdAt:string;afterValue:LocationImportSummary};
 export type AttendanceLocationRecord = {
+  departmentIds:string[];
+  employeeIds:string[];
+  bssids:string[];
+  createdAt:string;
+  updatedAt:string;
+  createdBy:string|null;
+  updatedBy:string|null;
   id: string;
   code: string;
   name: string;
@@ -24,7 +36,7 @@ export type AttendanceLocationRecord = {
 };
 
 export type AttendanceLocationData =
-  | { source: "api"; locations: AttendanceLocationRecord[]; workplaces: Array<{ id: string; name: string }>; myIp: string | null }
+  | { source: "api"; locations: AttendanceLocationRecord[]; targets: LocationTargets; workplaces: Array<{ id: string; name: string }>; myIp: string | null }
   | { source: "unavailable"; error: string };
 
 async function requestJson<T>(path: string) {
@@ -47,14 +59,15 @@ async function viewerIp() {
 
 export async function getAttendanceLocationData(): Promise<AttendanceLocationData> {
   try {
-    const [locations, workplaces, myIp] = await Promise.all([
+    const [locations, workplaces, myIp, targets] = await Promise.all([
       requestJson<AttendanceLocationRecord[]>("/attendance-locations"),
       requestJson<Array<{ id: string; name: string; status?: string }>>("/workplaces").catch(() => []),
-      viewerIp()
+      viewerIp(),
+      requestJson<LocationTargets>("/attendance-locations/targets")
     ]);
     return {
       source: "api",
-      locations,
+      locations, targets,
       workplaces: workplaces.filter((item) => item.status !== "archived").map(({ id, name }) => ({ id, name })),
       myIp
     };

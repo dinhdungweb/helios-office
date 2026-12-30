@@ -24,7 +24,7 @@ it("restricts places to the target's applicable shifts without returning network
   };
   await overtimeLocations(tx as never, "staff", day as never);
   expect(tx.attendanceLocation.findMany).toHaveBeenCalledWith(expect.objectContaining({
-    where: { status: "active", OR: [{ type: "gps", id: { in: ["a"] } }] }, select: { id: true, type: true, name: true }
+    where: { status: "active", OR: [{ type: "gps", id: { in: ["a"] } }] }, select: { id: true, type: true, name: true, employeeIds:true, departmentIds:true }
   }));
   expect(await overtimeLocations(tx as never, "staff", { ...day, employed: false } as never)).toEqual([]);
   expect(tx.attendanceLocation.findMany).toHaveBeenCalledTimes(1);

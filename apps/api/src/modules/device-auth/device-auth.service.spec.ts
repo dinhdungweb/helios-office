@@ -31,6 +31,7 @@ function setup(options: { existing?: unknown; inUse?: number; max?: number; mine
       update: jest.fn(async ({ data }) => request({ ...(options.existing as object), ...data })),
       delete: jest.fn()
     },
+    attendanceLocation: { findMany: jest.fn().mockResolvedValue([{type:"gps"}]) },
     deviceAuthPolicy: { upsert: jest.fn().mockResolvedValue({ maxDevicesPerUser: options.max ?? 1,
         requireGpsForAttendance: true,
         requireWifiForOffice: false,
@@ -87,7 +88,7 @@ describe("DeviceAuthService, employee side (DV-05)", () => {
     const { service } = setup({ mine: [request(), request({ id: "r2", deviceId: "ios-abcdefgh12", status: "approved" })], max: 2 });
     const result = await service.myDevices(me, "web-1234567890");
     expect(result.maxDevices).toBe(2);
-    expect(result.rules).toEqual({
+    expect(result.rules).toMatchObject({
       enabled: true,
       requireApprovedDevice: true,
       deviceMayBeRequired: true,

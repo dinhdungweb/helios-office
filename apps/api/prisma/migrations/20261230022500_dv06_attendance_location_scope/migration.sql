@@ -1,0 +1,7 @@
+ALTER TABLE "DeviceAuthPolicy"
+  ADD COLUMN "gpsExemptEmployeeIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "gpsExemptDepartmentIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+ALTER TABLE "AttendanceLocation"
+  ADD COLUMN "employeeIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "departmentIds" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  ADD COLUMN "bssids" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];

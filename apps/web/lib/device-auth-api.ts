@@ -29,6 +29,8 @@ export type DeviceAuthPolicy = {
   gpsRequireApprovedDevice: boolean;
   gpsRequirePhoto: boolean;
   gpsCheckEntities: boolean;
+  gpsExemptEmployeeIds?: string[];
+  gpsExemptDepartmentIds?: string[];
   wifiAllowWithoutShift: boolean;
   wifiRequireApprovedDevice: boolean;
   wifiRequirePhoto: boolean;
@@ -141,6 +143,8 @@ const CHECK_IN_FIELDS = [
   "gpsRequireApprovedDevice",
   "gpsRequirePhoto",
   "gpsCheckEntities",
+  "gpsExemptEmployeeIds",
+  "gpsExemptDepartmentIds",
   "wifiAllowWithoutShift",
   "wifiRequireApprovedDevice",
   "wifiRequirePhoto",

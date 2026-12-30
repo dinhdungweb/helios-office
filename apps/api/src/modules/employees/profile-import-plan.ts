@@ -130,7 +130,7 @@ export async function planProfile(db: DB, pii: PiiCipherService, actor: Actor, t
     next.workplace = one(await db.workplace.findMany({ where: { status: "active" } }), c.workplace, "nơi làm việc").id;
   if (c.gpsAttendanceLocation) {
     const places = await db.attendanceLocation.findMany({
-      where: { status: "active" },
+      where: { status: "active", type: "gps" },
       select: { id: true, name: true, code: true },
     });
     next.gpsAttendanceLocation = c.gpsAttendanceLocation

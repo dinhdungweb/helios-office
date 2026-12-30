@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { DeviceAuthStatus } from "@prisma/client";
-import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min } from "class-validator";
+import { IsArray, ArrayMaxSize, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min } from "class-validator";
 
 export class UpdateDeviceAuthStatusDto {
   @ApiProperty({ enum: DeviceAuthStatus, example: DeviceAuthStatus.approved })
@@ -45,6 +45,12 @@ export class UpdateDeviceAuthPolicyDto {
   @IsOptional()
   @IsBoolean()
   gpsRequireApprovedDevice?: boolean;
+
+  @IsOptional() @IsArray() @ArrayMaxSize(1000) @IsString({each:true}) @MaxLength(100,{each:true})
+  gpsExemptEmployeeIds?: string[];
+
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @IsString({each:true}) @MaxLength(100,{each:true})
+  gpsExemptDepartmentIds?: string[];
 
   @ApiPropertyOptional({ description: "GPS check-in needs a photo" })
   @IsOptional()

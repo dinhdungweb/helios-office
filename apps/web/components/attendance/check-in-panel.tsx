@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import "./check-in-method.css";
 import { CheckInCamera } from "@/components/attendance/check-in-camera";
 import { checkInAction, type CheckInPosition } from "@/lib/my-device-actions";
 import type { CheckInRules, MyPunch } from "@/lib/my-device";
@@ -34,7 +35,14 @@ function currentPosition(): Promise<{ position: CheckInPosition; problem: string
 }
 
 // AT-13: check in and out from this browser, under the device card on the personal timesheet.
-export function CheckInPanel({ rules, punches: initial }: { rules: CheckInRules; punches: MyPunch[] }) {
+export function CheckInPanel({ rules, punches: initial, approved = false }: { rules: CheckInRules; punches: MyPunch[]; approved?:boolean }) {
+  const [chosen,setChosen]=useState<"gps"|"wifi">(rules.requireGps?"gps":"wifi");
+  const method=rules.requireGps && rules.requireOfficeNetwork ? chosen : rules.requireGps ? "gps" : "wifi";
+  const policy=rules[method];
+  const needsDevice=policy?.device && !approved;
+  const appOnly=method==="wifi" && rules.wifi && !rules.wifi.ip;
+  const hint=needsDevice ? "Hãy đăng ký và chờ duyệt thiết bị trước khi chấm công." :
+    appOnly ? "Mạng này xác thực bằng BSSID. Trình duyệt chỉ xác thực được IP văn phòng." : null;
   const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
   const [punches, setPunches] = useState(initial);
@@ -57,17 +65,21 @@ export function CheckInPanel({ rules, punches: initial }: { rules: CheckInRules;
   const suggestOut = last?.direction === "in" || (last !== undefined && last.direction === null && punches.length % 2 === 1);
 
   const start = (direction: "in" | "out") => {
-    if (rules.requirePhoto) setCamera(direction);
+    if (policy?.photo ?? rules.requirePhoto) setCamera(direction);
     else void punch(direction);
   };
 
   const punch = async (direction: "in" | "out", photo?: string) => {
     setBusy(direction);
-    setMessage(rules.requireGps ? { tone: "info", text: "Đang lấy vị trí..." } : null);
-    const located = rules.requireGps ? await currentPosition() : { position: null, problem: null };
+    setMessage(method==="gps" ? { tone: "info", text: "Đang lấy vị trí..." } : null);
+    const located = method==="gps" ? await currentPosition() : { position: null, problem: null };
     setMessage(null);
     if (photo) setMessage({ tone: "info", text: "Đang gửi ảnh..." });
-    const result = await checkInAction(direction, located.position, photo);
+    if(method==="gps" && !located.position) {
+      setBusy(null);setMessage({tone:"error",text:located.problem??"Không lấy được vị trí."});return;
+    }
+    const result = await checkInAction(direction, located.position, photo, method).catch(()=>null);
+    if (!result) { setBusy(null);setMessage({tone:"error",text:"Không xác nhận được lần chấm. Kiểm tra lịch sử trước khi thử lại."});return; }
     setMessage(null);
     setBusy(null);
     if (!result.ok) {
@@ -118,11 +130,17 @@ export function CheckInPanel({ rules, punches: initial }: { rules: CheckInRules;
           </ol>
         )}
       </div>
+      <div className="dv-check-method" role="group" aria-label="Chấm công GPS/Wifi">
+        {(["gps","wifi"] as const).map(key => (key==="gps"?rules.requireGps:rules.requireOfficeNetwork) ?
+          <button key={key} type="button" aria-pressed={method===key} disabled={busy!==null || camera!==null}
+            onClick={()=>{setChosen(key);setMessage(null)}}>Chấm công {key==="gps"?"GPS":"Wifi"}</button> : null)}
+      </div>
+      {hint ? <p role="status" className="check-in-message">{hint}</p>:null}
       <div className="check-in-buttons">
-        <button className={suggestOut ? "secondary-button" : "primary-button"} disabled={busy !== null} type="button" onClick={() => start("in")}>
+        <button className={suggestOut ? "secondary-button" : "primary-button"} disabled={busy !== null || !!hint} type="button" onClick={() => start("in")}>
           {busy === "in" ? "Đang chấm..." : "Chấm công vào"}
         </button>
-        <button className={suggestOut ? "primary-button" : "secondary-button"} disabled={busy !== null} type="button" onClick={() => start("out")}>
+        <button className={suggestOut ? "primary-button" : "secondary-button"} disabled={busy !== null || !!hint} type="button" onClick={() => start("out")}>
           {busy === "out" ? "Đang chấm..." : "Chấm công ra"}
         </button>
       </div>
@@ -145,9 +163,9 @@ export function CheckInPanel({ rules, punches: initial }: { rules: CheckInRules;
       ) : null}
       <p className="check-in-rules">
         {[
-          rules.requireApprovedDevice ? "thiết bị đã duyệt" : rules.deviceMayBeRequired ? "thiết bị đã duyệt (với một số cách chấm)" : null,
-          rules.requirePhoto ? "chụp ảnh" : rules.photoMayBeRequired ? "chụp ảnh (với một số cách chấm)" : null,
-          rules.requireGps && rules.requireOfficeNetwork ? "trong phạm vi GPS hoặc mạng văn phòng" : rules.requireGps ? "trong phạm vi GPS" : rules.requireOfficeNetwork ? "trong mạng văn phòng" : null
+          (policy?.device ?? rules.requireApprovedDevice) ? "thiết bị đã duyệt" : null,
+          (policy?.photo ?? rules.requirePhoto) ? "chụp ảnh" : null,
+          method==="gps" ? "trong phạm vi GPS" : appOnly ? "đúng bộ phát Wifi" : "trong mạng văn phòng (IP)"
         ]
           .filter(Boolean)
           .join(", ")

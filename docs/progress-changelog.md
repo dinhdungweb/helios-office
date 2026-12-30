@@ -1,3 +1,7 @@
+## 30/12/2026 · DV-05, DV-06, DV-07, AT-13, AT-14, MB-04 · Chấm công GPS và Wifi
+
+Đã đối chiếu hai danh mục và biểu mẫu trên Chrome HELIOSOFFICIAL với 1Office Trial, thử dữ liệu QA, kiểm tra tài khoản ENTERPRISE giới hạn và hoàn nguyên. Bổ sung nhập xuất Excel, lịch sử, nhiều BSSID, đối tượng áp dụng, ngoại lệ xác thực GPS, chọn phương thức và kiểm tra điểm theo ca, hồ sơ hoặc đơn làm thêm. Kiểm tra sáu trang dùng chung thanh điều hướng và phân quyền qua API QA. Đã sao lưu và gắn GPS 130 m cho ba ca production, giữ nguyên cài đặt. [Kết quả và giới hạn kiểm thử](test-reports/2026-12-30-dv06-gps-wifi-review.md).
+
 ## 30/12/2026 · CT-02 · Menu Thao tác khác trên chi tiết hợp đồng
 
 Chrome cùng hồ sơ quản trị. Trên Trial, mũi tên sau Biểu mẫu mở menu phía trên thẻ Liên quan. Trên HOFF production 49817d6, vùng cuộn ngang chỉ để lộ 11 px đầu của menu. Đổi mốc định vị sang thanh chi tiết cho cả trang đầy đủ và ngăn xem nhanh. Giữ quyền của từng mục, đóng khi nhấp ngoài và trả tiêu điểm về mũi tên khi nhấn Escape.

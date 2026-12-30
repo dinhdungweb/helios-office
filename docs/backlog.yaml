@@ -383,19 +383,19 @@ modules:
         api: ["POST /device-auth/my-requests", "GET /device-auth/my-devices", "DELETE /device-auth/my-requests/:id"]
         ui: /user/attendance
         status: done
-        note: Khung Thiết bị chấm công trên bảng công cá nhân. Trình duyệt nhận mã web-uuid trong cookie httpOnly, tên gợi ý theo trình duyệt và hệ điều hành; gửi yêu cầu, xem danh sách thiết bị của mình, rút yêu cầu chưa duyệt. Chặn thiết bị của người khác, thiết bị bị khoá, vượt số thiết bị cho phép; yêu cầu bị từ chối gửi lại được. HR duyệt ở màn hình đã có, thêm bộ lọc nền tảng Web. Thử hai vai 2026-10-23
+        note: Khung Thiết bị chấm công trên bảng công cá nhân. Trình duyệt nhận mã web-uuid trong cookie httpOnly, tên gợi ý theo trình duyệt và hệ điều hành; gửi yêu cầu, xem danh sách thiết bị của mình, rút yêu cầu chưa duyệt. Chặn thiết bị của người khác, thiết bị bị khoá, vượt số thiết bị cho phép; yêu cầu bị từ chối gửi lại được. HR duyệt ở màn hình đã có, thêm bộ lọc nền tảng Web. Thử hai vai 2026-10-23 Chỉ hiển thị cách chấm đang bật và đã có điểm hoạt động. Thông báo riêng khi mạng yêu cầu BSSID.
       - id: DV-06
         title: Áp chính sách thiết bị khi check-in trên web/app
         ui: /admin/settings/accounts/device-auth
         status: done
-        note: Chính sách thêm công tắc Thiết bị đã duyệt (mặc định bật). Khi chấm công - thiết bị phải của chính người chấm và đã duyệt; vị trí phải trong một điểm hợp lệ theo cách được bật (GPS, hoặc wifi trên app / dải IP trên web); tắt cả hai thì chấm ở đâu cũng được. Mỗi lý do từ chối có mã riêng (device_unregistered, device_pending, device_rejected, device_locked, device_not_yours, no_places, no_position, outside_places)
+        note: Chính sách độc lập cho GPS và Wifi. Chỉ nhận phương thức đã bật, điểm thuộc ca hoặc đơn làm thêm có hiệu lực. Khi bật kiểm tra đối tượng, kiểm tra thêm phạm vi áp dụng của điểm và ca. Ngoại lệ thiết bị theo nhân sự hoặc phòng ban chỉ áp dụng GPS. Hồ sơ chỉ dùng máy và trường hợp cả hai phương thức tắt đều không được chấm trên web hoặc app.
         depends: [AT-13]
       - id: DV-07
         title: Điểm chấm công hợp lệ (GPS + bán kính, wifi SSID/BSSID, dải IP)
-        api: ["GET /attendance-locations", "POST /attendance-locations", "PATCH /attendance-locations/:id", "DELETE /attendance-locations/:id"]
+        api: ["GET /attendance-locations", "GET /attendance-locations/targets", "GET /attendance-locations/gps-options", "GET /attendance-locations/:id/history", "GET /attendance-locations/imports", "POST /attendance-locations/import", "POST /attendance-locations", "PATCH /attendance-locations/:id", "DELETE /attendance-locations/:id"]
         ui: /user/attendance/settings/locations
         status: done
-        note: Cài đặt → Chấm công GPS/Wifi như 1Office. Ba kiểu điểm - GPS (bấm bản đồ OpenStreetMap qua Leaflet hoặc lấy vị trí hiện tại, bán kính mặc định 100 m), mạng văn phòng theo IP / dải CIDR (IPv4, IPv6; nút thêm IP hiện tại), wifi SSID / BSSID (chỉ app di động đọc được). Gắn nơi làm việc, bật / tắt, quyền attendance.device.manage, có nhật ký. Hàm so khớp vị trí (khoảng cách, độ chính xác GPS tối đa cộng 100 m, dải IP) dùng lại ở AT-13
+        note: Cài đặt → Chấm công GPS/Wifi. Hai tab GPS và Wifi có tạo nhiều dòng, sửa, nhân bản, trạng thái, xóa, lịch sử, xuất và nhập Excel có đối chiếu cột. Người quản lý có quyền attendance.device.manage chọn đối tượng theo phạm vi. GPS theo nhân viên hoặc phòng ban, Wifi theo phòng ban. Hỗ trợ nhiều BSSID hoặc IP/CIDR. Web lấy IP, vị trí, bản đồ và cho nhập BSSID thủ công. Điểm gắn với ca hoặc công thức đang dùng được bảo vệ khi xóa.
 
   # ---------------------------------------------------------------------------
   - code: HR
@@ -922,13 +922,13 @@ modules:
         api: ["POST /attendance/check-in", "POST /attendance/check-out", "GET /attendance/me/punches"]
         ui: /user/attendance
         status: done
-        note: Nút Chấm công vào / ra trên bảng công cá nhân, đồng hồ và các lượt chấm hôm nay. Lượt chấm là log gốc (source web hoặc app, chiều vào / ra, toạ độ, độ chính xác, IP, thiết bị, điểm khớp) rồi tính lại ngày ngay. Web chuyển IP của trình duyệt kèm WEB_SERVICE_TOKEN; app gọi thẳng thì dùng IP kết nối. Bấm lại trong 1 phút không tính thêm. Tháng đã chốt thì không chấm được. Thử trình duyệt với vị trí giả lập 2026-10-23
+        note: Nút Chấm công vào / ra trên bảng công cá nhân, đồng hồ và các lượt chấm hôm nay. Lượt chấm là log gốc (source web hoặc app, chiều vào / ra, toạ độ, độ chính xác, IP, thiết bị, điểm khớp) rồi tính lại ngày ngay. Web chuyển IP của trình duyệt kèm WEB_SERVICE_TOKEN; app gọi thẳng thì dùng IP kết nối. Bấm lại trong 1 phút không tính thêm. Tháng đã chốt thì không chấm được. Thử trình duyệt với vị trí giả lập 2026-10-23 Chọn GPS hoặc Wifi, không đổi cách chấm ngầm. Không cộng sai số vào bán kính. Đọc điểm GPS trên hồ sơ nếu được chấm không ca, điểm của đơn làm thêm trong giờ đã duyệt kể cả qua đêm.
         depends: [DV-07]
       - id: AT-14
         title: Check-in kèm ảnh và toạ độ GPS
         ui: /user/attendance
         status: done
-        note: Chính sách thêm công tắc Chụp ảnh khi chấm công (mặc định tắt). Bật thì bấm chấm công mở camera trước (camera trước, xem lại, chụp lại; không có camera thì chọn ảnh), ảnh thu nhỏ 960 px JPEG rồi lên MinIO qua presign (purpose checkin_photo, chủ là nhân sự), lượt chấm giữ photoFileId; ảnh phải của chính người chấm, đã tải xong, chưa dùng cho lượt khác. Xem ảnh - chính nhân sự hoặc người có quyền xem log chấm công trong phạm vi; không ai xoá được. HR xem ảnh thu nhỏ trong chi tiết ngày và link trong tab Dữ liệu chấm công qua route /api/files/:id (mở trực tiếp ảnh). Toạ độ GPS đã lưu từ AT-13
+        note: Chính sách thêm công tắc Chụp ảnh khi chấm công (mặc định tắt). Bật thì bấm chấm công mở camera trước (camera trước, xem lại, chụp lại; không có camera thì chọn ảnh), ảnh thu nhỏ 960 px JPEG rồi lên MinIO qua presign (purpose checkin_photo, chủ là nhân sự), lượt chấm giữ photoFileId; ảnh phải của chính người chấm, đã tải xong, chưa dùng cho lượt khác. Xem ảnh - chính nhân sự hoặc người có quyền xem log chấm công trong phạm vi; không ai xoá được. HR xem ảnh thu nhỏ trong chi tiết ngày và link trong tab Dữ liệu chấm công qua route /api/files/:id (mở trực tiếp ảnh). Toạ độ GPS đã lưu từ AT-13 Ảnh bắt buộc theo phương thức đã chọn. Miễn xác thực thiết bị GPS vẫn kiểm tra ảnh.
         depends: [AT-13, CORE-11]
       - id: AT-15
         title: HR sửa công thủ công (có lịch sử)
@@ -2607,7 +2607,9 @@ modules:
         status: todo
       - id: MB-04
         title: Màn hình check-in GPS / ảnh trên mobile
-        status: todo
+        status: partial
+        ui: /user/attendance
+        note: Web di động có nút GPS và Wifi theo IP, xin vị trí riêng khi chấm GPS, áp dụng ảnh theo cấu hình. Cần thử tại điểm thật trên điện thoại. Trình duyệt không tự đọc BSSID.
         depends: [AT-14]
       - id: MB-05
         title: Duyệt đơn nhanh trên mobile

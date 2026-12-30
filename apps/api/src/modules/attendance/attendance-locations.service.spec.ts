@@ -38,7 +38,7 @@ describe("check-in place matching (DV-07)", () => {
     expect(parseIpRange("10.0.0.0/33")).toBeNull();
   });
 
-  it("finds the GPS point within its radius (allowing the reported accuracy), the wifi and the network", () => {
+  it("finds the GPS point within its radius (without expanding by reported accuracy), the wifi and the network", () => {
     const office = place({ id: "office" });
     const far = place({ id: "far", latitude: 21.05, longitude: 105.8 });
     const wifi = place({ id: "wifi", type: "wifi", ssid: "Helios", bssid: "a4:2b:b0:12:34:56" });
@@ -46,12 +46,12 @@ describe("check-in place matching (DV-07)", () => {
     const ip = place({ id: "ip", type: "ip", ipRanges: ["113.160.12.0/24"] });
     const all = [far, office, wifi, ssidOnly, ip];
 
-    // ~111 m north: outside 100 m, inside with 20 m accuracy.
+    // ~111 m north: outside 100 m even with 20 m accuracy.
     const north = { latitude: 21.0295, longitude: 105.8542 };
     expect(matchLocations(all, { ...north, accuracy: 0 }).gps).toBeNull();
     expect(matchLocations(all, { ...north, accuracy: 0 }).nearest?.location.id).toBe("office");
-    expect(matchLocations(all, { ...north, accuracy: 20 }).gps?.location.id).toBe("office");
-    // A wildly inaccurate fix is capped at 100 m of slack.
+    expect(matchLocations(all, { ...north, accuracy: 20 }).gps).toBeNull();
+    // A poor fix never expands the authorized radius.
     expect(matchLocations(all, { latitude: 21.032, longitude: 105.8542, accuracy: 5000 }).gps).toBeNull();
 
     expect(matchLocations(all, { bssid: "A4:2B:B0:12:34:56" }).wifi?.id).toBe("wifi");
@@ -77,17 +77,44 @@ describe("AttendanceLocationsService (DV-07)", () => {
         update: jest.fn(async ({ data }) => ({ ...places[0], ...data })),
         delete: jest.fn()
       },
+      shift: {count:jest.fn().mockResolvedValue(0)},
       attendanceTemplate: { findMany: jest.fn(async () => templates) },
       workplace: { findUnique: jest.fn().mockResolvedValue({ id: "wp" }) },
-      auditLog: { create: jest.fn() }
+      auditLog: { create: jest.fn(), findMany: jest.fn().mockResolvedValue([]) }
     };
     return { service: new AttendanceLocationsService(prisma as never, { contextFields: () => ({}) } as never), prisma };
   }
+
+  it("imports only valid in-scope rows, preserving worksheet numbers and an account-specific audit",async()=>{
+    const {service,prisma}=setup();
+    const row={type:"gps",code:"QA1",name:"GPS QA",latitude:21,longitude:105,radiusMeters:130};
+    const result=await service.importBatch({kind:"gps",firstRow:5,fileName:"test.xlsx",rows:[
+      row,{...row,code:"QA2",employeeIds:["outsider"]},{invalidRow:"Lỗi Excel"},{...row,latitude:95},{...row,type:"ip"}
+    ]},"a1",{employees:[],departments:[]});
+    expect(result).toMatchObject({created:1,total:5});
+    expect(result.results[0]).toEqual({row:5,code:"QA1"});
+    expect(result.results[1]).toMatchObject({row:6,error:expect.stringMatching(/phạm vi/)});
+    expect(result.results[2]).toEqual({row:7,error:"Lỗi Excel"});
+    expect(prisma.attendanceLocation.create).toHaveBeenCalledTimes(1);
+    expect(prisma.auditLog.create).toHaveBeenLastCalledWith({data:expect.objectContaining({actorAccountId:"a1",action:"attendance_location.import",afterValue:result})});
+  });
+
+  it("refuses deletion of a location used by a shift and refuses out-of-scope targets", async()=>{
+    const {service,prisma}=setup([{id:"p",number:3,code:"QA3",name:"QA"}]);
+    prisma.shift.count.mockResolvedValue(1);
+    await expect(service.remove("p")).rejects.toThrow(/ca làm việc/);
+    expect(prisma.attendanceLocation.delete).not.toHaveBeenCalled();
+    prisma.department={count:jest.fn().mockResolvedValue(0)};
+    await expect(service.create({type:"ip",name:"QA",ipRanges:["192.0.2.1"],departmentIds:["other"]},"hr",{people:{},units:["allowed"]})).rejects.toThrow(/phạm vi/);
+    expect(prisma.department.count).toHaveBeenCalledWith({where:{AND:[{id:{in:["other"]}},{id:{in:["allowed"]}}]}});
+    expect(prisma.attendanceLocation.create).not.toHaveBeenCalled();
+  });
 
   it("keeps only the fields of the chosen kind", async () => {
     const { service, prisma } = setup();
     await service.create({ name: " Cửa hàng ", type: "gps", latitude: 21, longitude: 105, radiusMeters: 150, ssid: "x", ipRanges: ["1.1.1.1"] }, "emp-hr");
     expect(prisma.attendanceLocation.create.mock.calls[0][0].data).toEqual({
+      employeeIds: [], departmentIds: [], bssids: [],
       code: "DD01",
       name: "Cửa hàng",
       type: "gps",

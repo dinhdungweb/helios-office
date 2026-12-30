@@ -1,8 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
+import { type TargetFilter,validateLocationTargets } from "./location-targets";
+import { HttpException, BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import type { AttendanceLocationDto } from "./attendance-locations.dto";
+import { plainToInstance } from "class-transformer";
+import { validate as checkRow } from "class-validator";
+import { AttendanceLocationDto, type LocationBatchDto } from "./attendance-locations.dto";
 import { codeKey, locationCode, locationKey } from "./attendance-location-code";
 import { parseIpRange } from "./engine/location-check";
 
@@ -33,11 +36,79 @@ export class AttendanceLocationsService {
 
   async findAll() {
     const locations = await this.prisma.attendanceLocation.findMany({ include: LOCATION_INCLUDE, orderBy: [{ status: "asc" }, { name: "asc" }] });
-    return locations.map(withCode);
+    const events = await this.prisma.auditLog.findMany({
+      where:{entityType:"AttendanceLocation",entityId:{in:locations.map(item=>item.id)}, action:{in:["attendance_location.create","attendance_location.update"]}},
+      select:{entityId:true,action:true,employee:{select:{fullName:true}},actorAccount:{select:{displayName:true}}},
+      orderBy:{createdAt:"desc"},distinct:["entityId","action"]
+    });
+    const actors = new Map(events.map(event=>[event.entityId+event.action,event.employee?.fullName ?? event.actorAccount?.displayName]));
+    return locations.map(item=>({...withCode(item),createdBy:actors.get(item.id+"attendance_location.create") ?? null,updatedBy:actors.get(item.id+"attendance_location.update") ?? null}));
   }
 
-  async create(dto: AttendanceLocationDto, actorId?: string) {
-    const data = await this.validate(dto);
+  gpsOptions() {
+    return this.prisma.attendanceLocation.findMany({where:{type:"gps",status:"active"},
+      select:{id:true,name:true,code:true},orderBy:{name:"asc"}});
+  }
+
+  async targets(where:Prisma.EmployeeWhereInput, departmentIds?:string[]) {
+    const [employees,departments]=await Promise.all([
+      this.prisma.employee.findMany({where:{AND:[where,{status:{not:"resigned"}}]},select:{id:true,fullName:true,code:true},orderBy:{fullName:"asc"}}),
+      this.prisma.department.findMany({where:{status:"active",...(departmentIds && {id:{in:departmentIds}})},select:{id:true,name:true,code:true},orderBy:{name:"asc"}})
+    ]);
+    return {employees:employees.map(({id,fullName,code})=>({id,name:fullName,code})),departments};
+  }
+
+  async history(id:string) {
+    await this.find(id);
+    const entries=await this.prisma.auditLog.findMany({where:{entityType:"AttendanceLocation",entityId:id,source:"domain"},
+      orderBy:{createdAt:"desc"},take:200,select:{id:true,createdAt:true,action:true,beforeValue:true,afterValue:true,
+        employee:{select:{fullName:true}},actorAccount:{select:{displayName:true}}}});
+    const fields=["code","name","type","ssid","bssids","bssid","ipRanges","latitude","longitude","radiusMeters","note","status","employeeIds","departmentIds","workplaceId"];
+    return entries.map(({id,createdAt,action,beforeValue,afterValue,employee,actorAccount})=>{
+      const before=(beforeValue??{}) as Prisma.JsonObject, after=(afterValue??{}) as Prisma.JsonObject;
+      return {id,createdAt,action,actor:employee?.fullName ?? actorAccount?.displayName ?? "Hệ thống",
+        changes:fields.filter(k=>JSON.stringify(before[k]??null)!==JSON.stringify(after[k]??null))
+          .map(field=>({field,before:before[field]??null,after:after[field]??null}))};
+    });
+  }
+
+  async imports(accountId:string) {
+    return this.prisma.auditLog.findMany({where:{actorAccountId:accountId,entityType:"AttendanceLocationImport",action:"attendance_location.import"},
+      orderBy:{createdAt:"desc"},take:100,select:{id:true,createdAt:true,afterValue:true}});
+  }
+
+  async importBatch(batch:LocationBatchDto,accountId:string,targets:Awaited<ReturnType<AttendanceLocationsService["targets"]>>,actorId?:string) {
+    if (!batch.rows.length) throw new BadRequestException("Tệp không có dữ liệu.");
+    const results:{row:number;code?:string;error?:string}[]=[];
+    for(const [index,raw] of batch.rows.entries()) {
+      const row=batch.firstRow+index;
+      try {
+        if(!raw || typeof raw!=="object" || Array.isArray(raw)) throw new BadRequestException("Dòng không hợp lệ.");
+        if("invalidRow" in raw) {
+          const detail=typeof raw.invalidRow==="string"?raw.invalidRow.slice(0,220):"Dòng không hợp lệ.";
+          throw new BadRequestException(detail || "Dòng không hợp lệ.");
+        }
+        const dto=plainToInstance(AttendanceLocationDto,raw);
+        const errors=await checkRow(dto,{whitelist:true,forbidNonWhitelisted:true});
+        if(errors.length) throw new BadRequestException(Object.values(errors[0].constraints??{})[0] ?? "Sai kiểu dữ liệu.");
+        if(!dto.code?.trim() || (dto.type==="gps") !== (batch.kind==="gps")) throw new BadRequestException("Thiếu mã hoặc sai loại điểm.");
+        if(dto.type!=="gps" && (!dto.ssid?.trim() || (dto.type==="wifi" && !dto.bssid && !dto.bssids?.length))) throw new BadRequestException("Thiếu tên Wifi hoặc BSSID.");
+        if(dto.type==="gps" && !dto.radiusMeters) throw new BadRequestException("Thiếu bán kính.");
+        if(dto.employeeIds?.some(id=>!targets.employees.some(t=>t.id===id)) || dto.departmentIds?.some(id=>!targets.departments.some(t=>t.id===id))) throw new BadRequestException("Đối tượng nằm ngoài phạm vi.");
+        const result=await this.create(dto,actorId);
+        results.push({row,code:result.code});
+      } catch(error) {
+        if(!(error instanceof HttpException)) throw error;
+        results.push({row,error:error.message});
+      }
+    }
+    const summary={fileName:batch.fileName,kind:batch.kind,total:results.length,created:results.filter(r=>!r.error).length,results};
+    await this.prisma.auditLog.create({data:{...this.audit.contextFields(),actorAccountId:accountId,actorId,action:"attendance_location.import",entityType:"AttendanceLocationImport",entityId:batch.kind,afterValue:summary}});
+    return summary;
+  }
+
+  async create(dto: AttendanceLocationDto, actorId?: string,scope?:TargetFilter) {
+    const data = await this.validate(dto,scope);
     const location = await this.prisma.$transaction(async (tx) => {
       const taken = await this.takenKeys(tx);
       const code = dto.code?.trim() || freeCode(taken);
@@ -48,9 +119,13 @@ export class AttendanceLocationsService {
     return withCode(location);
   }
 
-  async update(id: string, dto: AttendanceLocationDto, actorId?: string) {
+  async update(id: string, dto: AttendanceLocationDto, actorId?: string,scope?:TargetFilter) {
     const before = await this.find(id);
-    const data = await this.validate(dto);
+    const data = await this.validate({ ...dto,
+      employeeIds: dto.employeeIds ?? before.employeeIds,
+      departmentIds: dto.departmentIds ?? before.departmentIds,
+      bssids: dto.bssids ?? (dto.bssid === before.bssid ? before.bssids : [])
+    },scope);
     const location = await this.prisma.$transaction(async (tx) => {
       const code = dto.code?.trim();
       if (code && code !== locationCode(before)) {
@@ -70,6 +145,7 @@ export class AttendanceLocationsService {
     await this.prisma.$transaction(async (tx) => {
       await this.lock(tx);
       await this.assertUnused(tx, before, "xoá");
+      if (await tx.shift.count({where:{locationIds:{has:id}}})) throw new ConflictException("Điểm đang được gắn với ca làm việc. Hãy gỡ khỏi ca trước khi xóa.");
       await tx.attendanceLocation.delete({ where: { id } });
     });
     await this.writeAudit("attendance_location.delete", id, before, null, actorId);
@@ -104,30 +180,34 @@ export class AttendanceLocationsService {
   }
 
   // Keeps only the fields of the chosen kind, so a place never half-matches another kind.
-  private async validate(dto: AttendanceLocationDto) {
+  private async validate(dto: AttendanceLocationDto,scope?:TargetFilter) {
     if (dto.workplaceId) {
       const workplace = await this.prisma.workplace.findUnique({ where: { id: dto.workplaceId }, select: { id: true } });
       if (!workplace) throw new BadRequestException("Nơi làm việc không tồn tại.");
     }
-    const base = { name: dto.name.trim(), type: dto.type, workplaceId: dto.workplaceId || null, status: dto.status ?? "active", note: dto.note?.trim() || null };
-    const empty = { latitude: null, longitude: null, radiusMeters: 100, ssid: null, bssid: null, ipRanges: [] as string[] };
+    if (!dto.name.trim()) throw new BadRequestException("Nhập địa điểm.");
+    if (dto.type !== "gps" && dto.employeeIds?.length) throw new BadRequestException("Địa chỉ Wifi chỉ áp dụng theo phòng ban.");
+    const targets = await validateLocationTargets(this.prisma, dto.employeeIds, dto.departmentIds, scope);
+    const base = { ...targets, name: dto.name.trim(), type: dto.type, workplaceId: dto.workplaceId || null, status: dto.status ?? "active", note: dto.note?.trim() || null };
+    const empty = { bssids: [] as string[], latitude: null, longitude: null, radiusMeters: 100, ssid: null, bssid: null, ipRanges: [] as string[] };
 
     if (dto.type === "gps") {
       if (typeof dto.latitude !== "number" || typeof dto.longitude !== "number") throw new BadRequestException("Chọn vị trí trên bản đồ hoặc nhập vĩ độ, kinh độ.");
       return { ...base, ...empty, latitude: dto.latitude, longitude: dto.longitude, radiusMeters: dto.radiusMeters ?? 100 };
     }
+    const ssid = dto.ssid?.trim() || null;
     if (dto.type === "wifi") {
-      const ssid = dto.ssid?.trim() || null;
-      const bssid = dto.bssid?.trim().toLowerCase().replace(/-/g, ":") || null;
+      const bssids = [...new Set([...(dto.bssids ?? []), dto.bssid ?? ""].map(item => item.trim().toLowerCase().replace(/-/g, ":")).filter(Boolean))];
+      const bssid = bssids[0] ?? null;
       if (!ssid && !bssid) throw new BadRequestException("Nhập tên wifi (SSID) hoặc địa chỉ MAC của bộ phát (BSSID).");
-      if (bssid && !MAC.test(bssid)) throw new BadRequestException("BSSID phải có dạng aa:bb:cc:dd:ee:ff.");
-      return { ...base, ...empty, ssid, bssid };
+      if (bssids.some(mac => !MAC.test(mac))) throw new BadRequestException("BSSID phải có dạng aa:bb:cc:dd:ee:ff.");
+      return { ...base, ...empty, ssid, bssid, bssids };
     }
     const ipRanges = [...new Set((dto.ipRanges ?? []).map((range) => range.trim()).filter(Boolean))];
     if (ipRanges.length === 0) throw new BadRequestException("Nhập ít nhất một địa chỉ IP hoặc dải IP.");
     const invalid = ipRanges.filter((range) => !parseIpRange(range));
     if (invalid.length) throw new BadRequestException(`Dải IP không hợp lệ: ${invalid.join(", ")}. Dùng dạng 113.160.12.5 hoặc 113.160.12.0/24.`);
-    return { ...base, ...empty, ipRanges };
+    return { ...base, ...empty, ssid, ipRanges };
   }
 
   private async writeAudit(action: string, entityId: string, before: unknown, after: unknown, actorId?: string) {

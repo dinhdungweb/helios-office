@@ -1,4 +1,5 @@
 "use client";
+import { ProfileGpsField } from "@/components/attendance/location-picker";
 
 import { useId, useState, type ReactNode } from "react";
 import { FormDatePicker, FormSelect, type FormSelectOption } from "@/components/ui/form-controls";
@@ -121,7 +122,7 @@ export function PersonalFields({ employee: e, options, taxCode, idScan }: Fields
       <div className={css.wage}>
         <MinimumWageRegionSelect name="minimumWageRegionId" defaultValue={e.minimumWageRegionId ?? ""} selectedName={e.minimumWageRegion?.name} />
       </div>
-      <Field wide name="gpsAttendanceLocation" label="Địa điểm chấm công GPS" value={val("gpsAttendanceLocation")} options={choices(options.workplaces)} />
+      <div style={{gridColumn:"1 / -1"}}><ProfileGpsField initial={val("gpsAttendanceLocation")} /></div>
     </div>
   </EditSection>;
 }

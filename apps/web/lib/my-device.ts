@@ -24,6 +24,9 @@ export type MyDevice = {
 // GPS and Wifi have their own rules (as 1Office): require* holds for every method turned on,
 // *MayBeRequired for some of them.
 export type CheckInRules = {
+  machineOnly?: boolean;
+  gps?:{enabled:boolean;device:boolean;photo:boolean};
+  wifi?:{enabled:boolean;device:boolean;photo:boolean;ip:boolean;bssid:boolean};
   enabled: boolean;
   requireApprovedDevice: boolean;
   deviceMayBeRequired: boolean;

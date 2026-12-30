@@ -57,6 +57,7 @@ export async function AttendanceSettingsShell({
     );
   if (!account || !allowed) redirect("/user/attendance");
 
+  const canManageLocations = account.adminRole === "system_admin" || Boolean(account.effectivePermissionKeys?.includes("attendance.device.manage"));
   const name = account.displayName ?? sessionUser?.name ?? currentUser.name;
   const profile = {
     ...currentUser,
@@ -83,13 +84,14 @@ export async function AttendanceSettingsShell({
         <AttendanceSettingsNav
           activeItem={activeItem}
           idPrefix="attendance-settings-desktop"
+          canManageLocations={canManageLocations}
           label="Điều hướng cài đặt chấm công"
         />
       </aside>
 
       <div className="personnel-settings-workspace">
         <header className="personnel-settings-topbar">
-          <AttendanceSettingsMobileNavigation activeItem={activeItem} />
+          <AttendanceSettingsMobileNavigation activeItem={activeItem} canManageLocations={canManageLocations} />
           <h1>{activeItem === "leave" ? "Nghỉ phép" : "Chấm công"}</h1>
           <span />
           <nav

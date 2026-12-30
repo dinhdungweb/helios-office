@@ -17,13 +17,13 @@ const objectItems: Array<{ key: AttendanceSettingsItem; href: string; label: str
   { key: "compensatory", href: "/user/attendance/settings/compensatory", label: "Nghỉ bù" }
 ];
 
-export function AttendanceSettingsNav({ activeItem, idPrefix, label }: { activeItem: AttendanceSettingsItem; idPrefix: string; label: string }) {
+export function AttendanceSettingsNav({ activeItem, idPrefix, label, canManageLocations }: { canManageLocations: boolean; activeItem: AttendanceSettingsItem; idPrefix: string; label: string }) {
   const generalOpen = activeItem === "leave" || generalItems.some((item) => item.key === activeItem);
   const objectOpen = activeItem === "leave" || !generalOpen;
   return (
     <nav className="personnel-settings-nav" aria-label={label}>
       <AttendanceSettingsGroup id={`${idPrefix}-general`} icon={<GearSix size={18} weight="duotone" aria-hidden="true" />} label="Cài đặt chung" initiallyOpen={generalOpen}>
-          {generalItems.filter(item => activeItem !== "leave" || ["shifts", "locations"].includes(item.key)).map((item) => (
+          {generalItems.filter(item => (item.key !== "locations" || canManageLocations) && (activeItem !== "leave" || ["shifts", "locations"].includes(item.key))).map((item) => (
             <a aria-current={item.key === activeItem ? "page" : undefined} className={item.key === activeItem ? "is-current" : undefined} href={item.href} key={item.key}>
               {item.label}
             </a>

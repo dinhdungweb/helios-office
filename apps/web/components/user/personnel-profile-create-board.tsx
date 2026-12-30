@@ -1,4 +1,5 @@
 "use client";
+import { ProfileGpsField } from "@/components/attendance/location-picker";
 import {ReceiptFields,type ReceiptResult} from "./receipt-fields";
 import {MinimumWageRegionSelect} from "./minimum-wage-region-select";
 import {CertificateTypeSelect} from "./certificate-type-select";
@@ -535,7 +536,7 @@ export function PersonnelProfileCreateBoard({ receipts, data, salaryComponents =
             <SelectField name="managerId" options={managerOptions} placeholder="Người quản lý trực tiếp" />
             <SelectField name="employeeType" options={employeeTypeOptions} defaultValue="official" label="Loại lao động" />
             <div className="is-wide"><MinimumWageRegionSelect name="minimumWageRegionId"/></div>
-            <SelectField className="is-wide" name="gpsAttendanceLocation" options={[{ value: "none", label: "Địa điểm chấm công GPS" }]} placeholder="Địa điểm chấm công GPS" />
+            <div className="is-wide"><ProfileGpsField /></div>
           </div>
         </Section>
 

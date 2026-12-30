@@ -292,6 +292,8 @@ model DeviceAuthPolicy {
   gpsRequireApprovedDevice   Boolean  @default(false)
   gpsRequirePhoto            Boolean  @default(false)
   gpsCheckEntities           Boolean  @default(false)
+  gpsExemptEmployeeIds       String[] @default([])
+  gpsExemptDepartmentIds     String[] @default([])
   wifiAllowWithoutShift      Boolean  @default(false)
   wifiRequireApprovedDevice  Boolean  @default(false)
   wifiRequirePhoto           Boolean  @default(false)
@@ -1377,6 +1379,9 @@ model AttendanceLocation {
   radiusMeters Int                    @default(100)
   ssid         String?
   bssid        String?
+  bssids       String[]               @default([])
+  employeeIds  String[]               @default([])
+  departmentIds String[]              @default([])
   // IPv4 / IPv6 addresses or CIDR ranges.
   ipRanges     String[]               @default([])
   // active | inactive

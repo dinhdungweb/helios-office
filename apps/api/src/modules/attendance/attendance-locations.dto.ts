@@ -2,6 +2,20 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 
 // POST / PATCH /attendance-locations (DV-07). PATCH takes the whole place, like the form sends it.
+export class LocationBatchDto {
+  @IsIn(["gps", "wifi"])
+  kind!: "gps" | "wifi";
+
+  @IsString() @IsNotEmpty() @MaxLength(180)
+  fileName!: string;
+
+  @IsInt() @Min(1) @Max(1048576)
+  firstRow!: number;
+
+  @IsArray() @ArrayMaxSize(500)
+  rows!: unknown[];
+}
+
 export class AttendanceLocationDto {
   @ApiProperty({ example: "Văn phòng Hà Nội" })
   @IsString()
@@ -57,6 +71,15 @@ export class AttendanceLocationDto {
   @IsString()
   @MaxLength(32)
   bssid?: string | null;
+
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({each:true}) @MaxLength(32,{each:true})
+  bssids?: string[];
+
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @IsString({each:true}) @MaxLength(100,{each:true})
+  departmentIds?: string[];
+
+  @IsOptional() @IsArray() @ArrayMaxSize(1000) @IsString({each:true}) @MaxLength(100,{each:true})
+  employeeIds?: string[];
 
   @ApiPropertyOptional({ type: [String], example: ["113.160.12.0/24"] })
   @IsOptional()

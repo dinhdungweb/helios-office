@@ -1,3 +1,4 @@
+import { appliesToPerson } from "../attendance/engine/attendance-place-scope";
 import { BadRequestException } from "@nestjs/common";
 import type { ResolvedDay, Tx } from "./request-day";
 
@@ -12,6 +13,8 @@ export async function overtimeLocations(tx: Tx, employeeId: string, day: Resolve
     requireGpsForAttendance: true, requireWifiForOffice: true, gpsCheckEntities: true, wifiCheckEntities: true
   } });
   const ids = new Set<string>();
+  let departmentId = "";
+  let hasShift = false;
   if (policy?.gpsCheckEntities || policy?.wifiCheckEntities) {
     const shiftIds = (day.shifts ?? (day.shift ? [day.shift] : [])).map(shift => shift.id);
     const [person, shifts] = await Promise.all([
@@ -20,6 +23,8 @@ export async function overtimeLocations(tx: Tx, employeeId: string, day: Resolve
         select: { locationIds: true, applyDepartmentIds: true, applyPositionIds: true, applyJobTitleIds: true } })
     ]);
     if (!person) return [];
+    departmentId = person.departmentId;
+    hasShift = shiftIds.length > 0;
     for (const shift of shifts) {
       if (shift.applyDepartmentIds.length && !shift.applyDepartmentIds.includes(person.departmentId)) continue;
       if (shift.applyJobTitleIds?.length && (!person.jobTitleId || !shift.applyJobTitleIds.includes(person.jobTitleId))) continue;
@@ -28,18 +33,21 @@ export async function overtimeLocations(tx: Tx, employeeId: string, day: Resolve
     }
   }
   const filters = [];
-  if (policy?.requireGpsForAttendance !== false) filters.push({ type: "gps" as const, ...(policy?.gpsCheckEntities && { id: { in: [...ids] } }) });
-  if (policy?.requireWifiForOffice !== false) filters.push({ type: "wifi" as const, ...(policy?.wifiCheckEntities && { id: { in: [...ids] } }) });
+  if (policy?.requireGpsForAttendance !== false) filters.push({ type: "gps" as const, ...(hasShift && policy?.gpsCheckEntities && { id: { in: [...ids] } }) });
+  if (policy?.requireWifiForOffice !== false) filters.push({ type: {in:["wifi" as const, "ip" as const]}, ...(hasShift && policy?.wifiCheckEntities && { id: { in: [...ids] } }) });
   if (!filters.length) return [];
-  return tx.attendanceLocation.findMany({
-    where: { status: "active", OR: filters }, select: { id: true, type: true, name: true },
+  const locations = await tx.attendanceLocation.findMany({
+    where: { status: "active", OR: filters }, select: { id: true, type: true, name: true, departmentIds:true, employeeIds:true },
     orderBy: [{ name: "asc" }, { id: "asc" }]
   });
+  return locations.filter(site => !(site.type==="gps" ? policy?.gpsCheckEntities : policy?.wifiCheckEntities)
+    || appliesToPerson(site,{id:employeeId,departmentId}))
+    .map(({id,name,type})=>({id,name,type:type==="ip" ? "wifi" as const : type}));
 }
 
 export function selectedOvertimeLocations(row: Selection, places: Place[]) {
   const labels = (ids: string[], type: "gps" | "wifi") => ids.map(id => {
-    const place = places.find(place => place.id === id && place.type === type);
+    const place = places.find(place => place.id === id && (place.type === type || (type === "wifi" && place.type === "ip")));
     if (!place) throw new BadRequestException("Địa điểm chấm công không còn áp dụng. Hãy chọn lại địa điểm.");
     return place.name;
   }).join(", ");

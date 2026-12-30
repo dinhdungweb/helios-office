@@ -1,3 +1,7 @@
+## 30/12/2026 · DV-06 / DV-07 · Điểm chấm công
+
+Ba ca production đã gắn điểm GPS 130 m. Không tự bật hoặc thay đổi chính sách. Chưa có mạng văn phòng được xác nhận. Khi có IP hoặc BSSID thật, nhập địa chỉ và gắn vào ca, thử bằng điện thoại ở hai phía ranh giới, đúng và sai mạng. MB-04 vẫn ở mức partial. [Báo cáo đối chiếu](test-reports/2026-12-30-dv06-gps-wifi-review.md).
+
 ## 29/12/2026 · CORE-31 / AT-15 · Đọc chi tiết ngày công qua các phiên bản
 
 Production 91f3e02 đã dùng URL cố định để đọc ngày công. Tab mở trước khi có bản sửa cần tải lại bình thường một lần. Kiểm tra lần triển khai tiếp theo bằng cách giữ nguyên tab đã nhận 91f3e02, đóng chi tiết và mở các ngày khác, đối chiếu GET /api/attendance/day với nhật ký Nginx. Không ghi dữ liệu. Xem docs/progress-changelog.md.

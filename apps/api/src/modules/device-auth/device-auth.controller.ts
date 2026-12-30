@@ -1,3 +1,5 @@
+import { locationTargetFilter } from "../attendance/location-targets";
+import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -14,7 +16,7 @@ import { DeviceAuthService } from "./device-auth.service";
 @ApiBearerAuth()
 @Controller("device-auth")
 export class DeviceAuthController {
-  constructor(private readonly deviceAuthService: DeviceAuthService) {}
+  constructor(private readonly deviceAuthService: DeviceAuthService,private readonly scopes:DataScopeService) {}
 
   @Get("requests")
   @ApiOkResponse({ description: "Device authentication requests for attendance app access." })
@@ -42,8 +44,8 @@ export class DeviceAuthController {
 
   @Patch("policy")
   @ApiOkResponse({ description: "Update device authentication policy." })
-  updatePolicy(@Body() body: UpdateDeviceAuthPolicyDto, @CurrentUser() user: AuthenticatedUser) {
-    return this.deviceAuthService.updatePolicy(body, user.account?.employeeId ?? undefined);
+  async updatePolicy(@Body() body: UpdateDeviceAuthPolicyDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.deviceAuthService.updatePolicy(body, user.account?.employeeId ?? undefined,await locationTargetFilter(this.scopes,user));
   }
 }
 

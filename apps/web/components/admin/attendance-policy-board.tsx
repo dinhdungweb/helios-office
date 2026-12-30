@@ -1,5 +1,6 @@
 "use client";
 
+import { GpsExceptions } from "@/components/attendance/location-picker";
 import { FormTimePicker } from "@/components/ui/form-time-picker";
 import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
@@ -38,13 +39,13 @@ function Row({ children, hint, label }: { children: ReactNode; hint?: string; la
 // 1Office's "Chấm công GPS" / "Chấm công Wifi" blocks: each method is turned on and ruled on its own.
 const METHOD = {
   gps: {
-    title: "Chấm công GPS",
+    title: "Chấm công theo định vị GPS",
     on: "requireGpsForAttendance",
     hint: "Chấm trên web / app khi ở trong phạm vi một điểm GPS (Cài đặt chung → Chấm công GPS/Wifi).",
     place: "vị trí được phép"
   },
   wifi: {
-    title: "Chấm công Wifi",
+    title: "Chấm công theo địa chỉ Wifi",
     on: "requireWifiForOffice",
     hint: "Chấm khi ở trong mạng văn phòng: wifi trên app, dải IP trên trình duyệt. Bật cả GPS và Wifi thì đạt một trong hai là được.",
     place: "địa chỉ wifi được phép"
@@ -71,13 +72,18 @@ function CheckInMethodCard({ method, onChange, rules }: { method: "gps" | "wifi"
   return (
     <section className="system-settings-card" aria-labelledby={`policy-check-in-${method}`}>
       <header><h2 id={`policy-check-in-${method}`}>{info.title}</h2></header>
-      <Row label={`Sử dụng ${info.title.toLowerCase()}`} hint={info.hint}>
+      <Row label={method==="gps" ? "Sử dụng GPS" : "Sử dụng địa chỉ Wifi"} hint={info.hint}>
         <FormSwitch checked={on} className="system-settings-switch" label={<span className="sr-only">{info.title}</span>} onChange={(event) => onChange({ ...rules, [info.on]: event.target.checked })} />
       </Row>
-      {option("AllowWithoutShift", `Cho phép chấm công tại ${info.place} khi không có ca / làm thêm`, "Tắt thì hôm chưa được xếp ca (và không nhận diện được ca) sẽ không chấm được.")}
+      <Row label="Chấm công GPS/Wifi"><a className="text-button" href={`/user/attendance/settings/locations?tab=${method}`}>Chấm công GPS/Wifi</a></Row>
+      {option("AllowWithoutShift", method==="gps" ? "Cho phép chấm GPS tại các địa điểm được phép mà chưa có phân ca hoặc đơn làm thêm" : "Cho phép chấm Wifi khi chưa có phân ca hoặc đơn làm thêm",
+        method==="gps" ? "Khi không có ca hoặc đơn làm thêm, chỉ nhận điểm GPS đã chọn trong hồ sơ nhân sự." : "Cho phép chấm tại mạng hợp lệ ngay cả khi chưa có ca hoặc đơn làm thêm.")}
       {option("RequireApprovedDevice", "Không cho chấm công trên thiết bị chưa xác thực", "Nhân viên phải đăng ký thiết bị và được duyệt ở Xác thực thiết bị.")}
+      {method==="gps" && on && rules.gpsRequireApprovedDevice ? <Row label="Danh sách nhân sự không cần xác thực thiết bị" hint="Nhân sự hoặc phòng ban đã chọn được miễn xác thực khi chấm GPS. Để trống để yêu cầu tất cả xác thực thiết bị.">
+        <GpsExceptions value={{employeeIds:rules.gpsExemptEmployeeIds??[],departmentIds:rules.gpsExemptDepartmentIds??[]}} onChange={next=>onChange({...rules,gpsExemptEmployeeIds:next.employeeIds,gpsExemptDepartmentIds:next.departmentIds})}/>
+      </Row>:null}
       {option("RequirePhoto", "Bắt buộc chụp ảnh khi chấm công")}
-      {option("CheckEntities", "Kiểm tra theo đối tượng áp dụng", `Chỉ nhận ${info.place} gắn với ca của người đó trong ngày, và ca phải áp dụng cho phòng ban / vị trí của họ.`)}
+      {option("CheckEntities", `Kiểm tra quyền chấm công ${method==="gps"?"GPS":"WIFI"} theo đối tượng áp dụng`, "Khi có ca, chỉ nhận điểm gắn với ca hoặc đơn làm thêm đã duyệt trong khung giờ. Khi bật, điểm còn phải áp dụng cho nhân sự hoặc phòng ban.")}
     </section>
   );
 }

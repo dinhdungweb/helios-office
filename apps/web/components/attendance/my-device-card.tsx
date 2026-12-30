@@ -142,9 +142,9 @@ export function MyDeviceCard({ data }: { data: MyDeviceData }) {
   let message: ReactNode;
   let action: ReactNode = null;
   if (!data.rules.enabled) {
-    message = "Công ty chưa bật chấm công GPS / Wifi, bạn chấm công trên máy chấm công.";
+    message = data.rules.machineOnly ? "Hồ sơ của bạn chỉ cho phép chấm công bằng máy." : "Chưa có điểm GPS hoặc mạng văn phòng đang dùng. Vui lòng liên hệ HR.";
   } else if (!current && !data.rules.deviceMayBeRequired) {
-    message = "Công ty không yêu cầu duyệt thiết bị, bạn chấm công được ngay trên trình duyệt này.";
+    message = "Công ty không yêu cầu duyệt thiết bị này.";
   } else if (!current && !data.rules.requireApprovedDevice) {
     message = "Chấm công bằng một số cách cần thiết bị đã duyệt. Bạn vẫn chấm được các cách còn lại, hoặc gửi yêu cầu để HR duyệt.";
     action = (
@@ -190,7 +190,7 @@ export function MyDeviceCard({ data }: { data: MyDeviceData }) {
           Thiết bị của tôi ({data.devices.length})
         </button>
       </div>
-      {canCheckIn ? <CheckInPanel punches={data.punches} rules={data.rules} /> : null}
+      {canCheckIn ? <CheckInPanel punches={data.punches} rules={data.rules} approved={current?.status==="approved"} /> : null}
       {dialog === "register" ? <RegisterDialog resend={Boolean(current)} suggestedName={current?.deviceName ?? data.suggestedName} onClose={() => setDialog(null)} /> : null}
       {dialog === "list" ? <DevicesDialog devices={data.devices} maxDevices={data.maxDevices} onClose={() => setDialog(null)} /> : null}
     </section>

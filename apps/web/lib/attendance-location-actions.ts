@@ -3,13 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
-import type { AttendanceLocationType } from "@/lib/attendance-location-api";
+import type { AttendanceLocationType, LocationHistoryRow, LocationImportSummary, LocationImportLog, LocationTargets } from "@/lib/attendance-location-api";
 
 // DV-07: add, change and remove valid check-in places.
 
 export type LocationActionResult = { ok: true } | { ok: false; error: string };
 
 export type LocationPayload = {
+  departmentIds:string[];
+  employeeIds:string[];
+  bssids:string[];
   code: string;
   name: string;
   type: AttendanceLocationType;
@@ -55,4 +58,26 @@ export async function saveLocationAction(id: string, payload: LocationPayload) {
 
 export async function deleteLocationAction(id: string) {
   return send("DELETE", `/attendance-locations/${encodeURIComponent(id)}`);
+}
+
+async function locationRequest<T>(path:string,body?:unknown):Promise<T> {
+  const token=await getSessionAccessToken();
+  if(!token)throw new Error("Phiên đăng nhập đã hết hạn.");
+  const res=await fetch(getApiBaseUrl()+"/attendance-locations/"+path,{method:body?"POST":"GET",
+    headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},
+    body:body?JSON.stringify(body):undefined,cache:"no-store"});
+  if(!res.ok)throw new Error(res.status===403?"Không có quyền thực hiện.":"Không thể tải dữ liệu.");
+  return res.json();
+}
+
+export async function locationHistoryAction(id:string){
+  return locationRequest<LocationHistoryRow[]>(encodeURIComponent(id)+"/history");
+}
+export async function locationImportHistoryAction(){return locationRequest<LocationImportLog[]>("imports")}
+export async function locationTargetsAction(){return locationRequest<LocationTargets>("targets")}
+export async function gpsOptionsAction(){return locationRequest<{id:string;name:string;code:string|null}[]>("gps-options")}
+export async function importLocationsAction(kind:"gps"|"wifi",fileName:string,firstRow:number,rows:unknown[]) {
+  const summary=await locationRequest<LocationImportSummary>("import",{kind,fileName,firstRow,rows});
+  revalidatePath(PAGE);
+  return summary;
 }

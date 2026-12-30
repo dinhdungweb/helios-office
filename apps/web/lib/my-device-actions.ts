@@ -90,7 +90,7 @@ async function uploadCheckInPhoto(accessToken: string, dataUrl: string) {
   return upload.file.id;
 }
 
-export async function checkInAction(direction: "in" | "out", position: CheckInPosition, photo?: string): Promise<CheckInResult> {
+export async function checkInAction(direction: "in" | "out", position: CheckInPosition, photo?: string, method?: "gps" | "wifi"): Promise<CheckInResult> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, reason: null, error: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục." };
   let photoFileId: string | undefined;
@@ -114,7 +114,7 @@ export async function checkInAction(direction: "in" | "out", position: CheckInPo
         "x-helios-client-ip": clientIp,
         "x-helios-client-agent": incoming.get("user-agent")?.slice(0, 300) ?? ""
       },
-      body: JSON.stringify({ deviceId, photoFileId, ...(position ? { latitude: position.latitude, longitude: position.longitude, accuracy: Math.round(position.accuracy) } : {}) }),
+      body: JSON.stringify({ deviceId, method, photoFileId, ...(position ? { latitude: position.latitude, longitude: position.longitude, accuracy: Math.round(position.accuracy) } : {}) }),
       cache: "no-store"
     });
     if (!response.ok) {

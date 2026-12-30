@@ -1,386 +1,530 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { AttendanceLocationMap, type MapPoint } from "@/components/admin/attendance-location-map";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ModalDialog, StateBlock } from "@/components/ui/primitives";
-import { deleteLocationAction, saveLocationAction, type LocationPayload } from "@/lib/attendance-location-actions";
-import type { AttendanceLocationData, AttendanceLocationRecord, AttendanceLocationType } from "@/lib/attendance-location-api";
-import { Plus } from "@/lib/icons";
+import { ListPagination } from "@/components/ui/list-pagination";
+import { deleteLocationAction, locationHistoryAction, saveLocationAction } from "@/lib/attendance-location-actions";
+import type {
+  AttendanceLocationData,
+  AttendanceLocationRecord as Place,
+  LocationHistoryRow,
+  LocationTargets
+} from "@/lib/attendance-location-api";
+import { cells, headers, placeDraft, titles, widths, type PlaceKind } from "@/lib/attendance-place-format";
+import { PlusCircle, FileImport, FileDownload, DotsThree, MagnifyingGlass, CaretDown } from "@/lib/icons";
+import { PlaceEditor, type Editor } from "./attendance-place-editor";
+import { PlaceImport } from "./attendance-place-import";
+import styles from "./shift-settings-board.module.css";
+import s from "./attendance-places.module.css";
 
-const TYPES: Array<{ value: AttendanceLocationType; label: string; hint: string }> = [
-  { value: "gps", label: "Định vị GPS", hint: "Đứng trong bán kính quanh một điểm. Web và app đều dùng được." },
-  { value: "ip", label: "Mạng văn phòng (IP)", hint: "Truy cập từ mạng có IP công cộng của văn phòng. Cách kiểm tra mạng trên trình duyệt." },
-  { value: "wifi", label: "Wifi", hint: "Kết nối đúng wifi (SSID / BSSID). Chỉ app di động đọc được, trình duyệt không đọc được." }
-];
-const TYPE_LABELS: Record<AttendanceLocationType, string> = { gps: "GPS", ip: "IP", wifi: "Wifi" };
-
-// The same name the API gives the place in attendance formulas.
-const placeKeyword = (code: string) =>
-  `GPS_${code.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "D").replace(/[^A-Za-z0-9]/g, "_").toUpperCase()}`;
-
-function detail(location: AttendanceLocationRecord) {
-  if (location.type === "gps") return `${location.latitude?.toFixed(6)}, ${location.longitude?.toFixed(6)} · bán kính ${location.radiusMeters} m`;
-  if (location.type === "wifi") return [location.ssid ? `SSID ${location.ssid}` : null, location.bssid ? `BSSID ${location.bssid}` : null].filter(Boolean).join(" · ");
-  return location.ipRanges.join(", ");
-}
-
-type Form = {
-  code: string;
-  name: string;
-  type: AttendanceLocationType;
-  workplaceId: string;
-  latitude: string;
-  longitude: string;
-  radiusMeters: number;
-  ssid: string;
-  bssid: string;
-  ipRanges: string;
-  active: boolean;
-  note: string;
+type Data = Extract<AttendanceLocationData, { source: "api" }>;
+type Menu = { left: number; top: number; item?: Place; status?: boolean };
+type Popup = { mode: "delete" | "history"; item: Place };
+const limit = 50;
+const names: Record<string, string> = {
+  code: "Mã",
+  name: "Địa điểm",
+  type: "Loại địa chỉ",
+  ssid: "Tên Wifi",
+  bssid: "BSSID",
+  bssids: "BSSID",
+  ipRanges: "Địa chỉ IP",
+  latitude: "Vĩ độ",
+  longitude: "Kinh độ",
+  radiusMeters: "Bán kính (m)",
+  employeeIds: "Nhân sự",
+  departmentIds: "Phòng ban",
+  note: "Ghi chú",
+  status: "Trạng thái",
+  workplaceId: "Nơi làm việc"
 };
 
-function LocationDialog({ location, data, onClose }: { location: AttendanceLocationRecord | null; data: Extract<AttendanceLocationData, { source: "api" }>; onClose: () => void }) {
-  const router = useRouter();
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [form, setForm] = useState<Form>({
-    code: location?.code ?? "",
-    name: location?.name ?? "",
-    type: location?.type ?? "gps",
-    workplaceId: location?.workplaceId ?? "",
-    latitude: location?.latitude?.toString() ?? "",
-    longitude: location?.longitude?.toString() ?? "",
-    radiusMeters: location?.radiusMeters ?? 100,
-    ssid: location?.ssid ?? "",
-    bssid: location?.bssid ?? "",
-    ipRanges: location?.ipRanges.join("\n") ?? "",
-    active: (location?.status ?? "active") === "active",
-    note: location?.note ?? ""
-  });
-  const [error, setError] = useState<string | null>(null);
-  const [locating, setLocating] = useState(false);
-  const [isPending, startTransition] = useTransition();
-  const set = <Key extends keyof Form>(key: Key, value: Form[Key]) => setForm((current) => ({ ...current, [key]: value }));
+function activityText(field: string, value: unknown, data: Data): string {
+  if (Array.isArray(value)) return value.map((v) => activityText(field, v, data)).join(", ") || "—";
+  if (value === null || value === undefined || value === "") return "—";
+  if (field === "status") return value === "active" ? "Hoạt động" : "Tạm dừng";
+  if (field === "workplaceId") return data.workplaces.find((w) => w.id === value)?.name ?? "Đã lưu";
+  if (field === "departmentIds" || field === "employeeIds") {
+    const key: keyof LocationTargets = field === "departmentIds" ? "departments" : "employees";
+    return data.targets[key].find((t) => t.id === value)?.name ?? "Ngoài danh sách";
+  }
+  return String(value);
+}
 
+function PlacePopup({ popup, close, refresh, data }: { popup: Popup; close: () => void; refresh: () => void; data: Data }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [history, setHistory] = useState<LocationHistoryRow[]>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const deleting = popup.mode === "delete";
   useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog?.showModal();
+    let live = true;
+    const el = ref.current;
+    el?.showModal();
+    if (!deleting)
+      void locationHistoryAction(popup.item.id)
+        .then((rows) => {
+          if (live) setHistory(rows);
+        })
+        .catch(() => {
+          if (live) setError("Không tải được lịch sử hoạt động.");
+        });
     return () => {
-      if (dialog?.open) dialog.close();
+      live = false;
+      el?.close();
     };
-  }, []);
-
-  const latitude = Number(form.latitude);
-  const longitude = Number(form.longitude);
-  const hasPoint = form.latitude !== "" && form.longitude !== "" && Number.isFinite(latitude) && Number.isFinite(longitude);
-  const others = useMemo<MapPoint[]>(
-    () =>
-      data.locations
-        .filter((item) => item.type === "gps" && item.id !== location?.id && item.latitude !== null && item.longitude !== null)
-        .map((item) => ({ id: item.id, latitude: item.latitude!, longitude: item.longitude!, radiusMeters: item.radiusMeters, label: item.name, active: item.status === "active" })),
-    [data.locations, location?.id]
-  );
-  const value = useMemo(() => (hasPoint ? { latitude, longitude, radiusMeters: form.radiusMeters } : null), [hasPoint, latitude, longitude, form.radiusMeters]);
-
-  const locate = () => {
-    if (!navigator.geolocation) {
-      setError("Trình duyệt không hỗ trợ định vị.");
-      return;
-    }
-    setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setLocating(false);
-        setForm((current) => ({ ...current, latitude: position.coords.latitude.toFixed(6), longitude: position.coords.longitude.toFixed(6) }));
-      },
-      () => {
-        setLocating(false);
-        setError("Không lấy được vị trí. Hãy cho phép trình duyệt truy cập vị trí hoặc bấm lên bản đồ.");
-      },
-      { enableHighAccuracy: true, timeout: 15_000 }
-    );
-  };
-
-  const addMyIp = () => {
-    if (!data.myIp) return;
-    const lines = form.ipRanges.split(/\n/).map((line) => line.trim()).filter(Boolean);
-    if (!lines.includes(data.myIp)) set("ipRanges", [...lines, data.myIp].join("\n"));
-  };
-
-  const save = () =>
-    startTransition(async () => {
-      setError(null);
-      const payload: LocationPayload = {
-        code: form.code.trim(),
-        name: form.name.trim(),
-        type: form.type,
-        workplaceId: form.workplaceId || null,
-        latitude: hasPoint ? latitude : null,
-        longitude: hasPoint ? longitude : null,
-        radiusMeters: form.radiusMeters,
-        ssid: form.ssid.trim() || null,
-        bssid: form.bssid.trim() || null,
-        ipRanges: form.ipRanges.split(/[\n,]/).map((line) => line.trim()).filter(Boolean),
-        status: form.active ? "active" : "inactive",
-        note: form.note.trim() || null
-      };
-      const result = await saveLocationAction(location?.id ?? "", payload);
-      if (result.ok) {
-        router.refresh();
-        onClose();
-      } else {
+  }, [deleting, popup.item.id]);
+  async function remove() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const result = await deleteLocationAction(popup.item.id);
+      if (!result.ok) {
         setError(result.error);
+        return;
       }
-    });
-
+      close();
+      refresh();
+    } catch {
+      setError("Không xác nhận được kết quả. Hãy tải lại danh sách.");
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
-    <ModalDialog className="shift-dialog location-dialog" ref={dialogRef} title={location ? `Sửa điểm chấm công — ${location.name}` : "Thêm điểm chấm công"} onCloseRequest={onClose} onCancel={onClose}>
-      <div className="account-dialog-form">
-        <div className="shift-dialog-grid location-identity">
-          <label className="account-dialog-field">
-            <span>Mã địa điểm *</span>
-            <input autoFocus maxLength={30} placeholder="VD: VPHN" value={form.code} onChange={(event) => set("code", event.target.value)} />
-            {form.type === "gps" && form.code.trim() ? <small>Từ khóa công thức: {placeKeyword(form.code)}</small> : null}
-          </label>
-          <label className="account-dialog-field">
-            <span>Tên điểm *</span>
-            <input maxLength={120} placeholder="VD: Văn phòng Hà Nội" value={form.name} onChange={(event) => set("name", event.target.value)} />
-          </label>
-          <label className="account-dialog-field">
-            <span>Nơi làm việc</span>
-            <select value={form.workplaceId} onChange={(event) => set("workplaceId", event.target.value)}>
-              <option value="">— Không gắn —</option>
-              {data.workplaces.map((workplace) => (
-                <option key={workplace.id} value={workplace.id}>
-                  {workplace.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <fieldset className="location-types">
-          <legend>Kiểu điểm chấm công</legend>
-          {TYPES.map((type) => (
-            <label key={type.value} className={form.type === type.value ? "is-checked" : undefined}>
-              <input checked={form.type === type.value} name="location-type" type="radio" onChange={() => set("type", type.value)} />
-              <strong>{type.label}</strong>
-              <small>{type.hint}</small>
-            </label>
-          ))}
-        </fieldset>
-
-        {form.type === "gps" ? (
-          <div className="location-gps">
-            <AttendanceLocationMap height={300} label="Bản đồ chọn điểm chấm công" points={others} value={value} onPick={(lat, lng) => setForm((current) => ({ ...current, latitude: String(lat), longitude: String(lng) }))} />
-            <p className="location-map-hint">Bấm lên bản đồ để đặt điểm. Vòng xanh là phạm vi được chấm công; vòng xám là các điểm khác.</p>
-            <div className="location-gps-fields">
-              <label className="account-dialog-field">
-                <span>Vĩ độ</span>
-                <input inputMode="decimal" placeholder="21.028500" value={form.latitude} onChange={(event) => set("latitude", event.target.value)} />
-              </label>
-              <label className="account-dialog-field">
-                <span>Kinh độ</span>
-                <input inputMode="decimal" placeholder="105.854200" value={form.longitude} onChange={(event) => set("longitude", event.target.value)} />
-              </label>
-              <button className="secondary-button" disabled={locating} type="button" onClick={locate}>
-                {locating ? "Đang lấy vị trí..." : "Lấy vị trí hiện tại"}
-              </button>
-            </div>
-            <label className="account-dialog-field location-radius">
-              <span>
-                Bán kính <strong>{form.radiusMeters} m</strong>
-              </span>
-              <input aria-label="Bán kính (m)" max={1000} min={30} step={10} type="range" value={Math.min(form.radiusMeters, 1000)} onChange={(event) => set("radiusMeters", Number(event.target.value))} />
-              <small>GPS trong nhà thường lệch 20–50 m; 100 m là mức an toàn cho một toà văn phòng.</small>
-            </label>
+    <ModalDialog
+      ref={ref}
+      className={styles.editor + " " + s.dialog + " " + (deleting ? s.confirm : "")}
+      title={deleting ? "Xác nhận" : "Lịch sử hoạt động"}
+      onCloseRequest={() => {
+        if (!busy) close();
+      }}
+      onCancel={(event) => {
+        event.preventDefault();
+        if (!busy) close();
+      }}
+    >
+      <div className={s.body}>
+        {deleting ? (
+          <p>
+            Bạn có chắc chắn muốn xóa <strong>{popup.item.name}</strong>?
+          </p>
+        ) : history?.length ? (
+          history.map((entry) => (
+            <section className={s.activity} key={entry.id}>
+              <strong>{entry.actor}</strong> · {entry.action.endsWith(".create") ? "Tạo mới" : "Cập nhật"} ·{" "}
+              {new Date(entry.createdAt).toLocaleString("vi-VN")}
+              {entry.changes
+                .filter((c) => c.field !== "bssid" || !entry.changes.some((x) => x.field === "bssids"))
+                .map((c) => (
+                  <div key={c.field}>
+                    {names[c.field] ?? c.field} · {activityText(c.field, c.before, data)} →{" "}
+                    {activityText(c.field, c.after, data)}
+                  </div>
+                ))}
+            </section>
+          ))
+        ) : !error ? (
+          <p className={s.empty}>{history ? "Chưa có hoạt động" : "Đang tải…"}</p>
+        ) : null}
+        {error ? (
+          <div className={s.error} role="alert">
+            {error}
           </div>
         ) : null}
-
-        {form.type === "wifi" ? (
-          <div className="shift-dialog-grid">
-            <label className="account-dialog-field">
-              <span>Tên wifi (SSID)</span>
-              <input maxLength={64} placeholder="VD: Helios-Office" value={form.ssid} onChange={(event) => set("ssid", event.target.value)} />
-            </label>
-            <label className="account-dialog-field">
-              <span>Địa chỉ bộ phát (BSSID)</span>
-              <input maxLength={32} placeholder="aa:bb:cc:dd:ee:ff" value={form.bssid} onChange={(event) => set("bssid", event.target.value)} />
-              <small>Có BSSID thì chỉ khớp đúng bộ phát đó (khó giả mạo hơn tên wifi).</small>
-            </label>
-          </div>
-        ) : null}
-
-        {form.type === "ip" ? (
-          <label className="account-dialog-field">
-            <span>Địa chỉ IP hoặc dải IP (mỗi dòng một mục)</span>
-            <textarea placeholder={"113.160.12.5\n113.160.12.0/24"} rows={4} value={form.ipRanges} onChange={(event) => set("ipRanges", event.target.value)} />
-            <small>
-              Là IP công cộng của mạng văn phòng (nhà mạng cấp), không phải IP nội bộ 192.168.x.x.
-              {data.myIp ? (
-                <>
-                  {" "}
-                  IP của bạn lúc này: <strong>{data.myIp}</strong>{" "}
-                  <button className="location-inline-button" type="button" onClick={addMyIp}>
-                    Thêm IP này
-                  </button>
-                </>
-              ) : null}
-            </small>
-          </label>
-        ) : null}
-
-        <div className="shift-dialog-grid">
-          <label className="account-dialog-field">
-            <span>Ghi chú</span>
-            <input maxLength={500} value={form.note} onChange={(event) => set("note", event.target.value)} />
-          </label>
-          <label className="location-active">
-            <input checked={form.active} type="checkbox" onChange={(event) => set("active", event.target.checked)} />
-            Đang dùng để chấm công
-          </label>
-        </div>
-
-        {error ? <p className="account-dialog-error" role="alert">{error}</p> : null}
-        <div className="account-dialog-actions">
-          <button className="secondary-button" type="button" onClick={onClose}>
-            HỦY BỎ
-          </button>
-          <button className="primary-button" disabled={isPending || !form.name.trim() || !form.code.trim()} type="button" onClick={save}>
-            {isPending ? "ĐANG LƯU..." : "LƯU"}
-          </button>
-        </div>
       </div>
+      <footer className={s.footer}>
+        <button type="button" className="secondary-button" disabled={busy} onClick={close}>
+          {deleting ? "Hủy bỏ" : "Đóng"}
+        </button>
+        {deleting ? (
+          <button type="button" className="primary-button" disabled={busy} onClick={() => void remove()}>
+            Đồng ý
+          </button>
+        ) : null}
+      </footer>
     </ModalDialog>
   );
 }
 
-// DV-07: Công → Cài đặt → Chấm công GPS/Wifi, like 1Office's setting of the same name.
-export function AttendanceLocationBoard({ data }: { data: AttendanceLocationData }) {
+function PlaceBoard({ data, kind, view }: { data: Data; kind: PlaceKind; view: string }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<AttendanceLocationRecord | "new" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-  const points = useMemo<MapPoint[]>(
-    () =>
-      data.source === "api"
-        ? data.locations
-            .filter((item) => item.type === "gps" && item.latitude !== null && item.longitude !== null)
-            .map((item) => ({ id: item.id, latitude: item.latitude!, longitude: item.longitude!, radiusMeters: item.radiusMeters, label: item.name, active: item.status === "active" }))
-        : [],
-    [data]
-  );
-
-  if (data.source === "unavailable") {
-    return <StateBlock tone="error" title="Chưa tải được điểm chấm công">{data.error}</StateBlock>;
-  }
-
-  const run = (action: () => Promise<{ ok: true } | { ok: false; error: string }>) =>
-    startTransition(async () => {
-      setMessage(null);
-      const result = await action();
-      if (result.ok) router.refresh();
-      else setMessage(result.error);
+  const [query, setQuery] = useState("");
+  const [search, setSearch] = useState(false);
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [menu, setMenu] = useState<Menu>();
+  const [popup, setPopup] = useState<Popup>();
+  const [editor, setEditor] = useState<Editor>();
+  const area = useRef<HTMLDivElement>(null);
+  const switchTo = (tab: PlaceKind, next = "") =>
+    router.push(`/user/attendance/settings/locations?tab=${tab}${next ? "&view=" + next : ""}`, { scroll: false });
+  const refresh = () => {
+    setSelected([]);
+    router.refresh();
+  };
+  const filtered = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase("vi");
+    return data.locations
+      .filter((p) => (p.type === "gps") === (kind === "gps"))
+      .map((item) => ({ item, values: cells(item, data.targets) }))
+      .filter((row) => !q || row.values.join(" ").toLocaleLowerCase("vi").includes(q));
+  }, [kind, query, data]);
+  const pageCount = Math.max(1, Math.ceil(filtered.length / limit));
+  const safePage = Math.min(page, pageCount);
+  const offset = (safePage - 1) * limit;
+  const rows = filtered.slice(offset, offset + limit);
+  const checkAll = !!rows.length && rows.every((r) => selected.includes(r.item.id));
+  const selection = filtered.filter((r) => selected.includes(r.item.id));
+  function showMenu(x: number, y: number, item?: Place) {
+    setError("");
+    setMenu({
+      item,
+      left: Math.max(4, Math.min(window.innerWidth - (item ? 248 : 338), x)),
+      top: Math.max(4, Math.min(window.innerHeight - (item ? 226 : 135), y))
     });
-  const toggle = (location: AttendanceLocationRecord) =>
-    run(() =>
-      saveLocationAction(location.id, {
-        code: location.code,
-        name: location.name,
-        type: location.type,
-        workplaceId: location.workplaceId,
-        latitude: location.latitude,
-        longitude: location.longitude,
-        radiusMeters: location.radiusMeters,
-        ssid: location.ssid,
-        bssid: location.bssid,
-        ipRanges: location.ipRanges,
-        status: location.status === "active" ? "inactive" : "active",
-        note: location.note
-      })
+  }
+  useEffect(() => {
+    if (!menu) return;
+    const dismiss = () => setMenu(undefined);
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") dismiss();
+    };
+    window.addEventListener("keydown", escape);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [menu]);
+  async function exportRows() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { placeWorkbook } = await import("@/lib/attendance-place-workbook");
+      const bytes = await placeWorkbook(
+        kind,
+        (selection.length ? selection : filtered).map((r) => r.item),
+        data.targets
+      );
+      const url = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+      );
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = titles[kind] + ".xlsx";
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    } catch {
+      setError("Không xuất được tệp Excel.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function updateStatus(item: Place, status: Place["status"]) {
+    setMenu(undefined);
+    if (busy || status === item.status) return;
+    setBusy(true);
+    try {
+      const result = await saveLocationAction(item.id, { ...placeDraft(kind, item), status });
+      if (result.ok) refresh();
+      else setError(result.error);
+    } catch {
+      setError("Không cập nhật được trạng thái.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const workingWithFiles = view === "import" || view === "imports";
+  const fileTools = (
+    <>
+      <button className={styles.tool} onClick={() => void exportRows()} disabled={busy}>
+        <FileDownload size={15} />
+        Export
+      </button>
+      <button
+        className={styles.tool}
+        disabled={busy}
+        aria-haspopup="menu"
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect();
+          showMenu(box.right - 330, box.bottom);
+        }}
+      >
+        <FileImport size={15} />
+        Import
+      </button>
+    </>
+  );
+  const fileOptions = (
+    <>
+      <button onClick={() => switchTo(kind, "import")}>Import {titles[kind].toLowerCase()}</button>
+      <button onClick={() => switchTo(kind, "imports")}>Xem lịch sử import {titles[kind].toLowerCase()}</button>
+    </>
+  );
+  if (workingWithFiles)
+    return (
+      <div className={styles.shiftPage + " " + s.places}>
+        <header className={styles.header + " " + s.fileHeader}>
+          <h2>{view === "imports" ? "Lịch sử import Chấm công GPS/Wifi" : "Import chấm công gps/wifi"}</h2>
+          <div className={styles.tools}>{fileTools}</div>
+        </header>
+        {menu ? (
+          <div className={styles.scrim} onClick={() => setMenu(undefined)}>
+            <div className={styles.context + " " + s.importMenu} role="menu" style={{ left: menu.left, top: menu.top }}>
+              {fileOptions}
+            </div>
+          </div>
+        ) : null}
+        {error ? (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+        <section className={styles.panel + " " + s.filePanel + " " + (view === "imports" ? s.logs : "")}>
+          <PlaceImport
+            kind={kind}
+            targets={data.targets}
+            history={view === "imports"}
+            close={() => switchTo(kind)}
+            refresh={refresh}
+          />
+        </section>
+      </div>
     );
-
+  const current = menu?.item;
   return (
-    <section className="personnel-catalog-panel shift-catalog-panel" aria-labelledby="location-title">
-      <header className="personnel-catalog-header">
-        <h2 id="location-title">Chấm công GPS/Wifi</h2>
-        <div className="personnel-catalog-actions">
-          <button type="button" onClick={() => setEditing("new")}>
-            <Plus size={16} weight="duotone" aria-hidden="true" />
-            Thêm điểm
-          </button>
+    <div className={styles.shiftPage + " " + s.places}>
+      <section className={styles.panel}>
+        <header className={styles.header + " " + s.header}>
+          <nav className={s.tabs} aria-label="Phương thức chấm công">
+            {(["gps", "wifi"] as const).map((tab) => (
+              <button
+                type="button"
+                key={tab}
+                aria-current={kind === tab ? "page" : undefined}
+                className={styles.tab}
+                onClick={() => switchTo(tab)}
+              >
+                {titles[tab]}
+              </button>
+            ))}
+          </nav>
+          <div className={styles.tools}>
+            <button
+              className={styles.tool}
+              aria-label="Tìm kiếm"
+              aria-expanded={search}
+              onClick={() => {
+                setSearch(!search);
+                setQuery("");
+                setPage(1);
+              }}
+            >
+              <MagnifyingGlass size={15} />
+            </button>
+            <button className={styles.tool} onClick={() => setEditor({ mode: "new" })} disabled={busy}>
+              <PlusCircle size={15} />
+              Tạo mới
+            </button>
+            {fileTools}
+          </div>
+        </header>
+        {search ? (
+          <input
+            type="search"
+            autoFocus
+            className={s.search}
+            aria-label="Tìm địa điểm"
+            placeholder="Tìm kiếm"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setSelected([]);
+              setPage(1);
+            }}
+          />
+        ) : null}
+        {error ? (
+          <div className={s.error} role="alert">
+            {error}
+          </div>
+        ) : null}
+        <div className={styles.tableShell} ref={area}>
+          <table className={styles.table + " " + s.table} style={{ minWidth: widths[kind].reduce((a, b) => a + b, 0) }}>
+            <colgroup>
+              {widths[kind].map((w, i) => (
+                <col key={i} style={{ width: w }} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                <th className={styles.check}>
+                  <input
+                    aria-label="Chọn tất cả trên trang"
+                    type="checkbox"
+                    checked={checkAll}
+                    disabled={!rows.length}
+                    onChange={() =>
+                      setSelected(
+                        checkAll
+                          ? selected.filter((id) => !rows.some((r) => r.item.id === id))
+                          : [...new Set([...selected, ...rows.map((r) => r.item.id)])]
+                      )
+                    }
+                  />
+                </th>
+                {headers[kind].map((h, i) => (
+                  <th key={h} style={{ minWidth: widths[kind][i + 1] }}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ item, values }) => (
+                <tr
+                  key={item.id}
+                  tabIndex={0}
+                  aria-selected={selected.includes(item.id)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    showMenu(e.clientX, e.clientY, item);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
+                    if (e.key === "Enter") setEditor({ mode: "edit", record: item });
+                    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) {
+                      e.preventDefault();
+                      const box = e.currentTarget.getBoundingClientRect();
+                      showMenu(box.left + 48, box.bottom, item);
+                    }
+                  }}
+                  onDoubleClick={() => setEditor({ mode: "edit", record: item })}
+                >
+                  <td className={styles.check}>
+                    <input
+                      type="checkbox"
+                      aria-label={"Chọn " + item.name}
+                      checked={selected.includes(item.id)}
+                      onChange={() =>
+                        setSelected(
+                          selected.includes(item.id) ? selected.filter((id) => id !== item.id) : [...selected, item.id]
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      className={s.more}
+                      aria-label={"Thao tác " + item.name}
+                      onClick={(e) => {
+                        const box = e.currentTarget.getBoundingClientRect();
+                        showMenu(box.left, box.bottom, item);
+                      }}
+                    >
+                      <DotsThree size={18} />
+                    </button>
+                  </td>
+                  {values.map((value, i) => (
+                    <td key={headers[kind][i]} title={String(value)}>
+                      {i === (kind === "gps" ? 1 : 0) ? (
+                        <button type="button" className={s.name} onClick={() => setEditor({ mode: "edit", record: item })}>
+                          {value || item.name}
+                        </button>
+                      ) : (
+                        value
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!rows.length ? <div className={s.empty}>Không tìm thấy kết quả nào</div> : null}
         </div>
-      </header>
-      <p className="shift-catalog-hint">
-        Nhân viên chấm công trên web hoặc app phải ở trong một điểm đang dùng. Trình duyệt kiểm tra được vị trí GPS và mạng văn phòng (IP); wifi chỉ app di động kiểm tra được. Bật / tắt cách kiểm tra ở Cài đặt đối tượng → Chấm công.
-      </p>
-      {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}
-
-      {points.length > 0 ? (
-        <div className="location-overview">
-          <AttendanceLocationMap height={260} label="Bản đồ các điểm chấm công GPS" points={points} />
+        <footer className={styles.footer + " " + s.paging}>
+          <span>
+            Hiển thị {rows.length ? offset + 1 : 0} - {offset + rows.length} / {filtered.length} bản ghi
+          </span>
+          {pageCount > 1 ? (
+            <ListPagination
+              ariaLabel="Trang địa điểm"
+              currentPage={safePage}
+              pageCount={pageCount}
+              onPageChange={(n) => {
+                setPage(n);
+                area.current?.scrollTo(0, 0);
+              }}
+            />
+          ) : null}
+        </footer>
+      </section>
+      {menu ? (
+        <div
+          className={styles.scrim}
+          onClick={() => setMenu(undefined)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setMenu(undefined);
+          }}
+        >
+          <div
+            className={styles.context + " " + (!current ? s.importMenu : "")}
+            style={{ left: menu.left, top: menu.top }}
+            role="menu"
+          >
+            {!current ? (
+              fileOptions
+            ) : menu.status ? (
+              <>
+                {(["active", "inactive"] as const).map((state) => (
+                  <button key={state} disabled={current.status === state} onClick={() => void updateStatus(current, state)}>
+                    {state === "active" ? "Hoạt động" : "Tạm dừng"}
+                  </button>
+                ))}
+              </>
+            ) : (
+              <>
+                <button onClick={() => setEditor({ mode: "edit", record: current })}>Sửa</button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenu({ ...menu, status: true });
+                  }}
+                >
+                  Trạng thái <CaretDown size={12} />
+                </button>
+                <button onClick={() => setPopup({ mode: "delete", item: current })}>Xóa</button>
+                <button onClick={() => setEditor({ mode: "clone", record: current })}>Nhân bản</button>
+                <button onClick={() => setPopup({ mode: "history", item: current })}>Lịch sử hoạt động</button>
+              </>
+            )}
+          </div>
         </div>
       ) : null}
-
-      <div className="personnel-catalog-table-shell" tabIndex={0} aria-label="Bảng điểm chấm công có thể cuộn ngang">
-        <table className="personnel-catalog-table shift-catalog-table location-table">
-          <thead>
-            <tr>
-              <th scope="col">Mã địa điểm</th>
-              <th scope="col">Tên điểm</th>
-              <th scope="col">Kiểu</th>
-              <th scope="col">Chi tiết</th>
-              <th scope="col">Trạng thái</th>
-              <th scope="col">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.locations.map((location) => (
-              <tr key={location.id} className={location.status === "inactive" ? "is-inactive" : undefined}>
-                <td className="location-code">{location.code}</td>
-                <td>
-                  <strong>{location.name}</strong>
-                  {location.workplace ? <small className="shift-tag is-muted">{location.workplace.name}</small> : null}
-                  {location.note ? <small className="location-note">{location.note}</small> : null}
-                </td>
-                <td>
-                  <span className={`location-type is-${location.type}`}>{TYPE_LABELS[location.type]}</span>
-                </td>
-                <td className="location-detail">{detail(location)}</td>
-                <td>
-                  <button aria-checked={location.status === "active"} className="device-switch" disabled={isPending} role="switch" type="button" onClick={() => toggle(location)}>
-                    <span aria-hidden="true" />
-                    {location.status === "active" ? "Đang dùng" : "Đã tắt"}
-                  </button>
-                </td>
-                <td className="shift-actions">
-                  <button disabled={isPending} type="button" onClick={() => setEditing(location)}>
-                    Sửa
-                  </button>
-                  <button
-                    disabled={isPending}
-                    type="button"
-                    onClick={() => {
-                      if (window.confirm(`Xoá điểm chấm công "${location.name}"? Lượt chấm đã ghi vẫn giữ nguyên.`)) run(() => deleteLocationAction(location.id));
-                    }}
-                  >
-                    Xoá
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {data.locations.length === 0 ? (
-              <tr>
-                <td className="location-empty" colSpan={6}>
-                  Chưa có điểm chấm công nào. Thêm văn phòng, cửa hàng bằng GPS hoặc mạng văn phòng (IP) để nhân viên chấm công trên web.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
-
-      {editing ? <LocationDialog data={data} location={editing === "new" ? null : editing} onClose={() => setEditing(null)} /> : null}
-    </section>
+      {editor ? (
+        <PlaceEditor data={data} kind={kind} editor={editor} close={() => setEditor(undefined)} refresh={refresh} />
+      ) : null}
+      {popup ? <PlacePopup data={data} popup={popup} close={() => setPopup(undefined)} refresh={refresh} /> : null}
+    </div>
   );
+}
+
+export function AttendanceLocationBoard({ data }: { data: AttendanceLocationData }) {
+  const params = useSearchParams();
+  const kind = params.get("tab") === "wifi" ? "wifi" : "gps";
+  const view = params.get("view") ?? "";
+  if (data.source === "unavailable")
+    return (
+      <StateBlock tone="error" title="Chưa tải được điểm chấm công">
+        {data.error}
+      </StateBlock>
+    );
+  return <PlaceBoard data={data} key={kind + view} kind={kind} view={view} />;
 }

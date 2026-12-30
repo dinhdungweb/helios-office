@@ -1,3 +1,4 @@
+import { activeOvertimeSites, appliesToPerson, exemptFromGpsDevice, profileGpsIds } from "./engine/attendance-place-scope";
 import { calendarRows, dayMap } from "../shifts/holiday-calendar";
 import { effectivePlanDay, planPersonSelect } from "../shifts/assignment-plan";
 import { loadAssignmentPlans } from "../shifts/assignment-plan-loader";
@@ -29,6 +30,8 @@ const DOUBLE_TAP_MS = 60_000;
 // rules. With both off there is no web/app check-in (machines only).
 type MethodRules = { allowWithoutShift: boolean; requireApprovedDevice: boolean; requirePhoto: boolean; checkEntities: boolean };
 type CheckInPolicy = {
+  gpsExemptEmployeeIds?: string[];
+  gpsExemptDepartmentIds?: string[];
   requireGpsForAttendance: boolean;
   requireWifiForOffice: boolean;
   gpsAllowWithoutShift: boolean;
@@ -80,10 +83,11 @@ export class AttendanceCheckInService {
     if (!employeeId) throw new NotFoundException("Tài khoản của bạn chưa gắn với hồ sơ nhân sự.");
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
-      select: { id: true, code: true, attendanceCode: true, status: true, departmentId: true, positionId: true, department: { select: { defaultShiftId: true } } }
+      select: { id: true, profileData: true, attendanceMode: true, code: true, attendanceCode: true, status: true, departmentId: true, positionId: true, department: { select: { defaultShiftId: true } } }
     });
     if (!employee || employee.status === "resigned") throw new ForbiddenException("Hồ sơ nhân sự của bạn không còn hoạt động.");
 
+    if (employee.attendanceMode === "device_only") throw new ForbiddenException("Hồ sơ của bạn chỉ cho phép sử dụng máy chấm công.");
     const timeZone = await this.calculation.timezone();
     const now = new Date();
     const today = localDate(now.getTime(), timeZone);
@@ -93,13 +97,19 @@ export class AttendanceCheckInService {
     if (!policy.requireGpsForAttendance && !policy.requireWifiForOffice) {
       refuse("not_enabled", "Công ty không dùng chấm công GPS / Wifi; hãy chấm công bằng máy chấm công.");
     }
-    const shift = await this.currentShift(employee, now.getTime(), timeZone);
-    const place = await this.checkPlace(policy, dto, context, shift);
+    const [shift, requests] = await Promise.all([
+      this.currentShift(employee, now.getTime(), timeZone),
+      this.prisma.request.findMany({
+        where: { requesterId: employeeId, status: "approved", type: { in: ["overtime","shift_extension"] },
+          fromDate: { lte: new Date(today) }, toDate: { gte: new Date(addDays(today,-1)) } },
+        select: { payload: true }
+      })
+    ]);
+    const overtime = activeOvertimeSites(requests, now.getTime(), timeZone);
+    const place = await this.checkPlace(policy, dto, context, shift, employee, overtime);
     const rules = rulesFor(policy, place.method);
-    if (!rules.allowWithoutShift && !shift) {
-      refuse("no_shift", `Hôm nay bạn chưa được xếp ca, không chấm công ${place.method === "gps" ? "GPS" : "Wifi"} được. Liên hệ HR nếu cần chấm.`);
-    }
-    const device = rules.requireApprovedDevice ? await this.approvedDevice(employeeId, dto.deviceId) : null;
+    const needsDevice = rules.requireApprovedDevice && !(place.method === "gps" && exemptFromGpsDevice(policy, employee));
+    const device = needsDevice ? await this.approvedDevice(employeeId, dto.deviceId) : null;
     const photoFileId = await this.checkPhoto(employeeId, rules.requirePhoto, dto.photoFileId);
 
     const last = await this.prisma.attendanceRawLog.findFirst({
@@ -167,46 +177,62 @@ export class AttendanceCheckInService {
     return device;
   }
 
-  // GPS first, then Wifi / the office network (wifi for the app, IP ranges for the browser), each
-  // only when turned on. With "check applicable entities", only places of the current shift count,
-  // and only when that shift applies to the person.
-  private async checkPlace(policy: CheckInPolicy, dto: CheckInDto, context: CheckInContext, shift: CurrentShift) {
-    const locations = (await this.prisma.attendanceLocation.findMany({ where: { status: "active" } })) as LocationRule[];
-    const methods: Array<"gps" | "wifi"> = [...(policy.requireGpsForAttendance ? ["gps" as const] : []), ...(policy.requireWifiForOffice ? ["wifi" as const] : [])];
+  private async checkPlace(policy: CheckInPolicy, dto: CheckInDto, context: CheckInContext, shift: CurrentShift,
+    employee: { id: string; departmentId: string; profileData: unknown }, overtime: ReturnType<typeof activeOvertimeSites>) {
+    const methods = (["gps", "wifi"] as const).filter(method =>
+      (!dto.method || method === dto.method) && (method === "gps" ? policy.requireGpsForAttendance : policy.requireWifiForOffice));
+    if (!methods.length) refuse("not_enabled", "Cách chấm công này đã bị tắt.");
+    const locations: LocationRule[] = await this.prisma.attendanceLocation.findMany({ where: { status: "active" } });
+    const profile = profileGpsIds(employee.profileData);
     const reasons: string[] = [];
     let anyPlace = false;
     let noPosition = false;
-
+    let eligible = false;
     for (const method of methods) {
       const rules = rulesFor(policy, method);
-      let candidates = locations.filter((location) => (method === "gps" ? location.type === "gps" : location.type !== "gps"));
-      if (candidates.length > 0) anyPlace = true;
-      if (rules.checkEntities) {
-        if (!shift || !shift.appliesToMe) {
-          reasons.push(`chấm ${method === "gps" ? "GPS" : "Wifi"} chỉ được tại điểm của ca được xếp, hôm nay bạn không có ca áp dụng`);
-          continue;
-        }
-        candidates = candidates.filter((location) => shift.locationIds.includes(location.id));
+      const gps = method === "gps";
+      const label = gps ? "GPS" : "Wifi";
+      const ofType = locations.filter(place => (place.type === "gps") === gps);
+      if (!ofType.length) {
+        reasons.push("chưa có điểm " + label + " đang hoạt động");
+        continue;
       }
-      const match = matchLocations(candidates, { ...dto, ip: context.ip });
-      if (method === "gps") {
+      anyPlace = true;
+      if (!shift && !overtime.ids.size && !rules.allowWithoutShift) continue;
+      eligible = true;
+      const candidates = ofType.filter(site => {
+        const fromShift = shift?.locationIds.includes(site.id) && (!rules.checkEntities || shift.appliesToMe);
+        const fromRequest = overtime.ids.has(site.id);
+        const noAssignment = !shift && !overtime.ids.size && rules.allowWithoutShift;
+        if (!fromShift && !fromRequest && !noAssignment) return false;
+        if (noAssignment && gps && !profile.has(site.id)) return false;
+        return !rules.checkEntities || appliesToPerson(site, employee);
+      });
+      if (!candidates.length) {
+        if (shift) reasons.push("ca " + shift.name + " chưa có điểm " + label + " áp dụng cho bạn");
+        else reasons.push("không có điểm " + label + " áp dụng trong hồ sơ hoặc đơn làm thêm");
+        continue;
+      }
+      const match = matchLocations(candidates, context.source === "web"
+        ? {latitude:dto.latitude,longitude:dto.longitude,accuracy:dto.accuracy,ip:context.ip}
+        : {...dto, ip:context.ip});
+      if (gps) {
         if (match.gps) return { method, id: match.gps.location.id, name: match.gps.location.name, kind: "gps", distance: Math.round(match.gps.distance) };
-        if (typeof dto.latitude !== "number" || typeof dto.longitude !== "number") {
+        if (match.nearest) {
+          reasons.push("bạn đang cách " + match.nearest.location.name + " khoảng " + Math.round(match.nearest.distance) + " m, cho phép " + match.nearest.location.radiusMeters + " m");
+        } else {
           noPosition = true;
           reasons.push("không lấy được vị trí GPS (hãy cho phép trình duyệt truy cập vị trí)");
-        } else if (match.nearest) {
-          reasons.push(`bạn đang cách ${match.nearest.location.name} khoảng ${Math.round(match.nearest.distance)} m, cho phép ${match.nearest.location.radiusMeters} m`);
-        } else {
-          reasons.push(rules.checkEntities ? `ca ${shift?.name} chưa có điểm GPS` : "chưa có điểm GPS nào");
         }
       } else {
         if (match.wifi) return { method, id: match.wifi.id, name: match.wifi.name, kind: "wifi", distance: null };
         if (match.network) return { method, id: match.network.id, name: match.network.name, kind: "ip", distance: null };
-        reasons.push(context.source === "web" ? "không ở trong mạng văn phòng" : "không kết nối wifi văn phòng");
+        reasons.push(context.source === "web" ? (candidates.some(p=>p.type==="ip") ? "không ở trong mạng văn phòng" : "trình duyệt cần địa chỉ IP văn phòng, không đọc được BSSID") : "không kết nối wifi văn phòng");
       }
     }
-    if (!anyPlace) refuse("no_places", "Chưa có điểm chấm công nào được cài đặt. Liên hệ HR.");
-    refuse(noPosition ? "no_position" : "outside_places", `Không ở trong điểm chấm công hợp lệ: ${reasons.join("; ")}.`);
+    if (!anyPlace) refuse("no_places", "Chưa có điểm chấm công phù hợp. Liên hệ HR.");
+    if (!eligible) refuse("no_shift", "Hôm nay bạn chưa được xếp ca, không chấm công " + (methods[0] === "gps" ? "GPS" : "Wifi") + " được nếu không có đơn làm thêm đã duyệt trong khung giờ này.");
+    refuse(noPosition ? "no_position" : "outside_places", "Không ở trong điểm chấm công hợp lệ: " + reasons.join("; ") + ".");
   }
 
   // The shift the person is on now: today's, or yesterday's night shift still running. Detected

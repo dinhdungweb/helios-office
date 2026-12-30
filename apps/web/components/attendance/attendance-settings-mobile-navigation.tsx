@@ -5,7 +5,7 @@ import { ATTENDANCE_SETTINGS_BACK, AttendanceSettingsNav, type AttendanceSetting
 import { CaretLeft, List, X } from "@/lib/icons";
 
 // The attendance settings menu as a drawer on narrow screens.
-export function AttendanceSettingsMobileNavigation({ activeItem }: { activeItem: AttendanceSettingsItem }) {
+export function AttendanceSettingsMobileNavigation({ activeItem, canManageLocations }: { activeItem: AttendanceSettingsItem; canManageLocations: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const triggerButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -63,7 +63,7 @@ export function AttendanceSettingsMobileNavigation({ activeItem }: { activeItem:
                 <X size={18} weight="duotone" aria-hidden="true" />
               </button>
             </header>
-            <AttendanceSettingsNav activeItem={activeItem} idPrefix="attendance-settings-mobile" label="Điều hướng cài đặt chấm công trên thiết bị di động" />
+            <AttendanceSettingsNav activeItem={activeItem} canManageLocations={canManageLocations} idPrefix="attendance-settings-mobile" label="Điều hướng cài đặt chấm công trên thiết bị di động" />
           </aside>
         </div>
       ) : null}

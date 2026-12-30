@@ -13,6 +13,9 @@ export type LocationRule = {
   radiusMeters: number;
   ssid: string | null;
   bssid: string | null;
+  bssids?: string[];
+  employeeIds?: string[];
+  departmentIds?: string[];
   ipRanges: string[];
 };
 
@@ -97,11 +100,13 @@ export function matchLocations(locations: LocationRule[], evidence: CheckInEvide
     if (location.type === "gps" && hasPosition && location.latitude !== null && location.longitude !== null) {
       const distance = distanceMeters({ latitude: evidence.latitude!, longitude: evidence.longitude! }, { latitude: location.latitude, longitude: location.longitude });
       if (!nearest || distance < nearest.distance) nearest = { location, distance };
-      // A poor fix may still be inside: allow the reported accuracy, capped so a 5 km fix does not pass.
-      const slack = Math.min(Math.max(evidence.accuracy ?? 0, 0), 100);
-      if (distance <= location.radiusMeters + slack && (!gps || distance < gps.distance)) gps = { location, distance };
+      // Accuracy is evidence on the log, never additional permitted distance.
+      if (distance <= location.radiusMeters && (!gps || distance < gps.distance)) gps = { location, distance };
     }
-    if (location.type === "wifi" && !wifi && (sameText(location.bssid, evidence.bssid) || (!location.bssid && sameText(location.ssid, evidence.ssid)))) wifi = location;
+    if (location.type === "wifi" && !wifi) {
+      const macs = location.bssids?.length ? location.bssids : location.bssid ? [location.bssid] : [];
+      if (macs.length ? macs.some(mac => sameText(mac, evidence.bssid?.replace(/-/g, ":"))) : sameText(location.ssid, evidence.ssid)) wifi = location;
+    }
     if (location.type === "ip" && !network && evidence.ip && location.ipRanges.some((range) => ipInRange(evidence.ip!, range))) network = location;
   }
   return { gps, nearest, wifi, network };

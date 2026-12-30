@@ -1,3 +1,5 @@
+import { type TargetFilter,validateLocationTargets } from "../attendance/location-targets";
+import { exemptFromGpsDevice } from "../attendance/engine/attendance-place-scope";
 import { ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { DeviceAuthStatus, type DeviceAuthRequest, type Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
@@ -63,8 +65,13 @@ export class DeviceAuthService {
     });
   }
 
-  async updatePolicy(dto: UpdateDeviceAuthPolicyDto, actorId?: string) {
+  async updatePolicy(dto: UpdateDeviceAuthPolicyDto, actorId?: string, scope?:TargetFilter) {
     const before = await this.findPolicy();
+    if (dto.gpsExemptEmployeeIds !== undefined || dto.gpsExemptDepartmentIds !== undefined) {
+      const targets = await validateLocationTargets(this.prisma, dto.gpsExemptEmployeeIds, dto.gpsExemptDepartmentIds,scope);
+      if (dto.gpsExemptEmployeeIds !== undefined) dto.gpsExemptEmployeeIds = targets.employeeIds;
+      if (dto.gpsExemptDepartmentIds !== undefined) dto.gpsExemptDepartmentIds = targets.departmentIds;
+    }
     const updated = await this.prisma.deviceAuthPolicy.update({
       where: { id: defaultPolicy.id },
       data: dto
@@ -119,14 +126,30 @@ export class DeviceAuthService {
   // DV-05: my devices, newest first; `currentDeviceId` marks the one I am using now.
   async myDevices(user: AuthenticatedUser, currentDeviceId?: string) {
     const employeeId = this.myEmployeeId(user);
-    const [requests, policy] = await Promise.all([
+    const [requests, policy, person, places] = await Promise.all([
       this.prisma.deviceAuthRequest.findMany({ where: { employeeId }, orderBy: { submittedAt: "desc" } }),
-      this.findPolicy()
+      this.findPolicy(),
+      this.prisma.employee.findUnique({where:{id:employeeId},select:{departmentId:true,attendanceMode:true}}),
+      this.prisma.attendanceLocation.findMany({where:{status:"active"},select:{type:true},distinct:["type"]})
     ]);
+    const available = new Set(places.map(p=>p.type));
+    const enabled = person && person.attendanceMode !== "device_only";
+    const effective = {
+      ...policy,
+      requireGpsForAttendance: !!enabled && policy.requireGpsForAttendance && available.has("gps"),
+      requireWifiForOffice: !!enabled && policy.requireWifiForOffice && (available.has("ip") || available.has("wifi")),
+      gpsRequireApprovedDevice: policy.gpsRequireApprovedDevice && !(person && exemptFromGpsDevice(policy,{id:employeeId,departmentId:person.departmentId}))
+    };
     return {
       maxDevices: policy.maxDevicesPerUser,
       // What check-in needs (DV-06), so the screen asks for location only when it counts.
-      rules: checkInRules(policy),
+      rules: {
+        ...checkInRules(effective),
+        machineOnly: person?.attendanceMode === "device_only",
+        gps: { enabled: effective.requireGpsForAttendance, photo: policy.gpsRequirePhoto, device: effective.gpsRequireApprovedDevice },
+        wifi: { enabled: effective.requireWifiForOffice, photo: policy.wifiRequirePhoto, device: policy.wifiRequireApprovedDevice,
+          ip: available.has("ip"), bssid: available.has("wifi") }
+      },
       devices: requests.map((request) => ({
         id: request.id,
         deviceId: request.deviceId,
