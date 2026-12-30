@@ -1,3 +1,9 @@
+import { AttendanceTemplateModule } from "../attendance/attendance-template.module";
+import { ProfileAttendanceService } from "./profile-attendance.service";
+import { AdminOverviewController } from "./admin-overview.controller";
+import { PersonalProfileController } from "./personal-profile.controller";
+import { PersonalOverviewService } from "./personal-overview.service";
+import { LeaveModule } from "../leave/leave.module";
 import { Module } from "@nestjs/common";
 import { AdminSettingsModule } from "../admin-settings/admin-settings.module";
 import { AuthModule } from "../auth/auth.module";
@@ -16,9 +22,9 @@ import { EmployeesService } from "./employees.service";
 import { JobCatalogController } from "./job-catalog.controller";
 
 @Module({
-  imports: [AuthModule, AdminSettingsModule, EmployeeRecordsModule, SalaryProfilesModule, RequestsModule, ProfileChangesModule],
-  controllers: [EmployeesController, DepartmentsController, JobCatalogController, EmployeeAuditController],
-  providers: [EmployeesService, EmployeeDocumentFilePolicy, MyProfileService, EmployeeEventsService, EmployeeAuditService],
+  imports: [AttendanceTemplateModule, AuthModule, AdminSettingsModule, EmployeeRecordsModule, SalaryProfilesModule, RequestsModule, ProfileChangesModule, LeaveModule],
+  controllers: [PersonalProfileController, AdminOverviewController, EmployeesController, DepartmentsController, JobCatalogController, EmployeeAuditController],
+  providers: [ProfileAttendanceService, PersonalOverviewService, EmployeesService, EmployeeDocumentFilePolicy, MyProfileService, EmployeeEventsService, EmployeeAuditService],
   exports: [EmployeesService]
 })
 export class EmployeesModule {}

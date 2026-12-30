@@ -1,4 +1,3 @@
-import { redirect } from "next/navigation";
 import { employeeRankLabel } from "@/lib/employee-profile-display";
 import { ProfileBoard, type ProfileTabKey } from "@/components/user/profile-board";
 import { MyProfileUpdate } from "@/components/user/my-profile-update";
@@ -10,7 +9,6 @@ import { getEmployeeDisciplines } from "@/lib/employee-disciplines-api";
 import { getEmployeeWelfare } from "@/lib/employee-welfare-api";
 
 export async function MyProfile({ activeTab = "overview" }: { activeTab?: ProfileTabKey }) {
-  if (activeTab === "furlough") redirect("/user/requests/balances");
   const [profile, contracts] = await Promise.all([
     getMyProfile(), activeTab === "work" ? getMyContracts() : null
   ]);
@@ -37,7 +35,7 @@ export async function MyProfile({ activeTab = "overview" }: { activeTab?: Profil
         activeTab={activeTab}
         employee={data.employee}
         rankLabel={employeeRankLabel(data.employee, data.options.jobLevels ?? [], data.options.jobTitles)}
-        selfService={<MyProfileUpdate profile={data.employee.profileData} records={data.records} options={data.options} />}
+        selfService={<MyProfileUpdate employeeId={data.employee.id} profile={data.employee.profileData} records={data.records} options={data.options} />}
         records={{ ...data.records, permissions: { ...data.records.permissions, canManage: false, canManageSensitive: false } }}
         salary={{ history: { ...data.salary, permissions: { ...data.salary.permissions, canManage: false } }, components: [] }}
         workHistory={work ? work.ok ? { history: work.data } : { history: null, error: work.error } : undefined}

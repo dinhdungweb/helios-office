@@ -6,7 +6,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { EMPLOYEE_MANAGE_KEYS } from "../employees/employee-permissions";
-import { CreateEmployeeDisciplineDto } from "./employee-disciplines.dto";
+import { CreateEmployeeDisciplineDto, CreateInternalDisciplinesDto } from "./employee-disciplines.dto";
 import { EmployeeDisciplinesService } from "./employee-disciplines.service";
 
 @ApiTags("employees")
@@ -20,6 +20,12 @@ export class EmployeeDisciplinesController {
   @Header("Cache-Control", "private, no-store")
   list(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string) {
     return this.disciplines.list(user, id);
+  }
+
+  @Post("internal")
+  @RequirePermissions(...EMPLOYEE_MANAGE_KEYS)
+  internal(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: CreateInternalDisciplinesDto) {
+    return this.disciplines.createInternal(user, id, dto);
   }
 
   @Post()

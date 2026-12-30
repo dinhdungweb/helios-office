@@ -351,7 +351,9 @@ function RelatedObjectsTab() {
   );
 }
 
+type ProfileCopy = Pick<import("@/lib/employee-directory-api").EmployeeDirectoryRecord, "fullName"|"departmentId"|"positionId"|"jobTitleId"|"managerId"|"employeeType">;
 function ContractTab({
+  copy,
   departmentOptions,
   jobError,
   clearJobError,
@@ -365,6 +367,7 @@ function ContractTab({
   contractTypeOptions,
   canSetSalary
 }: {
+  copy?:ProfileCopy;
   contractTypeOptions: FormSelectOption[];
   canSetSalary: boolean;
   departmentOptions: FormSelectOption[];
@@ -386,12 +389,12 @@ function ContractTab({
         <div className="personnel-create-grid personnel-create-grid--contract">
           <TextField label="Mã HĐ" name="contractCode" />
           <SelectField label="Loại hợp đồng" name="contractType" options={contractTypeOptions} />
-          <SelectField className="is-wide" label="Phòng ban" name="departmentId" options={departmentOptions} defaultValue={departmentOptions[0]?.value} required />
+          <SelectField className="is-wide" label="Phòng ban" name="departmentId" options={departmentOptions} defaultValue={copy?departmentOptions.find(row=>row.value===copy.departmentId)?.value:departmentOptions[0]?.value} required />
           {positionOptions.length > 0 && (
-            <SelectField className="is-wide" label="Vị trí" name="positionId" options={positionOptions} defaultValue={positionOptions[0].value} required={!jobTitleOptions.length} />
+            <SelectField className="is-wide" label="Vị trí" name="positionId" options={positionOptions} defaultValue={copy?positionOptions.find(row=>row.value===copy.positionId)?.value:positionOptions[0].value} required={!jobTitleOptions.length} />
           )}
           {jobTitleOptions.length > 0 && (
-            <SelectField className="is-wide" label="Chức danh" name="jobTitleId" options={jobTitleOptions} defaultValue={jobTitleOptions[0].value} required={!positionOptions.length} />
+            <SelectField className="is-wide" label="Chức danh" name="jobTitleId" options={jobTitleOptions} defaultValue={copy?jobTitleOptions.find(row=>row.value===copy.jobTitleId)?.value:jobTitleOptions[0].value} required={!positionOptions.length} />
           )}
           {manualTitle && (
             <label className="personnel-create-field is-wide">
@@ -428,7 +431,7 @@ function ContractTab({
   );
 }
 
-export function PersonnelProfileCreateBoard({ receipts, data, salaryComponents = [], contractTypes = [], canSetSalary = false }: { receipts:ReceiptResult; data: EmployeeCreateData; salaryComponents?: SalaryComponent[]; contractTypes?: ContractType[]; canSetSalary?: boolean }) {
+export function PersonnelProfileCreateBoard({ copy, receipts, data, salaryComponents = [], contractTypes = [], canSetSalary = false }: { copy?:ProfileCopy; receipts:ReceiptResult; data: EmployeeCreateData; salaryComponents?: SalaryComponent[]; contractTypes?: ContractType[]; canSetSalary?: boolean }) {
   // CT-08: the contract types of the catalog; the code is sent (the API also accepts the id).
   const contractTypeOptions = contractTypes.filter((type) => type.status === "active").map((type) => ({ value: type.code, label: type.name, description: type.durationMonths ? `${type.durationMonths} tháng` : "Không xác định thời hạn" }));
   const [state, formAction, isPending] = useActionState(createEmployeeProfileAction, initialState);
@@ -515,7 +518,7 @@ export function PersonnelProfileCreateBoard({ receipts, data, salaryComponents =
             <TextField label="Mã NS" name="code" required />
             <TextField name="attendanceCode" placeholder="Mã chấm công" />
             <TextField name="profileCode" placeholder="Mã hồ sơ" />
-            <TextField className="is-wide" label="Họ và tên" name="fullName" required />
+            <TextField className="is-wide" label="Họ và tên" name="fullName" defaultValue={copy?.fullName} required />
             <DateField name="birthDate" placeholder="Ngày sinh" />
             <SelectField defaultValue="female" label="Giới tính" name="gender" options={simpleOptions.gender} />
             <SelectField name="militaryStatus" options={simpleOptions.military} placeholder="Nghĩa vụ quân sự" />
@@ -533,8 +536,8 @@ export function PersonnelProfileCreateBoard({ receipts, data, salaryComponents =
             <TextField name="previousExperienceYears" placeholder="Số năm kinh nghiệm trước đây" />
             <TextField name="major" placeholder="Chuyên ngành" />
             <SelectField name="highestEducation" options={simpleOptions.education} placeholder="Trình độ học vấn cao nhất" />
-            <SelectField name="managerId" options={managerOptions} placeholder="Người quản lý trực tiếp" />
-            <SelectField name="employeeType" options={employeeTypeOptions} defaultValue="official" label="Loại lao động" />
+            <SelectField name="managerId" defaultValue={managerOptions.find(row=>row.value===copy?.managerId)?.value} options={managerOptions} placeholder="Người quản lý trực tiếp" />
+            <SelectField name="employeeType" options={employeeTypeOptions} defaultValue={employeeTypeOptions.find(row=>row.value===copy?.employeeType)?.value??"official"} label="Loại lao động" />
             <div className="is-wide"><MinimumWageRegionSelect name="minimumWageRegionId"/></div>
             <div className="is-wide"><ProfileGpsField /></div>
           </div>
@@ -719,6 +722,7 @@ export function PersonnelProfileCreateBoard({ receipts, data, salaryComponents =
 
         <fieldset className="personnel-create-tab-panel" hidden={activeTab !== "contract"}>
           <ContractTab
+            copy={copy}
             departmentOptions={departmentOptions}
             jobError={jobError}
             clearJobError={() => setJobError(null)}

@@ -1,3 +1,4 @@
+import { readOvertimePolicy } from "../attendance-requests/overtime-compensation.service";
 import { leaveEditHistory } from "./leave-edit-history";
 import { personalLeaveHistory, personalLeavePeriods, personalLeaveYear, type LeaveEvent } from "./personal-leave-periods";
 import type { PolicyPerson } from "./leave-policy.types";
@@ -289,7 +290,7 @@ export class LeaveReportService {
   }
   // A single ledger projection for the list, employee drill-down and XLSX.
   private async ledger(ids: string[], year:number) {
-    const balances = await this.prisma.leaveBalance.findMany({
+    const candidates = await this.prisma.leaveBalance.findMany({
       where: {
         employeeId: { in: ids },
         year,
@@ -297,6 +298,14 @@ export class LeaveReportService {
       },
       include: { transactions: true, leaveType: { select: { code: true } } },
     });
+    // AT-34 / LV-39. A separate compensatory balance is denominated in days in
+    // the database, but reported in hours. Do not count its movements or its
+    // opening balance again in annual leave. Keep explicitly shared annual funds.
+    const compensation = candidates.some(b => b.leaveType.code !== "annual")
+      ? await readOvertimePolicy(this.prisma) : null;
+    const balances = compensation
+      ? candidates.filter(b => b.leaveType.code === "annual" || b.leaveTypeId !== compensation.leaveTypeId)
+      : candidates;
     const requestIds = [
       ...new Set(
         balances.flatMap((b) =>

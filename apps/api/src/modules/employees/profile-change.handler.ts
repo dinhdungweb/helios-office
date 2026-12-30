@@ -1,3 +1,4 @@
+import { applyRecord, checkEducationFile, currentRecord, describeRecord, isProfileRecord, validateProfileRecord } from "./profile-record-change";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma, type Employee, type Request } from "@prisma/client";
 import { plainToInstance } from "class-transformer";
@@ -20,10 +21,13 @@ const LABELS: Record<ProfileChangeField, string> = {
   birthPlace: "Nơi sinh", hometown: "Nguyên quán", permanentAddress: "Địa chỉ thường trú", nationality: "Quốc tịch",
   ethnicity: "Dân tộc", religion: "Tôn giáo", departmentId: "Phòng ban", positionId: "Vị trí",
   jobTitleId: "Chức danh", taxCode: "Mã số thuế", socialInsuranceNumber: "Số BHXH",
-  documentNumber: "Số giấy tờ", bankAccountNumber: "Số tài khoản ngân hàng"
+  documentNumber: "Số giấy tờ", bankAccountNumber: "Số tài khoản ngân hàng",
+  bloodPressure: "Huyết áp", heartRate: "Nhịp tim", bloodType: "Nhóm máu", height: "Chiều cao", weight: "Cân nặng",
+  relative: "Thông tin gia đình & người phụ thuộc", education: "Quá trình học tập", nationalId: "CMT/CC/CCCD"
 };
-const SENSITIVE = new Set<ProfileChangeField>(["taxCode", "socialInsuranceNumber", "documentNumber", "bankAccountNumber"]);
-const JSON_FIELDS = new Set<ProfileChangeField>(["birthDate", "gender", "maritalStatus", "birthPlace", "hometown", "permanentAddress", "nationality", "ethnicity", "religion"]);
+const HEALTH = ["bloodPressure", "heartRate", "bloodType", "height", "weight"] as const;
+const SENSITIVE = new Set<ProfileChangeField>(["taxCode", "socialInsuranceNumber", "documentNumber", "bankAccountNumber", ...HEALTH, "relative", "nationalId"]);
+const JSON_FIELDS = new Set<ProfileChangeField>([...HEALTH, "birthDate", "gender", "maritalStatus", "birthPlace", "hometown", "permanentAddress", "nationality", "ethnicity", "religion"]);
 const CIPHER = { table: "Request", column: "payload.profile_change" };
 export { CIPHER as PROFILE_CHANGE_CIPHER };
 
@@ -58,11 +62,17 @@ export class ProfileChangeHandler implements RequestTypeHandler<Stored>, OnModul
       throw new BadRequestException("Trường cập nhật, giá trị hoặc lý do không hợp lệ.");
     }
     const { field, recordId } = dto;
-    if (Boolean(recordId) !== (field === "documentNumber" || field === "bankAccountNumber")) {
+    if (!isProfileRecord(field) && Boolean(recordId) !== (field === "documentNumber" || field === "bankAccountNumber")) {
       throw new BadRequestException("Hãy chọn đúng giấy tờ hoặc tài khoản cần cập nhật.");
     }
-    const value = (SENSITIVE.has(field) ? normalizePiiNumber(dto.value) : dto.value) || null;
-    if (SENSITIVE.has(field) && value && !/^[A-Z0-9]{3,40}$/.test(value)) throw new BadRequestException("Số đề nghị không hợp lệ.");
+    if (!isProfileRecord(field) && dto.value.length > 500) throw new BadRequestException("Giá trị đề nghị quá dài.");
+    const isNumber = ["documentNumber", "bankAccountNumber", "socialInsuranceNumber", "taxCode"].includes(field);
+    let value = isProfileRecord(field) ? await validateProfileRecord(field, dto.value) :
+      (isNumber ? normalizePiiNumber(dto.value) : dto.value) || null;
+    if (value && ["height", "weight", "heartRate"].includes(field) && !/^\d{1,3}([.,]\d{1,2})?$/.test(value)) {
+      throw new BadRequestException("Chỉ số sức khỏe không hợp lệ.");
+    }
+    if (isNumber && value && !/^[A-Z0-9]{3,40}$/.test(value)) throw new BadRequestException("Số đề nghị không hợp lệ.");
     if (["fullName", "departmentId", "positionId", "jobTitleId", "documentNumber", "bankAccountNumber"].includes(field) && !value) {
       throw new BadRequestException("Hãy nhập giá trị đề nghị.");
     }
@@ -76,6 +86,7 @@ export class ProfileChangeHandler implements RequestTypeHandler<Stored>, OnModul
     }
     const employee = await tx.employee.findUniqueOrThrow({ where: { id: requesterId } });
     const before = await this.current(tx, employee, field, recordId);
+    if(field==="education")value=await checkEducationFile(tx, requesterId, employee.userAccountId, before, value!);
     if (before === value) throw new BadRequestException("Giá trị đề nghị đã có trong hồ sơ.");
     await this.catalog(tx, field, value);
     const change: Change = { before, value, recordId, reason: dto.reason };
@@ -114,10 +125,17 @@ export class ProfileChangeHandler implements RequestTypeHandler<Stored>, OnModul
     const { field, change } = this.open(request);
     const employee = await lockEmployee(tx, requesterId);
     await this.authorizeDecision(request, context);
+    if (change.recordId && isProfileRecord(field)) {
+      const id = change.recordId;
+      if(field==="education")await tx.$queryRaw`SELECT id FROM "EmployeeQualification" WHERE id=${id} AND "employeeId"=${requesterId} FOR UPDATE`;
+      if(field==="relative")await tx.$queryRaw`SELECT id FROM "EmployeeRelative" WHERE id=${id} AND "employeeId"=${requesterId} FOR UPDATE`;
+      if(field==="nationalId")await tx.$queryRaw`SELECT id FROM "EmployeeIdentityDocument" WHERE id=${id} AND "employeeId"=${requesterId} FOR UPDATE`;
+    }
     if (await this.current(tx, employee, field, change.recordId) !== change.before) {
       throw new ConflictException("Giá trị trong hồ sơ đã thay đổi. Hãy trả lại đề nghị để nhân viên có thể tạo đề nghị mới.");
     }
     try {
+      if (field==="education")change.value=await checkEducationFile(tx,requesterId,employee.userAccountId,change.before,change.value!);
       await this.apply(tx, employee, field, change, request, actorId);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -151,7 +169,10 @@ export class ProfileChangeHandler implements RequestTypeHandler<Stored>, OnModul
         entityType: "Employee", entityId: request.requesterId, afterValue: { requestId: request.id, field }
       } });
     }
-    return { payload: { label: LABELS[field], field, before, proposed, reason: change.reason }, canDecide };
+    return { payload: { label: LABELS[field], field,
+      before: isProfileRecord(field) ? describeRecord(field, before) : before,
+      proposed: isProfileRecord(field) ? describeRecord(field, proposed) : proposed,
+      reason: change.reason }, canDecide };
   }
 
   private open(request: Request) {
@@ -161,6 +182,7 @@ export class ProfileChangeHandler implements RequestTypeHandler<Stored>, OnModul
 
   private async current(tx: Prisma.TransactionClient, employee: Employee, field: ProfileChangeField, recordId?: string) {
     const f = RECORD_PII_FIELDS;
+    if (isProfileRecord(field)) return currentRecord(tx, this.pii, employee.id, field, recordId);
     switch (field) {
       case "taxCode": return this.pii.decryptOptional(employee.taxCode, f.taxCode);
       case "socialInsuranceNumber": return this.pii.decryptOptional(employee.socialInsuranceNumber, f.socialInsurance);
@@ -197,6 +219,7 @@ export class ProfileChangeHandler implements RequestTypeHandler<Stored>, OnModul
 
   private async apply(tx: Prisma.TransactionClient, employee: Employee, field: ProfileChangeField, change: Change, request: Request, actorId?: string) {
     const { value, recordId } = change;
+    if (isProfileRecord(field)) return applyRecord(tx, this.pii, employee.id, field, value!, recordId);
     const f = RECORD_PII_FIELDS;
     if (field === "documentNumber") {
       const row = await tx.employeeIdentityDocument.findFirstOrThrow({ where: { id: recordId, employeeId: employee.id } });

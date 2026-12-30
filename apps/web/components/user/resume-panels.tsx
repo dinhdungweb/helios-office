@@ -108,6 +108,7 @@ const day = (value?: string | null) =>
   value && /^\d{4}-\d{2}-\d{2}/.test(value) ? formatDay(value.slice(0, 10)) : value;
 export function ResumeTables({ employee, records }: Props) {
   const { bankAccounts, relatives, qualifications, experiences, identity, permissions } = records;
+  const hasStudyFiles = qualifications.some(q=>q.kind==="education"&&q.attachmentFileId);
   const party = employee.profileData?.partyHistory;
   const extras = [
     ["Danh xưng", "salutation"],
@@ -232,6 +233,7 @@ export function ResumeTables({ employee, records }: Props) {
           "Chuyên ngành",
           "Trình độ học vấn",
           "Nơi đào tạo",
+          ...(hasStudyFiles ? ["Đính kèm"]:[]),
         ]}
         rows={qualifications
           .filter((q) => q.kind === "education")
@@ -242,6 +244,11 @@ export function ResumeTables({ employee, records }: Props) {
             q.major,
             q.level || (![q.major, q.institution].includes(q.name) ? q.name : ""),
             q.institution,
+            ...(hasStudyFiles ? [
+              q.attachmentFileId && <a key={q.id} href={"/api/files/"+encodeURIComponent(q.attachmentFileId)} target="_blank" rel="noreferrer">
+                {q.attachmentFileName||"Xem tệp"}
+              </a>,
+            ]:[]),
           ])}
       />
       <Table

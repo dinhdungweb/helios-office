@@ -39,7 +39,7 @@ describe("Employee disciplines", () => {
   it("snapshots the active catalog name and audits the record without compensation or reason", async () => {
     const { service, user, tx } = setup();
     await expect(service.create(user, "target", input)).resolves.toEqual({ id: "record" });
-    expect(tx.internalPenalty.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: input.penaltyId, status: "active" } }));
+    expect(tx.internalPenalty.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: input.penaltyId, status: "active", archivedAt: null } }));
     expect(tx.employeeDiscipline.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ penaltyName: "Hình thức đã chọn", compensation: "encrypted", decisionNumber: "KL-1" })
     }));
@@ -74,4 +74,32 @@ describe("Employee disciplines", () => {
     expect(manager.pii.decryptAmount).not.toHaveBeenCalled();
     await expect(manager.service.create(manager.user, "target", input)).rejects.toBeInstanceOf(ForbiddenException);
   });
+});
+
+describe("HR-47 internal penalties",()=>{
+ const row={date:"2026-12-23",penaltyId:input.penaltyId,compensation:12000,execution:"settled" as const,reason:"Thông tin riêng"};
+ const batch={batchId:"366e6535-1a3d-48f4-8ff3-24d81e55c113",rows:[row,{...row,execution:"payroll" as const}]};
+ it("stores a distinct reference for each row, encrypts amounts and audits without notes",async()=>{
+  const {service,user,tx,pii}=setup();
+  const records=await service.createInternal(user,"target",batch);
+  expect(records).toHaveLength(2);
+  expect(pii.encryptAmount).toHaveBeenCalledTimes(2);
+  expect(tx.auditLog.create).toHaveBeenCalledTimes(2);
+  expect(JSON.stringify(tx.auditLog.create.mock.calls)).not.toContain(row.reason);
+  const saved=tx.employeeDiscipline.create.mock.calls.map(([entry])=>entry.data);
+  expect(saved.map(r=>r.execution)).toEqual(["settled","payroll"]);
+  expect(new Set(saved.map(r=>r.decisionNumber)).size).toBe(2);
+  expect(saved[0].effectiveDate.toISOString()).toBe("2026-12-23T00:00:00.000Z");
+ });
+ it.each([{inScope:false},{salaryAccess:false},{grant:false}])("checks HR and salary scope for every batch %o",async settings=>{
+  const {service,user,tx}=setup(settings);
+  await expect(service.createInternal(user,"target",batch)).rejects.toBeInstanceOf(ForbiddenException);
+  expect(tx.employeeDiscipline.create).not.toHaveBeenCalled();
+ });
+ it("rejects reserved references and inactive catalogue entries",async()=>{
+  const {service,user,tx}=setup({active:false});
+  await expect(service.create(user,"target",{...input,decisionNumber:"internal:abc"})).rejects.toBeInstanceOf(BadRequestException);
+  await expect(service.createInternal(user,"target",batch)).rejects.toBeInstanceOf(BadRequestException);
+  expect(tx.employeeDiscipline.create).not.toHaveBeenCalled();
+ });
 });

@@ -349,7 +349,7 @@ async function UserProfile({
     employee && activeTab === "benefit" ? getEmployeeWelfare(employee.id) : undefined
   ]);
   // Phase 4 task 3: the records (identity, bank, relatives…) for the resume and insurance tabs.
-  const recordsResult = employee && (activeTab === "resume" || activeTab === "benefit") ? await getEmployeeRecords(employee.id) : null;
+  const recordsResult = employee && (activeTab === "resume" || activeTab === "benefit" || (!isAdminView && canManageTermination && activeTab !== "audit")) ? await getEmployeeRecords(employee.id) : null;
   // Phase 4 task 4: the salary history only for the work tab; left out when the viewer may not see it.
   const [salaryResult, componentsResult, workHistoryResult, contractsResult] = employee && activeTab === "work"
     ? await Promise.all([getSalaryHistory(employee.id), getSalaryComponents(), getWorkHistory(employee.id), getEmployeeContracts(employee.id)])
@@ -454,6 +454,8 @@ function resolveProfileTab(params?: { customMenu?: string; profileTab?: string; 
     return "furlough";
   }
 
+  if (params?.customMenu !== "employee-profile" &&
+    (params?.profileTab === "compensatory" || params?.tab === "compensatory")) return "compensatory";
   return "overview";
 }
 

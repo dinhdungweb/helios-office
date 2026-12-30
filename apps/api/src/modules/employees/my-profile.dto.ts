@@ -17,7 +17,8 @@ export class UpdateMyContactDto {
 export const PROFILE_CHANGE_FIELDS = [
   "fullName", "birthDate", "gender", "maritalStatus", "birthPlace", "hometown", "permanentAddress",
   "nationality", "ethnicity", "religion", "departmentId", "positionId", "jobTitleId",
-  "taxCode", "socialInsuranceNumber", "documentNumber", "bankAccountNumber"
+  "taxCode", "socialInsuranceNumber", "documentNumber", "bankAccountNumber",
+  "bloodPressure", "heartRate", "bloodType", "height", "weight", "relative", "education", "nationalId"
 ] as const;
 
 export type ProfileChangeField = typeof PROFILE_CHANGE_FIELDS[number];
@@ -26,7 +27,7 @@ export class ProfileChangeDto {
   @IsIn(PROFILE_CHANGE_FIELDS)
   field!: ProfileChangeField;
 
-  @Transform(trim) @IsString() @MaxLength(500)
+  @Transform(trim) @IsString() @MaxLength(6000)
   value!: string;
 
   @IsOptional() @IsString() @MaxLength(80)

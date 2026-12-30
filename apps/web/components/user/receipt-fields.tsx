@@ -13,7 +13,8 @@ import { uploadEmployeeDocumentAction } from "@/lib/employee-profile-actions";
 import css from "./receipt-fields.module.css";
 
 export type ReceiptResult = Awaited<ReturnType<typeof getReceiptsAction>>;
-type Props = { receipts: ReceiptResult; employee?: EmployeeDirectoryRecord; compact?: boolean };
+type ReceiptEmployee = Pick<EmployeeDirectoryRecord,"id"|"profileData"|"documents">;
+type Props = { receipts: ReceiptResult; employee?: ReceiptEmployee; compact?: boolean };
 const options = [
   { value: "complete", label: "Đã nộp đủ", description: "Tình trạng hồ sơ đã nộp đủ" },
   { value: "incomplete", label: "Nộp còn thiếu", description: "Tình trạng hồ sơ nộp còn thiếu." },
@@ -141,8 +142,8 @@ export async function uploadReceipts(id: string, current: FormData) {
   }
 }
 
-export function ReceiptQuick({ employee, receipts }: Props & { employee: EmployeeDirectoryRecord }) {
-  const [open, toggle] = useState(false),
+export function ReceiptQuick({ employee, receipts, onClose }: Props & { employee: ReceiptEmployee; onClose?:()=>void }) {
+  const [open, toggle] = useState(Boolean(onClose)),
     [error, fail] = useState(""),
     [saving, start] = useTransition();
   const dialog = useRef<HTMLDialogElement>(null),
@@ -157,12 +158,12 @@ export function ReceiptQuick({ employee, receipts }: Props & { employee: Employe
     return () => el?.close();
   }, [open]);
   const close = () => {
-    if (!saving) toggle(false);
+    if (!saving) { toggle(false); onClose?.(); }
   };
   const label = "Cập nhật thủ tục tiếp nhận";
   return (
     <>
-      <button
+      {!onClose && <button
         type="button"
         className="icon-button"
         title={label}
@@ -173,7 +174,7 @@ export function ReceiptQuick({ employee, receipts }: Props & { employee: Employe
         }}
       >
         <ListBullets size={17} />
-      </button>
+      </button>}
       {open &&
         createPortal(
           <ModalDialog
@@ -202,6 +203,7 @@ export function ReceiptQuick({ employee, receipts }: Props & { employee: Employe
                   router.refresh();
                   if (warning) return fail("Không lưu đủ tệp. " + warning);
                   toggle(false);
+                  onClose?.();
                 });
               }}
             >

@@ -90,7 +90,7 @@ function readDocuments(formData: FormData) {
 
 // Uploads each attachment straight to object storage (presign → PUT → complete) and attaches it to
 // the new profile; the API never receives the bytes. Returns the names of files that failed.
-async function uploadDocuments(employeeId: string, documents: PendingDocument[], headers: Headers) {
+async function uploadDocuments(employeeId: string, documents: PendingDocument[], headers: Headers, personal = false) {
   const apiBase = getApiBaseUrl();
   const failed: string[] = [];
 
@@ -117,10 +117,10 @@ async function uploadDocuments(employeeId: string, documents: PendingDocument[],
       const completed = await fetch(`${apiBase}/files/${upload.file.id}/complete`, { method: "POST", headers, cache: "no-store" });
       if (!completed.ok) throw new Error(`complete ${completed.status}`);
 
-      const attached = await fetch(`${apiBase}/employees/${employeeId}/documents`, {
+      const attached = await fetch(personal ? `${apiBase}/employees/me/attachments` : `${apiBase}/employees/${employeeId}/documents`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ fileId: upload.file.id, fieldName }),
+        body: JSON.stringify(personal ? { fileId: upload.file.id } : { fileId: upload.file.id, fieldName }),
         cache: "no-store"
       });
       if (!attached.ok) throw new Error(`attach ${attached.status}`);
@@ -341,4 +341,17 @@ export async function deleteEmployeeDocumentAction(employeeId: string, documentI
   } catch {
     return { ok: false, error: "Không kết nối được máy chủ." } as const;
   }
+}
+
+export async function uploadMyDocument(employeeId: string, data: FormData) {
+  const file = data.get("file");
+  if (!(file instanceof File) || !file.size || file.size > 5 * 1024 * 1024) return "Chọn tệp có dung lượng từ 1 byte đến 5 MB.";
+  const token = await getSessionAccessToken();
+  if (!token) return "Phiên đăng nhập đã hết hạn.";
+  const headers = new Headers({ Authorization: `Bearer ${token}`, "Content-Type": "application/json" });
+  const failed = await uploadDocuments(employeeId, [{ file, fieldName: "personalAttachment" }], headers, true);
+  if (failed.length) return "Không thể thêm tài liệu. Kiểm tra định dạng và dung lượng tệp.";
+  revalidatePath("/user");
+  revalidatePath("/user/profile");
+  return null;
 }

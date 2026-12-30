@@ -1,4 +1,5 @@
 "use client";
+import { FormSelect } from "@/components/ui/form-controls";
 import { RecipientField, recipientList, checkEnvelope } from "./mail-recipients";
 import { messageKeys, mergeMail } from "./mail-merge";
 import { MailKeywords } from "./mail-keywords";
@@ -152,23 +153,25 @@ export function Preview({ item, close, payslip = false }: { payslip?: boolean; i
   );
 }
 export function SendDialog({
-  sender,
+  sender, profileMail,
   close,
   notify,
   options,
   initial,
 }: {
-  sender: Sender;
+  sender: Pick<Sender,"id"|"fromEmail">;
+  profileMail?:{to:string; senders: Array<{id:string;fromEmail:string;fromName:string}>};
   close: () => void;
   notify: (v: string) => void;
   options: Accounts["options"];
   initial?: Template;
 }) {
   const [values, assign] = useState<Record<string, string>>({});
+  const [senderId,pickSender]=useState(sender.id);
   const [object, choose] = useState(initial?.object);
   const [cc, openCC] = useState(false),
     [bcc, openBCC] = useState(false),
-    [recipients, set] = useState({ to: "", cc: "", bcc: "" });
+    [recipients, set] = useState({ to: profileMail ? profileMail.to+";" : "", cc: "", bcc: "" });
   const [subject, title] = useState(initial?.subject || ""),
     [html, body] = useState(initial?.html || ""),
     [busy, wait] = useState(false),
@@ -185,7 +188,7 @@ export function SendDialog({
     if (errors.length) return fail(errors.join("\n"));
     wait(true);
     try {
-      const res = await mailAction("send", { ...list, id: sender.id, ...message });
+      const res = await mailAction("send", { ...list, id: profileMail?senderId:sender.id, ...message });
       if (!res.ok) return fail(res.message);
       close();
       notify("Máy chủ đã chấp nhận email.");
@@ -206,7 +209,10 @@ export function SendDialog({
   return (
     <Modal title="Gửi email" close={close}>
       <div className={css.sendFields}>
-        <Field label="Từ:" required value={sender.fromEmail} disabled set={() => {}} />
+        {profileMail && profileMail.senders.length>1?
+         <FormSelect name="sender" ariaLabel="Từ" menuLabel="Từ" placeholder="Chọn địa chỉ gửi" floating required
+          options={profileMail.senders.map(row=>({value:row.id,label:row.fromEmail,description:row.fromName}))} value={senderId} onValueChange={v=>pickSender(v)} disabled={busy}/>:
+         <Field label="Từ:" required value={sender.fromEmail} disabled set={() => {}} />}
         <div className={css.to}>
           {address("to", "Tới")}
           <button type="button" title="Thêm người nhận CC" aria-expanded={cc} onClick={() => openCC(!cc)}>
@@ -236,7 +242,7 @@ export function SendDialog({
           Hủy bỏ
         </button>
         <button className={css.primary} disabled={busy} onClick={submit}>
-          Cập nhật
+          {profileMail?"Gửi email":"Cập nhật"}
         </button>
       </footer>
       {error && <Alert text={error} close={() => fail("")} />}

@@ -72,6 +72,7 @@ import {
   Home04Icon,
   IdIcon,
   ImageNotFound01Icon,
+  InformationCircleIcon,
   LayoutTwoColumnIcon,
   LeftToRightListBulletIcon,
   LeftToRightListNumberIcon,
@@ -228,6 +229,7 @@ export const House = createIcon(Home04Icon);
 export const HouseLine = createIcon(Home03Icon);
 export const IdentificationBadge = createIcon(IdIcon);
 export const ImageBroken = createIcon(ImageNotFound01Icon);
+export const Info = createIcon(InformationCircleIcon);
 export const Key = createIcon(Key01Icon);
 export const Language = createIcon(LanguageCircleIcon);
 export const LinkSimple = createIcon(Link02Icon);

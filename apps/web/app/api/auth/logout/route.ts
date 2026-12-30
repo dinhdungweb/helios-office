@@ -3,17 +3,27 @@ import { NextResponse } from "next/server";
 import { getKeycloakLogoutUrl, getWebAuthConfig } from "@/lib/auth-config";
 import { endKeycloakSession } from "@/lib/auth-account-check";
 import { AUTH_COOKIE_NAMES, clearSessionCookies } from "@/lib/auth-session";
+import { localLogoutPair } from "@/lib/local-logout";
 import { buildRequestUrl, getRequestOrigin } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
 
-function buildLogoutResponse(request: NextRequest) {
+async function buildLogoutResponse(request: NextRequest) {
   const config = getWebAuthConfig(getRequestOrigin(request));
   const idToken = request.cookies.get(AUTH_COOKIE_NAMES.idToken)?.value;
   const logoutUrl = getKeycloakLogoutUrl(config);
 
   logoutUrl.searchParams.set("client_id", config.clientId);
-  logoutUrl.searchParams.set("post_logout_redirect_uri", config.postLogoutRedirectUri);
+  // A separate local QA server may use a port absent from the realm's redirect list.
+  // End this login at the provider before returning to the same local application.
+  if (localLogoutPair(config.issuer, config.postLogoutRedirectUri)) {
+    const token = request.cookies.get(AUTH_COOKIE_NAMES.refreshToken)?.value;
+    if (await endKeycloakSession(config, token)) return localLogoutResponse(request);
+    // If the back-channel is unavailable, keep the provider's own logout page.
+    // No unregistered local redirect is sent to Keycloak.
+  } else {
+    logoutUrl.searchParams.set("post_logout_redirect_uri", config.postLogoutRedirectUri);
+  }
 
   if (idToken) {
     logoutUrl.searchParams.set("id_token_hint", idToken);
@@ -56,7 +66,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    return buildLogoutResponse(request);
+    return await buildLogoutResponse(request);
   } catch {
     return localLogoutResponse(request);
   }

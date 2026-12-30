@@ -1,3 +1,11 @@
+import { Suspense } from "react";
+import { boardIndicators } from "@/lib/personal-profile-actions";
+import { getEmployeeCustomValues } from "@/lib/employee-field-actions";
+import { AdminOverviewGrid, AdminSkills, ProfileSettings } from "./admin-profile-settings";
+import { PersonalInsuranceFields, PersonalContributions } from "./personal-insurance";
+import { personalFinance } from "./personal-finance";
+import { CompensatoryTables, type MyCompensation } from "./profile-compensatory";
+import { AttendanceMetrics, TrainingList, SkillList, AssetList, type OverviewData } from "./personal-indicators";
 import { ProfileActivity } from "./profile-activity";
 import { ProfileAssignments, InsuranceAction } from "./profile-assignments";
 import { ProfileTimeline, ProfileContracts, InsuranceColumns } from "./profile-work";
@@ -97,7 +105,7 @@ type DisciplineItem = {
   status: "approved" | "warning";
 };
 
-export type ProfileTabKey = "overview" | "resume" | "work" | "benefit" | "allowance" | "furlough";
+export type ProfileTabKey = "overview" | "resume" | "work" | "benefit" | "allowance" | "furlough" | "compensatory";
 
 type ProfileTabItem = {
   key: ProfileTabKey | "audit";
@@ -170,7 +178,6 @@ function employeeProfileRows(employee?: EmployeeDirectoryRecord): ProfileInfoRow
 }
 
 function profileTabHref(tabKey: ProfileTabItem["key"], employee?: EmployeeDirectoryRecord, isSelf = false) {
-  if (isSelf && tabKey === "furlough") return "/user/requests/balances";
   const params = new URLSearchParams();
 
   if (employee && !isSelf) {
@@ -346,7 +353,7 @@ function InfoCard({ employee }: { employee?: EmployeeDirectoryRecord }) {
   );
 }
 
-function WorkHistoryPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function WorkHistoryPanel({ employee, self }: { employee?: EmployeeDirectoryRecord; self: boolean }) {
   const contract = employee?.contracts?.[0];
   return (
     <ProfilePanel
@@ -354,7 +361,7 @@ function WorkHistoryPanel({ employee }: { employee?: EmployeeDirectoryRecord }) 
       id="employee-work-history"
       action={
         <div className="employee-profile-panel-actions">
-          {employee && <a className="icon-button" href={profileTabHref("work",employee)} aria-label="Xem quá trình làm việc"><ArrowSquareOut size={16}/></a>}
+          {employee && <a className="icon-button" href={profileTabHref("work",employee,self)} aria-label="Xem quá trình làm việc"><ArrowSquareOut size={16}/></a>}
           <CollapseButton label="quá trình làm việc" />
         </div>
       }
@@ -450,22 +457,25 @@ function AwarenessPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   );
 }
 
-function WorkEffectPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function WorkEffectPanel({ employee, performance }: { employee?: EmployeeDirectoryRecord; performance?: OverviewData["performance"] }) {
+  const total = performance ? Object.values(performance).reduce((a,b) => a+b, 0) : null;
   return (
     <ProfilePanel title="Hiệu quả công việc" id="profile-work-effect">
       <div className="profile-effect-body">
         <div className="profile-effect-banner">
           <div>
             <span>Tổng số công việc của bạn</span>
-            <strong>VIỆC</strong>
+            <strong>{total} VIỆC</strong>
           </div>
           <FileText size={56} weight="duotone" aria-hidden="true" />
         </div>
 
         <div className="profile-progress-list">
           {[
-            { label: "Hoàn thành trước hạn", icon: Heart },
-            { label: "Hoàn thành đúng hạn", icon: Check }
+            { label: "Hoàn thành trước hạn", icon: Heart, count: performance?.early },
+            { label: "Hoàn thành đúng hạn", icon: Check, count: performance?.onTime },
+            ...(performance ? [{ label: "Hoàn thành quá hạn", icon: Clock, count: performance.late },
+              { label: "Chưa hoàn thành", icon: FileText, count: performance.unfinished }] : [])
           ].map((item) => (
             <div className="profile-progress-row" key={item.label}>
               <span className="profile-progress-icon">
@@ -474,10 +484,10 @@ function WorkEffectPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
               <div>
                 <span>{item.label}</span>
                 <div className="profile-progress-track" aria-hidden="true">
-                  <span />
+                  <span style={{ width: (total ? (item.count ?? 0) / total * 100 : 0) + "%" }} />
                 </div>
               </div>
-              <strong>{employee ? "--" : "0"}</strong>
+              <strong>{item.count ?? (employee ? "--" : "0")}</strong>
             </div>
           ))}
         </div>
@@ -486,7 +496,17 @@ function WorkEffectPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   );
 }
 
-function FinancePanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function FinancePanel({ employee, payments, error, figures }: {
+  figures?: OverviewData["figures"];
+  employee?: EmployeeDirectoryRecord;
+  payments?: Payment[];
+  error?: string;
+}) {
+  const actual = payments && personalFinance(payments);
+  const values = actual ? [
+    actual.daily, actual.monthly, amountLabel(figures?.sales), figures?.roi?.toLocaleString("vi-VN") ?? "--"
+  ] : [];
+  const hints = ["Trung bình theo ngày lịch thuộc các kỳ lương đã công bố", "Trung bình theo tháng thuộc các kỳ lương đã công bố"];
   const compensation = profileValue(employee, "compensationAmount");
   return (
     <ProfilePanel title="Tài chính" id="profile-finance">
@@ -494,13 +514,14 @@ function FinancePanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
         <div className="profile-money-banner">
           <div>
             <span>Tổng lương đã nhận của bạn</span>
-            <strong>{employee ? compensation : "300,919,924 đ"}</strong>
+            <strong>{actual ? actual.total : employee ? compensation : "300,919,924 đ"}</strong>
+            {error && <span role="alert">{error}</span>}
           </div>
           <Money size={58} weight="duotone" aria-hidden="true" />
         </div>
 
         <dl className="profile-finance-list">
-          {(employee ? financeRows.map((row) => ({ ...row, value: "--" })) : financeRows).map((row) => (
+          {(employee ? financeRows.map((row, i) => ({ ...row, value: values[i] ?? "--" })) : financeRows).map((row, i) => (
             <div key={row.label}>
               <dt>
                 <span className={`profile-finance-icon profile-finance-icon--${row.tone}`}>
@@ -508,7 +529,7 @@ function FinancePanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
                 </span>
                 {row.label}
               </dt>
-              <dd>{row.value ?? ""}</dd>
+              <dd title={actual ? hints[i] : undefined}>{row.value ?? ""}</dd>
             </div>
           ))}
         </dl>
@@ -517,14 +538,19 @@ function FinancePanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   );
 }
 
-function DebtPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function amountLabel(amount?: number | null) {
+  return amount == null ? "Chưa có dữ liệu" : amount.toLocaleString("vi-VN") + " đ";
+}
+
+function DebtPanel({ employee, figures }: { employee?: EmployeeDirectoryRecord; figures?: OverviewData["figures"] }) {
+  const balance = figures?.company != null && figures.employee != null ? figures.company - figures.employee : null;
   return (
     <ProfilePanel title="Công nợ" id="profile-debt">
       <div className="profile-debt-body">
         <div className="profile-debt-banner">
           <div>
             <span>Tổng công nợ</span>
-            <strong>{employee ? "--" : "0 đ"}</strong>
+            <strong>{employee ? amountLabel(balance) : "0 đ"}</strong>
           </div>
           <Wallet size={54} weight="duotone" aria-hidden="true" />
         </div>
@@ -536,7 +562,7 @@ function DebtPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
               </span>
               Công ty nợ
             </dt>
-            <dd>{employee ? "--" : "0 đ"}</dd>
+            <dd>{employee ? amountLabel(figures?.company) : "0 đ"}</dd>
           </div>
           <div>
             <dt>
@@ -545,7 +571,7 @@ function DebtPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
               </span>
               Bạn nợ
             </dt>
-            <dd>{employee ? "--" : "0 đ"}</dd>
+            <dd>{employee ? amountLabel(figures?.employee) : "0 đ"}</dd>
           </div>
         </dl>
       </div>
@@ -628,7 +654,7 @@ function HealthPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
         <div className="profile-health-head" role="row">
           <span role="columnheader">Thông tin</span>
           <span role="columnheader">Chỉ số</span>
-          <span role="columnheader">Unit</span>
+          <span role="columnheader">Đơn vị</span>
         </div>
         {rows.map((row) => (
           <div className="profile-health-row" role="row" key={row.label}>
@@ -644,7 +670,7 @@ function HealthPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
   );
 }
 
-function AssetPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
+function AssetPanel({ employee, summary }: { employee?: EmployeeDirectoryRecord; summary?: OverviewData }) {
   return (
     <ProfilePanel title="Tài sản" id="profile-assets">
       <div className="profile-asset-card">
@@ -652,8 +678,9 @@ function AssetPanel({ employee }: { employee?: EmployeeDirectoryRecord }) {
           <Package size={22} weight="duotone" aria-hidden="true" />
           Tổng giá trị
         </span>
-        <strong>{employee ? "--" : "0 đ"}</strong>
+        <strong>{employee ? amountLabel(summary?.figures.assets) : "0 đ"}</strong>
       </div>
+      {summary && <AssetList assets={summary.assets} />}
     </ProfilePanel>
   );
 }
@@ -676,10 +703,17 @@ function ProfileTabs({
   selfService?: ReactNode;
 }) {
 
+  const tabs: ProfileTabItem[] = selfService
+    ? [
+        ...profileTabs.filter(t => t.key !== "allowance" && t.key !== "furlough"),
+        ...profileTabs.filter(t => t.key === "allowance" || t.key === "furlough"),
+        { key: "compensatory", label: "Thông tin nghỉ bù" },
+      ]
+    : profileTabs.map(t=>t.key==="furlough"?{...t,label:"Phép năm"}:t);
   return (
     <header className="employee-profile-tabs">
       <div className="employee-profile-tab-list" role="tablist" aria-label="Nhóm thông tin hồ sơ">
-        {profileTabs.map((tab) => {
+        {tabs.map((tab) => {
           const isActive = tab.key === activeTab;
           const href = profileTabHref(tab.key, employee, Boolean(selfService));
 
@@ -696,10 +730,11 @@ function ProfileTabs({
         <div className="employee-profile-actions employee-profile-actions--admin">
           {employmentAccess && employee?.id ? <EmployeeEmploymentStatusButton key={"status-"+employee.id} employeeId={employee.id} canLock={employmentAccess.canLock}/> : null}
           {isAdminView && employee && <ProfileSalaryMenu employeeId={employee.id} />}
-          {employee && (isAdminView || records?.permissions.canManage || records?.permissions.canManageSensitive) && <ResumeActions key={"actions-"+employee.id} employeeId={employee.id} permissions={records?.permissions}
+          {employee && (employmentAccess || isAdminView || records?.permissions.canManage || records?.permissions.canManageSensitive) && <ResumeActions key={"actions-"+employee.id} employeeId={employee.id}
+            employee={{id:employee.id,fullName:employee.fullName,code:employee.code,department:employee.department,positionName:employee.positionName,jobTitleName:employee.jobTitleName,managerName:employee.managerName,startDate:employee.startDate,workPhone:employee.workPhone,workEmail:employee.workEmail,accountId:employee.accountId,accountStatus:employee.accountStatus,accountRole:employee.accountRole}}
+            canLock={!!employmentAccess?.canLock} permissions={records?.permissions}
             admin={isAdminView} returnTab={activeTab} canViewAudit={canViewAudit} canEdit={employee.profileData != null}
             department={employee.department} position={employeePositionLabel(employee)} />}
-          {employee && canViewAudit && !isAdminView && !records?.permissions.canManage && !records?.permissions.canManageSensitive && <a href={profileTabHref("audit",employee)+"&returnTab="+activeTab}>Lịch sử hoạt động</a>}
         </div>
       ) : selfService ?? null}
     </header>
@@ -968,33 +1003,78 @@ type SalaryPanelData = { components: SalaryComponent[]; history: SalaryHistory |
 // Phase 4 task 4: the work timeline, with the salary history tab next to it (WorkSalaryTabsPanel).
 type WorkHistoryData = { history: WorkHistory | null; error?: string };
 
-function ProfileOverviewContent({
-  canEdit,employee,
+async function ProfileAttendancePanel({ employeeId }: { employeeId?: string }) {
+  const initial = await boardIndicators(undefined, employeeId);
+  return <AttendanceMetrics employeeId={employeeId} initial={initial} />;
+}
+
+async function ProfileOverviewContent({
+  self, canEdit,employee,
   rewards,
   disciplines,
 }: {
+  self:boolean;
   canEdit:boolean;
   employee?: EmployeeDirectoryRecord;
   rewards?: EmployeeRewardsResult;
   disciplines?: EmployeeDisciplinesResult;
 }) {
+  const adminPath = employee && !self ? "/employees/" + encodeURIComponent(employee.id) : null;
+  const [overview, payroll, leave] = await Promise.all([
+    self ? profileData<OverviewData>("/employees/me/overview") : adminPath && canEdit ? profileData<OverviewData>(adminPath+"/profile-overview") : null,
+    self ? profileData<Payment[]>("/payslips/me") : adminPath ? profileData<Payment[]>(adminPath+"/payroll-history") : null,
+    adminPath && canEdit && employee ? leaveReportRequest<PersonalReport>("/" + encodeURIComponent(employee.id) + "/detail") : null,
+  ]);
+  const summary = overview?.data;
+  const attendancePanel = (
+    <Suspense key={self ? "me" : employee?.id} fallback={<p role="status">Đang tải chỉ số chấm công…</p>}>
+      <ProfileAttendancePanel employeeId={self ? undefined : employee?.id} />
+    </Suspense>
+  );
+  if (!self && employee && canEdit) {
+    // /payroll-history returns published rows only and applies payroll viewer rules.
+    const payments=payroll?.data?.filter(p=>p.status==null||p.status==="published").map(p=>({...p,status:"published"})) ?? [];
+    return <>
+      {overview?.error && <p role="alert" className="account-api-banner">{overview.error}</p>}
+      <AdminOverviewGrid panels={{
+        info: <InfoCard employee={employee}/>,
+        work: <WorkHistoryPanel employee={employee} self={false}/>,
+        training: summary && <ProfilePanel title="Đào tạo" id="profile-training"><TrainingList courses={summary.courses}/></ProfilePanel>,
+        skills: summary && <AdminSkills leave={leave?.ok?<PeriodTable rows={leave.data.annual} embedded/>:null}><SkillList skills={summary.figures.skills}/></AdminSkills>,
+        receipt: <OnboardingPanel canEdit={canEdit} employee={employee}/>,
+        debt: <DebtPanel employee={employee} figures={summary?.figures}/>,
+        assets: <AssetPanel employee={employee} summary={summary}/>,
+        health: <HealthPanel employee={employee}/>,
+        attendance: summary?.canReadAttendance && attendancePanel,
+        finance: <FinancePanel employee={employee} payments={payments} figures={summary?.figures} error={payroll?.denied ? undefined : payroll?.error}/>,
+        performance: summary && <WorkEffectPanel employee={employee} performance={summary.performance}/>,
+        rewards: rewards && <EmployeeRewardsPanel employeeId={employee.id} employeeName={employee.fullName} result={rewards}/>,
+        disciplines: disciplines && <EmployeeDisciplinesPanel employeeId={employee.id} employeeName={employee.fullName} result={disciplines}/>,
+        custom: <EmployeeCustomFieldsPanel employeeId={employee.id}/>
+      }}/>
+    </>;
+  }
   return (
     <section className="employee-profile-grid" aria-label="Tổng quan hồ sơ nhân sự">
       <div className="employee-profile-column">
         <InfoCard employee={employee} />
-        <WorkHistoryPanel employee={employee} />
+        {self && employee && <EmployeeCustomFieldsPanel employeeId={employee.id} />}
+        <WorkHistoryPanel employee={employee} self={self} />
+        {summary && <ProfilePanel title="Đào tạo" id="profile-training"><TrainingList courses={summary.courses} /></ProfilePanel>}
       </div>
 
       <div className="employee-profile-column">
+        {summary && <ProfilePanel title="Kỹ năng làm việc" id="profile-skills"><SkillList skills={summary.figures.skills} /></ProfilePanel>}
         <OnboardingPanel canEdit={canEdit} employee={employee} />
-        <DebtPanel employee={employee} />
+        <DebtPanel employee={employee} figures={summary?.figures} />
         <HealthPanel employee={employee} />
       </div>
 
       <div className="employee-profile-column">
-        <AwarenessPanel employee={employee} />
-        <WorkEffectPanel employee={employee} />
-        <FinancePanel employee={employee} />
+        {overview?.error && <p role="alert" className="account-api-banner">{overview.error}</p>}
+        {summary ? attendancePanel : <AwarenessPanel employee={employee} />}
+        <WorkEffectPanel employee={employee} performance={summary?.performance} />
+        <FinancePanel employee={employee} figures={summary?.figures} payments={self ? payroll?.data ?? [] : undefined} error={payroll?.error} />
         {employee && rewards ? (
           <EmployeeRewardsPanel
             key={employee.id}
@@ -1013,8 +1093,8 @@ function ProfileOverviewContent({
             result={disciplines}
           />
         ) : null}
-        {employee ? <EmployeeCustomFieldsPanel key={`custom-${employee.id}`} employeeId={employee.id} /> : null}
-        <AssetPanel employee={employee} />
+        {!self && employee ? <EmployeeCustomFieldsPanel key={`custom-${employee.id}`} employeeId={employee.id} /> : null}
+        <AssetPanel employee={employee} summary={summary} />
       </div>
     </section>
   );
@@ -1226,21 +1306,25 @@ async function ProfileBenefitContent({
   records,
   recordsError,
   manage,
+  self,
 }: {
   employee: EmployeeDirectoryRecord;
   welfare?: EmployeeWelfareResult;
   records?: EmployeeRecords | null;
   recordsError?: string;
   manage: boolean;
+  self: boolean;
 }) {
-  const [imported, register] = await Promise.all([
+  const [imported, register, own, extra] = await Promise.all([
     readHistory(employee.id, "insurance"),
     manage ? getInsuranceData("", employee.id) : null,
+    self ? profileData<{ id: string; kind: string; effectiveDate: string }[]>("/employees/me/insurance") : null,
+    self || records?.permissions.canViewSensitive ? getEmployeeCustomValues(employee.id) : null,
   ]);
   const rows = imported.data?.find((g) => g.section === "insurance")?.rows ?? [];
-  const movements = register?.ok ? register.data.movements.filter((m) => m.employee.code === employee.code) : [];
+  const movements = register?.ok ? register.data.movements.filter((m) => m.employee.code === employee.code) : own?.data ?? [];
   const number = shown(records?.identity.socialInsuranceNumber);
-  const hasInsurance = number !== "—" || rows.length > 0 || movements.length > 0;
+  const hasInsurance = extra?.ok || number !== "—" || rows.length > 0 || movements.length > 0;
   const packages = welfare?.ok ? welfare.data.entries.filter((e) => e.packageName) : [];
   return (
     <section className={"employee-profile-benefit-grid " + css.benefits} aria-label="Bảo hiểm và phúc lợi">
@@ -1273,12 +1357,14 @@ async function ProfileBenefitContent({
               {imported.error}
             </p>
           )}
-          {hasInsurance ? (
+          {extra && !extra.ok && <p role="alert" className={css.empty}>{extra.error}</p>}
+          {hasInsurance || self ? (
             <dl className="profile-work-info-fields">
               <div>
                 <dt>Số sổ BHXH</dt>
                 <dd>{number}</dd>
               </div>
+              {(self || extra?.ok) && <PersonalInsuranceFields values={extra?.ok ? extra.data : undefined} />}
               {movements[0] && (
                 <div>
                   <dt>Khai báo gần nhất</dt>
@@ -1297,21 +1383,23 @@ async function ProfileBenefitContent({
             )
           )}
         </ProfilePanel>
-        {rows.length > 0 && (
+        {(rows.length > 0 || self || extra?.ok) && (
           <ProfilePanel title="Mức đóng BHXH" id="profile-contribution">
-            <InsuranceColumns
+            {(self || extra?.ok) && <PersonalContributions values={extra?.ok ? extra.data : undefined} />}
+            {rows.length > 0 && <InsuranceColumns
               rows={rows.map((r) => [
                 r.date.split("-").reverse().join("/"),
                 r.label,
                 r.value ? Number(r.value).toLocaleString("vi-VN") : "--",
               ])}
-            />
+            />}
           </ProfilePanel>
         )}
         {welfare && <EmployeeWelfarePanel key={employee.id} employeeId={employee.id} result={welfare} />}
-        {packages.length > 0 && (
+        {(packages.length > 0 || (manage && welfare?.ok)) && (
           <ProfilePanel title="Gói phúc lợi" id="profile-packages">
             <div className={css.list}>
+              {!packages.length && <p>Chưa có gói phúc lợi.</p>}
               {packages.map((e) => (
                 <div key={e.id}>
                   <strong>{e.packageName}</strong>
@@ -1323,21 +1411,21 @@ async function ProfileBenefitContent({
           </ProfilePanel>
         )}
       </div>
-      {register && (
+      {(register || own) && (
         <aside className="employee-profile-column">
           <ProfilePanel
             title="Lịch sử khai báo"
             id="profile-insurance-history"
             action={
               <div className="employee-profile-panel-actions">
-                {register.ok && <InsuranceAction employeeId={employee.id} />}
+                {register?.ok && <InsuranceAction employeeId={employee.id} />}
                 <CollapseButton label="Lịch sử khai báo" />
               </div>
             }
           >
-            {!register.ok ? (
+            {(register && !register.ok) || own?.error ? (
               <p className={css.empty} role="alert">
-                {register.error}
+                {own?.error || (register && !register.ok && register.error)}
               </p>
             ) : movements.length ? (
               <ol className={css.activity}>
@@ -1401,15 +1489,17 @@ async function ProfileAllowanceContent({
   );
 }
 
-async function ProfileFurloughContent({ employee }: { employee: EmployeeDirectoryRecord }) {
-  const result = await leaveReportRequest<PersonalReport>("/" + encodeURIComponent(employee.id) + "/detail");
-  if (!result.ok)
+async function ProfileFurloughContent({ employee, self }: { employee: EmployeeDirectoryRecord; self: boolean }) {
+  const own = self ? await profileData<Pick<PersonalReport, "annual" | "months" | "history">>("/employees/me/leave") : null;
+  const admin = !self ? await leaveReportRequest<PersonalReport>("/" + encodeURIComponent(employee.id) + "/detail") : null;
+  const data = own?.data ?? (admin?.ok ? admin.data : null);
+  if (!data)
     return (
       <p role="alert" className="account-api-banner">
-        {result.error}
+        {own?.error ?? (admin && !admin.ok && admin.error)}
       </p>
     );
-  const { annual, months, history } = result.data;
+  const { annual, months, history } = data;
   return (
     <section className="employee-profile-furlough-grid" aria-label="Thông tin phép">
       <div className="employee-profile-column">
@@ -1471,7 +1561,8 @@ export function ProfileBoard({
   const resolvedActiveTab = activeTab;
 
   return (
-    <main className="employee-profile-page" aria-label="Hồ sơ cá nhân">
+    <ProfileSettings key={employee?.id} enabled={!selfService && !!employee && !!(employmentAccess || isAdminView)}>
+    <main className="employee-profile-page" aria-label={selfService?"Hồ sơ cá nhân":"Hồ sơ nhân sự"}>
       <ProfileTabs
         employmentAccess={employmentAccess}
         records={records}
@@ -1502,6 +1593,7 @@ export function ProfileBoard({
       ) : null}
       {resolvedActiveTab === "benefit" && employee ? (
         <ProfileBenefitContent
+          self={Boolean(selfService)}
           records={records}
           recordsError={recordsError}
           manage={Boolean(employmentAccess)}
@@ -1517,10 +1609,27 @@ export function ProfileBoard({
           employee={employee}
         />
       ) : null}
-      {resolvedActiveTab === "furlough" && employee ? <ProfileFurloughContent employee={employee} /> : null}
+      {resolvedActiveTab === "furlough" && employee ? <ProfileFurloughContent employee={employee} self={Boolean(selfService)} /> : null}
+      {resolvedActiveTab === "compensatory" && selfService ? <ProfileCompensatoryContent /> : null}
       {resolvedActiveTab === "overview" ? (
-        <ProfileOverviewContent canEdit={Boolean(!selfService && (employmentAccess || isAdminView))} employee={employee} rewards={rewards} disciplines={disciplines} />
+        <ProfileOverviewContent self={Boolean(selfService)} canEdit={Boolean(!selfService && (employmentAccess || isAdminView))} employee={employee} rewards={rewards} disciplines={disciplines} />
       ) : null}
     </main>
+    </ProfileSettings>
   );
+}
+
+async function ProfileCompensatoryContent() {
+  const result = await profileData<MyCompensation>("/employees/me/compensatory");
+  if (!result.data) return <p role="alert" className="account-api-banner">{result.error}</p>;
+  const {annual, months, history} = result.data;
+  return <section className="employee-profile-furlough-grid" aria-label="Thông tin nghỉ bù">
+    <div className="employee-profile-column">
+      <ProfilePanel title="Thông tin nghỉ bù năm" id="profile-compensatory-year"><CompensatoryTables rows={annual} /></ProfilePanel>
+      <ProfilePanel title="Thông tin nghỉ bù tháng" id="profile-compensatory-month"><CompensatoryTables rows={months} monthly /></ProfilePanel>
+    </div>
+    <aside className="employee-profile-column">
+      <ProfilePanel title="Lịch sử sử dụng" id="profile-compensatory-history"><CompensatoryTables history={history} /></ProfilePanel>
+    </aside>
+  </section>;
 }

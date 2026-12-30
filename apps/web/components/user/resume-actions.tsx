@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Button, IconButton, ModalDialog } from "@/components/ui/primitives";
-import { useFloatingMenu } from "@/components/ui/form-controls";
-import { BookOpenText, CaretDown, Certificate, PencilSimple, Users } from "@/lib/icons";
+import { AdminProfileMenu, type ProfileMenuEmployee } from "./admin-profile-menu";
+import { BookOpenText, Certificate, PencilSimple, Users } from "@/lib/icons";
 import {
   canWriteGroup,
   makePersonnelRecordDrafts,
@@ -14,7 +14,6 @@ import {
   type RecordGroup,
 } from "@/lib/personnel-record-drafts";
 import type { EmployeeRecords } from "@/lib/employee-records";
-import { personnelEditHref, readPersonnelListQuery } from "@/lib/personnel-list-query";
 import { loadResumeRecords, saveResumeAction } from "@/lib/resume-actions";
 import { PersonnelTaxCode, RecordGroupRows, savePersonnelRecords } from "./personnel-edit-records";
 import { EmployeeDocumentDialog } from "./employee-documents-panel";
@@ -38,6 +37,8 @@ const titles = {
 };
 type Mode = keyof typeof titles;
 type Props = {
+  employee?: ProfileMenuEmployee;
+  canLock?: boolean;
   employeeId: string;
   permissions?: EmployeeRecords["permissions"];
   department?: string;
@@ -287,47 +288,8 @@ export function ResumeTableAction({
 
 export function ResumeActions(props: Props) {
   const { open, dialog, busy } = useResumeEditor(props);
-  const ref = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-  useFloatingMenu(menu, ref, menuRef, 260, 430);
-  const permissions = props.permissions;
-  const manage = permissions?.canManage ?? true,
-    sensitive = permissions?.canManageSensitive ?? true;
-  useEffect(() => {
-    if (!menu) return;
-    const outside = (e: Event) => {
-      if (!ref.current?.contains(e.target as Node)) setMenu(false);
-    };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setMenu(false);
-        ref.current?.querySelector("button")?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [menu]);
-  const option = (mode: Mode, label = titles[mode]) => (
-    <button
-      type="button"
-      disabled={busy}
-      onClick={() => {
-        setMenu(false);
-        void open(mode);
-      }}
-    >
-      {label}
-    </button>
-  );
-  const base =
-    "/user?customMenu=employee-profile&employeeId=" + encodeURIComponent(props.employeeId) + "&tab=";
+  const manage = props.permissions?.canManage ?? Boolean(props.admin),
+    sensitive = props.permissions?.canManageSensitive ?? Boolean(props.admin);
   return (
     <>
       {manage && (
@@ -354,42 +316,7 @@ export function ResumeActions(props: Props) {
           <span className={css.familyLabel}>{titles.family}</span>
         </button>
       )}
-      <div ref={ref} className={css.anchor}>
-        <button
-          type="button"
-          className="employee-profile-more-action"
-          aria-label="Mở thêm thao tác hồ sơ"
-          aria-expanded={menu}
-          onClick={() => setMenu(!menu)}
-        >
-          <CaretDown size={15} />
-        </button>
-        {menu && (
-          <div className={css.menu} ref={menuRef}>
-            {manage && option("work", "Cập nhật công việc")}
-            {props.admin && <a href={base + "work&assign=1"}>Kiêm nhiệm</a>}
-            {props.admin && <a href={base + "benefit&welfare=1#profile-welfare-title"}>Chế độ phúc lợi</a>}
-            <a href={base + "benefit"}>Bảo hiểm &amp; Phúc lợi</a>
-            {sensitive && option("work_permit")}
-            {sensitive && option("visa")}
-            {manage && option("certificate")}
-            {manage && option("experience")}
-            {sensitive && option("bank")}
-            {sensitive && (!manage || !props.canEdit) && (
-              <>
-                {option("national_id")}
-                {option("passport")}
-              </>
-            )}
-            {sensitive && (props.returnTab === "benefit" || !manage || !props.canEdit) && option("tax")}
-            {manage && option("document")}
-            {manage && props.canEdit && (
-              <a href={personnelEditHref(props.employeeId, readPersonnelListQuery())}>Sửa</a>
-            )}
-            {props.canViewAudit && <a href={base + "audit&returnTab=" + (props.returnTab ?? "overview")}>Lịch sử hoạt động</a>}
-          </div>
-        )}
-      </div>
+      <AdminProfileMenu {...props} manage={manage} sensitive={sensitive} busy={busy} onEditor={mode=>void open(mode)} />
       {dialog}
     </>
   );

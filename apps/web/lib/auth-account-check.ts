@@ -35,20 +35,22 @@ export async function checkHeliosAccount(accessToken: string): Promise<HeliosAcc
 // Ends the Keycloak session server-side, so SSO does not silently sign the same user back in when
 // they press "Đăng nhập" again (and they can switch to another account). Best effort.
 export async function endKeycloakSession(config: WebAuthConfig, refreshToken: string | undefined) {
-  if (!refreshToken) return;
+  if (!refreshToken) return false;
 
   const body = new URLSearchParams({ client_id: config.clientId, refresh_token: refreshToken });
   if (config.clientSecret) body.set("client_secret", config.clientSecret);
 
   try {
-    await fetch(getKeycloakLogoutUrl(config), {
+    const response = await fetch(getKeycloakLogoutUrl(config), {
+      redirect: "error",
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
       cache: "no-store",
       signal: AbortSignal.timeout(5_000)
     });
+    return response.ok;
   } catch {
-    // The refresh token expires on its own; the user simply sees the login page.
+    return false;
   }
 }

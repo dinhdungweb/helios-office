@@ -1,3 +1,15 @@
+## 30/12/2026 · HR-27 / HR-47 · Tổng hợp nhiều kỳ theo từng bảng công
+
+Bản cập nhật HR-27 và HR-47 gồm hồ sơ nhân viên, hồ sơ quản trị và sửa đăng xuất trong môi trường local. Thẻ Ý thức làm việc trên hai trang hồ sơ dùng cùng cách tổng hợp các kỳ theo từng bảng, kể cả kỳ có 0 công. Hướng dẫn, nút Đã hiểu và hai cột số đổi theo màu giao diện của người xem. Đã kiểm tra cả 9 màu trên hai trang. Đã đối chiếu 6 bảng trên Trial và thử trên Chrome ở cả hai vai trò trên HOFF local. Trial không có giờ tăng ca hoặc làm thêm dương trên hồ sơ này. Đã kiểm tra bằng dữ liệu QA và kiểm thử API. Hai phiên thử đã đăng xuất và dữ liệu tạm đã dọn. [Chi tiết đối chiếu](test-reports/2026-12-30-hr27-employee-profile.md).
+
+## 30/12/2026 · HR-47 / AU-01 · Hồ sơ quản trị và đăng xuất local
+
+Admin QA dùng localhost cổng 3276, nhân viên dùng 127.0.0.1 cùng cổng, API 4276. Chạy riêng DB QA. Đã sửa lỗi đăng xuất local, giữ cấu hình Keycloak công khai. HR-47 còn thiếu dịch vụ xóa nhân sự, SMS/Zalo, ký số, mẫu hồ sơ tùy chỉnh, ổ đĩa ngoài và tạo công việc độc lập. Chưa thử gửi email thật, khóa tài khoản, tính lương từ kỷ luật hoặc worker. Dữ liệu tạm đã dọn. Xem [kết quả và phạm vi kiểm tra](test-reports/2026-12-30-hr27-employee-profile.md).
+
+## 30/12/2026 · HR-27 / HR-28 / AT-34 / LV-39 · Hồ sơ nhân viên
+
+Kiểm tra local trên nhánh `audit/HR-27-employee-profile`, web 3276 và API 4276. Giữ mẫu QA-HR27-3012 trong cơ sở dữ liệu QA riêng, đã đóng tài khoản duyệt tạm và lưu trữ quy trình thử. Kiểm tra 7 tab, hồ sơ chờ duyệt, tài liệu và tách phép năm khỏi nghỉ bù. HR-27 còn phụ thuộc dữ liệu tùy chỉnh, chưa kết nối các dịch vụ lưu trữ ngoài. Trước khi thử duyệt tiếp cần quy trình HCNS đang hoạt động. [Báo cáo đối chiếu](test-reports/2026-12-30-hr27-employee-profile.md).
+
 ## 30/12/2026 · DV-06 / DV-07 · Điểm chấm công
 
 Ba ca production đã gắn điểm GPS 130 m. Không tự bật hoặc thay đổi chính sách. Chưa có mạng văn phòng được xác nhận. Khi có IP hoặc BSSID thật, nhập địa chỉ và gắn vào ca, thử bằng điện thoại ở hai phía ranh giới, đúng và sai mạng. MB-04 vẫn ở mức partial. [Báo cáo đối chiếu](test-reports/2026-12-30-dv06-gps-wifi-review.md).

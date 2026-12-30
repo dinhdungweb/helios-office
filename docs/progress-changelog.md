@@ -1,3 +1,33 @@
+## 30/12/2026 · HR-27 / HR-47 · Màu thẻ Ý thức làm việc
+
+Trên Chrome, mở lại hồ sơ quản trị và cá nhân của Trial. Lúc kiểm tra, tab đang chọn màu cam, hướng dẫn và số liệu màu xanh tím. Theo yêu cầu, HOFF dùng màu giao diện của từng tài khoản cho hướng dẫn, nút Đã hiểu và hai cột số. Thử 9 màu trên mỗi trang ở local, gồm cả chỉ số 0, mở lại chi tiết ngày công, khôi phục hai chủ đề và kiểm tra sau khi tải lại. Kiểm tra kiểu web và 262 kiểm thử web đạt. Không thay đổi cách tính.
+
+## 30/12/2026 · HR-27 / HR-47 · Tổng hợp các kỳ theo bảng công
+
+Đã mở hồ sơ quản trị và cá nhân trên Chrome, đối chiếu 6 bảng Trial rồi thử lại trên HOFF local bằng cả hai vai trò. Thẻ Ý thức làm việc tính theo các kỳ được xem của bảng đang chọn. Cùng 10 công, 19 kỳ hiển thị trung bình 0,5 và 17 kỳ hiển thị 0,6. Đã kiểm tra bảng 6 kỳ đều 0 công, kỳ đã chốt, chi tiết tháng và ngày, chuyển hồ sơ, quyền chọn bảng và tải lại trang. Đã dọn dữ liệu tạm. 83 kiểm thử API và 262 kiểm thử web đạt. [Kết quả và giới hạn kiểm tra](test-reports/2026-12-30-hr27-employee-profile.md).
+
+## 30/12/2026 · HR-27 / HR-47 · Ý thức làm việc
+
+So trực tiếp trên Chrome ở hồ sơ quản trị và cá nhân của Trial, kiểm tra lại cả hai vai trò ở HOFF local. Thay lịch và hai ô lọc bằng biểu tượng mắt mở menu chọn bảng công. Căn phải tiêu đề và số liệu, sửa kích thước, độ đậm, màu, hướng dẫn. Kiểm tra lần bấm đầu khi tải trang, chọn bảng, đóng menu, thu mở, tắt hướng dẫn và 6 dòng chi tiết mỗi vai trò. [Số đo và giới hạn dữ liệu](test-reports/2026-12-30-hr27-employee-profile.md).
+
+## 30/12/2026 · HR-47 / HR-45 / HR-21 / AU-01 · Hồ sơ nhân sự của quản trị
+
+Đối chiếu 6 tab admin trên Trial và HOFF local trong Chrome. Nối dữ liệu tổng quan theo nhân viên và quyền người xem, kiểm tra số công và tỷ lệ bảo hiểm, thêm lựa chọn bố cục và tác vụ theo tài khoản. Thử nhập kỷ luật nhiều dòng, đọc lại một bản ghi QA rồi dọn dữ liệu thử. Kiểm tra mở hợp đồng, nhân bản, kiêm nhiệm, tiếp nhận, tải hồ sơ và tài liệu. Đăng xuất hai lần trên cổng 3276 đều về trang đăng nhập, phiên nhân viên không mở được trang admin. Build API và web cùng 489 kiểm thử đạt. [Kết quả, dữ liệu đối chiếu và giới hạn](test-reports/2026-12-30-hr27-employee-profile.md).
+
+## 30/12/2026 · HR-27 / HR-45 · Đối chiếu hai góc nhìn hồ sơ
+
+Chrome trên 1Office Trial và HOFF local, cùng hồ sơ theo từng hệ thống. Đã kiểm tra 7 tab cá nhân, 6 tab quản trị, menu thao tác và hai dạng lịch sử. Số tab khác nhau khớp với Trial. HOFF còn thiếu dữ liệu tổng quan và bảng mức đóng ở phía quản trị. Đợt đối chiếu chỉ đọc, chưa sửa mã ứng dụng. [Kết quả và phạm vi kiểm tra](test-reports/2026-12-30-hr27-employee-profile.md).
+
+## 30/12/2026 · HR-27 / HR-28 / AT-34 / LV-39 · Hồ sơ cá nhân
+
+Đã đối chiếu 7 tab trên Chrome giữa 1Office Trial và HOFF local với tài khoản nhân viên. Sửa liên kết quá trình làm việc, hiển thị phép và nghỉ bù ngay trong hồ sơ, bổ sung chỉ số, lịch sử bảo hiểm, ngăn cập nhật và tải tài liệu. Đã kiểm tra chọn kỳ công, tải PDF, hiện dữ liệu học tập sau duyệt, từ chối thay nguyên quán và loại phiếu lương nháp. Duyệt bằng dịch vụ HOFF với người duyệt mô phỏng trong môi trường QA.
+
+Đã kiểm tra lại trên Chrome sau khi tách quỹ. Phép năm giữ 0 ngày, nghỉ bù còn 3 giờ sau khi cộng 4 và dùng 1. API đạt 131 kiểm thử và 9 kiểm thử đầu cuối. Web đạt 253 kiểm thử giao diện và 2 kiểm thử thu nhập. Build và kiểm tra kiểu đều đạt. [Báo cáo, cách cấu hình và phạm vi còn thiếu](test-reports/2026-12-30-hr27-employee-profile.md).
+
+## 30/12/2026 · AU-05 / HR-27 / HR-28 · Đối chiếu Hồ sơ của tôi
+
+Chrome với nhân viên QA trên HOFF local, 1Office Trial và phiên cá nhân 1Office công ty. Đã mở toàn bộ tab, xác minh liên kết quá trình làm việc sai ngữ cảnh, bốn nhóm chỉ số gán sẵn dấu gạch ngang, điều hướng quỹ phép và khác biệt khi cập nhật. Đã thử lưu, tải lại và khôi phục địa chỉ QA. [Báo cáo và phạm vi kiểm tra](test-reports/2026-12-30-hr27-employee-profile.md).
+
 ## 30/12/2026 · AT-09, AT-12, AT-24, AT-25 · Lịch công của nhân viên
 
 1Office Trial trên Chrome HELIOSOFFICIAL và phiên nhân viên BASIC tách riêng. Nhân viên không có menu Đơn từ vẫn mở được tám mẫu từ ngày 15/12. Kiểm tra checkin/out, nghỉ, vắng mặt, làm thêm, công tác, đổi ca, tăng ca và làm theo chế độ. Không gửi duyệt. Người dùng thử 13155 giữ nhóm cũ, đã khóa lại. Bốn mẫu cá nhân và danh sách chia sẻ trống của tài khoản này khác dữ liệu quản trị.

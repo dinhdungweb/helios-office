@@ -7,7 +7,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { EMPLOYEE_MANAGE_KEYS } from "../employees/employee-permissions";
 import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
-import type { CreateEmployeeDisciplineDto } from "./employee-disciplines.dto";
+import type { CreateEmployeeDisciplineDto, CreateInternalDisciplinesDto } from "./employee-disciplines.dto";
 
 const compensationField = { table: "EmployeeDiscipline", column: "compensation" };
 const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
@@ -34,7 +34,7 @@ export class EmployeeDisciplinesService {
       this.salary.access(user, employeeId),
       rows,
       canAdd ? this.prisma.internalPenalty.findMany({
-        where: { status: "active" }, select: { id: true, violation: true },
+        where: { status: "active", archivedAt: null }, select: { id: true, violation: true },
         orderBy: [{ violation: "asc" }, { id: "asc" }]
       }) : []
     ]);
@@ -57,43 +57,62 @@ export class EmployeeDisciplinesService {
   }
 
   async create(user: AuthenticatedUser, employeeId: string, dto: CreateEmployeeDisciplineDto) {
-    if (!(await this.canManage(user, employeeId))) throw new ForbiddenException("Cần quyền quản lý hồ sơ trong phạm vi.");
+    if (/^INTERNAL:/i.test(dto.decisionNumber)) throw new BadRequestException("Số quyết định trùng tiền tố mã nội bộ.");
+    const [record]=await this.save(user,employeeId,[dto]);
+    return record;
+  }
 
-    const hasCompensation = dto.compensation != null;
-    if (hasCompensation !== (dto.execution != null)) {
+  async createInternal(user:AuthenticatedUser,employeeId:string,batch:CreateInternalDisciplinesDto) {
+    // Unique per employee and batch. An internal reference is not a formal decision.
+    const rows=batch.rows.map(({date,...fields},index)=>({
+      ...fields,decisionNumber:"INTERNAL:"+batch.batchId+":"+index,decisionDate:date,effectiveDate:date
+    }));
+    if (!rows.length || rows.some(row=>row.execution==null || row.compensation==null)) {
+      throw new BadRequestException("Nhập đầy đủ ngày, lỗi vi phạm, số tiền và hình thức phạt.");
+    }
+    return this.save(user,employeeId,rows,true);
+  }
+
+  private async save(user: AuthenticatedUser, employeeId: string, items: CreateEmployeeDisciplineDto[],internal=false) {
+    if (!(await this.canManage(user, employeeId))) throw new ForbiddenException("Cần quyền quản lý hồ sơ trong phạm vi.");
+    if(items.some(dto=>(dto.compensation!=null)!==(dto.execution!=null))) {
       throw new BadRequestException("Nhập cả mức bồi hoàn và hình thức thực thi.");
     }
-    if (hasCompensation && !(await this.salary.access(user, employeeId)).canManage) {
+    if (items.some(dto=>dto.compensation!=null) && !(await this.salary.access(user, employeeId)).canManage) {
       throw new ForbiddenException("Cần quyền quản lý lương để nhập mức bồi hoàn.");
     }
-    const decisionNumber = dto.decisionNumber.toUpperCase();
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const penalty = await tx.internalPenalty.findFirst({
-          where: { id: dto.penaltyId, status: "active" }, select: { id: true, violation: true }
-        });
-        if (!penalty) throw new BadRequestException("Hình thức kỷ luật không còn hoạt động. Hãy chọn lại.");
+        const records:{id:string}[]=[];
+        for(const dto of items){
+          const decisionNumber=dto.decisionNumber.toUpperCase();
+          const penalty = await tx.internalPenalty.findFirst({
+            where: { id: dto.penaltyId, status: "active", archivedAt: null }, select: { id: true, violation: true }
+          });
+          if (!penalty) throw new BadRequestException("Hình thức kỷ luật không còn hoạt động. Hãy chọn lại.");
 
-        const record = await tx.employeeDiscipline.create({
-          data: {
-            employeeId, penaltyId: penalty.id, penaltyName: penalty.violation, decisionNumber,
-            decisionDate: day(dto.decisionDate), effectiveDate: day(dto.effectiveDate),
-            issuingAuthority: dto.issuingAuthority?.trim() || null, reason: dto.reason?.trim() || null,
-            compensation: dto.compensation == null ? null : this.pii.encryptAmount(dto.compensation, compensationField),
-            execution: dto.execution ?? null
-          },
-          select: { id: true }
-        });
-        await tx.auditLog.create({ data: {
-          ...this.audit.contextFields(), actorId: user.account?.employeeId, action: "employee.discipline.create",
-          entityType: "Employee", entityId: employeeId,
-          afterValue: { disciplineId: record.id, penaltyId: penalty.id, decisionNumber, effectiveDate: dto.effectiveDate }
-        } });
-        return record;
+          const record = await tx.employeeDiscipline.create({
+            data: {
+              employeeId, penaltyId: penalty.id, penaltyName: penalty.violation, decisionNumber,
+              decisionDate: day(dto.decisionDate), effectiveDate: day(dto.effectiveDate),
+              issuingAuthority: dto.issuingAuthority?.trim() || null, reason: dto.reason?.trim() || null,
+              compensation: dto.compensation == null ? null : this.pii.encryptAmount(dto.compensation, compensationField),
+              execution: dto.execution ?? null
+            },
+            select: { id: true }
+          });
+          await tx.auditLog.create({ data: {
+            ...this.audit.contextFields(), actorId: user.account?.employeeId, action: "employee.discipline.create",
+            entityType: "Employee", entityId: employeeId,
+            afterValue: { disciplineId: record.id, penaltyId: penalty.id, decisionNumber, effectiveDate: dto.effectiveDate }
+          } });
+          records.push(record);
+        }
+        return records;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        if (error.code === "P2002") throw new ConflictException("Hồ sơ đã có kỷ luật với số quyết định này.");
+        if (error.code === "P2002") throw new ConflictException(internal?"Đợt kỷ luật đã được lưu. Tải lại hồ sơ để kiểm tra.":"Hồ sơ đã có kỷ luật với số quyết định này.");
         if (error.code === "P2003" || error.code === "P2034") throw new ConflictException("Dữ liệu vừa thay đổi. Tải lại hồ sơ và thử lại.");
       }
       throw error;

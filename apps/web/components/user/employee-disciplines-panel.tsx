@@ -132,12 +132,17 @@ export function EmployeeDisciplinesPanel({ employeeId, employeeName, result }: {
               <li className="profile-discipline-item" key={entry.id}>
                 <span className="profile-discipline-icon"><ClipboardText size={22} aria-hidden="true" /></span>
                 <div>
-                  <h3>{entry.penaltyName} · {entry.decisionNumber}</h3>
-                  <p>Quyết định ngày {formatDay(entry.decisionDate)} · Hiệu lực {formatDay(entry.effectiveDate)}</p>
+                  {entry.decisionNumber.startsWith("INTERNAL:") ? <>
+                    <h3>{entry.penaltyName}</h3>
+                    <p>Kỷ luật nội bộ · Ngày vi phạm {formatDay(entry.effectiveDate)}</p>
+                  </> : <>
+                    <h3>{entry.penaltyName} · {entry.decisionNumber}</h3>
+                    <p>Quyết định ngày {formatDay(entry.decisionDate)} · Hiệu lực {formatDay(entry.effectiveDate)}</p>
+                  </>}
                   {entry.issuingAuthority ? <p>{entry.issuingAuthority}</p> : null}
                   {entry.reason ? <p>{entry.reason}</p> : null}
                   {data.permissions.canViewCompensation && entry.compensation !== null ? (
-                    <p>Mức bồi hoàn {vnd.format(entry.compensation)}{entry.execution ? ` · ${disciplineExecutions[entry.execution]}` : ""}</p>
+                    <p>{entry.decisionNumber.startsWith("INTERNAL:")?"Số tiền":"Mức bồi hoàn"} {vnd.format(entry.compensation)}{entry.execution ? ` · ${entry.decisionNumber.startsWith("INTERNAL:")&&entry.execution==="settled"?"Đã phạt":disciplineExecutions[entry.execution]}` : ""}</p>
                   ) : null}
                 </div>
               </li>

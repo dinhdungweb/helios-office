@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import {RequestCloudPicker} from "./request-cloud-picker";
+import css from "./admin-profile.module.css";
 import { CollapseButton } from "@/components/user/collapse-button";
 import { FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -27,13 +29,15 @@ function documentHref(employeeId: string, documentId: string) {
   return `/api/employees/${encodeURIComponent(employeeId)}/documents/${encodeURIComponent(documentId)}`;
 }
 
-export function EmployeeDocumentDialog({ employeeId, action, onClose }: {
+export function EmployeeDocumentDialog({ employeeId, action, onClose, fromLibrary=false }: {
+  fromLibrary?:boolean;
   employeeId: string;
   action: DocumentAction;
   onClose: () => void;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [picked,pick]=useState<File>();
   const [fieldName, setFieldName] = useState(UPLOAD_OPTIONS[0].value);
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -47,6 +51,10 @@ export function EmployeeDocumentDialog({ employeeId, action, onClose }: {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    if(fromLibrary&&action.kind==="upload"){
+      if(!picked)return setError("Chọn tệp từ thư viện HOffice.");
+      form.set("file",picked);
+    }
     setError("");
     start(async () => {
       const result = action.kind === "upload"
@@ -78,18 +86,23 @@ export function EmployeeDocumentDialog({ employeeId, action, onClose }: {
                 options={UPLOAD_OPTIONS} defaultValue={fieldName} placeholder="Chọn nhóm tài liệu"
                 onValueChange={setFieldName} disabled={pending} />
             </div>
-            <label className="account-dialog-field">
+            {fromLibrary ? (
+              <div className={css.library}>
+                {picked ? <p>{picked.name} <button type="button" disabled={pending} className="secondary-button" onClick={()=>pick(undefined)}>Chọn lại</button></p>
+                : <RequestCloudPicker id="profile-admin-library" disabled={pending} onSelect={pick} onClose={close}/>}
+              </div>
+            ) : <label className="account-dialog-field">
               <span>Tệp đính kèm</span>
               <input name="file" type="file" required disabled={pending}
                 accept={IMAGE_FIELDS.has(fieldName) ? IMAGE_TYPES.join(",") : ".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp"} />
-            </label>
+            </label>}
             <p className="password-dialog-target">Dung lượng tối đa 5 MB mỗi tệp.</p>
           </>
         ) : <p>Bạn muốn xóa <strong>{action.document.fileName}</strong> khỏi hồ sơ?</p>}
         {error ? <p role="alert" className="account-dialog-error">{error}</p> : null}
         <div className="account-dialog-actions">
           <button type="button" className="secondary-button" disabled={pending} onClick={close}>Hủy</button>
-          <button type="submit" className="primary-button" disabled={pending}>
+          <button type="submit" className="primary-button" disabled={pending || (fromLibrary && !picked)}>
             {pending ? "Đang xử lý…" : action.kind === "upload" ? "Tải lên" : "Xóa tài liệu"}
           </button>
         </div>

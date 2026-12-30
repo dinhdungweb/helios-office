@@ -1,7 +1,7 @@
 import { EmployeeDisciplineExecution } from "@prisma/client";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { Transform } from "class-transformer";
-import { IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
+import { Transform, Type } from "class-transformer";
+import { ArrayMaxSize, ArrayMinSize, IsArray, ValidateNested, IsDateString, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from "class-validator";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -31,4 +31,17 @@ export class CreateEmployeeDisciplineDto {
 
   @ApiPropertyOptional({ enum: EmployeeDisciplineExecution }) @IsOptional() @IsEnum(EmployeeDisciplineExecution)
   execution?: EmployeeDisciplineExecution;
+}
+
+export class InternalDisciplineRowDto {
+  @ApiProperty({format:"uuid"}) @IsUUID() penaltyId!: string;
+  @ApiProperty({format:"date"}) @Matches(datePattern) @IsDateString({strict:true}) date!:string;
+  @ApiProperty() @IsInt() @Min(1) @Max(Number.MAX_SAFE_INTEGER) compensation!:number;
+  @ApiProperty({enum: EmployeeDisciplineExecution}) @IsEnum(EmployeeDisciplineExecution) execution!:EmployeeDisciplineExecution;
+  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) reason?:string;
+}
+export class CreateInternalDisciplinesDto {
+  @ApiProperty({format:"uuid"}) @IsUUID("4") batchId!:string;
+  @ApiProperty({type:[InternalDisciplineRowDto]}) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100)
+  @ValidateNested({each:true}) @Type(()=>InternalDisciplineRowDto) rows!:InternalDisciplineRowDto[];
 }

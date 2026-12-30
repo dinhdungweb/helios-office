@@ -23,6 +23,8 @@ export class EmployeeRecordFilePolicies implements OnModuleInit {
         canUpload: async (user, owner) => {
           if (owner.ownerType !== "Employee" || !user.account) return false;
           const access = await this.records.access(user, owner.ownerId);
+          // A personal study document stays private until the approved qualification links it.
+          if (purpose === "employee_certificate" && access.isSelf) return true;
           return purpose === "employee_record_image" ? access.canManageSensitive : access.canManage;
         },
         canRead: (user, file) => this.canRead(purpose, user, file),

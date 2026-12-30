@@ -8,7 +8,7 @@ type UserProfilePageProps = {
 };
 
 function resolveProfileTab(tab?: string): ProfileTabKey {
-  if (tab === "resume" || tab === "work" || tab === "benefit" || tab === "allowance" || tab === "furlough") {
+  if (tab === "resume" || tab === "work" || tab === "benefit" || tab === "allowance" || tab === "furlough" || tab === "compensatory") {
     return tab;
   }
 

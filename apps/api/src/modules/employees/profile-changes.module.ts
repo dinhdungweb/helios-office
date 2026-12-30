@@ -5,6 +5,7 @@ import { ProfileChangeHandler } from "./profile-change.handler";
 
 @Module({
   imports: [ApprovalsModule, EmployeeRecordsModule],
-  providers: [ProfileChangeHandler]
+  providers: [ProfileChangeHandler],
+  exports: [ProfileChangeHandler]
 })
 export class ProfileChangesModule {}

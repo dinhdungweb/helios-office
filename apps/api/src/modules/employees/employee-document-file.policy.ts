@@ -8,7 +8,7 @@ import { EMPLOYEE_DIRECTORY_KEYS, EMPLOYEE_MANAGE_KEYS } from "./employee-permis
 
 // Employee profile documents (CCCD, degrees, contracts on file...):
 // - read: the employee themself, or anyone who may view profiles and has the employee in scope;
-// - upload/delete: profile managers with the employee in scope.
+// - self uploads are attached under a fixed field by the personal endpoint. Only HR may delete.
 @Injectable()
 export class EmployeeDocumentFilePolicy implements FileAccessPolicy, OnModuleInit {
   readonly purpose = "employee_document" as const;
@@ -23,6 +23,7 @@ export class EmployeeDocumentFilePolicy implements FileAccessPolicy, OnModuleIni
   }
 
   async canUpload(user: AuthenticatedUser, owner: FileOwner) {
+    if (owner.ownerType === "Employee" && owner.ownerId && owner.ownerId === user.account?.employeeId) return true;
     return this.holdsAny(user, EMPLOYEE_MANAGE_KEYS) && this.inScope(user, EMPLOYEE_MANAGE_KEYS, owner.ownerId);
   }
 
@@ -34,7 +35,7 @@ export class EmployeeDocumentFilePolicy implements FileAccessPolicy, OnModuleIni
   }
 
   async canDelete(user: AuthenticatedUser, file: StoredFile) {
-    return Boolean(file.ownerId) && this.canUpload(user, { ownerType: "Employee", ownerId: file.ownerId! });
+    return Boolean(file.ownerId) && this.holdsAny(user, EMPLOYEE_MANAGE_KEYS) && this.inScope(user, EMPLOYEE_MANAGE_KEYS, file.ownerId!);
   }
 
   private holdsAny(user: AuthenticatedUser, keys: string[]) {
