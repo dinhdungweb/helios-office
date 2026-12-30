@@ -54,13 +54,14 @@ export function PayrollTax({ report, term }: { report: PayrollTaxReport; term: s
     load(() => router.push(`${payrollTaxPath}?${payrollTaxFilterQuery(filter)}` as Route));
   }
 
-  function download() {
+  function download(kind: "export" | "form") {
     setError("");
+    const failed = kind === "form" ? "Không tạo được tờ khai thuế TNCN." : "Không xuất được bảng thuế TNCN.";
     runExport(async () => {
       try {
-        const response = await fetch(`/api/payroll/tax/export?${payrollTaxFilterQuery(current)}`);
+        const response = await fetch(`/api/payroll/tax/${kind}?${payrollTaxFilterQuery(current)}`);
         if (!response.ok) {
-          setError(response.status === 403 ? "Cần quyền quản lý lương và xác thực bảo mật." : "Không xuất được bảng thuế TNCN.");
+          setError(response.status === 403 ? "Cần quyền quản lý lương và xác thực bảo mật." : failed);
           return;
         }
         const url = URL.createObjectURL(await response.blob());
@@ -72,7 +73,7 @@ export function PayrollTax({ report, term }: { report: PayrollTaxReport; term: s
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       } catch {
-        setError("Không xuất được bảng thuế TNCN.");
+        setError(failed);
       }
     });
   }
@@ -106,8 +107,8 @@ export function PayrollTax({ report, term }: { report: PayrollTaxReport; term: s
             <footer><Button type="submit" variant="primary">CẬP NHẬT</Button><Button onClick={() => { setOpen(false); trigger.current?.focus(); }}>HỦY BỎ</Button></footer>
           </form>}
         </div>
-        <button type="button" className={list.toolbarButton} disabled={exporting || !report.rows.length} onClick={download}><Export size={15} aria-hidden="true" /> {exporting ? "Đang xuất…" : "Export"}</button>
-        <button type="button" className={list.toolbarButton} disabled><FormTemplate size={15} aria-hidden="true" /> Biểu mẫu</button>
+        <button type="button" className={list.toolbarButton} disabled={exporting || !report.rows.length} onClick={() => download("export")}><Export size={15} aria-hidden="true" /> {exporting ? "Đang xuất…" : "Export"}</button>
+        <button type="button" className={list.toolbarButton} disabled={exporting} onClick={() => download("form")}><FormTemplate size={15} aria-hidden="true" /> Biểu mẫu</button>
       </div>
     </div>
     <div className={list.tableArea}>

@@ -17,9 +17,12 @@ import { RequireTwoFactorStepUp } from "../auth/two-factor.decorators";
 import { SENSITIVE_VIEW_PERMISSIONS } from "../employee-records/employee-records.service";
 import { openPayrollCalculation, openPayrollImportData } from "./payroll-money";
 import { linksPayrollSummary } from "./payroll-summary-link";
+import { writePayrollTaxForm } from "./payroll-tax-form";
 import { companyOf, payrollTaxFigures, type PayrollTaxEntry, type PayrollTaxView } from "./payroll-tax";
 
 const manage = "permission.payroll.manage";
+// The sample company number a new installation starts with. It must never reach a tax form.
+const sampleTaxCode = "0109998887";
 const taxCodeField = { table: "Employee", column: "taxCode" };
 
 export class PayrollTaxQueryDto {
@@ -41,6 +44,11 @@ export function payrollTaxPeriod(query: PayrollTaxQueryDto, now = new Date()) {
       : [...new Set((query.months ?? String(Number(thisMonth))).split(",").map(Number))].sort((a, b) => a - b);
   return { view, year, quarter, months, keys: months.map((month) => `${year}-${String(month).padStart(2, "0")}`),
     label: view === "year" ? `năm ${year}` : view === "quarter" ? `quý ${quarter}/${year}` : `tháng ${months.map((month) => String(month).padStart(2, "0")).join(", ")}/${year}` };
+}
+
+// "Kỳ tính thuế" on the tax forms.
+export function payrollTaxFormPeriod({ view, year, quarter, months }: Pick<ReturnType<typeof payrollTaxPeriod>, "view" | "year" | "quarter" | "months">) {
+  return view === "year" ? `Năm ${year}` : view === "quarter" ? `Quý ${quarter} năm ${year}` : `Tháng ${months.join(", ")} năm ${year}`;
 }
 
 const plain = (value: string | null | undefined) => (value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
@@ -93,6 +101,30 @@ export class PayrollTaxController {
     return new StreamableFile(body, { type: XLSX_MIME_TYPE, disposition: `attachment; filename="thue-tncn-${name}.xlsx"` });
   }
 
+  @Get("form")
+  @SkipAudit()
+  @Header("Cache-Control", "private, no-store")
+  async form(@CurrentUser() user: AuthenticatedUser, @Query() query: PayrollTaxQueryDto) {
+    // The form covers everyone in the company, whatever the page is searching for.
+    const report = await this.report(user, { ...query, q: undefined });
+    const company = report.companies.find(({ id }) => id === report.companyId)?.name ?? "";
+    const annual = report.view === "year";
+    const body = await writePayrollTaxForm({ annual, rows: report.rows, company, period: payrollTaxFormPeriod(report),
+      taxCode: report.companyId && report.companyId === report.rootCompanyId ? await this.companyTaxCode() : "",
+      signedOn: new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date()) });
+    await this.record(user, "payroll_tax.form", report);
+    const suffix = plain(company).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return new StreamableFile(body, { type: XLSX_MIME_TYPE, disposition: `attachment; filename="${annual ? "QTT" : "KK"}-TNCN${suffix && `-${suffix}`}.xlsx"` });
+  }
+
+  // The settings hold one company, so its number only belongs to the root company.
+  private async companyTaxCode() {
+    const setting = await this.prisma.adminSetting.findUnique({ where: { key: "company-info" }, select: { payload: true } });
+    const items = (setting?.payload as { identityInfo?: { id: string; value: string }[] } | null)?.identityInfo;
+    const value = Array.isArray(items) ? items.find(({ id }) => id === "tax-code")?.value?.trim() ?? "" : "";
+    return value === sampleTaxCode ? "" : value;
+  }
+
   private record(user: AuthenticatedUser, action: string, report: { view: string; label: string; companyId: string; rows: unknown[] }) {
     return this.prisma.auditLog.create({ data: { ...this.audit.contextFields(), actorId: user.account?.employeeId, actorAccountId: user.account?.id,
       action, entityType: "PayrollTax", entityId: "list", afterValue: { period: report.label, companyId: report.companyId, count: report.rows.length } } });
@@ -113,7 +145,8 @@ export class PayrollTaxController {
       this.prisma.department.findMany({ select: { id: true, name: true, parentId: true, permissionStructure: true, archivedAt: true }, orderBy: { name: "asc" } })
     ]);
     const companies = departments.filter((row) => row.permissionStructure === "company" && !row.archivedAt).map(({ id, name, parentId }) => ({ id, name, parentId }));
-    const companyId = query.company ?? (companies.find(({ parentId }) => !parentId) ?? companies[0])?.id ?? "";
+    const rootCompanyId = (companies.find(({ parentId }) => !parentId) ?? companies[0])?.id ?? "";
+    const companyId = query.company ?? rootCompanyId;
     if (companyId && !companies.some(({ id }) => id === companyId)) throw new BadRequestException("Công ty không có trong sơ đồ tổ chức.");
 
     const sources = cycles.map((cycle) => ({ ...cycle, month: cycle.periodStart.toISOString().slice(0, 7) }))
@@ -146,11 +179,11 @@ export class PayrollTaxController {
       return [{ id: employee.id, code: employee.code, name: employee.fullName,
         taxCode: !employee.taxCode ? null : sensitive.has(employee.id) ? this.pii.decrypt(employee.taxCode, taxCodeField) : this.pii.mask(employee.taxCodeLast4),
         position: employee.position?.name ?? null, company: company?.name ?? null, contract: contract?.contractType?.name ?? contract?.type ?? null,
-        // Helios does not record who authorised the company to settle their tax, so it stays empty.
-        authorized: null, ...payrollTaxFigures(period.view, entries.get(employee.id)!) }];
+        // Always "Có" on 1Office too: the profile has no field for it.
+        authorized: "Có", ...payrollTaxFigures(period.view, entries.get(employee.id)!) }];
     }).sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true }));
     const { view, year, quarter, months, label } = period;
-    return { view, year, quarter, months, label, companyId, companies: companies.map(({ id, name }) => ({ id, name })), rows,
+    return { view, year, quarter, months, label, companyId, rootCompanyId, companies: companies.map(({ id, name }) => ({ id, name })), rows,
       fullTaxCodes: employees.some((employee) => employee.taxCode && sensitive.has(employee.id)) };
   }
 

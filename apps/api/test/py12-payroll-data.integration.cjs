@@ -115,13 +115,31 @@ async function main() {
   grants = [{}];
   assert.equal((await tax.list(viewer, { view: "year", year: "2026" })).rows[0].taxCode, "8012345678");
   assert.equal(await db.auditLog.count({ where: { action: "payroll_tax.view" } }), 1);
-  const taxFile = new Workbook();
-  await taxFile.xlsx.load(await tax.export(viewer, { view: "year", year: "2026" }).then((sent) => new Promise((resolve, reject) => {
-    const parts = []; sent.getStream().on("data", (part) => parts.push(part)).on("end", () => resolve(Buffer.concat(parts))).on("error", reject);
-  })));
-  const sheet = taxFile.worksheets[0];
+  const open = async (sent) => {
+    const parts = [];
+    for await (const part of sent.getStream()) parts.push(part);
+    const book = new Workbook();
+    await book.xlsx.load(Buffer.concat(parts));
+    return book.worksheets[0];
+  };
+  const sheet = await open(await tax.export(viewer, { view: "year", year: "2026" }));
   assert.deepEqual([sheet.getCell("I1").value, sheet.getCell("J1").value, sheet.getCell("J2").value, sheet.getCell("C3").value, sheet.getCell("I3").value],
     ["Tổng thu nhập chịu thuế", "Giảm trừ", "Số người phụ thuộc", "8012345678", 40000000]);
+  // The sample number of a new installation stays off the form.
+  const formTaxCode = async (value) => {
+    const payload = { identityInfo: [{ id: "tax-code", value }] };
+    await db.adminSetting.upsert({ where: { key: "company-info" }, update: { payload },
+      create: { key: "company-info", tier: "system", category: "QA", title: "QA", summary: "", owner: "QA", payload } });
+    const form = await tax.form(viewer, { view: "year", year: "2026", q: "không có ai" });
+    assert.match(form.getHeaders().disposition, /QTT-TNCN-CONG-TY-QA\.xlsx/);
+    const page = await open(form);
+    const cells = [];
+    page.eachRow((line) => line.eachCell((cell) => { if (cell.master === cell) cells.push(cell.value); }));
+    assert.equal(cells[cells.indexOf("[16]") + 2], 1);
+    return cells[cells.indexOf("Mã số thuế:") + 1];
+  };
+  assert.equal(await formTaxCode("0312345678"), "0312345678");
+  assert.notEqual(await formTaxCode("0109998887"), "0109998887");
 
   // PY-06: inactive templates come back, deleted ones leave the list but their cycles keep working.
   await db.payrollCycle.update({ where: { id: cycle.id }, data: { status: "draft" } });
