@@ -111,7 +111,7 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
     {value.source === "attendance" && <>
       <PayrollField label="Lấy từ bảng chấm công" empty={!value.attendance} help="Danh sách nhân sự bảng lương lấy từ bảng chấm công">
         <FormSelect ariaLabel="Lấy từ bảng chấm công" menuLabel="Bảng chấm công" clearable value={value.attendance}
-          options={[{ value: "company", label: "Bảng công toàn bộ công ty" }, ...(catalog?.attendanceTemplates ?? []).map(row => ({ value: row.id, label: row.name }))]}
+          options={(catalog?.attendanceTemplates ?? []).map(row => ({ value: row.id, label: row.name }))}
           onValueChange={attendance => update({ attendance })} placeholder="Lấy từ bảng chấm công" floating disabled={disabled || !options} />
       </PayrollField>
       <PayrollField label="Phòng ban áp dụng" required empty={!value.departmentIds.length} error={errors.departments}>

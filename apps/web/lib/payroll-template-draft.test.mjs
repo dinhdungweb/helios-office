@@ -20,7 +20,8 @@ test("PY-03 saving turns empty choices into stored defaults and reopening keeps 
   const saved = savedDefaults({ ...templateDraft(), positionIds: ["all"], showPayslip: undefined, viewerRules: [{ subjects: [], scope: "" }] });
   assert.deepEqual([saved.positionIds, saved.attendanceTemplateId, saved.showPayslip, saved.viewerRules], [[], null, false, []]);
   assert.equal("attendance" in saved, false);
-  assert.deepEqual([templateDraft(saved).positionIds, templateDraft(saved).attendance], [["all"], "company"]);
+  assert.deepEqual([templateDraft(saved).positionIds, templateDraft(saved).attendance], [["all"], ""]);
+  assert.equal(templateDraft(savedDefaults({ ...templateDraft(), attendance: "board" })).attendance, "board");
   assert.deepEqual(savedColumns([{ ...emptyColumn(1), source: "formula" }])[0].summaryAggregate, "sum");
 });
 

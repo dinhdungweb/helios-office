@@ -15,12 +15,12 @@ export function templateDraft(saved?: PayrollTemplateDefaults | null, keyword = 
   if (!saved) return { keyword, source: keyword ? "manual" : "attendance", attendance: "", departmentIds: [], positionIds: [], managerIds: [], followerIds: [],
     showPayslip: true, linkSummary: true, description: "", payrollMethod: "day_work", viewerRules: [] };
   const { attendanceTemplateId, ...rest } = saved;
-  return { ...rest, attendance: saved.source === "attendance" ? attendanceTemplateId ?? "company" : "", linkSummary: saved.linkSummary !== false, viewerRules: saved.viewerRules ?? [],
+  return { ...rest, attendance: saved.source === "attendance" ? attendanceTemplateId ?? "" : "", linkSummary: saved.linkSummary !== false, viewerRules: saved.viewerRules ?? [],
     positionIds: saved.source === "attendance" && !saved.positionIds.length ? [allPositions] : saved.positionIds };
 }
 
 export function savedDefaults({ attendance, ...draft }: PayrollTemplateDraft): PayrollTemplateDefaults {
-  return { ...draft, attendanceTemplateId: attendance && attendance !== "company" ? attendance : null, showPayslip: draft.showPayslip ?? false,
+  return { ...draft, attendanceTemplateId: attendance || null, showPayslip: draft.showPayslip ?? false,
     linkSummary: draft.linkSummary ?? false, positionIds: draft.positionIds.filter((id) => id !== allPositions),
     viewerRules: draft.viewerRules.flatMap(({ subjects, scope }) => subjects.length && scope ? [{ subjects, scope }] : []) };
 }
