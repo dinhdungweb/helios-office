@@ -1,4 +1,3 @@
-import { ConflictException } from "@nestjs/common";
 import { PayrollCyclesService } from "./payroll-cycles.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 
@@ -16,10 +15,11 @@ function setup() {
     payrollCycle: { create: jest.fn().mockResolvedValue({ id: "cycle" }) },
     adminSetting: { findUnique: jest.fn().mockResolvedValue(null) }, auditLog: { create: jest.fn() }
   };
-  const prisma = { $transaction: jest.fn(async work => work(tx)) };
+  const prisma = { $transaction: jest.fn(async work => work(tx)), payrollTemplateVersion: { findUnique: jest.fn(async () => pinned) } };
+  const attendance = { open: jest.fn() };
   const scopes = { resolve: jest.fn().mockResolvedValue({ level: "company" }), employeeWhere: jest.fn().mockReturnValue({}) };
-  const service = new PayrollCyclesService(prisma as never, { contextFields: () => ({}) } as never, scopes as never, {} as never);
-  return { service, tx, pinned };
+  const service = new PayrollCyclesService(prisma as never, { contextFields: () => ({}) } as never, scopes as never, {} as never, attendance as never);
+  return { service, tx, pinned, attendance };
 }
 const input = { templateId: "template", templateVersion: 1, month: "2026-11" };
 
@@ -34,10 +34,27 @@ it("inherits the pinned version's source, people settings, payslip flag and expl
   });
 });
 
-it("still refuses an attendance default when the source month is not locked", async () => {
+it("creates from an attendance month that is not locked yet, like 1Office", async () => {
   const { service, tx } = setup(); tx.$queryRaw.mockReset().mockResolvedValueOnce([{ currentVersion: 1, archivedAt: null }]).mockResolvedValue([]);
-  await expect(service.create(actor, input)).rejects.toBeInstanceOf(ConflictException);
-  expect(tx.payrollCycle.create).not.toHaveBeenCalled();
+  await service.create(actor, input);
+  const data = tx.payrollCycle.create.mock.calls[0][0].data;
+  expect(data.members.createMany.data).toEqual([{ employeeId: "employee" }]);
+  expect(data.lockedAttendanceAt).toBeUndefined();
+});
+
+it("stores the current figures of a board that is still open", async () => {
+  const { service, tx, pinned, attendance } = setup();
+  Object.assign(pinned, { configuration: { ...defaults, attendanceTemplateId: "attendance-template" } });
+  const row = { employeeId: "employee", from: "2026-11-01", to: "2026-11-30", standardUnits: 21, computed: { CAL_WORKDAY: 4 }, days: [] };
+  attendance.open.mockResolvedValue({ version: 1, templateId: "attendance-template", name: "QA", month: "2026-11", lockedAt: null, from: row.from, to: row.to, rows: [row, { ...row, employeeId: "other" }] });
+  Object.assign(tx, { attendanceTemplate: { findFirst: jest.fn().mockResolvedValue({ id: "attendance-template", name: "QA", createdById: "admin", viewerRules: [] }) },
+    attendanceTemplatePeriod: { findUnique: jest.fn().mockResolvedValue(null) } });
+  const user = { ...actor, account: { id: "admin", adminRole: "system_admin" } } as AuthenticatedUser;
+  await service.create(user, input);
+  expect(attendance.open).toHaveBeenCalledWith(user, "attendance-template", "2026-11");
+  const data = tx.payrollCycle.create.mock.calls[0][0].data;
+  expect(data.application.attendanceTemplate).toMatchObject({ lockedAt: null, rows: [row] });
+  expect(data.lockedAttendanceAt).toBeUndefined();
 });
 
 it("allows an explicit manual cycle without silently adding every employee from template filters", async () => {

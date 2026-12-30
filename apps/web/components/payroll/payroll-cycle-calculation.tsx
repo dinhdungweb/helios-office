@@ -112,7 +112,7 @@ export function PayrollCycleInputDialog({ cycleId, employeeId, name, columns, ou
     <form className={styles.calculationForm} hidden={Boolean(verification)} onSubmit={submit}>
       <div className={styles.calculationBody}>
         <h3>Nhập số liệu</h3>
-        {automatic && <p>Dữ liệu hệ thống lấy từ bảng chấm công đã chốt và hồ sơ lương có hiệu lực.</p>}
+        {automatic && <p>Dữ liệu hệ thống lấy từ bảng chấm công và hồ sơ lương có hiệu lực.</p>}
         <div className={styles.outputFields}>
           <label className="form-field"><span>Cột thực lĩnh</span>
             <FormSelect ariaLabel="Cột thực lĩnh" menuLabel="Cột thực lĩnh" placeholder="Chọn cột thực lĩnh" required floating

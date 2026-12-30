@@ -39,7 +39,7 @@ export class PayrollCyclePreviewController {
   @HttpCode(200)
   @Header("Cache-Control", "no-store")
   @SkipAudit()
-  @ApiOperation({ summary: "Tính thử kỳ lương của một nhân sự bằng bảng công đã chốt" })
+  @ApiOperation({ summary: "Tính thử kỳ lương của một nhân sự bằng bảng công" })
   preview(@CurrentUser() user: AuthenticatedUser, @Param("id", PayrollCycleIdPipe) id: string, @Body() input: PayrollCyclePreviewDto) {
     return this.previews.preview(user, id, input);
   }

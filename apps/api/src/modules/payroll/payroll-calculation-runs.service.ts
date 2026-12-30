@@ -11,7 +11,8 @@ export const PAYROLL_CALCULATION_QUEUE = "payroll-calculation";
 type Target = { employeeId: string; revision?: string };
 type Failure = { employeeId: string; code: string };
 const labels: Record<string, string> = {
-  source: "Nguồn dữ liệu hoặc dòng lương đã thay đổi. Kiểm tra bảng công đã chốt và hồ sơ lương.",
+  source: "Nguồn dữ liệu hoặc dòng lương đã thay đổi. Kiểm tra bảng công và hồ sơ lương.",
+  attendance: "Người yêu cầu không xem được bảng chấm công của bảng lương này nên không lấy được số công mới nhất.",
   inputs: "Thiếu dữ liệu nhập hoặc công thức không hợp lệ.",
   access: "Người yêu cầu không còn đủ quyền tính lương.",
   missing: "Nhân sự không còn thuộc bảng lương hoặc phạm vi quản lý.",
@@ -101,6 +102,7 @@ export class PayrollCalculationRunsService {
     if (!run || ["completed", "failed"].includes(run.status)) return;
     const processed = new Set(run.processed as string[]);
     const errors = [...run.errors as Failure[]];
+    const fresh = new Set<string>();
     let stopped = false;
     await this.prisma.payrollCalculationRun.update({ where: { id }, data: { status: "running", startedAt: run.startedAt ?? new Date() } });
     try {
@@ -109,6 +111,17 @@ export class PayrollCalculationRunsService {
         const user = await this.principal(run.requestedById, run.createdAt);
         const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
         if (!await coversPayrollCycle(this.prisma, run.payrollCycleId, scope, this.scopes)) throw new ForbiddenException();
+        if (!fresh.has(target.employeeId)) {
+          const waiting = (await this.targets(id)).map(({ employeeId }) => employeeId).filter((employeeId) => !processed.has(employeeId));
+          try { await this.calculations.refreshSource(user, run.payrollCycleId, waiting); }
+          catch (error) {
+            if (!(error instanceof HttpException)) throw error;
+            stopped = true;
+            errors.push({ employeeId: "", code: [403, 404].includes(error.getStatus()) ? "attendance" : "source" });
+            break;
+          }
+          for (const employeeId of waiting) fresh.add(employeeId);
+        }
         try {
           await this.calculations.calculate(user, run.payrollCycleId, { employeeId: target.employeeId,
             ...(target.revision && { expectedRevision: target.revision }) }, id);
@@ -141,8 +154,12 @@ export class PayrollCalculationRunsService {
 
   // Read again for every person: people may join the payroll while it is being calculated.
   private async nextTarget(run: { id: string }, processed: Set<string>) {
-    const { targets } = await this.prisma.payrollCalculationRun.findUniqueOrThrow({ where: { id: run.id }, select: { targets: true } });
-    return (targets as Target[]).find(({ employeeId }) => !processed.has(employeeId));
+    return (await this.targets(run.id)).find(({ employeeId }) => !processed.has(employeeId));
+  }
+
+  private async targets(id: string) {
+    const { targets } = await this.prisma.payrollCalculationRun.findUniqueOrThrow({ where: { id }, select: { targets: true } });
+    return targets as Target[];
   }
 
   async fail(id: string) {

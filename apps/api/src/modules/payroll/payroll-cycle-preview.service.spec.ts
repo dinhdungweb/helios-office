@@ -6,6 +6,7 @@ import type { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import type { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 import type { RoleSalariesService } from "../salary-profiles/role-salaries.service";
+import type { PayrollAttendanceSourceService } from "./payroll-attendance-source.service";
 import { PayrollCyclePreviewService } from "./payroll-cycle-preview.service";
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 
@@ -64,21 +65,27 @@ function setup(periods = lockedPeriods, days = [day("0.10", "0.30", 45), day("0.
   const salaryAccess = { access: jest.fn().mockResolvedValue({ canView: true }) };
   const pii = { decryptAmount: jest.fn((value: string) => Number(value)) };
   const roles = { mobileSalaryAt: jest.fn().mockResolvedValue(BigInt(0)), concurrentSalaryAt: jest.fn().mockResolvedValue(BigInt(0)) };
+  const attendance = { refresh: jest.fn() };
   return {
-    tx, cycle, salaryAccess, pii, roles,
+    tx, cycle, salaryAccess, pii, roles, attendance,
     service: new PayrollCyclePreviewService(
       prisma as unknown as PrismaService, audit as AuditService, scopes as unknown as DataScopeService,
       salaryAccess as unknown as SalaryProfilesService, pii as unknown as PiiCipherService,
-      roles as unknown as RoleSalariesService
+      roles as unknown as RoleSalariesService, attendance as unknown as PayrollAttendanceSourceService
     )
   };
 }
 
-it("requires an independently locked record for every month even when the employee uses only part of the cycle", async () => {
-  const { service, tx } = setup([lockedPeriods[0]]);
-  await expect(service.preview(user, "cycle", input)).rejects.toThrow("Chưa chốt bảng công tháng 2026-02");
-  expect(tx.attendanceDay.findMany).not.toHaveBeenCalled();
-  expect(tx.auditLog.create).not.toHaveBeenCalled();
+it("uses the current figures of a month that is still open and counts days without a result as zero", async () => {
+  const { service, tx, attendance } = setup([lockedPeriods[0]]);
+  const full = await service.preview(user, "cycle", input);
+  expect(attendance.refresh).toHaveBeenCalledWith(user, "cycle", ["employee"]);
+  expect(full.sources).toEqual([{ month: "2026-01", lockedAt: "2026-02-02T00:00:00.000Z" }, { month: "2026-02", lockedAt: null }]);
+  const [january] = await tx.attendanceDay.findMany();
+  tx.attendanceDay.findMany.mockResolvedValue([january]);
+  const partial = await service.preview(user, "cycle", input);
+  expect(partial.result.totals.CONG).toBe("0.1");
+  expect([partial.from, partial.to]).toEqual([full.from, full.to]);
 });
 
 it("uses effective profiles in date order and ignores a profile replaced on its first day", async () => {

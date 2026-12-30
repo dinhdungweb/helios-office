@@ -27,7 +27,7 @@ function setup() {
   prisma.$transaction.mockImplementation(async work => work(prisma));
   const scopes = { resolve: jest.fn().mockResolvedValue({ level: "company" }), grantsFor: jest.fn().mockResolvedValue([{ key: "permission.payroll.manage" }]), viaEmployee: jest.fn() };
   const queue = { add: jest.fn().mockResolvedValue({ id: "run" }) };
-  const calculation = { calculate: jest.fn().mockResolvedValue({ id: "row" }) };
+  const calculation = { refreshSource: jest.fn(), calculate: jest.fn().mockResolvedValue({ id: "row" }) };
   const service = new PayrollCalculationRunsService(prisma as never, scopes as never, queue as never, calculation as never, { contextFields: () => ({}) } as never);
   return { service, run, prisma, scopes, queue, calculation };
 }
@@ -39,6 +39,7 @@ it("calculates saved and pending members with their captured revisions, keeping 
     ["cycle", { employeeId: "a", expectedRevision: "2026-12-01T00:00:00.000Z" }, "run"],
     ["cycle", { employeeId: "b" }, "run"]
   ]);
+  expect(calculation.refreshSource.mock.calls.map(call => call.slice(1))).toEqual([["cycle", ["a", "b"]]]);
   expect(run).toMatchObject({ status: "completed", completed: 2, errors: [] });
   expect(prisma.auditLog.create.mock.calls[0][0].data.afterValue).toEqual({ runId: "run", count: 2, failed: 0 });
 });
@@ -49,6 +50,14 @@ it("keeps row failures separate and completes the remaining employee", async () 
   await service.run("run");
   expect(calculation.calculate).toHaveBeenCalledTimes(2);
   expect(run).toMatchObject({ status: "failed", completed: 2, errors: [{ employeeId: "a", code: "source" }] });
+});
+
+it("keeps every old result and says why when the requester cannot read the attendance board", async () => {
+  const { service, calculation, run } = setup();
+  calculation.refreshSource.mockRejectedValue(new ForbiddenException());
+  await service.run("run");
+  expect(calculation.calculate).not.toHaveBeenCalled();
+  expect(run).toMatchObject({ status: "failed", completed: 0, errors: [{ employeeId: "", code: "attendance" }] });
 });
 
 it("resumes only unprocessed rows after a worker interruption", async () => {

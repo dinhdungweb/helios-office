@@ -1,5 +1,7 @@
 import { contractPayPeriods } from "../contracts/contract-salary-periods";
-import {payrollTemplateSource,payrollTemplateSourceDays,payrollTemplateSourceValues,payrollTemplateSourceSegments} from "./payroll-attendance-template-source";
+import {payrollTemplateSource,payrollTemplateSourceDays,payrollTemplateSourceLockedAt,payrollTemplateSourceValues,payrollTemplateSourceSegments} from "./payroll-attendance-template-source";
+import { PayrollAttendanceSourceService } from "./payroll-attendance-source.service";
+import { datesBetween } from "../shifts/shift-resolver";
 import { payrollAttendanceValues } from "./payroll-attendance-values";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -28,6 +30,7 @@ const toDay = (date: Date) => date.toISOString().slice(0, 10);
 const dbDate = (day: string) => new Date(`${day}T00:00:00.000Z`);
 
 type AttendanceDay = { workDate: Date; workUnits: Prisma.Decimal; paidLeaveUnits: Prisma.Decimal; overtimeMinutes: number };
+type SourceDay = AttendanceDay & { workedMinutes: number; status: string; holidayType: string | null };
 type Segment = {
   from: string;
   to: string;
@@ -70,10 +73,15 @@ export class PayrollCyclePreviewService {
   constructor(
     private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly scopes: DataScopeService,
     private readonly salaries: SalaryProfilesService, private readonly pii: PiiCipherService,
-    private readonly roles: RoleSalariesService
+    private readonly roles: RoleSalariesService, private readonly attendance: PayrollAttendanceSourceService
   ) {}
 
+  refreshSource(user: AuthenticatedUser, id: string, employeeIds: string[]) {
+    return this.attendance.refresh(user, id, employeeIds);
+  }
+
   async preview(user: AuthenticatedUser, id: string, input: PayrollCyclePreviewDto) {
+    await this.refreshSource(user, id, [input.employeeId.trim()]);
     return this.prisma.$transaction(async (tx) => {
       const source = await this.prepare(tx, user, id, input);
       await tx.auditLog.create({ data: {
@@ -109,7 +117,7 @@ export class PayrollCyclePreviewService {
       const start = selectedSource?.from??toDay(cycle.periodStart);
       const end = selectedSource?.to??toDay(cycle.periodEnd);
       if (lockSource&&!selectedSource) await tx.$queryRaw`SELECT "month" FROM "AttendancePeriod" WHERE "month" IN (${Prisma.join(monthChunks(start, end).map(chunk => chunk.from.slice(0, 7)))}) FOR SHARE`;
-      const sources = selectedSource?[{month:selectedSource.month,lockedAt:selectedSource.lockedAt,templateId:selectedSource.templateId,from:start,to:end}]:await this.lockedMonths(tx, start, end);
+      const sources = selectedSource?[{month:selectedSource.month,lockedAt:payrollTemplateSourceLockedAt(selectedSource,employee.id),templateId:selectedSource.templateId,from:start,to:end}]:await this.sourceMonths(tx, start, end);
       const policy = await tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true, mobileSalaryFromMain: true, concurrentSalaryByDepartment: true, timesheetSplit: true } });
       if (!policy) throw new ConflictException("Chưa có chính sách chấm công.");
       const hired = localDate(employee.startDate.getTime(), policy.timezone);
@@ -118,14 +126,20 @@ export class PayrollCyclePreviewService {
       const to = left < end ? left : end;
       if (from > to) throw new ConflictException("Nhân sự không có thời gian làm việc trong kỳ lương.");
 
-      const days = selectedSource?payrollTemplateSourceDays(selectedSource,employee.id,from,to).map(day=>({...day,workDate:dbDate(day.date),workUnits:new Prisma.Decimal(day.workUnits),paidLeaveUnits:new Prisma.Decimal(day.paidLeaveUnits)})):await tx.attendanceDay.findMany({
+      const days: SourceDay[] = selectedSource?payrollTemplateSourceDays(selectedSource,employee.id,from,to).map(day=>({...day,workDate:dbDate(day.date),workUnits:new Prisma.Decimal(day.workUnits),paidLeaveUnits:new Prisma.Decimal(day.paidLeaveUnits)})):await tx.attendanceDay.findMany({
         where: { employeeId: employee.id, workDate: { gte: dbDate(from), lte: dbDate(to) } },
         orderBy: { workDate: "asc" },
         select: { workDate: true, workUnits: true, paidLeaveUnits: true, overtimeMinutes: true, workedMinutes: true, status: true, holidayType: true }
       });
-      const expected = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
-      if (days.length !== expected) {
-        throw new ConflictException(`Bảng công đã chốt còn thiếu ${expected - days.length} ngày của nhân sự trong khoảng ${from} đến ${to}.`);
+      const present = new Set(days.map(day => toDay(day.workDate)));
+      const missing = datesBetween(from, to).filter(date => !present.has(date));
+      const closed = new Set(sources.flatMap(({ month, lockedAt }) => lockedAt ? [month] : []));
+      const lost = missing.filter(date => closed.has(date.slice(0, 7))).length;
+      if (lost) throw new ConflictException(`Bảng công đã chốt còn thiếu ${lost} ngày của nhân sự trong khoảng ${from} đến ${to}.`);
+      // Days an open month has no result for yet count as zero, like on 1Office.
+      if (missing.length) {
+        days.push(...missing.map(date => ({ workDate: dbDate(date), workUnits: new Prisma.Decimal(0), paidLeaveUnits: new Prisma.Decimal(0), overtimeMinutes: 0, workedMinutes: 0, status: "day_off", holidayType: null })));
+        days.sort((a, b) => a.workDate.getTime() - b.workDate.getTime());
       }
       const columns = cycle.pinnedTemplate.columns as unknown as PayrollPreviewColumnDto[];
       const attendance = selectedSource?payrollTemplateSourceValues(selectedSource,employee.id,from,to,new Set(["CAL_WORKDAY","PAID_LEAVE_UNITS","OVERTIME_MINUTES"])):attendanceTotals(days);
@@ -233,16 +247,14 @@ export class PayrollCyclePreviewService {
     });
   }
 
-  private async lockedMonths(tx: Prisma.TransactionClient, from: string, to: string) {
+  private async sourceMonths(tx: Prisma.TransactionClient, from: string, to: string) {
     const months = monthChunks(from, to).map((chunk) => chunk.from.slice(0, 7));
     const periods = await tx.attendancePeriod.findMany({
       where: { month: { in: months }, status: "locked", lockedAt: { not: null } },
       select: { month: true, lockedAt: true }, orderBy: { month: "asc" }
     });
-    const locked = new Set(periods.map((period) => period.month));
-    const missing = months.filter((month) => !locked.has(month));
-    if (missing.length) throw new ConflictException(`Chưa chốt bảng công tháng ${missing.join(", ")}.`);
-    return periods.map(({ month, lockedAt }) => ({ month, lockedAt: lockedAt!.toISOString() }));
+    const locked = new Map(periods.map(({ month, lockedAt }) => [month, lockedAt!.toISOString()]));
+    return months.map((month) => ({ month, lockedAt: locked.get(month) ?? null }));
   }
 
   private evaluate(columns: PayrollPreviewColumnDto[], segments: PayrollPreviewSegmentDto[], context: PayrollRowContext, allowMissing: boolean) {

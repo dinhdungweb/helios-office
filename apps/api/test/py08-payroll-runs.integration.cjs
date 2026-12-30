@@ -1,4 +1,4 @@
-// PY-06 / PY-08: payrolls taken from locked attendance, created by the schedule, and joined while they are calculated.
+// PY-06 / PY-08: payrolls taken from open and locked attendance, created by the schedule, and joined while they are calculated.
 // Runs the real worker, so from apps/api use an empty, migrated local database named helios_py08_qa_<number> and an empty Redis database:
 // (set -a; . ../../.env.example; set +a; DATABASE_URL=… REDIS_URL=redis://127.0.0.1:6380/9 node -r ts-node/register/transpile-only test/py08-payroll-runs.integration.cjs)
 require("reflect-metadata");
@@ -83,34 +83,55 @@ async function main() {
       .map((row) => [row.employee.code, Number(openPayrollCalculation(pii, row.calculationCipher).totals.THUC_LINH)]));
     const cycleOf = (template) => db.payrollCycle.findMany({ where: { templateId: template.id, deletedAt: null } });
 
-    // Nothing is created before the attendance is locked, by hand or by the schedule.
-    await assert.rejects(create(fromBoard), /Cần chốt đúng kỳ/);
-    await scheduler.run(now);
-    assert.deepEqual([await cycleOf(scheduled), await cycleOf(company)], [[], []]);
-    console.log("OK chưa chốt công: không tạo bảng lương");
-
-    // The schedule retries once the board is locked, takes only its people and calculates them.
-    await periods.change(user, board.id, { month, action: "lock" });
+    // An open board is enough, by hand and by the schedule, and recalculating takes its current figures (like 1Office).
+    const recalculated = async (cycleId) => { await runs.request(user, cycleId); assert.equal((await finished(cycleId)).status, "completed"); return results(cycleId); };
+    const lockOf = async (cycleId) => (await db.payrollCycle.findUniqueOrThrow({ where: { id: cycleId } })).application.attendanceTemplate.lockedAt;
+    const worked = (person, n, workUnits) => db.attendanceDay.update({ where: { employeeId_workDate: { employeeId: person.id, workDate: day(n) } }, data: { workUnits, workedMinutes: workUnits * 480 } });
     const byHand = await create(fromBoard);
     await runs.calculateNew(user, byHand.id);
     assert.equal((await finished(byHand.id)).status, "completed");
     assert.deepEqual(await results(byHand.id), { QA01: 2100000, QA02: 1000000 });
-    console.log("OK lấy người và công từ mẫu bảng công đã chốt");
-    await scheduler.run(now);
-    const [planned, ...others] = await cycleOf(scheduled);
-    assert.deepEqual([others, await cycleOf(company)], [[], []]);
-    assert.equal((await finished(planned.id)).status, "completed");
-    assert.deepEqual(await results(planned.id), { QA01: 2100000, QA02: 1000000 });
+    assert.equal(await lockOf(byHand.id), null);
+    await worked(b, 30, 1);
+    assert.deepEqual(await recalculated(byHand.id), { QA01: 2100000, QA02: 1100000 });
+    await db.attendanceDay.deleteMany({ where: { employeeId: b.id, workDate: { gte: day(28) } } });
+    assert.deepEqual(await recalculated(byHand.id), { QA01: 2100000, QA02: 1000000 });
+    await db.attendanceDay.createMany({ data: [28, 29, 30].map((n) => ({ employeeId: b.id, workDate: day(n), workedMinutes: 0, workUnits: 0, status: "day_off", lastChangeSource: "manual" })) });
+    const item = await db.payrollItem.findFirstOrThrow({ where: { payrollCycleId: byHand.id, employeeId: b.id } });
+    await worked(b, 30, 0.5);
+    await calculations.calculate(user, byHand.id, { employeeId: b.id, expectedRevision: item.updatedAt.toISOString() });
+    assert.deepEqual(await results(byHand.id), { QA01: 2100000, QA02: 1050000 });
+    await worked(b, 30, 0);
+    console.log("OK bảng công chưa chốt: tạo được, tính lại lấy số mới, ngày chưa có kết quả là 0");
 
-    // Locking the company month lets the other type through; a third scan creates nothing twice.
-    await db.attendancePeriod.create({ data: { month, status: "locked", lockedAt: new Date() } });
     await scheduler.run(now);
-    const [whole] = await cycleOf(company);
-    assert.equal((await finished(whole.id)).status, "completed");
+    const [planned] = await cycleOf(scheduled), [whole] = await cycleOf(company);
+    for (const cycle of [planned, whole]) assert.equal((await finished(cycle.id)).status, "completed");
+    assert.deepEqual(await results(planned.id), { QA01: 2100000, QA02: 1000000 });
     assert.deepEqual(await results(whole.id), { QA01: 2100000, QA02: 1000000, QA03: 500000 });
+    await worked(c, 30, 1);
+    assert.equal((await recalculated(whole.id)).QA03, 600000);
     await scheduler.run(now);
     assert.deepEqual([(await cycleOf(scheduled)).length, (await cycleOf(company)).length], [1, 1]);
-    console.log("OK lịch tự tạo: chờ chốt công, tạo rồi tự tính, không tạo trùng");
+    console.log("OK lịch tự tạo: không chờ chốt công, tạo rồi tự tính, không tạo trùng");
+
+    // Once the board is locked its copy is used; reopening it brings the current figures back.
+    await periods.change(user, board.id, { month, action: "lock" });
+    assert.deepEqual(await recalculated(planned.id), { QA01: 2100000, QA02: 1000000 });
+    assert.ok(await lockOf(planned.id));
+    await worked(a, 30, 0);
+    assert.deepEqual(await recalculated(planned.id), { QA01: 2100000, QA02: 1000000 });
+    await periods.change(user, board.id, { month, action: "unlock", reason: "QA" });
+    assert.deepEqual(await recalculated(planned.id), { QA01: 2000000, QA02: 1000000 });
+    assert.equal(await lockOf(planned.id), null);
+    console.log("OK đã chốt dùng bản chốt, mở chốt thì lấy lại số mới");
+
+    // A month that has not started has no results at all: everyone is there with zero.
+    const future = await cycles.create(user, { templateId: fromBoard.id, templateVersion: 1, month: "2027-02" });
+    await runs.calculateNew(user, future.id);
+    assert.equal((await finished(future.id)).status, "completed");
+    assert.deepEqual(await results(future.id), { QA01: 0, QA02: 0 });
+    console.log("OK tháng chưa có công: tính ra 0");
 
     // Two more people join while the first is being calculated: they finish in the same run.
     const open = await create(manual);

@@ -1,3 +1,4 @@
+import { PayrollAttendanceSourceService } from "./payroll-attendance-source.service";
 import {capturePayrollTemplateSource,type PayrollTemplateSource} from "./payroll-attendance-template-source";
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
@@ -77,7 +78,8 @@ export class PayrollCyclesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly scopes: DataScopeService,
-    private readonly pii: PiiCipherService
+    private readonly pii: PiiCipherService,
+    private readonly attendance: PayrollAttendanceSourceService
   ) {}
 
   async listSummaries(user: AuthenticatedUser, cycleIds?: string[]) {
@@ -354,11 +356,23 @@ export class PayrollCyclesService {
     });
   }
 
+  // The chosen board's figures while it is still open. Read before the transaction because a board is slow to calculate.
+  private async openAttendance(user: AuthenticatedUser, input: CreatePayrollCycleDto) {
+    const version = await this.prisma.payrollTemplateVersion.findUnique({
+      where: { templateId_number: { templateId: input.templateId, number: input.templateVersion } }, select: { configuration: true }
+    });
+    const defaults = templateDefaults(version?.configuration);
+    if (!version || (input.source ?? defaults?.source) !== "attendance") return undefined;
+    const templateId = input.attendanceTemplateId === undefined ? defaults?.attendanceTemplateId : input.attendanceTemplateId;
+    return templateId ? this.attendance.open(user, templateId, input.month) : undefined;
+  }
+
   async create(user: AuthenticatedUser, input: CreatePayrollCycleDto) {
     const [year, month] = input.month.split("-").map(Number);
     const periodStart = new Date(Date.UTC(year, month - 1, 1));
     const periodEnd = new Date(Date.UTC(year, month, 0));
     const grantedScope = await this.scopes.resolve(user, [payrollManage]);
+    const openAttendance = await this.openAttendance(user, input);
 
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -386,15 +400,14 @@ export class PayrollCyclesService {
         let employeeIds: string[] = [];
         let lockedAttendanceAt: Date | undefined;
         const attendanceTemplateId=fromAttendance?(input.attendanceTemplateId===undefined?defaults?.attendanceTemplateId:input.attendanceTemplateId):null;
-        const attendanceTemplate=attendanceTemplateId?await capturePayrollTemplateSource(tx,this.scopes,user,attendanceTemplateId,input.month,this.pii):undefined;
+        const attendanceTemplate=attendanceTemplateId?await capturePayrollTemplateSource(tx,this.scopes,user,attendanceTemplateId,input.month,this.pii,openAttendance):undefined;
         const sourceFrom=attendanceTemplate?new Date(attendanceTemplate.from):periodStart,sourceTo=attendanceTemplate?new Date(attendanceTemplate.to):periodEnd;
-        if(attendanceTemplate)lockedAttendanceAt=new Date(attendanceTemplate.lockedAt);
+        if(attendanceTemplate?.lockedAt)lockedAttendanceAt=new Date(attendanceTemplate.lockedAt);
         if (fromAttendance&&!attendanceTemplate) {
           const [period] = await tx.$queryRaw<{ lockedAt: Date | null }[]>`
             SELECT "lockedAt" FROM "AttendancePeriod" WHERE "month" = ${input.month} AND "status" = 'locked' FOR SHARE
           `;
-          if (!period?.lockedAt) throw new ConflictException("Cần chốt bảng công của tháng trước khi dùng làm nguồn nhân sự.");
-          lockedAttendanceAt = period.lockedAt;
+          lockedAttendanceAt = period?.lockedAt ?? undefined;
         }
         if (scope) {
           const options = await this.getScopeOptions(tx, scope);
@@ -433,7 +446,7 @@ export class PayrollCyclesService {
           });
           employeeIds = employees.map(({ id }) => id);
           if(attendanceTemplate)application.attendanceTemplate={...attendanceTemplate,rows:attendanceTemplate.rows.filter(row=>employeeIds.includes(row.employeeId))};
-          if (fromAttendance && !employeeIds.length) throw new BadRequestException("Bảng công đã chốt không có nhân sự phù hợp.");
+          if (fromAttendance && !employeeIds.length) throw new BadRequestException("Bảng công không có nhân sự phù hợp.");
         }
         const cycle = await tx.payrollCycle.create({
           data: {

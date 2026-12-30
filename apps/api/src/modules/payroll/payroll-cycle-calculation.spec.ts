@@ -24,7 +24,7 @@ function setup() {
     auditLog: { create: jest.fn() }
   };
   const prisma = { $transaction: jest.fn(async work => work(tx)) };
-  const sources = { prepare: jest.fn().mockResolvedValue({ inputs: [{ ...prior, systemValues: { SALARY_TYPE_CB: "100", CAL_WORKDAY: "8" } }],
+  const sources = { refreshSource: jest.fn(), prepare: jest.fn().mockResolvedValue({ inputs: [{ ...prior, systemValues: { SALARY_TYPE_CB: "100", CAL_WORKDAY: "8" } }],
     sources: [{ month: "2026-11", lockedAt: date.toISOString() }], salarySegments: [{ from: prior.from, to: prior.to, profileId: "profile" }] }) };
   const pii = { encrypt: (value: string) => `cipher:${value}`, decrypt: (value: string) => value.slice(7) };
   const service = new PayrollCycleCalculationService(prisma as never, { resolve: jest.fn(), viaEmployee: () => ({}) } as never,
@@ -36,6 +36,7 @@ it("refreshes attendance and salary sources instead of replaying obsolete system
   const { service, tx, sources } = setup();
   await service.calculate(user, "cycle", { employeeId: "employee", expectedRevision: date.toISOString() });
   expect(sources.prepare).toHaveBeenCalledWith(tx, user, "cycle", { employeeId: "employee", importedValues: {} }, true, true);
+  expect(sources.refreshSource).toHaveBeenCalledWith(user, "cycle", ["employee"]);
   const data = tx.payrollItem.update.mock.calls[0][0].data;
   expect(JSON.parse(data.amountsCipher.slice(7))).toEqual({ gross: null, net: "800" });
   expect(data.netAmount).toBeNull(); expect(data.grossAmount).toBeNull();
@@ -95,8 +96,8 @@ it("still asks for every number when they are first typed in or tried out", asyn
 });
 
 it("does not replace the old result when the source is missing or reopened", async () => {
-  const { service, tx, sources } = setup(); sources.prepare.mockRejectedValue(new ConflictException("Chưa chốt bảng công"));
-  await expect(service.calculate(user, "cycle", { employeeId: "employee", expectedRevision: date.toISOString() })).rejects.toThrow("Chưa chốt");
+  const { service, tx, sources } = setup(); sources.prepare.mockRejectedValue(new ConflictException("Bảng công đã chốt còn thiếu ngày"));
+  await expect(service.calculate(user, "cycle", { employeeId: "employee", expectedRevision: date.toISOString() })).rejects.toThrow("còn thiếu ngày");
   expect(tx.payrollItem.update).not.toHaveBeenCalled(); expect(tx.auditLog.create).not.toHaveBeenCalled();
 });
 

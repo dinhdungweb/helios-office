@@ -7,7 +7,7 @@ import { AttendanceReportsController } from "./attendance-reports.controller";
 import { AttendanceEditAccess, AttendanceEditGuard } from "./attendance-edit-access";
 import { AttendanceBoardService, AttendanceHistoryService } from "./attendance-history.service";
 import { AttendanceReportsService } from "./attendance-reports.service";
-import { AttendanceTemplateService } from "./attendance-template.service";
+import { AttendanceTemplateModule } from "./attendance-template.module";
 import {AttendanceTemplatePeriodService} from "./attendance-template-period.service";
 import { AutomaticAttendanceController } from "./automatic-attendance.controller";
 import { AutomaticAttendanceService } from "./automatic-attendance.service";
@@ -32,8 +32,8 @@ import { StandardWorkdayController } from "./standard-workdays.controller";
 import { AuthModule } from "../auth/auth.module";
 
 @Module({
-  imports: [AuthModule, AttendanceCalculationModule, AttendanceTransferModule, AttendanceReminderModule],
+  imports: [AuthModule, AttendanceCalculationModule, AttendanceTemplateModule, AttendanceTransferModule, AttendanceReminderModule],
   controllers: [AttendanceTemplateSharesController, AttendanceTemplatePersonalController,AttendanceReportsController, AttendanceTemplateController, AutomaticAttendanceController, AttendanceController, AttendanceCheckInController, AttendanceDevicesController, AttendanceLocationsController, StandardWorkdayController],
-  providers: [AttendanceTemplateSharesService, AttendanceTemplatePersonalService,AttendanceEditAccess, AttendanceEditGuard, AttendanceHistoryService, AttendanceBoardService, AttendanceReportsService, AttendanceTemplateService, AttendanceTemplatePeriodService, AutomaticAttendanceService, DeviceConnectorService, AttendanceService, AttendanceAdjustmentsService, AttendanceDevicesService, AttendanceCheckInService, AttendanceLocationsService, AttendanceLogsService, AttendanceSyncGuard, CheckinPhotoFilePolicy]
+  providers: [AttendanceTemplateSharesService, AttendanceTemplatePersonalService,AttendanceEditAccess, AttendanceEditGuard, AttendanceHistoryService, AttendanceBoardService, AttendanceReportsService, AttendanceTemplatePeriodService, AutomaticAttendanceService, DeviceConnectorService, AttendanceService, AttendanceAdjustmentsService, AttendanceDevicesService, AttendanceCheckInService, AttendanceLocationsService, AttendanceLogsService, AttendanceSyncGuard, CheckinPhotoFilePolicy]
 })
 export class AttendanceModule {}

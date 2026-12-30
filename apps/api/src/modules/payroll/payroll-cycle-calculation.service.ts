@@ -48,6 +48,8 @@ export class PayrollCycleCalculationService {
     const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
     const manual = "segments" in input ? input : null;
     const save = manual?.save ?? true;
+    // A run brings everyone up to date in one go.
+    if (!runId) await this.sources.refreshSource(user, id, [input.employeeId.trim()]);
     return this.prisma.$transaction(async (tx) => {
       if (save) {
         await tx.$queryRaw`SELECT "id" FROM "PayrollCycle" WHERE "id" = ${id} FOR UPDATE`;
@@ -116,6 +118,10 @@ export class PayrollCycleCalculationService {
       } });
       return { id: row.id };
     }, { isolationLevel: save ? Prisma.TransactionIsolationLevel.ReadCommitted : Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  refreshSource(user: AuthenticatedUser, id: string, employeeIds: string[]) {
+    return this.sources.refreshSource(user, id, employeeIds);
   }
 
   async importFields(user: AuthenticatedUser, id: string, work: PayrollFieldImportRow[], mode: "values" | "notes" = "values") {

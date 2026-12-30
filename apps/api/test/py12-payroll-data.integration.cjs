@@ -22,7 +22,7 @@ const audit = { contextFields: () => ({}) };
 const scopes = { resolve: async () => ({ level: "company" }), viaEmployee: () => ({}), employeeWhere: () => ({}) };
 const user = { sub: "qa", claims: {}, roles: [], account: null };
 const datasets = new PayrollDatasetsController(db, scopes, pii, audit);
-const calculations = new PayrollCycleCalculationService(db, scopes, pii, audit, {});
+const calculations = new PayrollCycleCalculationService(db, scopes, pii, audit, { refreshSource: async () => {} });
 const templates = new PayrollTemplatesService(db, audit, scopes);
 const products = new PayrollProductsController(db, scopes, audit, {});
 const exportsHistory = new PayrollExportsController(db, scopes);
