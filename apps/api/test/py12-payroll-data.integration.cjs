@@ -98,12 +98,15 @@ async function main() {
   await taxCycle("2026-10", "locked");
   await taxCycle("2026-11", "draft");
   await taxCycle("2026-09", "locked", { linkSummary: false });
+  // An older contract only stores the catalog code; the page shows the catalog name.
+  await db.contract.create({ data: { employeeId: employee.id, type: "indefinite", status: "active", startDate: new Date("2026-10-01") } });
   let grants = [];
   const tax = new PayrollTaxController(db, { ...scopes, grantsFor: async () => grants }, { ...pii, mask: (value) => `••••${value}` }, audit);
   const viewer = { ...user, account: { id: undefined, employeeId: undefined } };
   const quarter = await tax.list(viewer, { view: "quarter", year: "2026", quarter: "4" });
   assert.equal(quarter.companyId, company.id);
   assert.equal(quarter.rows.length, 1);
+  assert.equal(quarter.rows[0].contract, "Hợp đồng không xác định thời hạn");
   // October counts "Hết hạn" (until 30/11), December counts "Con 2" (from 31/12).
   const { taxCode, self, dependents, deduction, taxable, tax: withheld } = quarter.rows[0];
   assert.deepEqual([taxCode, self, dependents, deduction, taxable, withheld], ["••••5678", "31000000", "2", "44400000", "40000000", "900000"]);

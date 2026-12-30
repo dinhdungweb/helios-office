@@ -14,6 +14,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import { RequireTwoFactorStepUp } from "../auth/two-factor.decorators";
+import { legacyContractTypeNames } from "../contracts/contract-type-names";
 import { SENSITIVE_VIEW_PERMISSIONS } from "../employee-records/employee-records.service";
 import { openPayrollCalculation, openPayrollImportData } from "./payroll-money";
 import { linksPayrollSummary } from "./payroll-summary-link";
@@ -161,6 +162,8 @@ export class PayrollTaxController {
       this.sensitiveEmployees(user, ids)
     ]);
 
+    const typeNames = await legacyContractTypeNames(this.prisma, employees.flatMap(({ contracts }) => contracts));
+
     const entries = new Map<string, PayrollTaxEntry[]>();
     for (const { items, month, periodStart, periodEnd } of sources) for (const item of items) {
       const own = entries.get(item.employeeId) ?? [];
@@ -178,7 +181,7 @@ export class PayrollTaxController {
       const contract = employee.contracts[0];
       return [{ id: employee.id, code: employee.code, name: employee.fullName,
         taxCode: !employee.taxCode ? null : sensitive.has(employee.id) ? this.pii.decrypt(employee.taxCode, taxCodeField) : this.pii.mask(employee.taxCodeLast4),
-        position: employee.position?.name ?? null, company: company?.name ?? null, contract: contract?.contractType?.name ?? contract?.type ?? null,
+        position: employee.position?.name ?? null, company: company?.name ?? null, contract: contract ? contract.contractType?.name ?? typeNames.get(contract.type) ?? contract.type : null,
         // Always "Có" on 1Office too: the profile has no field for it.
         authorized: "Có", ...payrollTaxFigures(period.view, entries.get(employee.id)!) }];
     }).sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true }));
