@@ -16,6 +16,7 @@ Ngày 30/12/2026 · DV-05, DV-06, DV-07, AT-13, AT-14, MB-04
 ### Phạm vi Helios QA
 
 - Chrome cùng hồ sơ quản trị. Đã mở màn địa điểm, ca làm việc, nhập ca, cài đặt chấm công, nghỉ phép và nghỉ bù. Đã lưu GPS theo phòng, mở lại, sửa ghi chú, xem giá trị cũ và mới, kiểm tra điền sẵn khi nhân bản, đổi trạng thái, hủy xóa rồi xóa. Lưu một lần hai mạng gồm hai BSSID và hai dải IPv4, IPv6. Kiểm tra trang nhập và trạng thái chưa có tệp.
+- Chrome chạy bản dựng phát hành ở localhost. Nhập Excel GPS dùng đủ tám cột, một dòng thành công và ba dòng bị từ chối (trùng mã, sai vĩ độ, công thức). Sau khi sửa thông báo tiếng Việt, nhập lại cùng tệp thành công 0/4 đúng dự kiến. Wi‑Fi nhập 2/3, mở lại lịch sử đúng hai dòng IP và BSSID cùng lỗi địa chỉ ở hàng 4.
 - API thật trên bản sao độc lập, tài khoản Keycloak QA tạm. Nhân viên bị từ chối 11 yêu cầu quản trị, truy cập được thiết bị cá nhân. Quản lý hồ sơ chỉ đọc được mã, tên và ID GPS hoạt động. Với quyền quản lý thiết bị, xác minh danh mục, lịch sử, phạm vi và nhập bốn dòng gồm đúng một dòng hợp lệ. Đã gỡ định danh thử.
 - API ghi một lượt vào web theo GPS và một lượt ra theo BSSID bằng dữ liệu giả. Bằng chứng Wi‑Fi của ứng dụng không được nhận qua web. Chặn ngoài bán kính kể cả khi sai số GPS lớn. Không cho đổi ngầm giữa GPS và Wifi. Miễn thiết bị GPS không miễn ảnh hoặc thiết bị Wifi.
 - Kiểm thử ca chưa gắn điểm, điểm khác ca, kiểm tra đối tượng, vị trí trong hồ sơ khi bật chấm không ca, đơn làm thêm được duyệt đúng giờ và qua đêm. Đơn không chỉ định điểm không tự cấp quyền sử dụng mọi địa điểm.

@@ -95,6 +95,7 @@ describe("AttendanceLocationsService (DV-07)", () => {
     expect(result.results[0]).toEqual({row:5,code:"QA1"});
     expect(result.results[1]).toMatchObject({row:6,error:expect.stringMatching(/phạm vi/)});
     expect(result.results[2]).toEqual({row:7,error:"Lỗi Excel"});
+    expect(result.results[3]).toEqual({row:8,error:"Vĩ độ phải từ -90 đến 90."});
     expect(prisma.attendanceLocation.create).toHaveBeenCalledTimes(1);
     expect(prisma.auditLog.create).toHaveBeenLastCalledWith({data:expect.objectContaining({actorAccountId:"a1",action:"attendance_location.import",afterValue:result})});
   });
