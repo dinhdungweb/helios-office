@@ -1,7 +1,7 @@
 .wrap { display: inline-block; margin-left: 4px; }
 .trigger { display: inline-grid; place-items: center; width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; background: none; color: var(--color-danger); cursor: help; vertical-align: -3px; }
 .trigger:focus-visible { outline: 2px solid var(--color-accent-primary); border-radius: var(--radius-xs); }
-.tip { position: fixed; inset: auto; margin: 0; max-width: min(640px, calc(100vw - 16px)); max-height: 60vh; overflow: auto; padding: 8px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text-primary); box-shadow: var(--shadow-card); font-size: 12px; font-weight: 400; line-height: 18px; text-align: left; white-space: normal; }
+.tip { position: fixed; inset: auto; margin: 0; max-width: min(640px, calc(100vw - 16px)); max-height: 60vh; overflow: auto; padding: 8px; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm); background: var(--color-surface-muted); color: var(--color-text-primary); box-shadow: var(--shadow-card); font-size: 12px; font-weight: 400; line-height: 18px; text-align: left; white-space: normal; }
 .tip > strong { color: var(--color-danger); font-weight: 600; }
 .tip table { margin: 6px 0; border-collapse: collapse; }
 .tip th, .tip td { padding: 5px 10px 5px 6px; border-bottom: 1px solid var(--color-border-subtle); }
