@@ -190,7 +190,7 @@
   position: absolute; left: 8px; top: -9px; z-index: 1; background: var(--color-surface-muted);
   padding: 0 4px; font-size: 12px; line-height: 18px; pointer-events: none;
 }
-.filter .field > input, .filter .field > div > button, .dialogBody .field > input, .viewerRow > input, .viewerRow :global(.form-control) {
+.filter .field > input, .filter .field > div > button:not(:global(.form-select-clear)), .dialogBody .field > input, .viewerRow > input, .viewerRow :global(.form-control) {
   height: 48px; width: 100%; min-width: 0; padding: 0 12px; border: 1px solid var(--line);
   border-radius: var(--radius-xs); font-size: 14px; color: var(--color-text-primary);
 }
