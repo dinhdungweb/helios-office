@@ -1,3 +1,9 @@
+## 30/12/2026 · AT-24 / AT-22 · Gửi tám loại đơn từ Công cá nhân
+
+Đối chiếu Chrome HELIOSOFFICIAL, tám hộp tạo đơn từ lịch Trial và HOFF, hai vai trò HOFF QA. Căn lại khung, nút, trường theo lý do và nội dung chi tiết. Khi gửi kiểm tra giờ công tác, lý do từng ca tăng, các chiều làm theo chế độ và ca gốc. Không ghi đè lịch đã thay đổi khi chờ duyệt. Giữ lưu nháp tại trang Đơn từ.
+
+Đã duyệt rồi hoàn duyệt bảy loại trên Trial. Đổi ca bị chặn vì hạn nộp và thiếu lịch làm việc. Kiểm tra đủ tám loại trên HOFF, gồm quyền, kết quả tính và khôi phục. [Kết quả theo từng loại đơn](test-reports/2026-12-30-at24-eight-requests.md).
+
 ## 30/12/2026 · AT-24 · Kiểm tra production và căn lịch chọn tháng
 
 Bản 7f842c6 đã chạy trên web, API và worker. Migration thêm trạng thái pending đã được thử trên bản sao production tách biệt. Đối chiếu 755 dòng công trước và sau migration, dữ liệu không đổi. Lúc 17 giờ 37, trước cuối ca 18 giờ, worker đã đưa 10 dòng vắng sớm và 2 dòng báo thiếu giờ ra sớm về Chưa hết ca. Trong cơ sở dữ liệu local riêng, quét lúc 16:59:59 vẫn chờ, 17:00 tính vắng, 17:05 không tạo thêm tác vụ trên ca thử kết thúc 17:00.

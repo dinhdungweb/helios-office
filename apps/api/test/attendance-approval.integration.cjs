@@ -43,6 +43,7 @@ for (const key of ["CheckinOut", "Absence", "BusinessTrip", "ShiftChange", "Over
   const slug = key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()).slice(1);
   make("attendance-requests/" + slug + "-request.handler", key + "RequestHandler", reg, recalc, comp).onModuleInit();
 }
+make("attendance-requests/shift-plan-request.handlers", "ShiftExtensionRequestHandler", reg, reg.get("overtime"), recalc).onModuleInit();
 make(
   "leave/leave-request.handler",
   "LeaveRequestHandler",
@@ -90,6 +91,9 @@ async function run() {
     });
   const s = await shift("QA8", 480),
     s9 = await shift("QA9", 540);
+  const extension = await p.shift.create({
+    data: { code: "QAOT", name: "QAOT", startMinute: 1080, endMinute: 1200, workUnits: 1 },
+  });
   await p.attendancePolicy.update({ where: { id: "default" }, data: { defaultShiftId: s.id } });
   await p.leaveType.create({ data: { code: "QAP", name: "QA paid", paid: true, deductsBalance: false } });
   const reasons = await require(base + "attendance-requests/request-catalogs").catalogChoices(p, "checkin", e.id);
@@ -127,6 +131,11 @@ async function run() {
   let n = 0;
   const prepare = async (type, raw) => {
     const { payload, summary } = await reg.get(type).prepare(raw, { tx: p, requesterId: e.id, actor: act });
+    await require(base + "attendance-requests/request-rules").assertAttendanceSubmission(p, type, payload);
+    if (type === "shift_extension") {
+      assert.equal(payload.entries[0].minutes, 120);
+      assert.equal(payload.entries[0].rowReason, "Hỗ trợ");
+    }
     const r = await p.request.create({
       data: { code: uid + "R" + ++n, type, requesterId: e.id, ...summary, payload, status: "draft" },
     });
@@ -156,15 +165,18 @@ async function run() {
       ["09:00", "17:00"],
       (date) => ({ kind: "company", ranges: [{ date, fromTime: "08:00", toTime: "09:00" }], reason: "QA" }),
     ],
-    ["05", "business_trip", [], (date) => ({ ranges: [{ fromDate: date, toDate: date }], destination: "QA", purpose: "QA" })],
+    ["05", "business_trip", [], (date) => ({ ranges: [{ fromDate: date, toDate: date, fromTime: "08:00", toTime: "17:00" }], destination: "QA", purpose: "QA" })],
     ["06", "shift_change", ["09:00", "18:00"], (date) => ({ date, toShiftId: s9.id, reason: "QA" })],
     [
       "09",
       "work_regime",
       ["08:15", "17:00"],
-      (date) => ({ fromDate: date, toDate: date, reasonCode: regimes[0]?.code, late: 15, early: 0, flexible: false, total: 15 }),
+      (date) => ({ fromDate: date, toDate: date, reasonCode: regimes[0]?.code, late: 15, early: 15, flexible: false, total: 30 }),
     ],
     ["10", "leave", [], (date) => ({ leaveTypeCode: "QAP", ranges: [{ fromDate: date, toDate: date }], reason: "QA" })],
+    ["26", "shift_extension", ["08:00", "20:00"], (date) => ({
+      entries: [{ date, shiftId: extension.id, rowReason: "Hỗ trợ" }], reason: "QA", attendanceCloseRequested: true,
+    })],
   ];
   for (const [dd, type, punches, raw] of list) {
     const date = "2026-11-" + dd;
@@ -200,6 +212,7 @@ async function run() {
     const expected = {
       checkin_out: { status: "on_time", minutes: 480, units: 1 },
       overtime: { minutes: 480, ot: 120 },
+      shift_extension: { minutes: 480, ot: 120 },
       absence: { late: 0, minutes: 480 },
       business_trip: { minutes: 480, units: 1 },
       shift_change: { shift: s9.id, late: 0, minutes: 480 },
@@ -213,6 +226,12 @@ async function run() {
     assert.equal(j2 - j1, 1);
     await calcDay(date);
     assert.deepEqual(await day(date), initial);
+    const denied = await prepare(type, raw(date));
+    await assert.rejects(engine.decide(denied.step.id, act, "reject", "QA"), /không phải người duyệt/);
+    await engine.decide(denied.step.id, mgr, "reject", "QA");
+    assert.equal(await state(denied.r.id), "rejected");
+    assert.deepEqual(await day(date), initial);
+    assert.equal(await p.attendanceRecalcJob.count(), j2);
     console.log(type, "approved and restored");
   }
   for (const [dd, decision, expected] of [
@@ -315,13 +334,13 @@ async function run() {
   }
   assert.equal(await p.attendanceAdjustment.count({ where: { ...act, revokedAt: null } }), 0);
   assert.equal(queued, false);
-  assert.equal(await p.attendanceRecalcJob.count(), 26);
-  assert.equal(await p.attendanceRecalcJob.count({ where: { status: "done" } }), 26);
-  assert.equal(await p.request.count(), 17);
-  for (const [action, count] of Object.entries({ submit: 17, approve: 13, cancel: 14, return: 1, reject: 1, recall: 1 })) {
+  assert.equal(await p.attendanceRecalcJob.count(), 28);
+  assert.equal(await p.attendanceRecalcJob.count({ where: { status: "done" } }), 28);
+  assert.equal(await p.request.count(), 26);
+  for (const [action, count] of Object.entries({ submit: 26, approve: 14, cancel: 15, return: 1, reject: 9, recall: 1 })) {
     assert.equal(await p.auditLog.count({ where: { action: "request." + action } }), count, action);
   }
-  console.log("17 requests and 26 completed recalculations");
+  console.log("26 requests and 28 completed recalculations");
 
   // LV-39, Trial 549. No assigned shift. Verify the exact source minutes as
   // well as the month view after a raw punch change and a cancellation.

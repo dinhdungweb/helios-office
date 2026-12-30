@@ -10,7 +10,7 @@ import { RequestDateField } from "./request-date-time-fields";
 import { RequestSelectField, RequestTextArea } from "./request-fields";
 import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequestSave } from "./request-form-parts";
 
-type Row = { key: number; date: string; exchangeDate: string; toShiftId: string };
+type Row = { key: number; date: string; exchangeDate: string; fromShiftId?: string; toShiftId: string };
 const modes = [{ value: "self", label: "Chính mình" }, { value: "colleague", label: "Người khác" }];
 
 function ShiftChangeRow({ row, index, mode, colleagueId, onColleagueChange, update, remove, multiple }: {
@@ -34,14 +34,22 @@ function ShiftChangeRow({ row, index, mode, colleagueId, onColleagueChange, upda
   const choices = (options?.shifts ?? []).filter((shift) => shift.id !== options?.shift?.id);
   return <>
     <div className={`leave-create-grid request-shift-change-row${mode === "colleague" ? " is-colleague" : ""}`}>
-      <RequestDateField label="Ngày cần đổi" value={row.date} required ariaLabel={`Ngày cần đổi, dòng ${index + 1}`} onValueChange={(date) => update({ date, exchangeDate: row.exchangeDate === row.date ? date : row.exchangeDate })} />
-      <label className="leave-field leave-field--readonly"><span>Ca cần đổi <strong>*</strong></span><input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca (ngày nghỉ)" : ""} readOnly /></label>
+      <RequestDateField label="Ngày cần đổi" value={row.date} required ariaLabel={`Ngày cần đổi, dòng ${index + 1}`} onValueChange={(date) => update({ date, fromShiftId: undefined, toShiftId: "", exchangeDate: row.exchangeDate === row.date ? date : row.exchangeDate })} />
+      {paired ? (
+        <label className="leave-field leave-field--readonly"><span>Ca cần đổi <strong>*</strong></span><input value={options?.shift ? shiftLabel(options.shift) : options ? "Không có ca (ngày nghỉ)" : ""} readOnly /></label>
+      ) : (
+        <RequestSelectField label="Ca cần đổi" ariaLabel={`Ca cần đổi, dòng ${index + 1}`} required
+          value={options?.shift?.id ?? ""} placeholder="Chọn ca"
+          options={options?.shift ? [{ value: options.shift.id, label: shiftLabel(options.shift) }] : []}
+          onValueChange={(fromShiftId) => update({ fromShiftId })} />
+      )}
       <RequestDateField label="Ngày đổi" readOnly={multiple} value={multiple ? row.date : row.exchangeDate} required={mode === "colleague"} ariaLabel={`Ngày đổi, dòng ${index + 1}`} onValueChange={(exchangeDate) => update({exchangeDate})} />
       {mode === "colleague" && <RequestSelectField label="Đổi với nhân sự" value={colleagueId} onValueChange={onColleagueChange} required placeholder="Chọn người cần đổi" options={(exchange?.data?.people ?? result?.data?.people ?? []).map(({id, fullName, code}) => ({ value: id, label: `${fullName} · ${code}` }))} />}
-      {paired ? <label className="leave-field leave-field--readonly"><span>Ca muốn làm <strong>*</strong></span><input value={exchange?.data && (mode !== "colleague" || colleagueId) ? exchange.data.shift ? shiftLabel(exchange.data.shift) : "Ngày nghỉ" : ""} readOnly /></label> : <RequestSelectField label="Ca muốn làm" value={row.toShiftId} onValueChange={(toShiftId) => update({toShiftId})} required placeholder="Chọn ca" options={choices.map((shift) => ({ value: shift.id, label: shiftLabel(shift) }))} />}
+      {paired ? <label className="leave-field leave-field--readonly"><span>Ca muốn làm <strong>*</strong></span><input value={exchange?.data && (mode !== "colleague" || colleagueId) ? exchange.data.shift ? shiftLabel(exchange.data.shift) : "Ngày nghỉ" : ""} readOnly /></label> : <RequestSelectField label="Ca muốn làm" value={row.toShiftId} onValueChange={(toShiftId) => update({ toShiftId, fromShiftId: options?.shift?.id })} required disabled={!options?.shift} placeholder="Chọn ca" options={choices.map((shift) => ({ value: shift.id, label: shiftLabel(shift) }))} />}
       <button className="icon-button leave-row-remove" type="button" aria-label={`Xóa dòng đổi ca ${index + 1}`} onClick={remove} disabled={!remove}><X size={18} aria-hidden="true" /></button>
     </div>
     {(error || exchange?.error) && <p className="leave-preview-error" role="alert">{error || exchange?.error}</p>}
+    {!paired && options && !options.shift && <p className="leave-preview-error" role="alert">Ngày cần đổi chưa được phân ca. Hãy chọn ngày có ca làm việc.</p>}
   </>;
 }
 
@@ -57,7 +65,16 @@ export function ShiftChangeRequestCreateBoard({ request, loadError }: { request?
   const { descriptionRequired } = useRequestFormRules("shift_change");
   function send(submit: boolean) {
     if (mode === "colleague" && !colleagueId) return setError("Hãy chọn đồng nghiệp cần đổi ca.");
-    const entries = rows.map((row) => ({ date: row.date, toShiftId: mode === "self" && (!row.exchangeDate || row.exchangeDate === row.date) ? row.toShiftId : undefined, exchangeDate: row.exchangeDate && row.exchangeDate !== row.date || mode === "colleague" ? row.exchangeDate : undefined, colleagueId: mode === "colleague" ? colleagueId : undefined }));
+    const entries = rows.map((row) => {
+      const direct = mode === "self" && (!row.exchangeDate || row.exchangeDate === row.date);
+      return {
+        date: row.date,
+        fromShiftId: direct ? row.fromShiftId : undefined,
+        toShiftId: direct ? row.toShiftId : undefined,
+        exchangeDate: direct ? undefined : row.exchangeDate,
+        colleagueId: mode === "colleague" ? colleagueId : undefined
+      };
+    });
     if (entries.some((entry) => !entry.date || (!entry.exchangeDate && !entry.toShiftId))) return setError("Hãy chọn ngày và ca muốn làm cho từng dòng.");
     save(rows.length === 1 ? { ...entries[0], reason: reason.trim() || undefined } : { entries, reason: reason.trim() || undefined }, submit);
   }

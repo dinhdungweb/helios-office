@@ -6,8 +6,8 @@ import { formatHours, type OvertimeAllowance } from "@/lib/request-format";
 import { useRequestTargets } from "./request-creation-targets";
 
 const periods = [
-  { id: "day", label: "Giờ còn/ngày" }, { id: "week", label: "Giờ còn/tuần" },
-  { id: "month", label: "Giờ còn/tháng" }, { id: "year", label: "Giờ còn/năm" }
+  { id: "day", label: "Giờ còn/ ngày" }, { id: "week", label: "Giờ còn/ tuần" },
+  { id: "month", label: "Giờ còn/ tháng" }, { id: "year", label: "Giờ còn/ năm" }
 ] as const;
 
 export function RequestOvertimeAllowance({ date, inline = false }: { date: string; inline?: boolean }) {

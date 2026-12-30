@@ -59,7 +59,7 @@ async function planEntries(raw: unknown, context: HandlerContext, allowSpecial =
     const shift = shifts.get(shiftId);
     if (!shift) throw new BadRequestException("Có ca làm việc đã ngừng sử dụng hoặc không tồn tại.");
     return { date, shiftId, ...(rowReason?.trim() ? { rowReason: rowReason.trim() } : {}), code: shift.code, name: shift.name,
-      ...(allowSpecial ? { startMinute: shift.startMinute, endMinute: shift.endMinute, minutes: requiredMinutesFor(shift) } : {}) };
+      startMinute: shift.startMinute, endMinute: shift.endMinute, minutes: requiredMinutesFor(shift) };
   }).sort((a, b) => a.date.localeCompare(b.date) || startOf(a.shiftId) - startOf(b.shiftId) || a.code.localeCompare(b.code));
   return { entries, shifts, reason: dto.reason?.trim() ?? "", registrationMode: dto.registrationMode, descriptionFormat: dto.descriptionFormat,
     compensationMode: dto.compensationMode, attendanceCloseRequested: dto.attendanceCloseRequested };

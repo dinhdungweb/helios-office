@@ -81,6 +81,7 @@ export class CheckinOutPayloadDto {
 // LV-19: work another shift on a date.
 export class ShiftChangePayloadDto {
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
+  @ApiPropertyOptional({ description: "Source shift displayed when the requester chose a replacement." }) @IsOptional() @IsString() @MaxLength(100) fromShiftId?: string;
   @ApiPropertyOptional({ description: "The shift to work instead for a change on the same day." }) @IsOptional() @IsString() toShiftId?: string;
   @IsOptional() @IsDateString({ strict: true }) @Matches(DATE) exchangeDate?: string;
   @IsOptional() @IsString() @MaxLength(100) colleagueId?: string;
@@ -103,8 +104,8 @@ export class RequestOptionsQueryDto {
 export class TripRangeDto {
   @ApiProperty({ example: "2026-12-07" }) @Matches(DATE) fromDate!: string;
   @ApiProperty({ example: "2026-12-09" }) @Matches(DATE) toDate!: string;
-  @ApiPropertyOptional({ example: "13:00", description: "Leaves at this time on the first day (else the whole day)." }) @IsOptional() @Matches(TIME) fromTime?: string;
-  @ApiPropertyOptional({ example: "12:00", description: "Back at this time on the last day (else the whole day)." }) @IsOptional() @Matches(TIME) toTime?: string;
+  @ApiPropertyOptional({ example: "13:00", description: "Departure on the first day. Required when submitting." }) @IsOptional() @Matches(TIME) fromTime?: string;
+  @ApiPropertyOptional({ example: "12:00", description: "Return on the last day. Required when submitting." }) @IsOptional() @Matches(TIME) toTime?: string;
 }
 
 class BusinessTripChargeDto {

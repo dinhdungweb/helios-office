@@ -1,3 +1,7 @@
+## 30/12/2026 · AT-24 / AT-22 · Tám loại đơn trên lịch nhân viên
+
+Xem [báo cáo đối chiếu](test-reports/2026-12-30-at24-eight-requests.md). Không đổi cấu hình Trial. Bảy đơn tạo hộ đã hoàn duyệt, bảng 553 về ban đầu. Để thử đường thành công của đổi ca trên Trial cần ngày có ca trong hạn. Không tự gửi thêm đơn ngoài phạm vi được phép. Thao tác bằng phiên BASIC lần này chưa được xác minh lại.
+
 ## 30/12/2026 · HR-27 / HR-47 · Tổng hợp nhiều kỳ theo từng bảng công
 
 Bản cập nhật HR-27 và HR-47 gồm hồ sơ nhân viên, hồ sơ quản trị và sửa đăng xuất trong môi trường local. Thẻ Ý thức làm việc trên hai trang hồ sơ dùng cùng cách tổng hợp các kỳ theo từng bảng, kể cả kỳ có 0 công. Hướng dẫn, nút Đã hiểu và hai cột số đổi theo màu giao diện của người xem. Đã kiểm tra cả 9 màu trên hai trang. Đã đối chiếu 6 bảng trên Trial và thử trên Chrome ở cả hai vai trò trên HOFF local. Trial không có giờ tăng ca hoặc làm thêm dương trên hồ sơ này. Đã kiểm tra bằng dữ liệu QA và kiểm thử API. Hai phiên thử đã đăng xuất và dữ liệu tạm đã dọn. [Chi tiết đối chiếu](test-reports/2026-12-30-hr27-employee-profile.md).

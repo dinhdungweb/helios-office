@@ -24,6 +24,7 @@ export function today() {
 // Saves as a draft or sends for approval, then opens the request. The API's reason is shown when it refuses.
 export function useRequestSave(type: string, request: RequestDetail | null | undefined, loadError?: string) {
   const router = useRouter();
+  const calendar = useAttendanceRequest();
   const { detailUrl } = useRequestNavigation();
   const targets = useRequestTargets();
   const [error, setError] = useState<string | null>(loadError ?? null);
@@ -40,7 +41,7 @@ export function useRequestSave(type: string, request: RequestDetail | null | und
   }
 
   const save = (formPayload: object, submit: boolean, followerIds = request?.followers.filter((person) => !person.source || person.source === "requester_choice").map((person) => person.id) ?? []) => {
-    if (result) return;
+    if (result || saving) return;
     const payload = {
       ...formPayload,
       formExtras: { fields: extras.fields, relatedRequestIds: extras.relatedRequestIds }
@@ -94,10 +95,12 @@ export function useRequestSave(type: string, request: RequestDetail | null | und
         submit: submit && files.length === 0
       });
       if (!result.ok) return setError(result.error);
-      setSaved(result.data);
+      // Only a failed attachment/submit needs a resumable draft. Publishing
+      // the new id on success restarts leave preview during navigation.
       for (const [index, file] of files.entries()) {
         const uploadError = await uploadRequestAttachment(result.data.id, file);
         if (uploadError) {
+          setSaved(result.data);
           setFiles(files.slice(index));
           return setError(`${file.name}: ${uploadError} Bản nháp đã được lưu.`);
         }
@@ -105,8 +108,12 @@ export function useRequestSave(type: string, request: RequestDetail | null | und
       setFiles([]);
       if (submit && files.length) {
         const submitted = await submitRequestAction(result.data.id);
-        if (!submitted.ok) return setError(submitted.error);
+        if (!submitted.ok) {
+          setSaved(result.data);
+          return setError(submitted.error);
+        }
       }
+      calendar?.close();
       router.push(detailUrl(result.data.id));
     });
   };
@@ -253,17 +260,20 @@ export function RequestFormFooter({ saving, disabled, onDraft, request, error, a
         </p>
       ) : null}
       <footer className="leave-create-actionbar request-form-actionbar" aria-label="Thao tác đơn từ">
+        {calendar && (
+          <button className="secondary-button" type="button" disabled={saving} onClick={calendar.close}>HỦY BỎ</button>
+        )}
         <button className="primary-button" type="submit" disabled={saving || disabled || Boolean(attachments?.result)}>
           {saving ? "ĐANG LƯU…" : "CẬP NHẬT"}
         </button>
-        {calendar ? (
-          <button className="secondary-button" type="button" disabled={saving} onClick={calendar.close}>HỦY BỎ</button>
-        ) : <Link className="secondary-button" href={request ? detailUrl(request.id) : backUrl as Route}>
-          {attachments?.result ? "VỀ DANH SÁCH" : "HỦY BỎ"}
-        </Link>}
-        <button className="secondary-button" type="button" disabled={saving || Boolean(attachments?.result)} onClick={onDraft}>
-          LƯU NHÁP
-        </button>
+        {!calendar && <>
+          <Link className="secondary-button" href={request ? detailUrl(request.id) : backUrl as Route}>
+            {attachments?.result ? "VỀ DANH SÁCH" : "HỦY BỎ"}
+          </Link>
+          <button className="secondary-button" type="button" disabled={saving || Boolean(attachments?.result)} onClick={onDraft}>
+            LƯU NHÁP
+          </button>
+        </>}
       </footer>
     </>
   );

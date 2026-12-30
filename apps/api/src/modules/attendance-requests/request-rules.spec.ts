@@ -1,7 +1,7 @@
 import { plainToInstance } from "class-transformer";
 import { validate } from "class-validator";
 import { changedSettings, OvertimePolicyController } from "./overtime-policy.controller";
-import { assertRequestDescription, assertRequestTiming, assertRequestTypeEnabled, readRequestRules } from "./request-rules";
+import { assertAttendanceSubmission, assertRequestDescription, assertRequestTiming, assertRequestTypeEnabled, readRequestRules } from "./request-rules";
 import { dbDate } from "./request-day";
 
 function db(payload: unknown, events: Record<string, unknown>[] = []) {
@@ -12,6 +12,39 @@ function db(payload: unknown, events: Record<string, unknown>[] = []) {
   } as never;
 }
 const rule = (type: string, patch: object) => ({ types: { [type]: patch } });
+
+describe("AT-24 attendance submission", () => {
+  it("checks every source shift but preserves a paired exchange with a day off", async () => {
+    const tx = db(null);
+    const assigned = { fromShift: { id: "morning" } };
+    await expect(assertAttendanceSubmission(tx, "shift_change", assigned)).resolves.toBeUndefined();
+    await expect(assertAttendanceSubmission(tx, "shift_change", { entries: [assigned, { fromShift: null }] })).rejects.toThrow("chưa được phân ca");
+    await expect(assertAttendanceSubmission(tx, "shift_change", { fromShift: null, exchange: { employeeId: "other" } })).resolves.toBeUndefined();
+  });
+
+  it("requires both times in every trip and a reason for each extra shift, independent of the description", async () => {
+    const tx = db(null);
+    const full = { fromTime: "08:00", toTime: "17:00" };
+    for (const partial of [{}, { fromTime: "08:00" }, { toTime: "17:00" }]) {
+      await expect(assertAttendanceSubmission(tx, "business_trip", { ranges: [full, partial] })).rejects.toThrow("giờ kết thúc");
+    }
+    await expect(assertAttendanceSubmission(tx, "business_trip", { ranges: [full] })).resolves.toBeUndefined();
+    const valid = { rowReason: "Hỗ trợ" };
+    await expect(assertAttendanceSubmission(tx, "shift_extension", { entries: [valid, { rowReason: "  " }], reason: "Mô tả" })).rejects.toThrow("từng ca tăng");
+    await expect(assertAttendanceSubmission(tx, "shift_extension", { entries: [valid] })).resolves.toBeUndefined();
+    await expect(assertAttendanceSubmission(tx, "shift_registration", { entries: [{}] })).resolves.toBeUndefined();
+  });
+
+  it("checks only enabled directions for a fixed regime and accepts a flexible total", async () => {
+    const tx = db([{ code: "both", late: 30, early: 30 }, { code: "late", late: 30, early: 0 }]);
+    const form = { reasonCode: "both", flexible: false, late: 15, early: 0 };
+    await expect(assertAttendanceSubmission(tx, "work_regime", form)).rejects.toThrow("về sớm");
+    await expect(assertAttendanceSubmission(tx, "work_regime", { ...form, late: 0, early: 15 })).rejects.toThrow("đi muộn");
+    await expect(assertAttendanceSubmission(tx, "work_regime", { ...form, early: 15 })).resolves.toBeUndefined();
+    await expect(assertAttendanceSubmission(tx, "work_regime", { ...form, reasonCode: "late" })).resolves.toBeUndefined();
+    await expect(assertAttendanceSubmission(tx, "work_regime", { ...form, flexible: true, late: 0, total: 15 })).resolves.toBeUndefined();
+  });
+});
 
 describe("LV-38 request rules", () => {
   beforeAll(() => jest.useFakeTimers({ now: new Date("2026-12-17T03:00:00Z") }));

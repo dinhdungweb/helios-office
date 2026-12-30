@@ -5,7 +5,7 @@ import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { prepareRequestFormExtras } from "./request-form-fields";
 import { overtimeReviewUsage } from "../attendance-requests/overtime-limits";
 import { readCatalog } from "../attendance-requests/request-catalogs";
-import { assertRequestDescription, assertRequestTiming, assertRequestTypeEnabled, isRuledRequest, readRequestRules } from "../attendance-requests/request-rules";
+import { assertAttendanceSubmission, assertRequestDescription, assertRequestTiming, assertRequestTypeEnabled, isRuledRequest, readRequestRules } from "../attendance-requests/request-rules";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
@@ -258,6 +258,7 @@ export class RequestsService {
     if (draft || request.status === "returned") {
       await assertRequestTiming(tx, request.type, request.requesterId, draft ? [request.fromDate] : [], this.registry.get(request.type)?.affectedDates?.(request) ?? []);
       await assertRequestDescription(tx, request.type, request.payload);
+      await assertAttendanceSubmission(tx, request.type, request.payload);
     }
     return this.engine.submit(tx, request, actor);
   }

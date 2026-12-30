@@ -77,9 +77,9 @@ export function AbsenceRequestCreateBoard({ request, loadError }: { request?: Re
               <RequestSelectField label="Lý do" ariaLabel={`Lý do vắng mặt, dòng ${index + 1}`} options={reasons} value={row.selected??""} onValueChange={(selected) => update(row.key,{selected})} placeholder="Chọn lý do" required />
               <label className="leave-field leave-field--readonly">
                 <span>Tính công</span>
-                <input value={row.selected?paid(row)?"Có":"Không":""} readOnly />
+                <input value={paid(row) ? "Có" : "Không"} readOnly />
               </label>
-              <RequestSelectField label="Yêu cầu chốt" disabled value={row.selected?close(row)?"yes":"no":""} placeholder="Yêu cầu chốt" options={[{value:"no",label:"Không"},{value:"yes",label:"Có"}]} onValueChange={()=>undefined} />
+              <RequestSelectField label="Yêu cầu chốt" disabled value={close(row) ? "yes" : "no"} placeholder="Yêu cầu chốt" options={[{value:"no",label:"Không"},{value:"yes",label:"Có"}]} onValueChange={()=>undefined} />
               <button
                 className="icon-button leave-row-remove"
                 type="button"
@@ -101,7 +101,7 @@ export function AbsenceRequestCreateBoard({ request, loadError }: { request?: Re
           >
             <Plus size={18} weight="duotone" aria-hidden="true" />
           </button>
-          <p className="leave-type-hint">Tổng thời gian: {formatHours(Math.round((total / 60) * 100) / 100)}. Mỗi dòng là một khoảng vắng mặt trong ca.</p>
+          {total > 0 && <p className="leave-type-hint">Tổng thời gian: {formatHours(Math.round((total / 60) * 100) / 100)}. Mỗi dòng là một khoảng vắng mặt trong ca.</p>}
 
           <RequestTextArea value={reason} onValueChange={setReason} required={descriptionRequired} />
         </section>

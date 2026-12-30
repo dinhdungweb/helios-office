@@ -4,6 +4,7 @@ import { addDays } from "../attendance/engine/zoned-time";
 import { resolveEmploymentTimeline, type EmployeeEmploymentStatus } from "../employees/employee-employment-timeline";
 import { overtimePunchModes, type OvertimePunchMode } from "./overtime-rules";
 import { isoDate, timeZoneOf, todayIn, type Tx } from "./request-day";
+import { getWorkRegimeReasons } from "./work-regime-reasons";
 
 export const requestRulesKey = "requests.general_rules";
 
@@ -134,6 +135,38 @@ async function assertNotOnLongLeave(tx: Tx, employeeId: string, dates: string[],
   for (const date of [...new Set(dates)].sort()) {
     const { status, label } = resolveEmploymentTimeline(timeline, date);
     if (longLeaveStatuses.has(status)) throw new BadRequestException(`Ngày ${shown(date)} nhân sự đang ${label.toLocaleLowerCase("vi")}, không tạo được ${name.toLocaleLowerCase("vi")}.`);
+  }
+}
+
+// Check the normalized payload on submission. Drafts may be incomplete and
+// old approved requests must remain readable and reversible.
+export async function assertAttendanceSubmission(tx: Tx, type: string, payload: unknown) {
+  if (type === "shift_change") {
+    // An exchange may include a day off. A direct change needs a source shift on each date.
+    type Change = { fromShift?: { id: string } | null; exchange?: { employeeId: string } };
+    const item = payload as Change & { entries?: Change[] };
+    if ((item.entries ?? [item]).some(({ fromShift, exchange }) => !exchange && !fromShift?.id)) {
+      throw new BadRequestException("Ngày cần đổi chưa được phân ca. Hãy chọn ngày có ca làm việc.");
+    }
+  }
+  if (type === "business_trip") {
+    const ranges = (payload as { ranges?: Array<{ fromTime?: string; toTime?: string }> })?.ranges;
+    if (!ranges?.length || ranges.some(({ fromTime, toTime }) => !fromTime || !toTime)) {
+      throw new BadRequestException("Hãy nhập đủ giờ bắt đầu và giờ kết thúc cho từng khoảng công tác.");
+    }
+  }
+  if (type === "shift_extension") {
+    const entries = (payload as { entries?: Array<{ rowReason?: string }> })?.entries;
+    if (!entries?.length || entries.some(({ rowReason }) => !rowReason?.trim())) {
+      throw new BadRequestException("Hãy chọn lý do cho từng ca tăng.");
+    }
+  }
+  if (type === "work_regime") {
+    const form = payload as { reasonCode: string; flexible: boolean; late: number; early: number };
+    const rule = (await getWorkRegimeReasons(tx)).find(({ code }) => code === form.reasonCode);
+    if (!rule) throw new BadRequestException("Chọn lý do đang dùng.");
+    if (!form.flexible && rule.late > 0 && !form.late) throw new BadRequestException("Hãy nhập thời gian đi muộn.");
+    if (!form.flexible && rule.early > 0 && !form.early) throw new BadRequestException("Hãy nhập thời gian về sớm.");
   }
 }
 

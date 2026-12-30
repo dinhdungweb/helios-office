@@ -64,7 +64,10 @@ function ShiftPlanFields({ row, index, update, remove, type, editableDate, terms
           </div>
         )}
         {extension && terms && onTermsChange && <RequestOvertimeTerms value={terms} onChange={onTermsChange} fixedPunches={fixedPunches} inline closeLabel="Yêu cầu chốt" />}
-        {extension && <RequestSelectField label="Lý do" ariaLabel={`Lý do tăng ca, dòng ${index + 1}`} value={row.rowReason ?? ""} onValueChange={(rowReason) => update({rowReason})} creatable options={[]} placeholder="Chọn lý do" />}
+        {extension && <RequestSelectField label="Lý do" ariaLabel={`Lý do tăng ca, dòng ${index + 1}`} value={row.rowReason ?? ""}
+          onValueChange={(rowReason) => update({ rowReason })} required creatable maxLength={1000}
+          options={Array.from(new Set(options?.overtimeReasons?.map(({ name }) => name))).map((name) => ({ value: name, label: name }))}
+          placeholder="Chọn lý do" />}
         {editableDate && (
           <button type="button" className="icon-button leave-row-remove" aria-label={`Xóa dòng ${index + 1}`} disabled={!remove} onClick={remove}>
             <X size={18} aria-hidden="true" />
@@ -122,6 +125,7 @@ export function ShiftPlanRequestCreateBoard({ type, request, loadError }: { type
   function send(submit: boolean) {
     if (!extension && mode === "range" && (!from || !to || Date.parse(to) - Date.parse(from) >= 10 * 86_400_000 || to < from)) return setError("Hãy chọn khoảng theo thứ tự và tối đa 10 ngày.");
     if (rows.some(({ date, shiftId, shiftIds }) => !date || (extension ? !shiftId : !shiftIds?.length))) return setError("Hãy chọn ngày và ca cho từng dòng.");
+    if (submit && extension && rows.some(({ rowReason }) => !rowReason?.trim())) return setError("Hãy chọn lý do cho từng ca tăng.");
     if (!extension && new Set(rows.map(({ date }) => date)).size !== rows.length) return setError("Mỗi ngày chỉ nhập một dòng. Chọn các ca của ngày đó trong cùng ô Ca.");
     save({
       entries: extension

@@ -51,6 +51,10 @@ export function WorkRegimeRequestCreateBoard({ reasons, canManage, request, load
 
   function send(submit: boolean) {
     if (!selected) return setError("Hãy chọn lý do.");
+    if (submit && !form.flexible) {
+      if (selected.late > 0 && !form.late) return setError("Hãy nhập thời gian đi muộn.");
+      if (selected.early > 0 && !form.early) return setError("Hãy nhập thời gian về sớm.");
+    }
     const duration = form.flexible ? form.total : form.late + form.early;
     if (!duration) return setError("Hãy nhập thời lượng làm theo chế độ.");
     if (duration > selected.total || (!form.flexible && (form.late > selected.late || form.early > selected.early))) {
@@ -69,7 +73,7 @@ export function WorkRegimeRequestCreateBoard({ reasons, canManage, request, load
             options={reasons.map(({ code, label, late, early, total }) => ({
               value: code, label, description: `Đi muộn ${late} · về sớm ${early} · tổng ${total} phút`
             }))}
-            onValueChange={(reasonCode) => set({ reasonCode })}
+            onValueChange={(reasonCode) => set({ reasonCode, late: 0, early: 0, total: 0 })}
           />
           <label className="request-targets-multiple">
             <input type="checkbox" checked={form.flexible} onChange={(event) => set({ flexible: event.target.checked })} />
@@ -85,14 +89,14 @@ export function WorkRegimeRequestCreateBoard({ reasons, canManage, request, load
             <DurationField label="Thời gian linh hoạt (giờ:phút)" minutes={form.total} onChange={(total) => set({ total })} required />
           ) : (
             <div className="request-regime-rows">
-              <div className="leave-create-grid leave-create-grid--pair">
+              {(!selected || selected.late > 0) && <div className="leave-create-grid leave-create-grid--pair">
                 <label className="leave-field leave-field--readonly"><span>Chế độ <strong>*</strong></span><input readOnly value="Đi muộn" /></label>
-                <DurationField label="Thời gian đi muộn" minutes={form.late} onChange={(late) => set({ late })} />
-              </div>
-              <div className="leave-create-grid leave-create-grid--pair">
+                <DurationField label="Thời gian đi muộn" minutes={form.late} onChange={(late) => set({ late })} required />
+              </div>}
+              {selected && selected.early > 0 && <div className="leave-create-grid leave-create-grid--pair">
                 <label className="leave-field leave-field--readonly"><span>Chế độ <strong>*</strong></span><input readOnly value="Về sớm" /></label>
-                <DurationField label="Thời gian về sớm" minutes={form.early} onChange={(early) => set({ early })} />
-              </div>
+                <DurationField label="Thời gian về sớm" minutes={form.early} onChange={(early) => set({ early })} required />
+              </div>}
             </div>
           )}
           {selected && <p className="request-limit-note">Tối đa {selected.total} phút mỗi ngày · Đi muộn {selected.late} phút · Về sớm {selected.early} phút</p>}

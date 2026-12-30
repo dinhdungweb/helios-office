@@ -18,8 +18,7 @@ type Row = LeaveRange & { key: number };
 const firstHalf: LeaveHalf = "first";
 const secondHalf: LeaveHalf = "second";
 
-function newRow(key: number): Row {
-  const date = today();
+function newRow(key: number, date: string): Row {
   return { key, fromDate: date, toDate: date, fromHalf: firstHalf, toHalf: secondHalf };
 }
 
@@ -59,7 +58,7 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
         fromHalf: range.fromHalf ?? (range.fromTime || range.toTime ? undefined : firstHalf),
         toHalf: range.toHalf ?? (range.fromTime || range.toTime ? undefined : secondHalf)
       }))
-    : [{ ...newRow(0), fromDate: selectedDate, toDate: selectedDate }];
+    : [newRow(0, selectedDate)];
   const [leaveTypeCode, setLeaveTypeCode] = useState(request?.payload.leaveTypeCode ?? "");
   const [rows, setRows] = useState<Row[]>(initialRows);
   const [followerIds, setFollowerIds] = useState(request?.followers.filter((person) => person.source === "requester_choice").map((person) => person.id) ?? []);
@@ -99,7 +98,7 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
   }, [employeeId]);
 
   useEffect(() => {
-    if (!previewKey) return;
+    if (!previewKey || saving) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       const result = await previewLeaveAction({ leaveTypeCode, ranges, requestId: saved?.id, employeeId });
@@ -110,7 +109,7 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [employeeId, leaveTypeCode, previewKey, ranges, saved?.id]);
+  }, [employeeId, leaveTypeCode, previewKey, ranges, saved?.id, saving]);
 
   const updateRow = (key: number, patch: Partial<Row>) =>
     setRows((current) =>
@@ -216,7 +215,7 @@ export function LeaveRequestCreateBoard({ leaveTypes: allLeaveTypes, balances, r
             type="button"
             aria-label="Thêm khoảng thời gian nghỉ"
             disabled={rows.length >= 10}
-            onClick={() => setRows((current) => [...current, newRow(Math.max(...current.map((row) => row.key)) + 1)])}
+            onClick={() => setRows((current) => [...current, newRow(Math.max(...current.map((row) => row.key)) + 1, current.at(-1)?.toDate || selectedDate)])}
           >
             <Plus size={18} weight="duotone" aria-hidden="true" />
           </button>

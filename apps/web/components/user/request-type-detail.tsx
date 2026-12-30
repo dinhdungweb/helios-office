@@ -11,6 +11,7 @@ import {
   type AbsencePayload,
   type CheckinOutPayload,
   type LeavePayload,
+  type LeaveRange,
   type OvertimePayload,
   type RequestDetail,
   type ResignationPayload,
@@ -57,12 +58,56 @@ export function typeFact(request: RequestDetail): { label: string; value: string
 
 type Table = { label: string; headers: string[]; rows: Array<{ key: string; cells: string[] }> };
 
+function leaveDetail({ ranges = [], days = [], wholeRanges }: Partial<LeavePayload>): Table {
+  // LV-40 keeps the original intervals for unsplit requests. For split ones,
+  // only their first and last working dates can have a partial boundary.
+  const intervals: LeaveRange[] = wholeRanges && ranges.length ? ranges : days.map(({ date }) => {
+    const range = ranges.find(({ fromDate, toDate }) => fromDate <= date && toDate >= date);
+    const start = range?.fromDate === date;
+    const end = range?.toDate === date;
+    return {
+      fromDate: date, toDate: date,
+      fromTime: start ? range.fromTime : null, toTime: end ? range.toTime : null,
+      fromHalf: start ? range.fromHalf : range?.fromHalf && "first",
+      toHalf: end ? range.toHalf : range?.toHalf && "second"
+    };
+  });
+  const boundary = (date: string, time?: string | null, half?: LeaveRange["fromHalf"]) =>
+    [time || (half === "first" ? "Nửa ca đầu" : half === "second" ? "Nửa ca sau" : ""), formatDate(date)].filter(Boolean).join(" ");
+  return {
+    label: "Các ngày nghỉ",
+    headers: ["Bắt đầu", "Kết thúc", "Thời lượng", "Thời gian theo ca"],
+    rows: intervals.map(({ fromDate, toDate, fromTime, toTime, fromHalf, toHalf }, index) => {
+      const taken = days.filter(({ date }) => date >= fromDate && date <= toDate);
+      const scheduled = taken.reduce((total, day) => total + day.units, 0);
+      const calendarDays = 1 + (Date.parse(toDate) - Date.parse(fromDate)) / 86_400_000
+        - (fromHalf === "second" ? 0.5 : 0) - (toHalf === "first" ? 0.5 : 0);
+      const duration = fromHalf || toHalf ? `${calendarDays} (Ngày)` : hours(taken.reduce((sum, day) => sum + day.minutes, 0));
+      return { key: String(index), cells: [
+        boundary(fromDate, fromTime, fromHalf), boundary(toDate, toTime, toHalf),
+        duration, `${Math.round(scheduled * 100) / 100} (Ngày)`
+      ] };
+    })
+  };
+}
+
 function table(request: RequestDetail): Table | null {
   const payload = request.payload;
   switch (request.type) {
+    case "leave":
+      return leaveDetail(payload as Partial<LeavePayload>);
     case "absence": {
-      const ranges = (payload as Partial<AbsencePayload>).ranges ?? [];
-      return { label: "Các khoảng vắng mặt", headers: ["Ngày", "Thời gian", "Số giờ"], rows: ranges.map((range, index) => ({ key: `${index}`, cells: [formatDate(range.date), `${range.fromTime} – ${range.toTime}`, hours(range.minutes)] })) };
+      const item = payload as Partial<AbsencePayload>;
+      return {
+        label: "Các khoảng vắng mặt",
+        headers: ["Ngày vắng mặt", "Từ", "Đến", "Lý do", "Thời lượng (giờ)", "Tính công", "Yêu cầu chốt"],
+        rows: (item.ranges ?? []).map((range, index) => ({ key: String(index), cells: [
+          formatDate(range.date), range.fromTime, range.toTime, range.reasonName ?? item.kindLabel ?? "",
+          String(Math.round(range.minutes / 60 * 100) / 100),
+          (range.kind ?? item.kind) === "company" ? "Có" : "Không",
+          (range.attendanceCloseRequested ?? item.attendanceCloseRequested) ? "Có" : "Không"
+        ] }))
+      };
     }
     case "shift_registration": {
       // LV-28: cột và trạng thái từng dòng theo chi tiết Đơn đăng ký ca của Trial.
@@ -77,12 +122,14 @@ function table(request: RequestDetail): Table | null {
       ] })) };
     }
     case "work_regime": {
-      return { label: "Thời gian làm theo chế độ", headers: ["Từ ngày – Đến ngày", "Chế độ", "Thời lượng"], rows: payload.flexible ? [
-        { key: "flexible", cells: [`${formatDate(String(payload.fromDate))} – ${formatDate(String(payload.toDate))}`, "Thời gian linh hoạt", hours(Number(payload.total ?? 0))] }
-      ] : [
-        { key: "late", cells: [`${formatDate(String(payload.fromDate))} – ${formatDate(String(payload.toDate))}`, "Đi muộn", hours(Number(payload.late ?? 0))] },
-        { key: "early", cells: ["", "Về sớm", hours(Number(payload.early ?? 0))] }
-      ] };
+      const interval = `${formatDate(String(payload.fromDate))} – ${formatDate(String(payload.toDate))}`;
+      const durations = payload.flexible ? [["Thời gian linh hoạt", payload.total]] : [["Đi muộn", payload.late], ["Về sớm", payload.early]];
+      return {
+        label: "Thời gian làm theo chế độ", headers: ["Từ ngày – Đến ngày", "Chế độ", "Thời lượng"],
+        rows: durations.filter(([, value]) => Number(value) > 0).map(([label, minutes], index) => ({
+          key: String(label), cells: [index ? "" : interval, String(label), `${minutes} Phút`]
+        }))
+      };
     }
     case "overtime": {
       const item = payload as Partial<OvertimePayload>;
@@ -92,21 +139,37 @@ function table(request: RequestDetail): Table | null {
     case "shift_extension": {
       const item = payload as Partial<OvertimePayload>;
       const ranges = item.ranges?.length ? item.ranges : [item];
+      const entries = payload.entries as Array<{ date: string; code: string; startMinute?: number; endMinute?: number; minutes?: number; rowReason?: string }> | undefined;
       return {
         label: "Chi tiết tăng ca",
-        headers: ["Ngày", "Thời gian / Ca", "Số giờ / Thông tin bổ sung"],
-        rows: ranges.map((range, index) => ({ key: String(index), cells: [formatDate(range.date), `${range.fromTime} – ${range.toTime}${range.overnight ? " (hôm sau)" : ""}${range.shiftCode ? ` · ${range.shiftCode}` : ""}`, [hours(range.minutes ?? 0), range.rowReason, range.attendanceLocation, range.attendancePosition, range.note].filter(Boolean).join(" · ")] }))
+        headers: ["Ngày", "Ca tăng", "Tổng số giờ", "Kiểu", "Yêu cầu chốt", "Lý do"],
+        rows: ranges.map((range, index) => {
+          // Older snapshots only stored the time range, without the extra shift's net minutes.
+          const entry = entries?.[index];
+          const start = entry?.startMinute === undefined ? range.fromTime : minuteLabel(entry.startMinute);
+          const end = entry?.endMinute === undefined ? range.toTime : minuteLabel(entry.endMinute);
+          const minutes = entry?.minutes ?? (ranges.length === 1 ? item.minutes : range.minutes);
+          return { key: String(index), cells: [
+            formatDate(entry?.date ?? range.date), `${entry?.code ?? ""} (${start} - ${end})${range.overnight ? " (hôm sau)" : ""}`,
+            minutes === undefined ? "—" : String(Math.round(minutes / 60 * 100) / 100),
+            item.compensatory ? "Nghỉ bù" : "Tính công",
+            (range.attendanceCloseRequested ?? item.attendanceCloseRequested) ? "Có" : "Không",
+            entry?.rowReason ?? range.rowReason ?? ""
+          ] };
+        })
       };
     }
     case "checkin_out": {
       const item = payload as Partial<CheckinOutPayload>;
+      const row = (kind: string, time: string) => ({
+        key: kind, cells: [formatDate(item.date), time, kind, item.reason ?? "", item.fined ? "Có" : "Không"]
+      });
       return {
         label: "Giờ chấm công",
-        headers: ["", "Đã ghi nhận", "Giải trình"],
+        headers: ["Ngày chốt", "Thời gian", "Loại chốt", "Lý do", "Phạt tiền"],
         rows: [
-          { key: "in", cells: ["Giờ vào", formatTime(item.recorded?.checkIn) || "—", item.checkIn ?? "—"] },
-          { key: "out", cells: ["Giờ ra", formatTime(item.recorded?.checkOut) || "—", item.checkOut ? `${item.checkOut}${item.checkOutNextDay ? " (hôm sau)" : ""}` : "—"] },
-          ...(item.reasonId ? [{ key: "fined", cells: ["Phạt tiền", "", item.fined ? "Có" : "Không"] }] : [])
+          ...(item.checkIn ? [row("Vào", item.checkIn)] : []),
+          ...(item.checkOut ? [row("Ra", item.checkOut + (item.checkOutNextDay ? " (hôm sau)" : ""))] : [])
         ]
       };
     }
@@ -124,7 +187,7 @@ function table(request: RequestDetail): Table | null {
         label: "Ngày công tác",
         headers: ["Ngày", "Thời gian", "Ca"],
         rows: [
-          ...(item.days ?? []).map((day) => ({ key: day.date, cells: [formatDate(day.date), day.fromTime ? `Từ ${day.fromTime}` : day.toTime ? `Đến ${day.toTime}` : "Cả ngày", day.shiftCode] })),
+          ...(item.days ?? []).map((day) => ({ key: day.date, cells: [formatDate(day.date), day.fromTime && day.toTime ? `Từ ${day.fromTime} đến ${day.toTime}` : day.fromTime ? `Từ ${day.fromTime}` : day.toTime ? `Đến ${day.toTime}` : "Cả ngày", day.shiftCode] })),
           { key: "info", cells: ["Phương tiện / chi phí", item.transport || "—", item.estimatedCost ? formatMoney(item.estimatedCost) : "—"] }
         ]
       };
@@ -179,24 +242,8 @@ function table(request: RequestDetail): Table | null {
       const item = payload as Partial<ResignationPayload>;
       return { label: "Thôi việc", headers: ["Ngày làm việc cuối", "Bàn giao"], rows: [{ key: "resign", cells: [formatDate(item.lastWorkingDate), item.handover || "—"] }] };
     }
-    default: {
-      const { days = [], ranges = [], wholeRanges } = payload as Partial<LeavePayload>;
-      // LV-40 "Tách đơn nghỉ phép, nghỉ bù khi tạo nhiều ngày" was off when this was made.
-      if (wholeRanges) return {
-        label: "Các ngày nghỉ",
-        headers: ["Thời gian", "Số ngày", "Công"],
-        rows: ranges.map((range) => {
-          const taken = days.filter(({ date }) => date >= range.fromDate && date <= range.toDate);
-          return { key: range.fromDate, cells: [range.fromDate === range.toDate ? formatDate(range.fromDate) : `${formatDate(range.fromDate)} – ${formatDate(range.toDate)}`,
-            String(taken.length), (Math.round(taken.reduce((sum, day) => sum + day.units, 0) * 100) / 100).toLocaleString("vi-VN")] };
-        })
-      };
-      return {
-        label: "Các ngày nghỉ",
-        headers: ["Ngày", "Thời gian nghỉ", "Công"],
-        rows: days.map((day) => ({ key: day.date, cells: [formatDate(day.date), `${Math.floor(day.minutes / 60)} giờ${day.minutes % 60 ? ` ${day.minutes % 60} phút` : ""}`, String(day.units)] }))
-      };
-    }
+    default:
+      return null;
   }
 }
 
@@ -249,8 +296,14 @@ export function RequestTypeDetailTable({ request }: { request: RequestDetail }) 
   }
   const data = table(request);
   if (!data) return null;
+  const tableStyle = request.type === "overtime" ? styles.overtime : data.headers.length > 4 ? styles.attendance : "";
+  const recorded = request.type === "checkin_out" ? (request.payload as Partial<CheckinOutPayload>).recorded : undefined;
   return (
-    <div className={`request-detail-table${request.type === "overtime" ? ` ${styles.overtime}` : ""}`} role="table" aria-label={data.label}>
+    <>
+    {recorded && (recorded.checkIn || recorded.checkOut) && (
+      <p className={styles.recorded}>Đã ghi nhận {formatTime(recorded.checkIn) || "—"} – {formatTime(recorded.checkOut) || "—"}</p>
+    )}
+    <div className={`request-detail-table ${tableStyle}`} role="table" aria-label={data.label}>
       <div role="rowgroup">
         <div role="row">
           {data.headers.map((header, index) => (
@@ -270,5 +323,6 @@ export function RequestTypeDetailTable({ request }: { request: RequestDetail }) 
         ))}
       </div>
     </div>
+    </>
   );
 }

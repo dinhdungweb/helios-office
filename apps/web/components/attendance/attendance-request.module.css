@@ -65,8 +65,8 @@
   color: var(--color-accent-primary);
 }
 .form:global(.account-dialog) {
-  width: min(1292px, calc(100vw - 16px));
-  height: calc(100dvh - 16px);
+  width: min(var(--request-width, 98vw), 98vw);
+  height: min(var(--request-height, 98dvh), 98dvh);
   max-width: none;
   max-height: none;
   padding: 0;
@@ -77,9 +77,33 @@
   background: white;
   border-radius: 6px;
 }
+/* Intrinsic dimensions of the eight personal request dialogs. The business
+   fields still grow independently inside the scrollable body. */
+.form[data-request-type="checkin_out"] {
+  --request-width: 1286px;
+  --request-height: 777px;
+}
+.form[data-request-type="leave"] { --request-width: 794px; }
+.form[data-request-type="absence"] {
+  --request-width: 1063px;
+  --request-height: 779px;
+}
+.form[data-request-type="business_trip"] { --request-width: 626px; }
+.form[data-request-type="shift_change"] {
+  --request-width: 1178px;
+  --request-height: 557px;
+}
+.form[data-request-type="shift_extension"] { --request-width: 1416px; }
+.form[data-request-type="work_regime"] {
+  --request-width: 582px;
+  --request-height: 683px;
+}
 .form[open] {
   display: flex;
   flex-direction: column;
+}
+:global(html):has(.form[open]) {
+  overflow: hidden;
 }
 .form :global(.account-dialog-header) {
   padding: 0 16px;
@@ -95,26 +119,216 @@
 }
 .form :global(.leave-create-page) {
   padding: 0;
+  margin-bottom: 53px;
   min-height: 0;
-  height: 100%;
+  flex: 1;
   overflow: auto;
+  scroll-padding-block: 16px;
   overscroll-behavior: contain;
   background: white;
 }
 .form :global(.leave-create-form) {
   min-height: 100%;
-  padding: 16px 16px 0;
+  padding: 16px;
   display: flex;
   flex-direction: column;
+  gap: 20px;
+}
+.form :global(.leave-create-form) > * {
+  flex: none;
+  min-width: 0;
+}
+.form :global(.leave-create-section) {
+  gap: 20px;
+  min-width: 0;
+}
+.form :global(.leave-create-section-header) {
+  height: 31px;
+}
+.form :global(.leave-create-section-header h2) {
+  font-size: 14px;
+  font-weight: 600;
+}
+.form :global(.leave-create-grid),
+.form :global(.request-overtime-terms-fields) {
+  gap: 8px;
+  min-width: 0;
+}
+.form :global(.leave-create-section--wide),
+.form :global(.leave-create-section--shift),
+.form :global(.leave-create-section--leave) {
+  width: 100%;
+}
+.form :global(.leave-create-section--compact),
+.form :global(.leave-create-grid--summary),
+.form :global(.request-compact-field),
+.form :global(.leave-attachment),
+.form :global(.leave-description),
+.form :global(.leave-simple-description) {
+  width: min(550px, 100%);
+  min-width: 0;
+}
+.form :global(.leave-field.request-outline-field),
+.form :global(.leave-field.leave-simple-description) {
+  margin-top: 0;
+}
+.form :global(.leave-add-time) {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin-block: -10px;
+  border-color: currentColor;
+  color: var(--color-accent-primary);
+}
+.form :global(.leave-create-grid + .leave-add-time + .leave-simple-description) {
+  margin-top: 10px;
+}
+.form :global(.leave-description textarea),
+.form :global(.request-description-preview) {
+  min-height: 232px;
+}
+.form :global(.leave-attachment) {
+  position: relative;
+  padding: 0;
+  border: 0;
+}
+.form :global(.leave-attachment legend) {
+  position: absolute;
+  inset: 0 auto auto 10px;
+  transform: translateY(-50%);
+  background: white;
+  padding: 0 4px;
+}
+.form :global(.leave-upload-dropzone) {
+  box-sizing: border-box;
+  min-height: 120px;
+  padding: 4px;
+}
+.form :global(.leave-upload-actions .secondary-button) {
+  min-height: 28px;
+  height: 28px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+.form :global(.leave-upload-dropzone small) {
+  margin-top: 4px;
+  font-size: 11px;
+}
+.form :global(.leave-row-remove) {
+  width: 100%;
+  max-width: 30px;
+  align-self: center;
+}
+.form :global(.leave-field .leave-control > span:first-child) {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.form :global(.request-overtime-table .leave-create-grid--overtime-details) {
+  padding-top: 44px;
+  grid-template-columns: repeat(3, 178px) 392px 261px 261px 262px repeat(3, 178px) 30px;
+}
+.form :global(.request-overtime-table .request-overtime-terms-fields) {
+  grid-template-columns: 154px 100px;
+}
+@media (min-width: 1101px) {
+  .form :global(.request-compact-field + .request-shift-change-row) {
+    margin-top: -13px;
+  }
+  .form :global(.leave-create-grid--checkin-details) {
+    grid-template-columns: repeat(4, minmax(0, 178fr)) minmax(0, 364fr) minmax(0, 100fr) 30px;
+  }
+  .form :global(.leave-create-grid--absence-details) {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 233px) repeat(2, 93px) 30px;
+  }
+  .form :global(.request-shift-change-row:not(.is-colleague)) {
+    grid-template-columns: minmax(0, 224fr) minmax(0, 317fr) minmax(0, 159fr) minmax(0, 383fr) 30px;
+  }
+  .form :global(.leave-create-grid--shift-plan.is-extension) {
+    grid-template-columns: repeat(3, minmax(0, 250fr)) minmax(0, 308fr) minmax(0, 250fr) 20px;
+  }
+}
+@media (min-width: 768px) {
+  .form :global(.leave-create-section--leave .leave-create-grid--summary) {
+    grid-template-columns: minmax(0, 1fr) 178px;
+  }
+  .form :global(.leave-create-grid--time) {
+    grid-template-columns: repeat(3, minmax(0, 178fr)) minmax(0, 160fr) 36px;
+  }
+  .form :global(.request-trip-range) {
+    grid-template-columns: repeat(2, minmax(0, 271px)) minmax(0, 1fr);
+  }
+  .form :global(.request-trip-range fieldset) {
+    grid-template-columns: 102px minmax(0, 1fr);
+    gap: 8px;
+  }
+  .form[data-request-type="business_trip"] :global(.leave-create-section--compact) {
+    width: 100%;
+  }
+  .form[data-request-type="business_trip"] :global(.leave-create-section > :is(.leave-field, .leave-create-grid--pair, .request-charge-actions)) {
+    width: min(550px, 100%);
+  }
+  .form :global(.request-charge-row) {
+    grid-template-columns: minmax(0, 364px) minmax(0, 178px) minmax(0, 1fr);
+  }
 }
 .form :global(.leave-create-form) > :global(.leave-create-actionbar) {
-  position: sticky;
+  /* Anchor to the dialog, outside the scrolling body and its scrollbar. */
+  position: absolute;
   inset: auto 0 0;
-  margin: auto -16px 0;
-  padding: 10px 16px;
-  justify-content: flex-start;
+  margin: 0;
+  min-height: 53px;
+  border-width: 1px 0 0;
+  padding: 8px;
+  gap: 12px;
+  justify-content: flex-end;
+  background: white;
+}
+.form :global(.request-form-actionbar button) {
+  font-size: 11px;
+  font-weight: 400;
+  border-radius: 4px;
+  padding: 0 10px;
+  height: 36px;
+}
+.form :global(.request-form-actionbar .secondary-button) {
+  min-width: 73.14px;
+}
+.form :global(.request-form-actionbar .primary-button) {
+  min-width: 85.375px;
+  background: var(--color-accent-primary);
+  border-color: var(--color-accent-primary);
+}
+.form :global(.request-form-actionbar .primary-button:hover:not(:disabled)) {
+  background: var(--color-accent-primary-strong);
+}
+@media (max-width: 767px) {
+  .form :global(.leave-create-grid--time),
+  .form :global(.leave-create-grid--checkin-details),
+  .form :global(.leave-create-grid--shift-plan.is-extension),
+  .form :global(.leave-create-grid--absence-details),
+  .form :global(.request-shift-change-row),
+  .form :global(.request-trip-range) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 16px;
+  }
 }
 @media (max-width: 640px) {
+  .form :global(.request-overtime-table .leave-create-grid--overtime-details),
+  .form :global(.request-trip-range),
+  .form :global(.leave-create-grid--shift-plan.is-extension),
+  .form :global(.request-shift-change-row) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 18px;
+    padding-top: 4px;
+  }
+  .form :global(.request-overtime-table .request-overtime-terms-fields),
+  .form :global(.leave-create-section--leave .leave-create-grid--summary) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form :global(.leave-create-grid--pair) { row-gap: 18px; }
+  .form :global(.leave-upload-actions) { flex-wrap: wrap; }
   .form:global(.account-dialog) {
     width: 100%;
     height: 100dvh;

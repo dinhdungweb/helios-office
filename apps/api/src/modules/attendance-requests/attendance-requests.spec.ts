@@ -517,6 +517,18 @@ describe("CheckinOutRequestHandler (LV-20)", () => {
 });
 
 describe("ShiftChangeRequestHandler (LV-19)", () => {
+  it("does not overwrite a different shift on submission or after scheduling changes during approval", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const input = { date: TUE, fromShiftId: "hc", toShiftId: "night" };
+    const { payload } = await handlers.shiftChange.prepare(input, context);
+    const changed = { employeeId: "staff", date: new Date(`${TUE}T00:00:00Z`), shiftId: "night", note: "Đã phân lại ca" };
+    db.assignments.push(changed);
+    await rejects(handlers.shiftChange.prepare(input, context), "không khớp lịch");
+    await rejects(handlers.shiftChange.onApproved(asRequest("shift_change", payload), context), "đã thay đổi");
+    expect(db.assignments).toEqual([changed]);
+    expect(db.adjustments).toHaveLength(0);
+  });
+
   it("records the shift worked now and refuses the same or an archived shift", async () => {
     const { handlers, context } = setup();
     expect((await handlers.shiftChange.prepare({ date: TUE, toShiftId: "night" }, context)).payload).toMatchObject({ fromShift: { code: "HC" }, toShift: { code: "CD" } });

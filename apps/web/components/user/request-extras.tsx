@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAttendanceRequest } from "./attendance-request-context";
 import { useRequestNavigation } from "./request-navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { CaretDown, Plus, X } from "@/lib/icons";
@@ -45,6 +46,8 @@ export function RequestExtrasFields({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const labelId = useId();
+  const calendar = useAttendanceRequest();
+  const showRelations = !calendar || (extras.type !== "shift_change" && extras.type !== "work_regime");
   const pickerId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -100,7 +103,7 @@ export function RequestExtrasFields({
       {extras.canManage && (
         <Link className="request-settings-link" href={{ pathname: "/user/requests/settings/form-fields", query: { type: extras.type } }}>Cấu hình trường đơn</Link>
       )}
-      <section className="leave-create-section leave-create-section--compact" aria-labelledby={labelId}>
+      {showRelations && <section className="leave-create-section leave-create-section--compact" aria-labelledby={labelId}>
         <header className="leave-create-section-header">
           <CollapseButton className="leave-create-collapse" label="Đối tượng liên quan" />
           <h2 id={labelId}>Đối tượng liên quan</h2>
@@ -160,7 +163,7 @@ export function RequestExtrasFields({
           if (open) searchInput.current?.focus();
           else { setLoading(true); setOpen(true); }
         }}><Plus size={18} aria-hidden="true" /></button>
-      </section>
+      </section>}
     </>
   );
 }

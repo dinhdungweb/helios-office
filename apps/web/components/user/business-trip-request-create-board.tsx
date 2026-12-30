@@ -63,6 +63,7 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
   const { descriptionRequired } = useRequestFormRules("business_trip");
 
   const send = (submit: boolean) => {
+    if (submit && rows.some((row) => !row.fromTime || !row.toTime)) return setError("Hãy nhập đủ giờ bắt đầu và giờ kết thúc cho từng khoảng công tác.");
     if (!destination.trim()) return setError("Hãy nhập nơi công tác.");
     const items = charges.filter(({ name, amount }) => name.trim() || amount.trim())
       .map(({ name, amount }) => ({ name: name.trim(), amount: chargeAmount(amount) }));
@@ -98,12 +99,12 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
             <div className="leave-create-grid request-trip-range" key={row.key}>
               <fieldset>
                 <legend>Từ <strong>*</strong></legend>
-                <RequestTimeField label="Giờ đi" value={row.fromTime} onValueChange={(value) => update(row.key, { fromTime: value })} ariaLabel={`Giờ đi, khoảng ${index + 1}`} />
+                <RequestTimeField label="Giờ đi" required value={row.fromTime} onValueChange={(value) => update(row.key, { fromTime: value })} ariaLabel={`Giờ đi, khoảng ${index + 1}`} />
                 <RequestDateField label="Ngày đi" value={row.fromDate} onValueChange={(value) => update(row.key, { fromDate: value })} ariaLabel={`Ngày đi, khoảng ${index + 1}`} required />
               </fieldset>
               <fieldset>
                 <legend>Đến <strong>*</strong></legend>
-                <RequestTimeField label="Giờ về" value={row.toTime} onValueChange={(value) => update(row.key, { toTime: value })} ariaLabel={`Giờ về, khoảng ${index + 1}`} />
+                <RequestTimeField label="Giờ về" required value={row.toTime} onValueChange={(value) => update(row.key, { toTime: value })} ariaLabel={`Giờ về, khoảng ${index + 1}`} />
                 <RequestDateField label="Ngày về" value={row.toDate} min={row.fromDate} onValueChange={(value) => update(row.key, { toDate: value })} ariaLabel={`Ngày về, khoảng ${index + 1}`} required />
               </fieldset>
               <button className="icon-button leave-row-remove" type="button" aria-label={`Xoá khoảng công tác ${index + 1}`} disabled={rows.length === 1} onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}>
@@ -116,7 +117,10 @@ export function BusinessTripRequestCreateBoard({ request, loadError }: { request
             type="button"
             aria-label="Thêm khoảng công tác"
             disabled={rows.length >= 5}
-            onClick={() => setRows((current) => [...current, { key: Math.max(...current.map((row) => row.key)) + 1, fromDate: today(), toDate: today(), fromTime: "", toTime: "" }])}
+            onClick={() => setRows((current) => {
+              const date = current.at(-1)?.toDate || selectedDate;
+              return [...current, { key: Math.max(...current.map((row) => row.key)) + 1, fromDate: date, toDate: date, fromTime: "", toTime: "" }];
+            })}
           >
             <Plus size={18} weight="duotone" aria-hidden="true" />
           </button>

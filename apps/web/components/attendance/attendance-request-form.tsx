@@ -76,6 +76,7 @@ export default function CalendarRequestForm({
       title={title}
       onCloseRequest={close}
       data-attendance-popup
+      data-request-type={type}
       onCancel={(event) => {
         event.preventDefault();
         close();
