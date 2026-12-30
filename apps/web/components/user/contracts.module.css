@@ -199,6 +199,7 @@
   margin: 4px 0;
 }
 .menu :is(button, a),
+.detail .more .menu > :is(button, a),
 .directory :global(.personnel-contract-bulk-actions) a {
   display: flex;
   align-items: center;
@@ -212,16 +213,23 @@
   font-size: var(--font-size-md);
   text-decoration: none;
 }
-.menu :is(button, a):hover {
+.menu :is(button, a):hover,
+.detail .more .menu > :is(button, a):not(:disabled):is(:hover, :focus-visible) {
   background: var(--color-surface-strong);
+}
+.detail .more .menu > :is(button, a):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
 }
 .menu button:disabled,
 .digital {
   opacity: 0.65;
   cursor: not-allowed;
 }
+/* Keep details unpositioned so the menu uses the tab bar as its containing
+   block, outside the horizontally scrollable actions strip. */
 .detail .more {
-  position: relative;
+  flex: none;
 }
 .more summary {
   display: grid;
@@ -233,8 +241,11 @@
   cursor: pointer;
 }
 .detail .more .menu {
-  right: 0;
+  top: calc(100% - var(--space-4));
+  right: var(--contract-actions-inset, var(--space-8));
   left: auto;
+  max-width: calc(100% - var(--contract-actions-inset, var(--space-8)) - var(--space-5));
+  max-height: calc(100dvh - 60px - 51px);
 }
 .detail :global(.personnel-contract-detail-layout) {
   grid-template-columns: minmax(0, 2.064fr) minmax(0, 1fr);
@@ -694,10 +705,11 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .preview .detail :global(.personnel-contract-detail-tabbar) {
+  --contract-actions-inset: 52px;
   position: sticky;
   top: 0;
   z-index: 3;
-  padding-right: 52px;
+  padding-right: var(--contract-actions-inset);
   min-height: 50px;
   height: 50px;
 }
@@ -822,7 +834,8 @@
 /* The document scrollbar consumes part of the end gutter on long contracts. */
 main.detail :global(.personnel-contract-detail-tabbar) {
   --contract-rail: 70px;
-  padding-inline-end: clamp(0px, 100% + var(--contract-rail) + var(--space-8) - 100vw, var(--space-8));
+  --contract-actions-inset: clamp(0px, 100% + var(--contract-rail) + var(--space-8) - 100vw, var(--space-8));
+  padding-inline-end: var(--contract-actions-inset);
 }
 @media (max-width: 820px) {
   .directory :global(.personnel-contract-bulk-actions) {

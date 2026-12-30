@@ -117,6 +117,32 @@ export function ContractDetailActions({ accountKey, initialAction, contract, opt
   const [editing,setEditing]=useState<"detail"|null>(null);
   const [deleting,setDeleting]=useState(false);
   const more=useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const menu = more.current;
+    if (!menu) return;
+    function outside(event: Event) {
+      const target = event.target;
+      if (menu?.open && target instanceof Element && !menu.contains(target) && !target.closest("[data-scan-menu]")) {
+        menu.open = false;
+      }
+    }
+    function escape(event: KeyboardEvent) {
+      if (!menu?.open || event.key !== "Escape" || event.defaultPrevented) return;
+      // Let the nested picker handle Escape first, keeping the preview open.
+      event.preventDefault();
+      if (menu.querySelector('[aria-expanded="true"]')) return;
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    }
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [contract.permissions.canManage]);
   const manage=contract.permissions.canManage;
   const button="admin-account-action-button";
   const items:Record<string,ReactNode>={

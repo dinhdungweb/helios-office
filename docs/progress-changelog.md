@@ -1,3 +1,9 @@
+## 30/12/2026 · CT-02 · Menu Thao tác khác trên chi tiết hợp đồng
+
+Chrome cùng hồ sơ quản trị. Trên Trial, mũi tên sau Biểu mẫu mở menu phía trên thẻ Liên quan. Trên HOFF production 49817d6, vùng cuộn ngang chỉ để lộ 11 px đầu của menu. Đổi mốc định vị sang thanh chi tiết cho cả trang đầy đủ và ngăn xem nhanh. Giữ quyền của từng mục, đóng khi nhấp ngoài và trả tiêu điểm về mũi tên khi nhấn Escape.
+
+Đã thử trên Chrome cục bộ với PersonnelContractDetailBoard và hợp đồng giả lập. Bảy mục nhận thao tác trên màn hình rộng và 390 px sau cuộn ngang. Tùy chỉnh mở hộp thoại, các mục hạn chế ở chế độ chỉ xem vẫn bị vô hiệu hóa. Kiểm tra ngăn xem nhanh, menu con Thêm tài liệu, Escape hai cấp và nhấp ngoài. Không ghi dữ liệu hoặc tải tệp lên. TypeScript web, ESLint tệp đã đổi và 50 kiểm thử hợp đồng đạt. Chưa triển khai bản sửa.
+
 ## 29/12/2026 · CORE-31 / AT-15 · Đọc chi tiết ngày công qua các phiên bản
 
 Bản 950c6f1 chuyển riêng phần đọc ngày sang GET /api/attendance/day, giữ kiểm tra phạm vi của GET /attendance/:id, không lưu bộ nhớ đệm và không tự gửi lại thay đổi. Đóng cửa sổ hoặc đổi ngày sẽ hủy yêu cầu cũ. 89c10a2 đặt ngưỡng 1400 MiB cho mỗi tiến trình Jest sau khi chạy xong một bộ kiểm thử vì bản trước bị hệ điều hành dừng trong container 5 GiB. Đã chạy thành công 307 bộ kiểm thử API cục bộ và trên VPS.
