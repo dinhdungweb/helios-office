@@ -2,6 +2,7 @@ import type { Route } from "next";
 import type { CurrentSessionUser } from "@/lib/auth-user";
 import type { LauncherDestinations } from "@/lib/app-launcher";
 import { ATTENDANCE_READ, DEVICE_TAB } from "@/lib/attendance-module";
+import { payrollBoardPath } from "@/lib/payroll-board";
 import { payrollCyclePath } from "@/lib/payroll-cycle";
 import { canManagePayroll, payrollTemplatePath } from "@/lib/payroll-template";
 import { payrollConsolidationsPath } from "@/lib/payroll-reporting";
@@ -79,7 +80,7 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
       ] };
     case "payroll":
       return { name: "Bảng lương", scope: "payroll.sidebar", items: [
-        dashboard,
+        { ...dashboard, href: payrollBoardPath },
         { key: "cycles", label: "Lương", icon: "payroll", href: payrollCyclePath },
         ...(canManagePayroll(account) ? [{ key: "templates", label: "Bảng lương", icon: "templates", href: payrollTemplatePath }] as const : []),
         { key: "tax", label: "Thuế TNCN", icon: "tax", ...(canManagePayroll(account) && { href: payrollTaxPath }) },

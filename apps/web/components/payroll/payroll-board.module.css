@@ -1,0 +1,298 @@
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 350px) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+  padding: 24px;
+}
+
+.board > div {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.note {
+  margin: 0;
+  padding: 12px 24px 0;
+}
+
+.metric,
+.card {
+  min-width: 0;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+
+.metric {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  min-height: 160px;
+  padding: 20px 16px 20px 28px;
+  color: var(--tone);
+  container-type: inline-size;
+}
+
+.metric > div {
+  display: grid;
+  gap: 18px;
+  text-align: center;
+}
+
+.metric h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: var(--font-weight-strong);
+}
+
+.metric strong {
+  font-size: clamp(16px, 9cqi, 28px);
+  font-weight: var(--font-weight-strong);
+  white-space: nowrap;
+}
+
+.card {
+  padding: 24px;
+}
+
+.card > h2 {
+  margin: 0 0 20px;
+  color: #999;
+  font-size: 14px;
+  font-weight: var(--font-weight-strong);
+  text-align: center;
+}
+
+.empty {
+  margin: 0;
+  padding: 48px 0;
+  color: var(--color-text-tertiary);
+  text-align: center;
+}
+
+.chartScroll {
+  overflow: auto hidden;
+}
+
+.rows,
+.columns {
+  position: relative;
+  font-size: 12px;
+}
+
+.rows ul,
+.columns ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.axis span {
+  position: absolute;
+  border: 0 solid #e6e6e6;
+}
+
+.axis i {
+  position: absolute;
+  color: #555;
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.track {
+  position: relative;
+  outline-offset: 2px;
+}
+
+.tip {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  padding: 6px 8px;
+  border: 1px solid;
+  border-radius: 3px;
+  background: #fff;
+  color: #333;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 1px 1px 3px rgb(0 0 0 / 25%);
+}
+
+.track:is(:hover, :focus-visible) .tip {
+  display: block;
+}
+
+/* Horizontal bars, one row for each payroll name. */
+.rows {
+  --label: 300px;
+  min-width: 640px;
+  padding: 0 40px 28px 0;
+}
+
+.rows .axis {
+  position: absolute;
+  inset: 0 40px 28px calc(var(--label) + 12px);
+}
+
+.rows .axis span {
+  inset-block: 0;
+  inset-inline-start: var(--at);
+  border-inline-start-width: 1px;
+}
+
+.rows .axis i {
+  inset-block-start: calc(100% + 8px);
+  transform: translateX(-50%);
+}
+
+.rows li {
+  display: grid;
+  grid-template-columns: var(--label) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  height: 20px;
+}
+
+.rows .label {
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rows .track {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.rows .bar {
+  width: var(--size);
+  min-width: 1px;
+  height: 5px;
+}
+
+.rows .tip {
+  inset-block-end: 100%;
+  inset-inline-start: 12px;
+}
+
+.rows li:first-child .tip {
+  inset-block: 100% auto;
+}
+
+/* Vertical bars, one column for each number of people. */
+.columns {
+  padding: 8px 0 24px 64px;
+}
+
+.columns .axis {
+  position: absolute;
+  inset: 8px 0 24px 64px;
+}
+
+.columns .axis span {
+  inset-inline: 0;
+  inset-block-end: var(--at);
+  border-block-end-width: 1px;
+}
+
+.columns .axis i {
+  inset-inline-end: calc(100% + 12px);
+  transform: translateY(-50%);
+}
+
+.columns ul {
+  position: relative;
+  display: flex;
+  height: 320px;
+}
+
+.columns li {
+  position: relative;
+  flex: 1 0 28px;
+  min-width: 0;
+}
+
+.columns .label {
+  position: absolute;
+  inset: calc(100% + 8px) 0 auto;
+  text-align: center;
+}
+
+.columns .track {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  height: 100%;
+}
+
+.columns .bar {
+  width: 48%;
+  max-width: 146px;
+  height: var(--size);
+  min-height: 1px;
+}
+
+.columns .tip {
+  inset-block-start: 8px;
+  inset-inline-start: 0;
+}
+
+.columns li:nth-last-child(-n + 4):not(:first-child) .tip {
+  inset-inline: auto 0;
+}
+
+.pie {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  padding-block: 16px;
+}
+
+.pie > div {
+  width: 206px;
+  height: 206px;
+  border-radius: 50%;
+}
+
+.pie ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pie li {
+  font-size: 12px;
+}
+
+.pie li::before {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 8px;
+  border-radius: 50%;
+  background: var(--color);
+  content: "";
+}
+
+.pie li span {
+  color: var(--color-text-tertiary);
+}
+
+@media (max-width: 1000px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+
+  .rows {
+    --label: 170px;
+  }
+}

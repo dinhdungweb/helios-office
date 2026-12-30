@@ -2,6 +2,12 @@ import { forwardRef, type SVGProps } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Activity01Icon,
+  ClipboardCheckIcon,
+  DatabaseIcon,
+  SearchAddIcon,
+  SearchMinusIcon,
+  SquareRootSquareIcon,
+  HistoryIcon,
   Add01Icon,
   AddCircleIcon,
   Alert02Icon,
@@ -187,6 +193,12 @@ export const Clock = createIcon(Clock01Icon);
 export const CircleDot = createIcon(CircleDotIcon);
 export const CloudUpload = createIcon(CloudUploadIcon);
 export const Columns = createIcon(LayoutTwoColumnIcon);
+export const ClipboardCheck = createIcon(ClipboardCheckIcon);
+export const Database = createIcon(DatabaseIcon);
+export const FormulaRoot = createIcon(SquareRootSquareIcon);
+export const History = createIcon(HistoryIcon);
+export const ZoomIn = createIcon(SearchAddIcon);
+export const ZoomOut = createIcon(SearchMinusIcon);
 export const Copy = createIcon(Copy01Icon);
 export const CurrencyDollar = createIcon(DollarCircleIcon);
 export const CurvePath = createIcon(EaseCurveControlPointsIcon);

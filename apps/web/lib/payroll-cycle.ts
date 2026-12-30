@@ -140,6 +140,7 @@ export type PayrollCycleSummary = {
   importedKeyword?: string | null;
   configurationKeyword?: string | null;
   source?: "manual" | "attendance";
+  payrollMethod?: "day_work" | "piecework" | null;
   attendanceTemplate?:{id:string;name:string;month:string;from:string;to:string;lockedAt:string|null}|null;
   showPayslip?: boolean;
   usesPiecework?: boolean;

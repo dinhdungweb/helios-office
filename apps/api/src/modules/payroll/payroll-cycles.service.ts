@@ -147,7 +147,6 @@ export class PayrollCyclesService {
       });
     }
     return cycles.map(({ application: value, pinnedTemplate, configuration, ...cycle }) => {
-      void configuration; // Omit viewer assignments from the public list DTO.
       const application = value as Application | null;
       const finished = calculated.get(cycle.id);
       const memberIds = members.get(cycle.id);
@@ -160,6 +159,8 @@ export class PayrollCyclesService {
         pinnedTemplate: pinnedTemplate && { name: pinnedTemplate.name, template: pinnedTemplate.template },
         usesPiecework: usesPiecework((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[]),
         applicationDepartments: applicationLabel(application?.departments, application?.restricted),
+        // The rest of the configuration (viewer assignments) stays out of the list.
+        payrollMethod: (configuration as CycleConfiguration | null)?.payrollMethod ?? null,
         source: application?.source ?? "manual",
         attendanceTemplate:application?.attendanceTemplate?{id:application.attendanceTemplate.templateId,name:application.attendanceTemplate.name,month:application.attendanceTemplate.month,from:application.attendanceTemplate.from,to:application.attendanceTemplate.to,lockedAt:application.attendanceTemplate.lockedAt}:null,
         applicationPositions: applicationLabel(application?.positions, application?.restricted),

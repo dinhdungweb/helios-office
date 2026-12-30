@@ -1912,6 +1912,13 @@ modules:
         status: partial
         note: "Quản lý phạm vi công ty chọn kỳ đã duyệt hoặc công bố cùng tháng cho ít nhất hai công ty. Tổng cộng và chi tiết theo nhân sự, công ty, kỳ nguồn, tiền tệ. Xác nhận bằng dữ liệu giả lập. Còn đối chiếu với bảng chi trả thật."
         depends: [PY-10, PY-24]
+      - id: PY-26
+        title: Dashboard phân hệ Lương
+        api: ["GET /payroll-cycles/summary"]
+        ui: ["/apps/payroll/board"]
+        status: partial
+        note: "30/12 làm theo Trial apps/wage/board, hai tab Dashboard Lương và Tổng quan. Điều kiện từng ô đọc từ cấu hình widget trên Trial, tính theo ngày tạo bảng lương (giờ Việt Nam): tổng tiền mọi bảng lương; đã chốt tạo trong năm; chưa chốt tạo trong tháng; tạo tháng trước; theo tên bảng lương trên 1.000.000; theo hình thức lương; theo số nhân sự của bảng đã chốt. Theo phạm vi dữ liệu và 2FA của danh sách bảng lương. Chỉ cộng VND. Biểu đồ Bảng lương nhân sự tháng 5 của Trial đặt cứng ngày, ở đây dùng tháng hiện tại. Bộ lọc của Trial không áp dụng cho widget nào nên chưa làm. Còn: tự thiết kế dashboard (thêm, xếp, sửa widget) và tab Báo cáo (trên Trial là bảng ghép thử, phần lớn trống)."
+        depends: [PY-01]
 
   # ---------------------------------------------------------------------------
   - code: WP
