@@ -1,0 +1,95 @@
+/* RP-08: payroll reports. The layout comes from the attendance reports. */
+.last {
+  margin-inline-start: 0 !important;
+}
+
+.group td {
+  background: var(--color-surface-strong);
+}
+
+.group button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.group button[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.table thead {
+  z-index: 3;
+}
+
+.table thead th {
+  background: var(--color-surface-muted);
+  text-align: center;
+}
+
+.table [data-align="center"] {
+  text-align: center;
+}
+
+.table [data-align="end"] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.table :is([data-column="code"], [data-column="name"], [data-column="department"], [data-column="month"]) {
+  position: sticky;
+  z-index: 1;
+  inset-inline-start: 0;
+  background: var(--color-surface-muted);
+  text-align: start;
+}
+
+.table [data-column="code"] {
+  min-width: 118px;
+  max-width: 118px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table [data-column="name"] {
+  inset-inline-start: 118px;
+}
+
+.table tbody tr:hover td {
+  background: var(--color-surface-strong);
+}
+
+.table [data-level="0"] {
+  color: #ff0000;
+  font-weight: 700;
+}
+
+.table [data-level="1"] {
+  font-weight: 700;
+}
+
+.hint {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-inline-start: 6px;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 1;
+  text-decoration: none;
+  cursor: help;
+}
+
+@media (max-width: 640px) {
+  .table [data-column="name"] {
+    position: static;
+  }
+}

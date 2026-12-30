@@ -2506,13 +2506,17 @@ modules:
         status: todo
       - id: RP-08
         title: Báo cáo quỹ lương
-        api: ["GET /reports/payroll"]
-        status: todo
+        api: ["GET /payroll-reports", "GET /payroll-reports/:key", "GET /payroll-reports/:key/export", "PUT /payroll-reports/:key/viewers"]
+        ui: ["/apps/payroll/reports", "/apps/payroll/reports/:key"]
+        status: partial
+        note: "30/12 làm theo Trial apps/wage-report-report: danh sách 8 báo cáo, bộ lọc, Export và Người xem. Gồm Theo lương thực nhận, Theo lương cơ bản, Lương thực trả, Dự tính lương tháng, Chi phí lương năm, Tỉ lệ lương hàng tháng (Bảo hiểm và Thuế ở RP-09). Nguồn là bảng lương đã chốt có liên kết bảng tổng hợp, chỉ VND; đọc cột theo từ khóa SALARY_6, SALARY_4, SALARY_ALLOW, DEDUCT_INSURANCE, TAXABLE_INCOME, PIT (chọn được ở Giá trị cột), lương cơ bản từ SALARY_TYPE_CB. Người quản lý lương xem theo phạm vi dữ liệu; người xem được cấp thấy toàn công ty như Trial, vẫn cần 2FA. Khác Trial có chủ ý: dòng phòng ban cha tính bình quân và tỷ lệ từ tổng của nhánh, Trial cộng dồn phần trăm của các phòng con. Còn: chọn người xem theo nhóm (phòng ban, vị trí)."
         depends: [PY-08]
       - id: RP-09
         title: Báo cáo bảo hiểm và thuế TNCN
-        api: ["GET /reports/insurance", "GET /reports/pit"]
-        status: todo
+        api: ["GET /payroll-reports/:key", "GET /payroll-tax"]
+        ui: ["/apps/payroll/reports/insurance", "/apps/payroll/tax"]
+        status: partial
+        note: "30/12 báo cáo Danh sách đóng bảo hiểm theo năm lấy cột DEDUCT_INSURANCE của bảng lương đã chốt (phần người lao động); Thuế thu nhập cá nhân dẫn tới trang Thuế TNCN (PY-12). Chưa có hồ sơ và tỷ lệ đóng của doanh nghiệp (PY-11)."
         depends: [PY-11, PY-12]
       - id: RP-10
         title: Hiệu quả tuyển dụng

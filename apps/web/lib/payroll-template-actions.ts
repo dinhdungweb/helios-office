@@ -17,6 +17,7 @@ import type { PayrollExportHistory, PayrollExportKind } from "@/lib/payroll-list
 import { payrollProductsPath, payrollSettingsPath, type PayrollGeneralOptions, type PayrollGeneralSettings, type PayrollIntegrationStatus, type PayrollLockRule, type PayrollLockRulesScreen, type PayrollProduct, type PayrollProductInput, type PayrollProductsScreen, type PayrollProductType, type PayrollSecondaryAssignmentInput, type PayrollSecondaryScreen, type Payslip, type PayslipDetail, type PayslipFeedback } from "@/lib/payroll-settings";
 
 import { payrollConsolidationsPath, type ConsolidationDetail, type ConsolidationInput, type ConsolidationScreen, type PieceworkInput, type PieceworkScreen } from "@/lib/payroll-reporting";
+import { payrollReportsPath, type PayrollReport, type PayrollReportCatalog } from "@/lib/payroll-reports";
 import type { PayrollTaxReport } from "@/lib/payroll-tax";
 
 type PayrollResult<T> =
@@ -27,8 +28,8 @@ const templateIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 const invalidTemplate = { ok: false, status: 404, error: "Không tìm thấy mẫu bảng lương." } as const;
 
 async function requestPayrollTemplate<T>(
-  path: string, method: "GET" | "POST" | "PATCH" | "DELETE", input?: unknown,
-  resource: "payroll-templates" | "payroll-cycles" | "payroll-items" | "payroll-settings" | "payroll-products" | "payroll-exports" | "payslips" | "payslips/me" | "payroll-consolidations" | "payroll-tax" | "user-preferences" = "payroll-templates"
+  path: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", input?: unknown,
+  resource: "payroll-templates" | "payroll-cycles" | "payroll-items" | "payroll-settings" | "payroll-products" | "payroll-exports" | "payslips" | "payslips/me" | "payroll-consolidations" | "payroll-tax" | "payroll-reports" | "user-preferences" = "payroll-templates"
 ): Promise<PayrollResult<T>> {
   const accessToken = await getSessionAccessToken();
   if (!accessToken) return { ok: false, error: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." };
@@ -370,6 +371,20 @@ export async function removePayrollPiecework(id: string, entry: string) {
 
 export async function getPayrollTax(query: string) {
   return requestPayrollTemplate<PayrollTaxReport>(query ? `?${query}` : "", "GET", undefined, "payroll-tax");
+}
+
+export async function listPayrollReports() {
+  return requestPayrollTemplate<PayrollReportCatalog>("", "GET", undefined, "payroll-reports");
+}
+
+export async function getPayrollReport(key: string, query: string) {
+  return requestPayrollTemplate<PayrollReport>(`/${encodeURIComponent(key)}${query && `?${query}`}`, "GET", undefined, "payroll-reports");
+}
+
+export async function savePayrollReportViewers(key: string, employeeIds: string[]) {
+  const result = await requestPayrollTemplate<{ count: number }>(`/${encodeURIComponent(key)}/viewers`, "PUT", { employeeIds }, "payroll-reports");
+  if (result.ok) revalidatePath(payrollReportsPath);
+  return result;
 }
 
 export async function listPayrollConsolidations() {

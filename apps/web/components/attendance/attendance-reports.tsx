@@ -26,7 +26,7 @@ type CatalogItem = AttendanceReportCatalog["items"][number];
 
 const reportHref = (key: string) => `/user/attendance/reports/${key}` as Route;
 const viDate = (value: string) => value ? value.split("-").reverse().join("/") : "";
-function ViewerAvatars({ viewers }: { viewers: AttendanceReportPerson[] }) {
+export function ViewerAvatars({ viewers }: { viewers: AttendanceReportPerson[] }) {
   if (!viewers.length) return null;
   return <span className={css.avatars}>{viewers.slice(0, 5).map((person) => <span key={person.id} className={css.avatar} title={`${person.code} · ${person.fullName}`}>{person.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}</span>)}{viewers.length > 5 ? <span className={css.avatarMore}>+{viewers.length - 5}</span> : null}</span>;
 }
@@ -52,7 +52,9 @@ function subscribeLayout(notify: () => void) {
   };
 }
 
-function readLayout(raw: string | null) {
+type LayoutField = { key: string; label: string; type: string };
+
+function readLayout(raw: string | null, reportFields: LayoutField[], sortFields: LayoutField[], defaultFields: string[]) {
   const fallback = { columns: defaultFields, sort: "", direction: "asc" };
   if (!raw) return fallback;
   try {
@@ -67,18 +69,13 @@ function readLayout(raw: string | null) {
   } catch { return fallback; }
 }
 
-export function AttendanceReportList({ catalog, accountId }: { catalog: AttendanceReportCatalog; accountId?: string }) {
-  const [editing, setEditing] = useState<CatalogItem | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
-  const [menu, setMenu] = useState<{ item: CatalogItem; x: number; y: number } | null>(null);
-  const popup = useRef<HTMLButtonElement>(null);
-  const storage = accountId ? "attendance-report-list:" + accountId : "";
+// The columns and the order of a report list, kept in this browser for each account.
+export function useReportLayout(storage: string, fields: LayoutField[], sortable: LayoutField[], defaults: string[]) {
   const [temporary, setTemporary] = useState<string | null>(null);
   const raw = useSyncExternalStore(subscribeLayout, () => {
     try { return storage ? localStorage.getItem(storage) : null; }
     catch { return null; }
   }, () => null);
-  const { columns, sort, direction } = readLayout(temporary ?? raw);
   const update = (columns: string[], sort: string, direction: string) => {
     const next = JSON.stringify({ columns, sort, direction });
     if (storage) {
@@ -91,6 +88,15 @@ export function AttendanceReportList({ catalog, accountId }: { catalog: Attendan
     }
     setTemporary(next);
   };
+  return { ...readLayout(temporary ?? raw, fields, sortable, defaults), update };
+}
+
+export function AttendanceReportList({ catalog, accountId }: { catalog: AttendanceReportCatalog; accountId?: string }) {
+  const [editing, setEditing] = useState<CatalogItem | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [menu, setMenu] = useState<{ item: CatalogItem; x: number; y: number } | null>(null);
+  const popup = useRef<HTMLButtonElement>(null);
+  const { columns, sort, direction, update } = useReportLayout(accountId ? "attendance-report-list:" + accountId : "", reportFields, sortFields, defaultFields);
   useEffect(() => {
     if (!menu) return;
     popup.current?.focus();
@@ -152,7 +158,11 @@ export function AttendanceReportList({ catalog, accountId }: { catalog: Attendan
   </section>;
 }
 
-export function AttendanceReportViewersDialog({ item, people, onClose }: { item: CatalogItem; people: AttendanceReportPerson[]; onClose: () => void }) {
+export function AttendanceReportViewersDialog({ item, people, onClose, save = saveAttendanceReportViewers,
+  emptyHint = "Khi bỏ hết người xem, chỉ người quản lý báo cáo và người có quyền xem chấm công toàn công ty mới mở được báo cáo." }: {
+  item: Pick<CatalogItem, "key" | "title" | "viewers">; people: AttendanceReportPerson[]; onClose: () => void;
+  save?: (key: string, ids: string[]) => Promise<{ ok: true } | { ok: false; error: string }>; emptyHint?: string;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const [rows, setRows] = useState<string[][]>([item.viewers.map(viewer=>viewer.id)]);
@@ -170,7 +180,7 @@ export function AttendanceReportViewersDialog({ item, people, onClose }: { item:
     event.preventDefault();
     if (ids.size > 200) { setError("Chọn tối đa 200 người xem báo cáo."); return; }
     start(async () => {
-      const result = await saveAttendanceReportViewers(item.key, [...ids]);
+      const result = await save(item.key, [...ids]);
       if (!result.ok) { setError(result.error); return; }
       onClose();
       router.refresh();
@@ -191,16 +201,16 @@ export function AttendanceReportViewersDialog({ item, people, onClose }: { item:
         <button type="button" className={css.removeRow} aria-label={`Bỏ người xem dòng ${index + 1}`} onClick={() => setRows(rows.length > 1 ? rows.filter((_, i) => i !== index) : [[]])}><X size={14} /></button>
       </div>)}
       <button type="button" className={css.addRow} aria-label="Thêm người xem" onClick={() => setRows([...rows, []])}><Plus size={14} /></button>
-      {item.viewers.length > 0 && !ids.size && <p className={css.hint}>Khi bỏ hết người xem, chỉ người quản lý báo cáo và người có quyền xem chấm công toàn công ty mới mở được báo cáo.</p>}
+      {item.viewers.length > 0 && !ids.size && <p className={css.hint}>{emptyHint}</p>}
       {error ? <p className={css.error} role="alert">{error}</p> : null}
       <footer className={css.dialogFooter}><button type="button" className={css.cancel} disabled={pending} onClick={onClose}>HỦY BỎ</button><button type="submit" className={css.submit} disabled={pending}>{pending ? "ĐANG LƯU..." : "CẬP NHẬT"}</button></footer>
     </form>
   </ModalDialog>;
 }
 
-function headerRows(columns: AttendanceReportColumn[]) {
+export function headerRows<T extends { label: string; group?: string }>(columns: T[]) {
   const grouped = columns.some((column) => column.group);
-  const top: Array<{ label: string; span: number; column?: AttendanceReportColumn }> = [];
+  const top: Array<{ label: string; span: number; column?: T }> = [];
   for (const column of columns) {
     const last = top[top.length - 1];
     if (column.group && last && !last.column && last.label === column.group) last.span += 1;

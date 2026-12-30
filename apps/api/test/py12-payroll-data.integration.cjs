@@ -14,6 +14,7 @@ const { PayrollCycleMutationsService } = require("../src/modules/payroll/payroll
 const { PayrollExportsController } = require("../src/modules/payroll/payroll-exports.controller");
 const { PayrollProductsController } = require("../src/modules/payroll/payroll-products.controller");
 const { PayrollProductTypesController } = require("../src/modules/payroll/payroll-product-types.controller");
+const { PayrollReportsController } = require("../src/modules/payroll/payroll-reports.controller");
 const { PayrollTaxController } = require("../src/modules/payroll/payroll-tax.controller");
 const { PayrollTemplatesService } = require("../src/modules/payroll/payroll-templates.service");
 
@@ -128,6 +129,47 @@ async function main() {
   const sheet = await open(await tax.export(viewer, { view: "year", year: "2026" }));
   assert.deepEqual([sheet.getCell("I1").value, sheet.getCell("J1").value, sheet.getCell("J2").value, sheet.getCell("C3").value, sheet.getCell("I3").value],
     ["Tổng thu nhập chịu thuế", "Giảm trừ", "Số người phụ thuộc", "8012345678", 40000000]);
+
+  // RP-08: payroll reports, for managers and for the people listed as viewers.
+  let managerGrants = [{}], level = "company";
+  const reports = new PayrollReportsController(db, { resolve: async () => ({ level }), grantsFor: async () => managerGrants,
+    viaEmployee: () => level === "company" ? {} : { employeeId: "nobody" } }, pii, audit);
+  const reader = { ...viewer, account: { id: undefined, employeeId: employee.id } };
+  const manager = { ...viewer, account: { ...viewer.account, adminRole: "system_admin" } };
+  assert.deepEqual((await reports.list(manager)).items.length, 8);
+  const insured = await reports.detail(manager, "insurance", { year: "2026" });
+  assert.equal(insured.heading, "Danh sách đóng bảo hiểm theo năm 2026");
+  assert.deepEqual([insured.rows.length, insured.rows[0].cells.m10, insured.rows[0].cells.m9, insured.rows[0].cells.m11], [1, "1000000", "0", "0"]);
+  const real = await reports.detail(manager, "real", { year: "2026", month: "10", departments: company.id, level: "1" });
+  assert.deepEqual(real.rows.map(({ cells }) => [cells.department, cells.people, cells.tax]), [["A. Công ty QA", "1", "900000"], ["1. Công ty QA 2", "0", "0"], ["2. Kho", "1", "900000"]]);
+  assert.equal((await reports.detail(manager, "received", { year: "2026", q: "không có ai" })).rows.length, 0);
+  assert.equal((await reports.detail(manager, "received", { year: "2026", status: "WORKING" })).rows.length, 1);
+  assert.equal((await reports.detail(manager, "received", { year: "2026", status: "LEAVE" })).rows.length, 0);
+  assert.equal((await reports.detail(manager, "basic", { year: "2025" })).rows.length, 0);
+  await assert.rejects(reports.detail(manager, "tax", {}), /Không tìm thấy báo cáo/);
+  managerGrants = [];
+  assert.deepEqual((await reports.list(reader)).items, []);
+  await assert.rejects(reports.detail(reader, "real", {}), /chưa được cấp quyền/);
+  await assert.rejects(reports.setViewers(reader, "real", { employeeIds: [employee.id] }), /quyền quản lý bảng lương/);
+  await assert.rejects(reports.setViewers(manager, "real", { employeeIds: ["missing"] }), /không tồn tại/);
+  await assert.rejects(reports.setViewers(manager, "tax", { employeeIds: [] }), /Không tìm thấy báo cáo/);
+  assert.deepEqual(await reports.setViewers(manager, "real", { employeeIds: [employee.id, employee.id] }), { count: 1 });
+  const shared = await reports.list(reader);
+  assert.deepEqual([shared.canManage, shared.people, shared.items.map(({ key }) => key)], [false, [], ["real"]]);
+  // "Quyền xem: Tất cả", also for a manager of a smaller scope.
+  assert.equal((await reports.detail(reader, "real", { year: "2026", month: "10" })).rows[0].cells.people, "1");
+  managerGrants = [{}]; level = "department";
+  assert.equal((await reports.detail(reader, "real", { year: "2026", month: "10" })).rows[0].cells.people, "1");
+  assert.equal((await reports.detail(reader, "insurance", { year: "2026" })).rows.length, 0);
+  await assert.rejects(reports.setViewers(reader, "real", { employeeIds: [] }), /quyền quản lý bảng lương/);
+  managerGrants = []; level = "company";
+  await assert.rejects(reports.detail(reader, "insurance", {}), /chưa được cấp quyền/);
+  const exported = await open(await reports.export(reader, "real", { year: "2026", month: "10" }));
+  assert.deepEqual([exported.getCell("A1").value, exported.getCell("B1").value, exported.getCell("B2").value, exported.getCell("A3").value, exported.getCell("B3").value],
+    ["Phòng ban", "Bình quân lương", "Số nhân sự", "A. Công ty QA", 1]);
+  assert.deepEqual(await reports.setViewers(manager, "real", { employeeIds: [] }), { count: 0 });
+  assert.deepEqual([await db.auditLog.count({ where: { action: "payroll_report.viewers.update" } }), await db.auditLog.count({ where: { action: "payroll_report.export" } })], [2, 1]);
+
   // The sample number of a new installation stays off the form.
   const formTaxCode = async (value) => {
     const payload = { identityInfo: [{ id: "tax-code", value }] };

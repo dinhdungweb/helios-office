@@ -30,7 +30,7 @@ export const payrollSystems = [
   { value: pieceworkAmountKey, label: "Tổng tiền sản phẩm" }
 ];
 
-// 1Office lists these as system values, but each payroll writes its own formula for them. "Thuế TNCN" reads the columns by keyword.
+// 1Office lists these as system values, but each payroll writes its own formula for them. "Thuế TNCN" and "Báo cáo" read the columns by keyword.
 export const payrollTaxKeywords = [
   { value: "GROSS_INCOME", label: "Tổng thu nhập" },
   { value: "TAXABLE_INCOME", label: "Thu nhập chịu thuế" },
@@ -40,7 +40,10 @@ export const payrollTaxKeywords = [
   { value: "DEDUCT_TOTAL", label: "Tổng giảm trừ" },
   { value: "ASSESSABLE_INCOME", label: "Thu nhập tính thuế" },
   { value: "RATE_TAX", label: "Thuế suất" },
-  { value: "PIT", label: "Thuế thu nhập cá nhân" }
+  { value: "PIT", label: "Thuế thu nhập cá nhân" },
+  { value: "SALARY_6", label: "Lương ngày công" },
+  { value: "SALARY_4", label: "Lương kinh doanh" },
+  { value: "SALARY_ALLOW", label: "Lương phụ cấp" }
 ];
 
 const profileKeys = ["SALARY_TYPE_CB", "SALARY_TYPE_HQ", "SALARY_TYPE_LD", "INSURANCE_SALARY", dependentCountKey];
