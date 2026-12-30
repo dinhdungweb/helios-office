@@ -9,7 +9,7 @@ Ngày 30/12/2026 · DV-05, DV-06, DV-07, AT-13, AT-14, MB-04
 ### Đối chiếu trên 1Office Trial
 
 - Chrome HELIOSOFFICIAL, danh mục GPS và Wifi, hai cách mở menu dòng, tạo, sửa, nhân bản, trạng thái, lịch sử, xóa, nhập và lịch sử nhập. Tạo rồi mở lại GPS QADV3012G và Wifi QADV3012W trên phòng thử. Đã dọn điểm 162 và địa chỉ 21. Danh sách trở về 62 GPS và 1 Wifi.
-- Cả hai trang nhập có tám trường dữ liệu trước các cột kiểm toán. Đối chiếu bằng menu chọn trường. Thử nhập và đọc lại Excel trên Helios QA, chưa nhập tệp hàng loạt lên Trial.
+- Cả hai trang nhập có tám trường dữ liệu trước các cột kiểm toán. Đối chiếu menu chọn trường và đính kèm hai tệp Excel giả trên Trial. Tệp nằm ở hàng riêng, gỡ tệp giữ nguyên trường đã chọn. Trial không tự ghép cột theo dòng tiêu đề. Chỉ chạy nhập và đọc kết quả trên Helios QA, không gửi lệnh nhập hàng loạt lên Trial.
 - Cửa sổ 1920 × 791. Bảng 1000 px, tiêu đề 45 px, hàng 54 px. Sửa một điểm rộng 800 px. Tạo nhiều dòng GPS 1322 × 250 px và Wifi 1347 × 250 px, đầu 49 px, chân 53 px, ô nhập 48 px. Bảng thay đổi theo độ dài nội dung. Chưa đo mọi kích thước màn hình.
 - Tài khoản thử 13155 với BASIC và sau đó với ENTERPRISE, gói cao nhất hiển thị 150.000 ₫. Nhóm 1439 chỉ được xem chấm công phòng ban. Ở phiên giới hạn, xem được công phòng ban và cá nhân. Hai danh sách, hai đường dẫn tạo, hai trang nhập và trang chính sách từ chối quyền. Đã trả tài khoản về nhóm BASIC ban đầu, khóa lại, xóa nhóm 1439 khi đã trống. Giá niêm yết không xác nhận số tiền thực thu.
 

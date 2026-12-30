@@ -77,21 +77,7 @@ export function PlaceImport({ kind, targets, history, close, refresh }: Props) {
     try {
       if (!f.name.toLowerCase().endsWith(".xlsx") || f.size > 5 * 1024 * 1024) throw new Error("Chọn file .xlsx tối đa 5 MB.");
       const { readPlaceWorkbook } = await import("@/lib/attendance-place-workbook");
-      const parsed = await readPlaceWorkbook(await f.arrayBuffer());
-      const next: Pair[] = [];
-      parsed.getRow(1).eachCell((cell, col) => {
-        const field = fields.findIndex(
-          (label) =>
-            label.toLocaleLowerCase("vi") ===
-            cell.text
-              .trim()
-              .replace(/\s*\*$/, "")
-              .toLocaleLowerCase("vi")
-        );
-        if (field >= 0 && !next.some((pair) => pair.field === field)) next.push({ field, col });
-      });
-      setPairs(next.length ? next : [{ field: -1, col: 0 }]);
-      setSheet(parsed);
+      setSheet(await readPlaceWorkbook(await f.arrayBuffer()));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không đọc được file Excel.");
     } finally {
@@ -171,7 +157,7 @@ export function PlaceImport({ kind, targets, history, close, refresh }: Props) {
         <>
           <p>Chú ý: Chọn các trường dữ liệu tương ứng từ file excel bạn có để thực hiện import hàng loạt</p>
           <label className={s.upload}>
-            {name || "Đính kèm file excel .xlsx"}
+            Đính kèm file excel .xlsx
             <UploadSimple size={16} />
             <input
               type="file"
@@ -185,6 +171,24 @@ export function PlaceImport({ kind, targets, history, close, refresh }: Props) {
               }}
             />
           </label>
+          {name && (
+            <div className={s.attachment}>
+              <span title={name}>{name}</span>
+              <button
+                type="button"
+                className={s.icon}
+                aria-label="Gỡ tệp"
+                disabled={busy}
+                onClick={() => {
+                  setSheet(undefined);
+                  setName("");
+                  setError("");
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+          )}
           <details open>
             <summary>Thông tin hàng, cột</summary>
             <div className={s.bounds}>
@@ -263,7 +267,7 @@ export function PlaceImport({ kind, targets, history, close, refresh }: Props) {
             })}
             {pairs.length < fields.length ? (
               <button className={s.icon} aria-label="Thêm dòng" onClick={() => setPairs([...pairs, { field: -1, col: 0 }])}>
-                <PlusCircle size={22} />
+                <PlusCircle size={24} />
               </button>
             ) : null}
           </details>

@@ -470,15 +470,58 @@
   margin-top: 28px;
 }
 .importer summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--color-accent-primary);
   font-weight: 600;
+}
+.importer summary::-webkit-details-marker {
+  display: none;
+}
+.importer summary::before {
+  content: "";
+  margin-inline: 3px;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.importer details[open] summary::before {
+  transform: translateY(-2px) rotate(45deg);
+}
+.attachment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: min(550px, 100%);
+  padding: 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--color-accent-primary) 20%, transparent);
+  border-radius: 8px;
+  font-size: 12.6px;
+  line-height: 1.6;
+}
+.attachment span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.attachment .icon {
+  width: 20px;
+  min-height: 20px;
+  color: inherit;
+}
+.attachment + details {
+  margin-top: 18px;
 }
 .upload {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   border: 1px solid #ccc;
-  border-radius: 4px;
+  border-radius: 8px;
   width: min(550px, 100%);
   min-height: 71px;
   justify-content: center;
@@ -525,6 +568,19 @@
 .mapping > div button[aria-haspopup],
 .mapping > div button[aria-expanded] {
   min-height: 48px;
+}
+.mapping :global(.form-select-menu.form-menu-floating) {
+  position: fixed;
+  inset: auto;
+  z-index: 90;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+.mapping :global(.form-select-option) {
+  width: 100%;
 }
 .mapping .icon {
   height: 48px;
