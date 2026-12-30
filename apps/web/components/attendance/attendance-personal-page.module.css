@@ -18,7 +18,8 @@
   padding: 0 16px;
   background: white;
   gap: 16px;
-  flex-wrap: nowrap;
+  flex-flow: row nowrap;
+  align-items: center;
   min-width: 0;
   box-shadow: inset 0 -1px var(--line);
 }
@@ -70,7 +71,8 @@
 .page :global(.form-month-picker.is-compact) {
   flex: none;
   width: 135px;
-  display: block;
+  display: flex;
+  height: 26px;
 }
 .page :global(.form-month-picker-trigger) {
   width: 100%;
@@ -95,10 +97,46 @@
 .page :global(.form-month-picker-trigger:hover) {
   border-color: var(--color-accent-primary);
 }
+/* The personal board anchors the month popup to the right of the toolbar.
+   Keep the shared picker's viewport clamping on small screens. */
+@media (min-width: 701px) {
+  .page :global(.attendance-board-toolbar .form-month-picker.is-compact) {
+    top: -2px;
+  }
+  .page :global(.attendance-board-toolbar .form-month-picker .form-date-menu) {
+    /* The toolbar has a 16px gutter and a 2px gap. The floating menu uses 8px and 4px. */
+    margin: -2px 0 0 -8px;
+  }
+}
 .page :global(.form-month-picker .form-date-menu) {
-  padding: 12px;
-  height: 270px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  color: var(--color-text-primary);
+  box-shadow: 0 4px 32px rgb(0 0 0 / 16%);
   background: white;
+}
+.page :global(.form-month-picker .form-date-menu header) {
+  min-height: 45px;
+  padding: 0;
+  border-color: var(--line);
+}
+.page :global(.form-month-picker .form-date-menu header strong) {
+  font-size: 13.3px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.page :global(.form-month-picker .form-date-menu header button) {
+  width: 42px;
+  height: 44px;
+  padding: 0;
+}
+.page :global(.form-month-picker .form-date-menu header button svg) {
+  width: 21px;
+  height: 21px;
+}
+.page :global(.form-month-picker .form-date-menu header button svg path) {
+  stroke-width: 2.25;
 }
 .page :global(.form-month-picker .form-date-menu header button:first-child svg) {
   transform: rotate(90deg);
@@ -108,7 +146,8 @@
 }
 .page :global(.form-month-picker .form-month-picker-grid) {
   grid-template-columns: repeat(3, 1fr);
-  row-gap: 6px;
+  padding: 12px 0;
+  gap: 8px 0;
   justify-items: center;
 }
 .page :global(.form-month-picker-grid) > button {
@@ -118,6 +157,7 @@
   border-radius: 50%;
   margin: 0;
   font-size: 14px;
+  font-weight: 400;
 }
 .page :global(.form-month-picker-grid) > button[aria-pressed="true"] {
   background: var(--color-accent-primary);
@@ -418,6 +458,9 @@
     padding: 6px 10px 0;
     flex-wrap: wrap;
     gap: 6px 12px;
+  }
+  .page :global(.form-month-picker.is-compact) {
+    margin-inline-start: auto;
   }
   .page :global(.attendance-board-tabs) {
     order: 1;

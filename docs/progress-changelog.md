@@ -1,3 +1,13 @@
+## 30/12/2026 · AT-24 · Kiểm tra production và căn lịch chọn tháng
+
+Bản 7f842c6 đã chạy trên web, API và worker. Migration thêm trạng thái pending đã được thử trên bản sao production tách biệt. Đối chiếu 755 dòng công trước và sau migration, dữ liệu không đổi. Lúc 17 giờ 37, trước cuối ca 18 giờ, worker đã đưa 10 dòng vắng sớm và 2 dòng báo thiếu giờ ra sớm về Chưa hết ca. Trong cơ sở dữ liệu local riêng, quét lúc 16:59:59 vẫn chờ, 17:00 tính vắng, 17:05 không tạo thêm tác vụ trên ca thử kết thúc 17:00.
+
+Chrome production với người dùng tạm trong nhóm Nhân viên, không gửi email. Đã kiểm tra hai tab thống kê, danh sách không có bảng được chia sẻ, tiêu đề lịch ở y = 129 px, chi tiết ngày, đổi tháng và năm. Mở và hủy tám loại đơn ngày 30/12. Số trường ngày điền sẵn lần lượt 1, 2, 2, 1, 2, 2, 1, 2 như Trial. Chọn 31/12 cho đơn nghỉ điền đúng cả ngày đầu và ngày cuối. Không chấm công hoặc gửi duyệt.
+
+Thử qua đúng giờ kết thúc ca HC trên production. 17:59:57.873, hồ sơ thử không có chốt, trạng thái Chưa hết ca, thống kê 0 ngày vắng. 18:00:00.386, worker tự chuyển sang Vắng. Tải lại Chrome thấy 0 kèm V, thống kê 1 ngày vắng. Đã sao lưu bộ QA, đăng xuất, thu hồi phiên rồi dọn hồ sơ, tài khoản và kết quả công thử. Xác minh không còn danh tính QA trong Keycloak, giữ bốn bản ghi kiểm toán và nhật ký đăng nhập.
+
+Đo lại trên 1Office Trial trong Chrome HELIOSOFFICIAL. Sửa CSS riêng cho Công cá nhân, giữ nguyên FormMonthPicker dùng chung. Kiểm tra bằng component thật và CSS của trang trong môi trường thử riêng. Ở 1920 px, cả khung 300 × 269 tại (1604, 100), tiêu đề cao 45 và 12 ô tháng 44 × 44 đều trùng vị trí và kích thước Trial. Kiểm tra thêm ở 320, 390 và 768 px, đủ 12 tháng và các tab không đè lên bộ chọn.
+
 ## 30/12/2026 · HR-27 / HR-47 · Màu thẻ Ý thức làm việc
 
 Trên Chrome, mở lại hồ sơ quản trị và cá nhân của Trial. Lúc kiểm tra, tab đang chọn màu cam, hướng dẫn và số liệu màu xanh tím. Theo yêu cầu, HOFF dùng màu giao diện của từng tài khoản cho hướng dẫn, nút Đã hiểu và hai cột số. Thử 9 màu trên mỗi trang ở local, gồm cả chỉ số 0, mở lại chi tiết ngày công, khôi phục hai chủ đề và kiểm tra sau khi tải lại. Kiểm tra kiểu web và 262 kiểm thử web đạt. Không thay đổi cách tính.
