@@ -11,12 +11,14 @@ function setup() {
   };
   const scopes = { grantsFor: jest.fn().mockResolvedValue([{ key: "permission.payroll.manage", scope: "department" }]) };
   const cycles = { create: jest.fn(async () => { created = true; return { id: "cycle" }; }) };
-  const scheduler = new PayrollTemplateScheduler(prisma as never, scopes as never, cycles as never);
-  return { prisma, scopes, cycles, scheduler };
+  const runs = { calculateNew: jest.fn() };
+  const scheduler = new PayrollTemplateScheduler(prisma as never, scopes as never, cycles as never, runs as never);
+  return { prisma, scopes, cycles, runs, scheduler };
 }
 const now = new Date("2027-01-05T02:00:00Z");
 it("creates the pinned latest version through the ordinary scoped service and does not duplicate on retry", async () => {
-  const { scheduler, cycles, scopes } = setup(); await scheduler.run(now); await scheduler.run(now);
+  const { scheduler, cycles, runs, scopes } = setup(); await scheduler.run(now); await scheduler.run(now);
+  expect(runs.calculateNew.mock.calls.map(([, id]) => id)).toEqual(["cycle"]);
   expect(scopes.grantsFor).toHaveBeenCalledWith("actor", ["permission.payroll.manage"]);
   expect(cycles.create).toHaveBeenCalledTimes(1);
   expect(cycles.create).toHaveBeenCalledWith(expect.objectContaining({ account: expect.objectContaining({ id: "actor" }) }),

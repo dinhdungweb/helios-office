@@ -1,4 +1,4 @@
-import { ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { ConflictException, ForbiddenException, HttpException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -21,18 +21,29 @@ const labels: Record<string, string> = {
 
 @Injectable()
 export class PayrollCalculationRunsService {
+  private readonly logger = new Logger(PayrollCalculationRunsService.name);
+
   constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService,
     private readonly queue: QueueService, private readonly calculations: PayrollCycleCalculationService,
     private readonly audit: AuditService) {}
 
-  async request(user: AuthenticatedUser, id: string) {
+  // PY-08: people who join a payroll are calculated right away, like on 1Office. They have already joined, so nothing here may fail that request.
+  async calculateNew(user: AuthenticatedUser, id: string) {
+    try { await this.request(user, id, true); }
+    catch (error) {
+      if (!(error instanceof HttpException)) this.logger.error(`Automatic payroll calculation of ${id} did not start`, error instanceof Error ? error.stack : undefined);
+    }
+  }
+
+  // With `newOnly`, just the people without a result yet; the whole payroll again when its last run still has errors.
+  async request(user: AuthenticatedUser, id: string, newOnly = false) {
     if (!user.account || user.account.accountStatus !== "active") throw new ForbiddenException();
     const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
     const run = await this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT "id" FROM "PayrollCycle" WHERE "id" = ${id} FOR UPDATE`;
       if (!await coversPayrollCycle(tx, id, scope, this.scopes)) throw new ForbiddenException("Cần quyền quản lý toàn bộ bảng lương.");
       const active = await tx.payrollCalculationRun.findFirst({ where: { payrollCycleId: id, status: { in: ["queued", "running"] } } });
-      if (active) return active;
+      if (active && !newOnly) return active;
       const cycle = await tx.payrollCycle.findUniqueOrThrow({ where: { id }, select: {
         status: true, pinnedTemplate: true, calculationOutputs: true,
         members: { select: { employeeId: true } }, items: { select: { employeeId: true, updatedAt: true } }
@@ -40,8 +51,17 @@ export class PayrollCalculationRunsService {
       if (cycle.status !== "draft" || !cycle.pinnedTemplate) throw new ConflictException("Cần bảng lương chưa chốt có công thức.");
       if (!cycle.calculationOutputs) throw new ConflictException("Chọn cột Thực lĩnh trong Nhập số liệu của nhân sự đầu tiên trước khi tính cả kỳ.");
       const targets = new Map<string, Target>(cycle.members.map(row => [row.employeeId, { employeeId: row.employeeId }]));
-      for (const row of cycle.items) targets.set(row.employeeId, { employeeId: row.employeeId, revision: row.updatedAt.toISOString() });
+      const last = newOnly && !active
+        ? await tx.payrollCalculationRun.findFirst({ where: { payrollCycleId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { status: true } }) : null;
+      if (newOnly && last?.status !== "failed") for (const row of cycle.items) targets.delete(row.employeeId);
+      else for (const row of cycle.items) targets.set(row.employeeId, { employeeId: row.employeeId, revision: row.updatedAt.toISOString() });
       if (!targets.size) throw new ConflictException("Bảng lương chưa có nhân sự.");
+      if (active) {
+        const queued = active.targets as Target[];
+        const added = [...targets.values()].filter(({ employeeId }) => !queued.some(target => target.employeeId === employeeId));
+        return added.length ? tx.payrollCalculationRun.update({ where: { id: active.id },
+          data: { targets: [...queued, ...added], total: queued.length + added.length } }) : active;
+      }
       const created = await tx.payrollCalculationRun.create({ data: {
         payrollCycleId: id, requestedById: user.account!.id, targets: [...targets.values()], total: targets.size
       } });
@@ -81,10 +101,10 @@ export class PayrollCalculationRunsService {
     if (!run || ["completed", "failed"].includes(run.status)) return;
     const processed = new Set(run.processed as string[]);
     const errors = [...run.errors as Failure[]];
+    let stopped = false;
     await this.prisma.payrollCalculationRun.update({ where: { id }, data: { status: "running", startedAt: run.startedAt ?? new Date() } });
     try {
-      for (const target of run.targets as Target[]) {
-        if (processed.has(target.employeeId)) continue;
+      for (let target = await this.nextTarget(run, processed); target; target = await this.nextTarget(run, processed)) {
         // Do not trust saved permission snapshots or a token put in a queue.
         const user = await this.principal(run.requestedById, run.createdAt);
         const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
@@ -102,15 +122,27 @@ export class PayrollCalculationRunsService {
       }
     } catch (error) {
       if (!(error instanceof HttpException)) throw error; // transient infrastructure failures are retried by BullMQ
+      stopped = true;
       errors.push({ employeeId: "", code: error.getStatus() === 403 ? "access" : "system" });
     }
-    await this.prisma.$transaction(async tx => {
+    const late = await this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT "id" FROM "PayrollCycle" WHERE "id" = ${run.payrollCycleId} FOR UPDATE`;
+      const { targets } = await tx.payrollCalculationRun.findUniqueOrThrow({ where: { id }, select: { targets: true } });
+      if (!stopped && (targets as Target[]).some(({ employeeId }) => !processed.has(employeeId))) return true;
       await tx.payrollCalculationRun.update({ where: { id }, data: {
         status: errors.length ? "failed" : "completed", completed: processed.size, errors, finishedAt: new Date()
       } });
       await tx.auditLog.create({ data: { actorAccountId: run.requestedById, entityType: "PayrollCycle", entityId: run.payrollCycleId,
         action: "payroll_cycle.recalculate", afterValue: { runId: id, count: processed.size - errors.filter(error => error.employeeId).length, failed: errors.length } } });
+      return false;
     });
+    if (late) await this.run(id);
+  }
+
+  // Read again for every person: people may join the payroll while it is being calculated.
+  private async nextTarget(run: { id: string }, processed: Set<string>) {
+    const { targets } = await this.prisma.payrollCalculationRun.findUniqueOrThrow({ where: { id: run.id }, select: { targets: true } });
+    return (targets as Target[]).find(({ employeeId }) => !processed.has(employeeId));
   }
 
   async fail(id: string) {

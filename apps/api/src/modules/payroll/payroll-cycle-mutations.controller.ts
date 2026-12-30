@@ -9,6 +9,7 @@ import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
 import { RequireTwoFactorStepUp } from "../auth/two-factor.decorators";
 import { PayrollCycleMutationsService } from "./payroll-cycle-mutations.service";
+import { PayrollCalculationRunsService } from "./payroll-calculation-runs.service";
 import { PayrollCycleApprovalService } from "./payroll-cycle-approval.service";
 import { PayrollCycleConfigurationDto } from "./payroll-cycle-configuration";
 
@@ -21,7 +22,8 @@ import { AddPayrollMembersDto, LockPayrollCycleDto, PayrollMemberOptionsDto, Rem
 @RequirePermissions("permission.payroll.manage")
 @RequireTwoFactorStepUp("payroll")
 export class PayrollCycleMutationsController {
-  constructor(private readonly mutations: PayrollCycleMutationsService, private readonly approval: PayrollCycleApprovalService) {}
+  constructor(private readonly mutations: PayrollCycleMutationsService, private readonly approval: PayrollCycleApprovalService,
+    private readonly runs: PayrollCalculationRunsService) {}
 
   @Get(":id/approval")
   @RequireAnyPermission("permission.payroll.manage", "permission.payroll.view")
@@ -114,8 +116,10 @@ export class PayrollCycleMutationsController {
 
   @Post(":id/members")
   @SkipAudit()
-  addMembers(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: AddPayrollMembersDto) {
-    return this.mutations.addMembers(user, id, input);
+  async addMembers(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: AddPayrollMembersDto) {
+    const result = await this.mutations.addMembers(user, id, input);
+    await this.runs.calculateNew(user, id);
+    return result;
   }
 
   @Post(":id/members/remove")

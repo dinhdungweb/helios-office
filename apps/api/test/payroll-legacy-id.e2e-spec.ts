@@ -7,6 +7,7 @@ import { JwtAuthGuard } from "../src/modules/auth/jwt-auth.guard";
 import { PayrollCycleAttachmentsController } from "../src/modules/payroll/payroll-cycle-attachments.controller";
 import { PayrollCycleAttachmentsService } from "../src/modules/payroll/payroll-cycle-attachments.service";
 import { PayrollCycleMutationsController } from "../src/modules/payroll/payroll-cycle-mutations.controller";
+import { PayrollCalculationRunsService } from "../src/modules/payroll/payroll-calculation-runs.service";
 import { PayrollCycleMutationsService } from "../src/modules/payroll/payroll-cycle-mutations.service";
 import { PayrollCycleApprovalService } from "../src/modules/payroll/payroll-cycle-approval.service";
 
@@ -25,6 +26,7 @@ describe("Legacy payroll cycle routing", () => {
       controllers: [PayrollCycleAttachmentsController, PayrollCycleMutationsController],
       providers: [
         { provide: PayrollCycleAttachmentsService, useValue: { list } },
+        { provide: PayrollCalculationRunsService, useValue: { calculateNew: async () => undefined } },
         { provide: PayrollCycleMutationsService, useValue: { configuration } },
         { provide: PayrollCycleApprovalService, useValue: { submit } },
         { provide: PrismaService, useValue: {

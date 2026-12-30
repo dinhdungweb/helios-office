@@ -9,6 +9,7 @@ assert.match(url.pathname, /^\/helios_py12_qa_\d+$/);
 const { PrismaService } = require("../src/common/prisma/prisma.service");
 const { PayrollDatasetsController } = require("../src/modules/payroll/payroll-datasets.controller");
 const { PayrollCycleCalculationService } = require("../src/modules/payroll/payroll-cycle-calculation.service");
+const { PayrollCalculationRunsService } = require("../src/modules/payroll/payroll-calculation-runs.service");
 const { PayrollCycleMutationsService } = require("../src/modules/payroll/payroll-cycle-mutations.service");
 const { PayrollExportsController } = require("../src/modules/payroll/payroll-exports.controller");
 const { PayrollProductsController } = require("../src/modules/payroll/payroll-products.controller");
@@ -130,7 +131,15 @@ async function main() {
     const row = await db.payrollItem.findFirstOrThrow({ where: { payrollCycleId: february.id } });
     return { ...JSON.parse(pii.decrypt(row.calculationCipher)), revision: row.updatedAt.toISOString() };
   };
-  await calculations.calculate(user, february.id, { employeeId: employee.id });
+  // The run an added person starts by themselves, with a queue that only remembers the job.
+  const account = await db.userAccount.create({ data: { keycloakUserId: "qa-py08", email: "qa-py08@helios.test", displayName: "QA", accountStatus: "active", adminRole: "system_admin" } });
+  const jobs = [];
+  const runs = new PayrollCalculationRunsService(db, { ...scopes, grantsFor: async () => [] }, { add: async (...job) => jobs.push(job[2]) }, calculations, audit);
+  await runs.calculateNew({ ...user, account: { ...account, employeeId: null, effectivePermissionKeys: [] } }, february.id);
+  assert.equal(jobs.length, 1);
+  await runs.run(jobs[0].runId);
+  assert.deepEqual(await db.payrollCalculationRun.findUnique({ where: { id: jobs[0].runId }, select: { status: true, completed: true, total: true } }),
+    { status: "completed", completed: 1, total: 1 });
   const blank = await februaryRow();
   assert.deepEqual([blank.totals.GROSS, blank.totals.NET, blank.problems.map(({ key }) => key)], ["0", "0", ["KPI", "TAX", "NET"]]);
   const cycles = new PayrollCycleMutationsService(db, scopes, audit, pii, {});

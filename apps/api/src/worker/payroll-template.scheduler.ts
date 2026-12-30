@@ -3,6 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import { DataScopeService } from "../common/data-scope/data-scope.service";
 import { PrismaService } from "../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../modules/auth/auth.types";
+import { PayrollCalculationRunsService } from "../modules/payroll/payroll-calculation-runs.service";
 import { PayrollCyclesService } from "../modules/payroll/payroll-cycles.service";
 import { templateDefaults } from "../modules/payroll/payroll-template-configuration";
 import { scheduledPayrollMonths } from "../modules/payroll/payroll-template-schedule";
@@ -13,7 +14,8 @@ export class PayrollTemplateScheduler implements OnModuleInit, OnApplicationShut
   private timer?: NodeJS.Timeout;
   private stopped = false;
   private running = false;
-  constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly cycles: PayrollCyclesService) {}
+  constructor(private readonly prisma: PrismaService, private readonly scopes: DataScopeService, private readonly cycles: PayrollCyclesService,
+    private readonly runs: PayrollCalculationRunsService) {}
   onModuleInit() { this.timer = setTimeout(() => void this.tick(), 0); }
   onApplicationShutdown() { this.stopped = true; clearTimeout(this.timer); }
   private async tick() {
@@ -61,7 +63,10 @@ export class PayrollTemplateScheduler implements OnModuleInit, OnApplicationShut
         const user: AuthenticatedUser = { sub: account.id, roles: [], claims: {}, account: { ...account, employeeId: account.employee?.id ?? null, effectivePermissionKeys: grants.map(grant => grant.key) } };
         for (const month of months) {
           if (await this.exists(template.id, month)) continue;
-          try { await this.cycles.create(user, { templateId: template.id, templateVersion: template.currentVersion, month }); }
+          try {
+            const cycle = await this.cycles.create(user, { templateId: template.id, templateVersion: template.currentVersion, month });
+            await this.runs.calculateNew(user, cycle.id);
+          }
           catch {
             if (!await this.exists(template.id, month)) this.logger.warn(`Chưa tự tạo được kỳ ${month} của mẫu ${template.id}; sẽ thử lại sau khi nguồn công và phạm vi hợp lệ.`);
           }

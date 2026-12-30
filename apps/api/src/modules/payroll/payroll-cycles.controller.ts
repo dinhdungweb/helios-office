@@ -8,6 +8,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission, RequirePermissions } from "../auth/permissions.decorator";
 import { RequireTwoFactorStepUp } from "../auth/two-factor.decorators";
+import { PayrollCalculationRunsService } from "./payroll-calculation-runs.service";
 import { CreatePayrollCycleDto, ExportPayrollSummaryDto } from "./payroll-cycle.dto";
 import { PayrollCyclesService } from "./payroll-cycles.service";
 
@@ -17,7 +18,7 @@ import { PayrollCyclesService } from "./payroll-cycles.service";
 @UseGuards(JwtAuthGuard, PermissionGuard)
 @RequireTwoFactorStepUp("payroll")
 export class PayrollCyclesController {
-  constructor(private readonly cycles: PayrollCyclesService) {}
+  constructor(private readonly cycles: PayrollCyclesService, private readonly runs: PayrollCalculationRunsService) {}
 
   @Get("summary")
   @RequireAnyPermission("permission.payroll.view", "permission.payroll.manage")
@@ -59,7 +60,9 @@ export class PayrollCyclesController {
   @Post()
   @RequirePermissions("permission.payroll.manage")
   @SkipAudit()
-  create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreatePayrollCycleDto) {
-    return this.cycles.create(user, dto);
+  async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreatePayrollCycleDto) {
+    const cycle = await this.cycles.create(user, dto);
+    await this.runs.calculateNew(user, cycle.id);
+    return cycle;
   }
 }

@@ -18,7 +18,7 @@ function setup() {
       status: "draft", pinnedTemplate: { columns: [] }, calculationOutputs: { netKey: "NET" },
       members: [{ employeeId: "a" }, { employeeId: "b" }], items: [{ employeeId: "a", updatedAt: new Date("2026-12-01") }]
     }) },
-    payrollCalculationRun: { findUnique: jest.fn().mockResolvedValue(run), findFirst: jest.fn().mockResolvedValue(null),
+    payrollCalculationRun: { findUnique: jest.fn().mockResolvedValue(run), findUniqueOrThrow: jest.fn().mockResolvedValue(run), findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue(run), update: jest.fn().mockImplementation(async ({ data }) => Object.assign(run, data)),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     userAccount: { findUnique: jest.fn().mockResolvedValue({ ...actor.account, keycloakUserId: "actor", employee: null, sessionsRevokedAt: null }) },
@@ -110,4 +110,35 @@ it("stores IDs and revisions, with no user token or monetary values in the queue
   expect(prisma.payrollCalculationRun.create.mock.calls[0][0].data.targets).toEqual([
     { employeeId: "a", revision: "2026-12-01T00:00:00.000Z" }, { employeeId: "b" }
   ]);
+});
+
+it("calculates only the people without a result when they join", async () => {
+  const { service, prisma } = setup(); await service.calculateNew(actor, "cycle");
+  expect(prisma.payrollCalculationRun.create.mock.calls[0][0].data).toMatchObject({ targets: [{ employeeId: "b" }], total: 1 });
+});
+
+it("repeats the whole payroll when its last run failed, so those errors stay visible", async () => {
+  const { service, prisma } = setup();
+  prisma.payrollCalculationRun.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ status: "failed" });
+  await service.calculateNew(actor, "cycle");
+  expect(prisma.payrollCalculationRun.create.mock.calls[0][0].data.total).toBe(2);
+});
+
+it("adds people who join during a run to that run, which picks them up", async () => {
+  const { service, prisma, run, calculation } = setup();
+  run.targets = [{ employeeId: "a" }]; run.total = 1;
+  prisma.payrollCalculationRun.findFirst.mockResolvedValue(run);
+  calculation.calculate.mockImplementationOnce(async () => { await service.calculateNew(actor, "cycle"); });
+  await service.run("run");
+  expect(prisma.payrollCalculationRun.create).not.toHaveBeenCalled();
+  expect(calculation.calculate.mock.calls.map((call) => call[2].employeeId)).toEqual(["a", "b"]);
+  expect(run).toMatchObject({ status: "completed", completed: 2, total: 2 });
+});
+
+it("never fails the request that added the people", async () => {
+  const { service, prisma, queue } = setup();
+  queue.add.mockRejectedValue(new Error("Redis"));
+  await expect(service.calculateNew(actor, "cycle")).resolves.toBeUndefined();
+  prisma.payrollCycle.findUniqueOrThrow.mockResolvedValue({ status: "draft", pinnedTemplate: { columns: [] }, calculationOutputs: null, members: [], items: [] });
+  await expect(service.calculateNew(actor, "cycle")).resolves.toBeUndefined();
 });
