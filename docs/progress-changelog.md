@@ -1,3 +1,13 @@
+## 30/12/2026 · CT-02 · Khung viết thảo luận
+
+Đối chiếu Chrome trên 1Office Trial và HOFF production. Khung HOFF cao 54 px, có tay kéo và viền trong khi nhập. Bản sửa CSS dùng khung 48 px cùng chiều cao với Trial, căn giữa nút Gửi, chuyển chỉ báo tiêu điểm ra khung ngoài. Không thay đổi cách gửi hay bổ sung công cụ đính kèm, biểu tượng cảm xúc.
+
+Đã kiểm tra trên Chrome cục bộ với dữ liệu giả lập ở trang chi tiết và ngăn xem nhanh. Thử nhập một dòng, Shift+Enter, tự ngắt dòng ở chiều rộng 390 px, cuộn vùng nhập khi chạm 160 px và xóa nội dung để thu lại khung. Tâm chữ và biểu tượng gửi trùng nhau. Không gửi bình luận. TypeScript web, 50 kiểm thử hợp đồng và 253 kiểm thử giao diện đều đạt.
+
+## 30/12/2026 · CT-02 · Kiểm tra menu một mục trên hợp đồng hết hiệu lực
+
+Chrome production 49817d6, trường hợp renewal_due hiển thị Hết hiệu lực. Menu mũi tên chỉ có Tùy chỉnh, bị cắt còn 11 trên 62 px. Biểu mẫu và Thêm tài liệu nhận tương tác. Trên Chrome cục bộ dùng dữ liệu giả lập cùng trạng thái, bản sửa 2cb1726 hiển thị trọn mục Tùy chỉnh và mở được hộp thoại trên trang chi tiết lẫn ngăn xem nhanh. Không lưu tùy chỉnh. Bản c7692db đang build có cùng mã thanh công cụ, chưa xác nhận trên production sau triển khai.
+
 ## 30/12/2026 · DV-05, DV-06, DV-07, AT-13, AT-14, MB-04 · Chấm công GPS và Wifi
 
 Đã đối chiếu hai danh mục và biểu mẫu trên Chrome HELIOSOFFICIAL với 1Office Trial, thử dữ liệu QA, kiểm tra tài khoản ENTERPRISE giới hạn và hoàn nguyên. Bổ sung nhập xuất Excel, lịch sử, nhiều BSSID, đối tượng áp dụng, ngoại lệ xác thực GPS, chọn phương thức và kiểm tra điểm theo ca, hồ sơ hoặc đơn làm thêm. Kiểm tra sáu trang dùng chung thanh điều hướng và phân quyền qua API QA. Nhập Excel thật trên QA bằng Chrome, GPS 1/4, nhập lại 0/4, Wifi 2/3. Đã kiểm chứng dòng lỗi vĩ độ hiển thị tiếng Việt. Đã đối chiếu hai tệp Excel nháp trên Trial và sửa dòng tên tệp, nút gỡ, chọn cột thủ công và lỗi menu tràn khỏi khung. Đã sao lưu và gắn GPS 130 m cho ba ca production, giữ nguyên cài đặt. [Kết quả và giới hạn kiểm thử](test-reports/2026-12-30-dv06-gps-wifi-review.md).

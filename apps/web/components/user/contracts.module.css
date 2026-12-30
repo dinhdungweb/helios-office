@@ -298,6 +298,7 @@
   overflow: auto;
 }
 .discussion p {
+  margin: 0;
   color: var(--color-text-secondary);
   text-align: center;
   padding: 26px 0;
@@ -312,12 +313,49 @@
   color: var(--color-text-secondary);
 }
 .discussion form {
-  height: 48px;
-  border: 1px solid var(--color-border-subtle);
   display: flex;
-  border-radius: var(--radius-md);
-  padding: 0 var(--space-7);
-  margin-top: 8px;
+  align-items: center;
+  gap: var(--space-6);
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: var(--space-4) var(--space-3) var(--space-4) var(--space-8);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--space-7);
+}
+.discussion form:focus-within {
+  border-color: var(--color-primary);
+}
+.discussion form:has(textarea:focus-visible) {
+  outline: 1px solid var(--color-primary);
+}
+.discussion textarea {
+  flex: 1 1 0;
+  min-width: 0;
+  field-sizing: content;
+  max-height: 160px;
+  overflow-y: auto;
+  resize: none;
+  padding: var(--space-3) 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  line-height: 20px;
+}
+/* The whole composer carries the focus indicator, including the send control. */
+.discussion form:focus-within textarea:focus {
+  outline: none;
+}
+.discussion textarea::placeholder {
+  color: var(--color-text-secondary);
+}
+.discussion form button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 32px;
+}
+.discussion form button:enabled {
+  color: var(--color-primary-strong);
 }
 .discussion button:disabled {
   color: var(--color-text-secondary);
@@ -861,40 +899,6 @@ main.detail :global(.personnel-contract-detail-tabbar) {
     right: 0;
     background: var(--color-surface-muted);
   }
-}
-.discussion p {
-  margin: 0;
-}
-.discussion form {
-  margin-top: 0;
-  align-items: center;
-  gap: var(--space-6);
-}
-.discussion form button {
-  display: grid;
-  place-items: center;
-  min-width: 24px;
-  height: 32px;
-}
-.discussion form button:enabled {
-  color: var(--color-primary-strong);
-}
-.discussion form:focus-within {
-  border-color: var(--color-primary);
-}
-.discussion textarea {
-  resize: vertical;
-  max-height: 160px;
-  width: 100%;
-  min-width: 0;
-  border: none;
-  line-height: 21px;
-  font: inherit;
-}
-.discussion form:has(textarea) {
-  min-height: 48px;
-  height: auto;
-  padding-block: var(--space-6);
 }
 .createPage .people > svg {
   pointer-events: none;
