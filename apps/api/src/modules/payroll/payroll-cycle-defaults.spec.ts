@@ -65,3 +65,12 @@ it("pins a selected closed template and its readable membership without requirin
  expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
  expect(tx.employee.findMany.mock.calls[1][0].where.AND).toContainEqual({id:{in:["employee"]}});
 });
+
+it("takes the departments under a chosen parent", async () => {
+  const { service, tx } = setup();
+  tx.department.findMany.mockResolvedValueOnce([{ id: "dept", name: "QA" }])
+    .mockResolvedValueOnce([{ id: "dept", parentId: null }, { id: "team", parentId: "dept" }, { id: "squad", parentId: "team" }, { id: "other", parentId: null }]);
+  await service.create(actor, input);
+  expect(tx.employee.findMany.mock.calls[0][0].where.AND).toContainEqual({ departmentId: { in: ["dept", "team", "squad"] } });
+  expect(tx.payrollCycle.create.mock.calls[0][0].data.application).toMatchObject({ departments: ["QA"], departmentIds: ["dept", "team", "squad"] });
+});

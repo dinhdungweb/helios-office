@@ -15,7 +15,7 @@ export function validateTemplateStandards(input:unknown):TemplateStandardRule[]{
   if(!row||!TEMPLATE_STANDARD_MODES.includes(row.mode)||typeof row.expression!=="string"||row.expression.length>(row.expression.trimStart().startsWith("=")?501:500)||!Array.isArray(row.departmentIds)||!Array.isArray(row.positionIds)||[...row.departmentIds,...row.positionIds].some(id=>typeof id!=="string"))throw new BadRequestException("Nhóm công chuẩn không hợp lệ.");
   if(row.mode==="custom"){
    if(templateConstantIsLiteral(row.expression)&&!templateConstantIsNumber(row.expression))throw new BadRequestException("Công chuẩn phải là số hoặc biểu thức bắt đầu bằng dấu =.");
-   try{const formula=compilePayrollExpression(row.expression);for(const key of formula.references)if(!keys.includes(key))throw new Error(`Từ khóa ${key} không thuộc công chuẩn.`);}catch(error){throw new BadRequestException(error instanceof Error?error.message:"Công thức công chuẩn không hợp lệ.");}
+   try{const formula=compilePayrollExpression(row.expression);if(formula.payrollOnly)throw new Error("Công chuẩn không dùng được hàm chỉ có trong bảng lương.");for(const key of formula.references)if(!keys.includes(key))throw new Error(`Từ khóa ${key} không thuộc công chuẩn.`);}catch(error){throw new BadRequestException(error instanceof Error?error.message:"Công thức công chuẩn không hợp lệ.");}
   }
   if(row.mode==="cycle_sunday_adjustment"&&(!/^\d+(\.\d+)?$/.test(row.expression)||Number(row.expression)>62))throw new BadRequestException("Số ngày trừ thêm phải từ 0 đến 62.");
  }

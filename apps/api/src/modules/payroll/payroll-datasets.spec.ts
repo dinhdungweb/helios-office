@@ -3,6 +3,7 @@ import { compilePayrollExpression, PayrollDecimal, type PayrollScalar } from "./
 import { readPayrollDataset } from "./payroll-dataset-import";
 import { payrollCycleContext, payrollDependents, sealPayrollRows } from "./payroll-datasets";
 import { PayrollDatasetsController } from "./payroll-datasets.controller";
+import { payrollSystemKeys } from "./payroll-system-keys";
 import { previewPayrollTemplate, validatePayrollTemplateColumns } from "./payroll-template-preview";
 
 const run = (formula: string, values: Record<string, PayrollScalar> = {}, context = {}) =>
@@ -71,10 +72,52 @@ it("prefers a cycle dataset over the template one and skips the query when unuse
     payrollDataset: { findMany: jest.fn().mockResolvedValue([row({ cycleId: "c" }, "2"), row({ templateId: "t" }, "1")]) } };
   const end = new Date("2026-12-31");
   const column = (value: string) => [{ key: "X", label: "X", source: "formula", value, aggregate: "sum" }] as never;
-  expect((await payrollCycleContext(tx as never, pii, "c", end, column('GET_DATA_VALUE("D","A")'))).data?.get("D")?.rows).toEqual([["2"]]);
+  expect((await payrollCycleContext(tx as never, pii, "c", end, column('GET_DATA_VALUE("D","A")'), async () => true)).data?.get("D")?.rows).toEqual([["2"]]);
   tx.payrollDataset.findMany.mockClear();
-  expect(await payrollCycleContext(tx as never, pii, "c", end, column("1+1"))).toEqual({ month: "2026-12" });
+  expect(await payrollCycleContext(tx as never, pii, "c", end, column("1+1"), async () => true)).toEqual({ month: "2026-12" });
   expect(tx.payrollDataset.findMany).not.toHaveBeenCalled();
+});
+
+describe("SA_* reads other payrolls", () => {
+  const person = (id: string, code: string) => ({ id, code, fullName: code, position: null });
+  const item = (id: string, code: string, totals: object) => ({ employeeId: id, amountsCipher: null, grossAmount: null, netAmount: new PayrollDecimal(7), importedDataCipher: null,
+    calculationCipher: `c:${JSON.stringify({ inputs: [], segments: [], totals })}`, employee: person(id, code) });
+  const items = [item("e1", "NV01", { LUONG: "100", KHO: "Kho" }), item("e2", "0012", { LUONG: "300", KHO: "Bếp" })];
+  const column = (value: string) => [{ key: "X", label: "X", source: "formula", value, aggregate: "last" }] as Parameters<typeof previewPayrollTemplate>[0]["columns"];
+  function setup(cycles = [{ id: "old", name: "Lương 11/2026" }]) {
+    return { payrollCycle: { findMany: jest.fn().mockResolvedValue(cycles) },
+      payrollItem: { findMany: jest.fn().mockImplementation(async ({ where }) => items.filter(({ employeeId }) => !where.employeeId || where.employeeId === employeeId)) } };
+  }
+  async function calculate(formula: string, tx = setup(), covers = true) {
+    const context = await payrollCycleContext(tx as never, pii, "now", new Date("2026-12-31"), column(formula), async () => covers, "e1");
+    return previewPayrollTemplate({ columns: column(formula), segments: [{ systemValues: {}, importedValues: {} }] }, [], context).totals.X;
+  }
+
+  it.each([
+    ['SA_SUM("LUONG_VP", "-1", LUONG)', "400"], ['SA_AVG("luong_vp", -1, LUONG, )', "200"], ['SA_MIN("LUONG_VP", "-1", LUONG)', "100"], ['SA_MAX("LUONG_VP", "-1", LUONG)', "300"],
+    ['SA_COUNT("LUONG_VP", "-1", LUONG)', "2"], ['SA_VALUE("LUONG_VP", "-1", LUONG) * 2', "200"], ['SA_SUM("LUONG_VP", "-1", THUC_LINH)', "14"],
+    ['SA_SUM("LUONG_VP", "-1", LUONG, LUONG > 150 && KHO = "bếp")', "300"], ['SA_SUM("LUONG_VP", "-1", LUONG, PERSONNEL_CODE = "0012")', "300"]
+  ])("computes %s", async (formula, expected) => {
+    const tx = setup();
+    expect(await calculate(formula, tx)).toBe(expected);
+    expect(tx.payrollCycle.findMany.mock.calls[0][0].where.periodStart).toEqual({ gte: new Date("2026-11-01"), lt: new Date("2026-12-01") });
+  });
+  it("gives 0 without that payroll and names a missing column", async () => {
+    expect(await calculate('SA_SUM("LUONG_VP", "-1", LUONG) + SA_VALUE("LUONG_VP", "-1", LUONG)', setup([]))).toBe("0");
+    await expect(calculate('SA_SUM("LUONG_VP", "-1", KPI)')).rejects.toThrow("không có cột KPI");
+  });
+  it("needs the whole payroll for totals, only the own line for SA_VALUE, and never reads itself", async () => {
+    await expect(calculate('SA_SUM("LUONG_VP", "-1", LUONG)', setup(), false)).rejects.toThrow("quyền quản lý toàn bộ");
+    const tx = setup();
+    expect(await calculate('SA_VALUE("LUONG_VP", "-1", LUONG)', tx, false)).toBe("100");
+    expect(tx.payrollItem.findMany.mock.calls[0][0].where.employeeId).toBe("e1");
+    await expect(calculate('SA_SUM("LUONG_VP", "0", LUONG)', setup([{ id: "now", name: "Lương 12/2026" }]))).rejects.toThrow("chính bảng lương này");
+  });
+  it("leaves the other payroll's keywords out of this template", () => {
+    expect(validatePayrollTemplateColumns(column('SA_SUM("LUONG_VP", "-1", SALARY_TYPE_CB, (CAL_WORKDAY + 1) > 2)'))).toHaveLength(1);
+    expect([...payrollSystemKeys(column('SA_SUM("LUONG_VP", "-1", SALARY_TYPE_CB, (CAL_WORKDAY + 1) > 2) + NUMBER_WORKDAY'))]).toEqual(["NUMBER_WORKDAY"]);
+    for (const bad of ["SA_SUM(LUONG, \"-1\", A)", 'SA_SUM("L", "x", A)', 'SA_SUM("L", "-1", 5)', 'SA_SUM("L", , A)']) expect(() => validatePayrollTemplateColumns(column(bad))).toThrow();
+  });
 });
 
 it("counts dependents registered on any day of the period", async () => {

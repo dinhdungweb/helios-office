@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { chooseDepartments, choosePositions, departmentTree, emptyColumn, savedColumns, savedDefaults, templateDraft, validateTemplateDraft } from "./payroll-template-draft.ts";
+import { choosePositions, departmentTree, emptyColumn, savedColumns, savedDefaults, templateDraft, validateTemplateDraft } from "./payroll-template-draft.ts";
 import { payrollSystemInputs } from "./payroll-template.ts";
 
 test("PY-03 a new form reports every missing field with 1Office's wording", () => {
@@ -24,12 +24,10 @@ test("PY-03 saving turns empty choices into stored defaults and reopening keeps 
   assert.deepEqual(savedColumns([{ ...emptyColumn(1), source: "formula" }])[0].summaryAggregate, "sum");
 });
 
-test("PY-03 departments form a tree and a parent brings the ones under it", () => {
+test("PY-03 departments form a tree", () => {
   const tree = departmentTree([{ id: "c", name: "C", parentId: "a" }, { id: "a", name: "A", parentId: null }, { id: "b", name: "B", parentId: "hidden" },
     { id: "d", name: "D", parentId: "c" }, { id: "x", name: "X", parentId: "y" }, { id: "y", name: "Y", parentId: "x" }]);
   assert.deepEqual(tree.map(({ id, depth }) => `${id}${depth}`), ["a0", "c1", "d2", "b0", "x0", "y0"]);
-  assert.deepEqual(chooseDepartments(tree, [], ["a"]), ["a", "c", "d"]);
-  assert.deepEqual(chooseDepartments(tree, ["a", "c", "d"], ["a", "d"]), ["a"]);
 });
 
 test("PY-03 Tất cả and single positions exclude each other", () => {

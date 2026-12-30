@@ -109,6 +109,19 @@ async function main() {
   await calculations.calculate(user, cycle.id, { employeeId: employee.id, expectedRevision: second.revision });
   assert.equal((await totals()).NET, second.NET);
 
+  // PY-06: next month's payroll reads December through SA_*, and dates and split rows work with it.
+  const linked = await templates.create(user, { code: "QA_SA", name: "QA SA", columns: [
+    { key: "MA", label: "Mã", source: "system", value: "PERSONNEL_CODE", aggregate: "last" },
+    { key: "TONG", label: "Tổng", source: "formula", value: 'SA_SUM("QA_KEY", "-1", GROSS, PERSONNEL_CODE = "QA01")', aggregate: "last" },
+    { key: "NET", label: "Thực lĩnh", source: "formula", value: 'SA_VALUE("qa_key", "-1", NET, ) + SA_COUNT("KHONG_CO", "0", NET) + SUB_SUM(TONG)', aggregate: "last" }
+  ] });
+  await db.payrollCycle.update({ where: { id: cycle.id }, data: { configurationKeyword: "QA_KEY" } });
+  const january = await db.payrollCycle.create({ data: { name: "QA 01/2027", periodStart: new Date("2027-01-01"), periodEnd: new Date("2027-01-31"),
+    templateId: linked.id, templateVersion: 1, members: { create: { employeeId: employee.id } } } });
+  await calculations.calculate(user, january.id, { employeeId: employee.id, netKey: "NET", segments: [{ systemValues: {}, importedValues: {} }] });
+  const saItem = await db.payrollItem.findFirstOrThrow({ where: { payrollCycleId: january.id } });
+  assert.deepEqual(JSON.parse(pii.decrypt(saItem.calculationCipher)).totals, { MA: "QA01", TONG: "47400000", NET: String(47400000 + Number(second.NET)) });
+
   // PY-22: bulk status, delete, history and export.
   const admin = { ...user, account: { id: null, displayName: "QA", adminRole: "system_admin" } };
   const [type] = await new PayrollProductTypesController(db, audit).create(admin, { names: ["QA loại"] });

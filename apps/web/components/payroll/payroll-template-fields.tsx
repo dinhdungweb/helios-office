@@ -7,7 +7,7 @@ import { Button, FormInput } from "@/components/ui/primitives";
 import { MagnifyingGlass, X } from "@/lib/icons";
 import { getPayrollTemplateOptions } from "@/lib/payroll-template-actions";
 import type { PayrollTemplateOptions } from "@/lib/payroll-template";
-import { allPositions, chooseDepartments, choosePositions, departmentTree, type DraftErrors, type PayrollTemplateDraft } from "@/lib/payroll-template-draft";
+import { allPositions, choosePositions, departmentTree, type DraftErrors, type PayrollTemplateDraft } from "@/lib/payroll-template-draft";
 import { PayrollField } from "./payroll-form-parts";
 import partStyles from "./payroll-form-parts.module.css";
 import styles from "./payroll-template-preview.module.css";
@@ -71,7 +71,8 @@ function TemplatePeoplePicker({ label, placeholder, value, people, onChange, dis
   </div>;
 }
 
-export function PayrollTemplateGeneralFields({ value, onChange, disabled, initialPeople, initialOptions, status, errors }: {
+export function PayrollTemplateGeneralFields({ value, onChange, disabled, initialPeople, initialOptions, status, errors, onPayrolls }: {
+  onPayrolls: (payrolls: NonNullable<PayrollTemplateOptions["payrolls"]>) => void;
   status?: { active: boolean; onChange: (active: boolean) => void }; errors: DraftErrors;
   value: PayrollTemplateDraft; onChange: (value: PayrollTemplateDraft) => void; disabled: boolean; initialPeople: Person[]; initialOptions?: PayrollTemplateOptions;
 }) {
@@ -82,11 +83,11 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
     let active = true;
     void getPayrollTemplateOptions().then(result => {
       if (!active) return;
-      if (result.ok) { setOptions(result.data); setError(""); }
+      if (result.ok) { setOptions(result.data); onPayrolls(result.data.payrolls ?? []); setError(""); }
       else setError(result.error);
     }).catch(() => { if (active) setError("Không tải được phạm vi áp dụng."); });
     return () => { active = false; };
-  }, [attempt]);
+  }, [attempt, onPayrolls]);
   const update = (patch: Partial<PayrollTemplateDraft>) => onChange({ ...value, ...patch });
   const people = [...new Map([...initialPeople, ...(options?.people ?? [])].map(person => [person.id, person])).values()];
   const catalog = options ?? initialOptions;
@@ -115,7 +116,7 @@ export function PayrollTemplateGeneralFields({ value, onChange, disabled, initia
       </PayrollField>
       <PayrollField label="Phòng ban áp dụng" required empty={!value.departmentIds.length} error={errors.departments}>
         <AssignmentMultiSelect plainList label="Phòng ban áp dụng" placeholder="Chọn phòng ban áp dụng" value={value.departmentIds}
-          onChange={departmentIds => update({ departmentIds: chooseDepartments(tree, value.departmentIds, departmentIds) })}
+          onChange={departmentIds => update({ departmentIds })}
           options={tree.map(row => ({ value: row.id, label: `${"─ ".repeat(row.depth)}${row.name}`, chipLabel: row.name }))} disabled={disabled || !options} />
       </PayrollField>
       <PayrollField label="Vị trí áp dụng" required empty={!value.positionIds.length} error={errors.positions}>

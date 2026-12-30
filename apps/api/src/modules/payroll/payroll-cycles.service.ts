@@ -2,7 +2,7 @@ import {capturePayrollTemplateSource,type PayrollTemplateSource} from "./payroll
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
-import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import { DataScopeService, descendantsOf } from "../../common/data-scope/data-scope.service";
 import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { writeSheet } from "../../common/import-export/spreadsheet";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
@@ -13,6 +13,7 @@ import type { CreatePayrollCycleDto, ExportPayrollSummaryDto } from "./payroll-c
 import { employedDuringPayroll } from "./payroll-cycle-scope";
 import { readPayrollSettings } from "./payroll-settings";
 import { summarizePayrollRows } from "./payroll-cycle-summary";
+import { repeatsEmployee } from "./payroll-system-keys";
 import { openPayrollCalculation, openPayrollFieldNotes, openPayrollImportData, payrollAmounts } from "./payroll-money";
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 import { usesPiecework } from "./payroll-piecework";
@@ -221,7 +222,8 @@ export class PayrollCyclesService {
     const { items, scope, importedColumns, members, pinnedTemplate, calculationOutputs, configuration } =
       await this.itemsInScope(user, id, [payrollView, payrollManage], true);
     const settings = configuration as CycleConfiguration | null;
-    const templateColumns = columnDisplay((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[], settings);
+    const templateColumns = columnDisplay((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[], settings)
+      .filter((column) => !repeatsEmployee(column));
     const canManage = user.account?.adminRole === "system_admin" || user.account?.effectivePermissionKeys.includes(payrollManage);
     const manageScope = canManage ? await this.scopes.resolve(user, [payrollManage]) : null;
     const mayEdit = (employeeId: string, departmentId: string) => Boolean(manageScope && (
@@ -273,7 +275,8 @@ export class PayrollCyclesService {
   async exportItems(user: AuthenticatedUser, id: string) {
     const { items, scope, periodStart, importedColumns, pinnedTemplate, configuration } = await this.itemsInScope(user, id, [payrollManage]);
     const settings = configuration as CycleConfiguration | null;
-    const template = columnDisplay((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[], settings);
+    const template = columnDisplay((pinnedTemplate?.columns ?? []) as unknown as PayrollPreviewColumnDto[], settings)
+      .filter((column) => !repeatsEmployee(column));
     const calculated = template.map(({ key, label }) => ({ key: `calc_${key}`, header: label }));
     const extra = columnDisplay((importedColumns as ImportColumn[] | null) ?? [], settings).map(({ key, label }) => ({ key, header: label }));
     const body = await writeSheet("Bảng lương", [...employeeExportColumns, ...extra, ...calculated], items.map((row) => {
@@ -400,16 +403,19 @@ export class PayrollCyclesService {
           if (departments.length !== departmentIds.length || positions.length !== positionIds.length) {
             throw new BadRequestException("Phòng ban hoặc vị trí nằm ngoài phạm vi quản lý lương.");
           }
+          // A chosen department brings the departments under it, like on 1Office.
+          const tree = departmentIds.length ? await tx.department.findMany({ select: { id: true, parentId: true } }) : [];
+          const branchIds = [...new Set(departmentIds.flatMap((id) => descendantsOf(id, tree)))];
           application = {
             departments: departments.map(({ name }) => name),
             positions: positions.map(({ name }) => name),
             restricted: scope.level !== "company",
             // AT-49: which departments the cycle is filtered to (concurrent salary).
-            departmentIds, positionIds,
+            departmentIds: branchIds, positionIds,
             ...(fromAttendance && { source: "attendance" as const })
           };
           const { includeSecondaryEmployees } = await readPayrollSettings(tx);
-          const department = departmentIds.length ? { departmentId: { in: departmentIds } } : null;
+          const department = branchIds.length ? { departmentId: { in: branchIds } } : null;
           const eligibleDepartments: Prisma.EmployeeWhereInput = !department ? {} : includeSecondaryEmployees ? { OR: [
             department,
             { payrollSecondaryAssignments: { some: { ...department, startsOn: { lte: sourceTo },

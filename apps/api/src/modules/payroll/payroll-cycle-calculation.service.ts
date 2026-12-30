@@ -3,6 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
+import type { ResolvedScope } from "../../common/data-scope/data-scope.types";
 import { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -92,7 +93,7 @@ export class PayrollCycleCalculationService {
         throw new ConflictException("Cột tổng thu nhập và thực lĩnh của kỳ đã được xác lập.");
       }
       const current = await this.withLiveValues(tx, id, employeeId, columns, segments, cycle);
-      const { inputs, result, gross, net } = this.evaluate(columns, outputs, current, await payrollEmployeeContext(tx, this.pii, id, cycle.periodEnd, columns, employeeId));
+      const { inputs, result, gross, net } = this.evaluate(columns, outputs, current, await payrollEmployeeContext(tx, this.pii, id, cycle.periodEnd, columns, employeeId, this.coverage(tx, scope)));
       if (!save) return { ...result, revision, net, gross };
       if (!prior) await tx.payrollCycle.update({ where: { id }, data: { calculationOutputs: outputs } });
       const data = {
@@ -133,7 +134,7 @@ export class PayrollCycleCalculationService {
       });
       const byCode = new Map(rows.map((row) => [row.employee.code.toUpperCase(), row]));
       if (byCode.size !== rows.length) throw new ConflictException("Bảng lương có mã nhân sự trùng khi bỏ qua chữ hoa, chữ thường.");
-      const context = await payrollCycleContext(tx, this.pii, id, cycle.periodEnd, columns);
+      const context = await payrollCycleContext(tx, this.pii, id, cycle.periodEnd, columns, this.coverage(tx, scope));
       let count = 0;
       for (const { code, line, values } of work) {
         const row = byCode.get(code);
@@ -230,7 +231,11 @@ export class PayrollCycleCalculationService {
     }, { timeout: 30_000 });
   }
 
-  async refreshPiecework(tx: Prisma.TransactionClient, cycleId: string, employeeId: string, columns: PayrollPreviewColumnDto[],
+  private coverage(tx: Prisma.TransactionClient, scope: ResolvedScope) {
+    return (cycleId: string) => coversPayrollCycle(tx, cycleId, scope, this.scopes);
+  }
+
+  async refreshPiecework(tx: Prisma.TransactionClient, user: AuthenticatedUser, cycleId: string, employeeId: string, columns: PayrollPreviewColumnDto[],
     outputs: PayrollOutputs | null, period: { periodStart: Date; periodEnd: Date }) {
     const row = await tx.payrollItem.findUnique({ where: { payrollCycleId_employeeId: { payrollCycleId: cycleId, employeeId } },
       select: { id: true, calculationCipher: true, importedDataCipher: true } });
@@ -239,7 +244,8 @@ export class PayrollCycleCalculationService {
     if (!outputs || !snapshot?.inputs.length) throw new ConflictException("Dùng dòng tính theo công thức để ghi nhận sản lượng.");
     const segments = await this.withLiveValues(tx, cycleId, employeeId, columns, snapshot.inputs, period);
     const { inputs, result, gross, net } = this.evaluate(columns, outputs, segments,
-      await payrollEmployeeContext(tx, this.pii, cycleId, period.periodEnd, columns, employeeId));
+      await payrollEmployeeContext(tx, this.pii, cycleId, period.periodEnd, columns, employeeId,
+        this.coverage(tx, await this.scopes.resolve(user, ["permission.payroll.manage"]))));
     await tx.payrollItem.update({ where: { id: row.id }, data: {
       grossAmount: null, netAmount: null,
       ...sealPayrollImport(this.pii, { gross, net }, openPayrollImportData(this.pii, row.importedDataCipher)),

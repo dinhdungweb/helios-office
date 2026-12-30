@@ -5,14 +5,14 @@ import { useFloatingMenu } from "@/components/ui/form-controls";
 import { FormInput, FormTextarea } from "@/components/ui/primitives";
 import { ArrowSquareOut, CaretLeft, CaretRight } from "@/lib/icons";
 import {
-  formatFormula, formulaCall, formulaGroups, formulaOperators, formulaWord, insertFormulaItem, searchFormula,
-  type FormulaFunction, type FormulaGroup, type FormulaItem, type FormulaKeyword
+  formatFormula, formulaCall, formulaGroups, formulaIncomplete, formulaOperators, formulaWord, insertFormulaItem, insertFormulaValue, parameterValues, searchFormula,
+  type FormulaEdit, type FormulaFunction, type FormulaGroup, type FormulaItem, type FormulaKeyword, type FormulaPayroll
 } from "@/lib/payroll-formula-editor";
 import { PayrollHelp } from "./payroll-form-parts";
 import styles from "./payroll-form-parts.module.css";
 
 type FieldProps = {
-  label: string; value: string; onChange: (value: string) => void; keywords: FormulaKeyword[];
+  label: string; value: string; onChange: (value: string) => void; keywords: FormulaKeyword[]; payrolls: FormulaPayroll[];
   disabled?: boolean; required?: boolean; placeholder?: string; invalid?: boolean;
 };
 
@@ -29,7 +29,7 @@ function ItemText({ item }: { item: FormulaItem }) {
   return <span>{item.operator.symbol}<small>{item.operator.label}: {item.operator.example}</small></span>;
 }
 
-function FormulaEditor({ label, value, onChange, keywords, disabled, required, placeholder, invalid, multiline = false, action }: FieldProps & { multiline?: boolean; action?: ReactNode }) {
+function FormulaEditor({ label, value, onChange, keywords, payrolls, disabled, required, placeholder, invalid, multiline = false, action }: FieldProps & { multiline?: boolean; action?: ReactNode }) {
   const root = useRef<HTMLDivElement>(null), menu = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const pendingCaret = useRef<number | null>(null);
@@ -41,9 +41,10 @@ function FormulaEditor({ label, value, onChange, keywords, disabled, required, p
   const listId = useId();
   const typed = formulaWord(value, Math.min(caret, value.length)).word;
   const term = query || (group ? "" : typed);
-  const items = group || term ? searchFormula(term, keywords, group) : [];
+  const choices = group || query ? [] : parameterValues(value, Math.min(caret, value.length), payrolls);
+  const items = choices.length ? [] : group || term ? searchFormula(term, keywords, group) : [];
   // The first match of a typed word is ready for ENTER; browsing starts without a selection.
-  const selected = active ?? (term && items.length ? 0 : -1);
+  const selected = active ?? ((term && items.length) || choices.length ? 0 : -1);
   const call = formulaCall(value, Math.min(caret, value.length));
   useFloatingMenu(open, root, menu, 910, 400);
 
@@ -59,8 +60,9 @@ function FormulaEditor({ label, value, onChange, keywords, disabled, required, p
 
   function reset() { setGroup(undefined); setQuery(""); setActive(undefined); }
   function close() { setOpen(false); reset(); }
-  function choose(item: FormulaItem) {
-    const next = insertFormulaItem(value, Math.min(caret, value.length), item);
+  const choose = (item: FormulaItem) => apply(insertFormulaItem(value, Math.min(caret, value.length), item));
+  const chooseValue = (index: number) => apply(insertFormulaValue(value, Math.min(caret, value.length), choices[index]));
+  function apply(next: FormulaEdit) {
     if (next.text.length > 500) return;
     pendingCaret.current = next.caret;
     setCaret(next.caret);
@@ -74,12 +76,14 @@ function FormulaEditor({ label, value, onChange, keywords, disabled, required, p
     }
     if (event.key === "Enter") {
       event.preventDefault();
-      if (open && items[selected]) choose(items[selected]);
+      if (open && choices[selected]) chooseValue(selected);
+      else if (open && items[selected]) choose(items[selected]);
       return;
     }
-    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && open && items.length) {
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && open && (items.length || choices.length)) {
       event.preventDefault();
-      setActive(event.key === "ArrowDown" ? (selected + 1) % items.length : (selected <= 0 ? items.length : selected) - 1);
+      const count = choices.length || items.length;
+      setActive(event.key === "ArrowDown" ? (selected + 1) % count : (selected <= 0 ? count : selected) - 1);
     }
   }
   const option = (item: FormulaItem) => {
@@ -90,6 +94,7 @@ function FormulaEditor({ label, value, onChange, keywords, disabled, required, p
   const shared = {
     ref: field as RefObject<never>, "aria-label": label, "aria-expanded": open, "aria-controls": listId, role: "combobox", "aria-autocomplete": "list" as const, autoComplete: "off", spellCheck: false,
     "aria-invalid": invalid || undefined, disabled, required, placeholder, maxLength: 500, value,
+    className: formulaIncomplete(value) ? styles.incomplete : undefined,
     onFocus: () => { if (pendingCaret.current === null) setOpen(true); },
     onClick: () => setOpen(true)
   };
@@ -114,7 +119,9 @@ function FormulaEditor({ label, value, onChange, keywords, disabled, required, p
       <FormInput type="search" aria-label="Tìm từ khóa, hàm, phép toán" placeholder="Tìm kiếm" value={query} maxLength={60}
         onChange={(event) => { setQuery(event.currentTarget.value); setActive(undefined); }} />
       <div className={styles.items} id={listId} role="listbox" aria-label="Gợi ý công thức">
-        {!group && !query && formulaGroups.map(({ id, label: name, description }) => <button type="button" role="option" tabIndex={-1} aria-selected={false} key={id}
+        {choices.map((choice, index) => <button type="button" role="option" tabIndex={-1} key={choice.value} aria-selected={index === selected}
+          onClick={() => chooseValue(index)}><span>{choice.label}<small>{choice.description}</small></span></button>)}
+        {!choices.length && !group && !query && formulaGroups.map(({ id, label: name, description }) => <button type="button" role="option" tabIndex={-1} aria-selected={false} key={id}
           onClick={() => { reset(); setGroup(id); }}><span><strong>{name}</strong><small>{description}</small></span><CaretRight size={16} /></button>)}
         {group === "operators" ? formulaOperators.map((section) => {
           const rows = items.filter((item) => item.kind === "operator" && section.items.includes(item.operator));

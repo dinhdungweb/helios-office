@@ -10,6 +10,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { monthChunks } from "../attendance/attendance-recalc.service";
 import { payrollStandardUnits } from "./payroll-standard-units";
 import { localDate } from "../attendance/engine/zoned-time";
+import { coversPayrollCycle } from "./payroll-cycle-scope";
 import { payrollDependents, payrollEmployeeContext, usesDependents } from "./payroll-datasets";
 import { PIECEWORK_AMOUNT, pieceworkTotals, usesPiecework } from "./payroll-piecework";
 import type { AuthenticatedUser } from "../auth/auth.types";
@@ -179,7 +180,8 @@ export class PayrollCyclePreviewService {
         systemValues: { ...systemValues, ...payrollAttendanceValues(days.filter(day => toDay(day.workDate) >= from && toDay(day.workDate) <= to), requested), ...(selectedSource?payrollTemplateSourceValues(selectedSource,employee.id,from,to,requested):{}), ...(piecework && { [PIECEWORK_AMOUNT]: piecework[index] }), ...(dependents !== null && { [NUMBER_DEPENDENT]: dependents }), ...(standardWorkdays != null && { NUMBER_WORKDAY: standardWorkdays }) },
         importedValues: imports[index]
       }));
-      const result = this.evaluate(columns, inputs, await payrollEmployeeContext(tx, this.pii, id, cycle.periodEnd, columns, employee.id));
+      const result = this.evaluate(columns, inputs, await payrollEmployeeContext(tx, this.pii, id, cycle.periodEnd, columns, employee.id,
+        (cycleId) => coversPayrollCycle(tx, cycleId, scope, this.scopes)));
       const template = { id: cycle.pinnedTemplate.templateId, version: cycle.pinnedTemplate.number };
       const salarySegments = segments.map(({ from, to, profileId }) => ({ from, to, profileId }));
       return { cycleId: id, employeeId: employee.id, template, sources, from, to, attendance, salarySegments, inputs, result };

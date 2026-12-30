@@ -91,7 +91,7 @@ export class PayrollTemplatesService {
     const scope = await this.scopes.resolve(user, ["permission.payroll.manage"]);
     const access = this.scopes.employeeWhere(scope);
     const catalogAccess = scope.level === "company" ? {} : { employees: { some: access } };
-    const [departments, positions, people, jobTitles, permissionGroups] = await Promise.all([
+    const [departments, positions, people, jobTitles, permissionGroups, templates] = await Promise.all([
       this.prisma.department.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true, parentId: true }, orderBy: { name: "asc" } }),
       this.prisma.jobPosition.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
       this.prisma.employee.findMany({ where: { AND: [access, { status: "active" }, ...(search.trim() ? [{ OR: [
@@ -99,9 +99,16 @@ export class PayrollTemplatesService {
         { fullName: { contains: search.trim().slice(0, 120), mode: "insensitive" as const } }
       ] }] : [])] }, select: { id: true, code: true, fullName: true }, orderBy: [{ fullName: "asc" }, { id: "asc" }], take: 50 }),
       this.prisma.jobTitle.findMany({ where: { status: "active", ...catalogAccess }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
-      this.prisma.permissionGroup.findMany({ where: { status: { not: "archived" } }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+      this.prisma.permissionGroup.findMany({ where: { status: { not: "archived" } }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+      this.prisma.payrollTemplate.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" },
+        select: { name: true, versions: { orderBy: { number: "desc" }, take: 1, select: { configuration: true } } } })
     ]);
-    return { departments, positions, people, jobTitles, permissionGroups,attendanceTemplates:await payrollAttendanceTemplateOptions(this.prisma,this.scopes,user) };
+    // Keywords that SA_* formulas may name.
+    const payrolls = templates.flatMap(({ name, versions }) => {
+      const keyword = templateDefaults(versions[0]?.configuration)?.keyword;
+      return keyword ? [{ keyword, name }] : [];
+    });
+    return { departments, positions, people, jobTitles, permissionGroups, payrolls, attendanceTemplates:await payrollAttendanceTemplateOptions(this.prisma,this.scopes,user) };
   }
 
   async codePolicy(user: AuthenticatedUser) {

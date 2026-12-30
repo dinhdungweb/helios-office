@@ -197,7 +197,7 @@ function branchRootOf(departmentId: string, departments: DepartmentNode[]) {
   return top;
 }
 
-function descendantsOf(rootId: string, departments: DepartmentNode[]) {
+export function descendantsOf(rootId: string, departments: Pick<DepartmentNode, "id" | "parentId">[]) {
   return walkTree(rootId, departments.map((department) => ({ id: department.id, parentId: department.parentId })));
 }
 

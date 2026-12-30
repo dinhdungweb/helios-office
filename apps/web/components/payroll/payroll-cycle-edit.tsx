@@ -8,7 +8,7 @@ import { FormCheckbox, FormDatePicker, FormSelect } from "@/components/ui/form-c
 import { Button, FormField, FormInput, FormTextarea, IconButton, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
 import { MagnifyingGlass, X } from "@/lib/icons";
 import { payrollColumnLetter, payrollIdentityColumns, type PayrollCycleConfiguration, type PayrollCycleListUrl, type PayrollCyclePerson } from "@/lib/payroll-cycle";
-import { payrollSources, payrollSystems } from "@/lib/payroll-template";
+import { payrollSources, payrollSystemLabel } from "@/lib/payroll-template";
 import { findPayrollCycleConfigurationPeople, updatePayrollCycleConfiguration } from "@/lib/payroll-template-actions";
 import type { TwoFactorStatus } from "@/lib/two-factor-actions";
 import styles from "./payroll-cycle-edit.module.css";
@@ -167,7 +167,7 @@ export function PayrollCycleEdit({ id, initial, returnTo }: {
                 <td><FormInput aria-label={`Tiêu đề cột ${column.key}`} name={`label-${index}`} defaultValue={column.label}
                   required maxLength={120} disabled={busy} /></td>
                 <td>{column.key}</td>
-                <td>{column.source === "system" ? payrollSystems.find(({ value }) => value === column.value)?.label ?? column.value
+                <td>{column.source === "system" ? payrollSystemLabel(column.value) ?? column.value
                   : column.value || payrollSources.find(({ value }) => value === column.source)?.label || "Excel"}</td>
                 <td>{column.source ? <FormCheckbox label="Hiện" aria-label={`Hiển thị ${column.label} trên phiếu lương`} name={`payslip-${index}`}
                   defaultChecked={column.showOnPayslip} disabled={busy} /> : "—"}</td>

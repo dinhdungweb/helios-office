@@ -37,13 +37,18 @@ export const payrollPersonKeywords = [
   { value: "PERSONNEL_CODE", label: "Mã nhân sự" }, { value: "PERSONNEL_NAME", label: "Tên nhân sự" }, { value: "JOB_TITLE", label: "Chức vụ" }
 ];
 
+const isPersonKeyword = (value?: string) => payrollPersonKeywords.some((row) => row.value === value);
+export const payrollSystemLabel = (value?: string) => [...payrollPersonKeywords, ...payrollSystems].find((row) => row.value === value)?.label;
+// Keywords inside SA_* belong to another payroll.
+const withoutOtherPayrolls = (text: string) => text.replace(/\bSA_(?:SUM|AVG|MIN|MAX|COUNT|VALUE)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)/g, " ");
+
 // System values a template needs: its system columns plus the keywords its formulas read directly. Mirrors the API.
 export function payrollSystemInputs(columns: { key: string; source: string; value?: string; aggregateFormula?: string }[]) {
   const own = new Set(columns.map(({ key }) => key.trim().toUpperCase()));
   const names = columns.flatMap(({ source, value, aggregateFormula }) =>
-    `${source === "formula" ? value ?? "" : ""} ${aggregateFormula ?? ""}`.replace(/"(?:[^"]|"")*"/g, " ").toUpperCase().match(/[A-Z][A-Z0-9_]*/g) ?? []);
+    withoutOtherPayrolls(`${source === "formula" ? value ?? "" : ""} ${aggregateFormula ?? ""}`.replace(/"(?:[^"]|"")*"/g, " ").toUpperCase()).match(/[A-Z][A-Z0-9_]*/g) ?? []);
   return [...new Set([
-    ...columns.flatMap(({ source, value }) => source === "system" && value ? [value] : []),
+    ...columns.flatMap(({ source, value }) => source === "system" && value && !isPersonKeyword(value) ? [value] : []),
     ...names.filter((name) => !own.has(name) && payrollSystems.some(({ value }) => value === name))
   ])];
 }
@@ -91,6 +96,7 @@ export type PayrollTemplateOptions = {
   attendanceTemplates?:{id:string;name:string}[];
   departments: { id: string; name: string; parentId?: string | null }[]; positions: { id: string; name: string }[];
   people: { id: string; code: string; fullName: string }[];
+  payrolls?: { keyword: string; name: string }[];
   jobTitles?: { id: string; name: string }[]; permissionGroups?: { id: string; name: string }[];
 };
 

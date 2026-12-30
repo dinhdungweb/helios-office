@@ -7,7 +7,7 @@ export type PayrollTemplateDraft = Omit<PayrollTemplateDefaults, "attendanceTemp
   attendance: string; showPayslip?: boolean; linkSummary?: boolean; viewerRules: PayrollViewerDraft[];
 };
 export type DraftColumn = Omit<PayrollColumn, "source" | "showOnPayslip"> & {
-  id: number; source: PayrollColumn["source"] | ""; showOnPayslip?: boolean; aggregateMode?: "formula";
+  id: number; source: PayrollColumn["source"] | ""; showOnPayslip?: boolean; aggregateMode?: "formula" | "none";
 };
 export type DraftErrors = Record<string, string>;
 
@@ -69,19 +69,6 @@ export function departmentTree(rows: PayrollTemplateOptions["departments"]): Dep
   const tree = visit(null, 0);
   // A damaged parent loop must not hide departments.
   return [...tree, ...rows.filter(({ id }) => !seen.has(id)).map((row) => ({ ...row, depth: 0 }))];
-}
-
-// A cycle takes exactly the chosen departments, so ticking a parent also ticks the departments under it.
-export function chooseDepartments(tree: DepartmentNode[], previous: string[], next: string[]) {
-  const branch = (id: string) => {
-    const at = tree.findIndex((row) => row.id === id);
-    if (at < 0) return [id];
-    const end = tree.findIndex((row, index) => index > at && row.depth <= tree[at].depth);
-    return tree.slice(at, end < 0 ? undefined : end).map((row) => row.id);
-  };
-  const added = next.filter((id) => !previous.includes(id)).flatMap(branch);
-  const removed = new Set(previous.filter((id) => !next.includes(id)).flatMap(branch));
-  return [...new Set([...next, ...added])].filter((id) => !removed.has(id));
 }
 
 export function choosePositions(previous: string[], next: string[]) {

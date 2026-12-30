@@ -147,3 +147,41 @@ it("PY-06 reads system keywords in formulas without a column of their own", () =
   expect(result.totals).toEqual({ LUONG: "200", CONG_PCXANG: "5", XANG: "10" });
   expect(result.columns).toHaveLength(3);
 });
+
+it.each([
+  ["DATE()", "2026-12-30"], ["DATE(, )", "2026-12-30"], ['DATE(-1, "d/m/Y")', "29/12/2026"], ["DATE(2)", "2027-01-01"], ["MONTH()", "12"], ['MONTH("-1")', "11"], ["MONTH(1)", "1"], ["YEAR(1)", "2027"],
+  ["WEEK()", "53"], ["DAY_WEEK()", "3"], ['DAY_WEEK("2027-01-03")', "7"], ['GET_YEAR("2025-02-03")', "2025"], ['GET_MONTH("2025-02-03")', "2"],
+  ['DATE_DIF("2026-01-15", "2026-12-30", "d")', "349"], ['DATE_DIF("2026-01-31", "2026-12-30", "m")', "10"], ['DATE_DIF("2020-12-31", "2026-12-30", "year")', "5"],
+  ['DATE_DIF("2026-12-30", "2026-12-28", "d")', "-2"], ["SA_RATE_TAX(20000000)", "10"], ["SA_RATE_TAX(0)", "0"],
+  ["FLOOR(-2.1)", "-3"], ["ROUND(2.5)", "3"], ["AVG(1, 2, 6)", "3"], ["SAFE_DIV(1, 0)", "0"], ["SAFE_DIV(1, 0, 9)", "9"], ["SAFE_DIV(6, 4)", "1.5"],
+  ['UPPER("đặng")', "ĐẶNG"], ['REMOVE_ACCENT("Đặng Thị ế")', "Dang Thi e"]
+])("PY-06 evaluates %s", (formula, expected) => {
+  const value = compilePayrollExpression(formula).evaluate(new Map(), { today: "2026-12-30", month: "2026-12" });
+  expect(typeof value === "string" ? value : value.toFixed()).toBe(expected);
+});
+
+it.each([
+  ['GET_YEAR("30/12/2026")', "YYYY-MM-DD"], ['GET_YEAR("2026-02-30")', "YYYY-MM-DD"], ['DATE_DIF("2026-01-01", "2026-01-02", "tuần")', "đơn vị"], ["MONTH(0.5)", "số nguyên"],
+  ["IF(1, , 2)", "tham số thứ 2"], ["SUM(1, , 2)", "tham số thứ 2"], ["SUB_SUM(1)", "từ khóa cột"], ['SA_VALUE("A", "-1", B)', "trong bảng lương"]
+])("PY-06 rejects the function call %s", (formula, message) => {
+  expect(() => compilePayrollExpression(formula).evaluate(new Map(), {})).toThrow(message);
+});
+
+it("PY-06 SUB_* reads every split row of the employee, in rows and totals", () => {
+  const columns: PayrollPreviewColumnDto[] = [
+    column("TY_LE", "formula", "last", "ROUND(LUONG / SUB_SUM(LUONG), 2)"), column("LUONG", "import", "sum"),
+    column("TB", "formula", "last", "SUB_AVG(LUONG)"), { ...column("CAO", "formula", "last", "SUB_MAX(LUONG) - SUB_MIN(LUONG)"), aggregateFormula: "SUB_MAX(LUONG)" }
+  ];
+  expect(validatePayrollTemplateColumns(columns)).toHaveLength(4);
+  const result = previewPayrollTemplate({ columns, segments: [segment({}, { LUONG: "100" }), segment({}, { LUONG: "200" }), segment({}, { LUONG: "200" })] });
+  expect(result.segments.map(({ TY_LE, TB, CAO }) => [TY_LE, TB, CAO])).toEqual([["0.2", "166.67", "100"], ["0.4", "166.67", "100"], ["0.4", "166.67", "100"]]);
+  expect(result.totals).toEqual({ TY_LE: "0.4", LUONG: "500", TB: "166.67", CAO: "200" });
+});
+
+it("PY-06 takes the employee code and name as text columns", () => {
+  const columns: PayrollPreviewColumnDto[] = [column("PERSONNEL_CODE", "system", "last", "PERSONNEL_CODE"), column("MA", "formula", "last", 'IF(PERSONNEL_CODE = "0012", 1, 0)')];
+  expect(validatePayrollTemplateColumns(columns)[0].inputType).toBe("text");
+  expect([...payrollSystemKeys(columns)]).toEqual([]);
+  expect(previewPayrollTemplate({ columns, segments: [segment()] }, [], { person: { PERSONNEL_CODE: "0012" } }).totals).toEqual({ PERSONNEL_CODE: "0012", MA: "1" });
+  expect(() => validatePayrollTemplateColumns([{ ...columns[0], aggregate: "sum" }])).toThrow("Cột chữ");
+});

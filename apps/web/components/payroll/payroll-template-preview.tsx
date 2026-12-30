@@ -8,7 +8,7 @@ import { FormSelect } from "@/components/ui/form-controls";
 import { Button, FormInput, ResponsiveTable, ToolbarActions } from "@/components/ui/primitives";
 import { CaretDown, Plus, Refresh, X } from "@/lib/icons";
 import {
-  payrollAggregates, payrollPersonKeywords, payrollProfileSystems, payrollSystemInputs, payrollSystems, payrollTemplatePath, payrollTimesheetSystems, pieceworkAmountKey,
+  payrollAggregates, payrollPersonKeywords, payrollProfileSystems, payrollSystemInputs, payrollSystemLabel, payrollSystems, payrollTemplatePath, payrollTimesheetSystems, pieceworkAmountKey,
   type PayrollColumn, type PayrollPreview, type PayrollSegment, type PayrollTemplateDetail
 } from "@/lib/payroll-template";
 import {
@@ -41,7 +41,7 @@ const sourceOptions = [
   { value: "import", label: "Lấy dữ liệu từ Import", triggerLabel: "Import", searchTerms: ["Import"], sectionLabel: "Từ khóa hệ thống", accent: true },
   { value: "formula", label: "Công thức", accent: true },
   ...payrollSystems.filter(({ value }) => value === pieceworkAmountKey).map((row) => ({ ...keywordOption(row), accent: true })),
-  ...payrollProfileSystems.map((row, index) => ({ ...keywordOption(row), ...(!index && { sectionLabel: "Từ khóa hồ sơ nhân sự" }) })),
+  ...[...payrollPersonKeywords, ...payrollProfileSystems].map((row, index) => ({ ...keywordOption(row), ...(!index && { sectionLabel: "Từ khóa hồ sơ nhân sự" }) })),
   ...payrollTimesheetSystems.map((row, index) => ({ ...keywordOption(row), ...(!index && { sectionLabel: "Từ khóa bảng chấm công" }) }))
 ];
 const constantOption = { value: "constant", label: "Hằng số", accent: true };
@@ -64,6 +64,7 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, c
   const snapshot = source?.snapshot;
   const readOnly = Boolean(template && template.currentVersion !== snapshot?.number);
   const [name, setName] = useState(snapshot?.name ?? "");
+  const [payrolls, setPayrolls] = useState<{ keyword: string; name: string }[]>([]);
   const [active, setActive] = useState(!template?.archivedAt);
   const allowManualCode = codePolicy?.allowManual ?? true;
   const [suggestion, setSuggestion] = useState(codePolicy?.suggestion ?? "");
@@ -108,13 +109,14 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, c
   function chooseSource(column: DraftColumn, selected: string) {
     const [source, variable] = selected.split(":") as [DraftColumn["source"], string | undefined];
     if (source === column.source && variable === (source === "system" ? column.value : undefined)) return;
-    const keyword = payrollSystems.find(({ value }) => value === variable);
+    const label = payrollSystemLabel(variable);
+    const text = payrollPersonKeywords.some(({ value }) => value === variable);
     // Titles filled in from the previous keyword go away with it; typed ones stay.
-    const previous = column.source === "system" ? payrollSystems.find(({ value }) => value === column.value) : undefined;
+    const previous = column.source === "system" ? { value: column.value, label: payrollSystemLabel(column.value) } : undefined;
     clearError(`${column.id}:source`, `${column.id}:label`, `${column.id}:key`, `${column.id}:value`);
-    updateColumn(column.id, { source, value: source === "formula" && !column.source ? column.value : variable, inputType: column.source || source === "system" ? undefined : column.inputType, aggregate: variable === pieceworkAmountKey ? "sum" : column.source ? column.aggregate : "last",
-      ...(variable === pieceworkAmountKey && { aggregateMode: undefined, aggregateFormula: undefined }), showOnPayslip: column.showOnPayslip ?? true,
-      label: keyword?.label ?? (column.label === previous?.label ? "" : column.label), key: keyword?.value ?? (column.key === previous?.value ? "" : column.key) });
+    updateColumn(column.id, { source, value: source === "formula" && !column.source ? column.value : variable, inputType: text ? "text" : column.source || source === "system" ? undefined : column.inputType, aggregate: variable === pieceworkAmountKey ? "sum" : column.source && !text ? column.aggregate : "last",
+      ...((variable === pieceworkAmountKey || text) && { aggregateMode: undefined, aggregateFormula: undefined }), showOnPayslip: column.showOnPayslip ?? true,
+      label: label ?? (column.label === previous?.label ? "" : column.label), key: variable ?? (column.key === previous?.value ? "" : column.key) });
   }
 
   async function renewCode() {
@@ -250,7 +252,7 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, c
                     onChange={(event) => { setName(event.target.value); clearError("name"); }} />
                 </PayrollField>
                 </div>
-                <PayrollTemplateGeneralFields value={configuration} errors={errors} onChange={(next) => {
+                <PayrollTemplateGeneralFields onPayrolls={setPayrolls} value={configuration} errors={errors} onChange={(next) => {
                   setConfiguration(next);
                   clearError(...(["keyword", "departmentIds", "positionIds", "viewerRules"] as const).filter((key) => next[key] !== configuration[key])
                     .flatMap((key) => key === "viewerRules" ? next.viewerRules.map((_, index) => `viewer:${index}`) : [{ keyword: "keyword", departmentIds: "departments", positionIds: "positions" }[key]]));
@@ -274,7 +276,7 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, c
                   {columns.map((column, index) => (
                     <tr key={column.id}>
                       <th scope="row"><FormInput aria-label={`Cột ${index + 1}`} disabled value={(index >= 26 ? "A" : "") + String.fromCharCode(65 + index % 26)} /></th>
-                      <td><FormSelect ariaLabel={`Giá trị cột ${index + 1}`} menuLabel="Giá trị cột" placeholder="Chọn giá trị của cột" floating creatable registeredOnly
+                      <td><FormSelect ariaLabel={`Giá trị cột ${index + 1}`} menuLabel="Giá trị cột" placeholder="Chọn giá trị của cột" floating clearable creatable registeredOnly
                         value={column.source === "system" ? `system:${column.value}` : column.source}
                         options={column.source === "constant" ? [...sourceOptions.slice(0, 3), constantOption, ...sourceOptions.slice(3)] : sourceOptions}
                         onValueChange={(value) => chooseSource(column, value)} />{cellError(column.id, "source")}
@@ -285,19 +287,20 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, c
                         {column.source === "constant" ? <FormInput aria-label={`Cách tính cột ${index + 1}`} required maxLength={40} inputMode="decimal" value={column.value ?? ""}
                           onChange={(event) => { clearError(`${column.id}:value`); updateColumn(column.id, { value: event.target.value }); }} />
                           : <PayrollFormulaField label={`Cách tính cột ${index + 1}`} disabled={readOnly || Boolean(column.source && column.source !== "formula")} required={demo}
-                            value={!column.source || column.source === "formula" ? column.value ?? "" : ""} keywords={formulaKeywords(column)} invalid={Boolean(errors[`${column.id}:value`])}
+                            value={!column.source || column.source === "formula" ? column.value ?? "" : ""} keywords={formulaKeywords(column)} payrolls={payrolls} invalid={Boolean(errors[`${column.id}:value`])}
                             onChange={(value) => { clearError(`${column.id}:value`); updateColumn(column.id, { value }); }} />}
                         {cellError(column.id, "value")}
                       </td>
-                      <td><FormSelect key={`${column.inputType}:${column.value === pieceworkAmountKey}`} ariaLabel={`Tổng hợp cột ${index + 1}`} menuLabel="Tổng hợp dòng" placeholder="Chọn cách tính" floating
-                        disabled={column.inputType === "text" || column.value === pieceworkAmountKey} value={column.aggregateMode ?? (column.aggregateFormula ? "formula" : column.source ? column.aggregate : "")} options={aggregateOptions}
+                      <td><FormSelect key={`${column.inputType}:${column.value === pieceworkAmountKey}`} ariaLabel={`Tổng hợp cột ${index + 1}`} menuLabel="Tổng hợp dòng" placeholder="Chọn cách tính" floating clearable
+                        disabled={column.inputType === "text" || column.value === pieceworkAmountKey} value={column.aggregateMode === "none" ? "" : column.aggregateMode ?? (column.aggregateFormula ? "formula" : column.source ? column.aggregate : "")} options={aggregateOptions}
                         onValueChange={(aggregate) => {
                           clearResult(); setColumns(current => current.map(row => row.id !== column.id ? row : aggregate === "formula"
                             ? { ...row, aggregateMode: "formula", aggregateFormula: row.aggregateFormula ?? "" }
+                            : !aggregate ? { ...row, aggregateMode: "none", aggregate: "last", aggregateFormula: undefined }
                             : { ...row, aggregateMode: undefined, aggregate: aggregate as PayrollColumn["aggregate"], aggregateFormula: undefined }));
                         }} />
                         {(column.aggregateMode === "formula" || column.aggregateFormula) && <PayrollFormulaField label={`Công thức tổng hợp cột ${index + 1}`} placeholder="Công thức tổng hợp" required={demo} disabled={readOnly}
-                          value={column.aggregateFormula ?? ""} keywords={formulaKeywords(column)}
+                          value={column.aggregateFormula ?? ""} keywords={formulaKeywords(column)} payrolls={payrolls}
                           onChange={(aggregateFormula) => { clearError(`${column.id}:aggregate`); updateColumn(column.id, { aggregateFormula }); }} />}
                         {cellError(column.id, "aggregate")}
                       </td>
@@ -308,9 +311,9 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, c
                             ? { ...row, inputType: "text", aggregate: "last", aggregateMode: undefined, aggregateFormula: undefined }
                             : { ...row, inputType: value ? "number" : undefined }));
                         }} /></td>
-                      <td><FormSelect ariaLabel={`Hiện cột ${index + 1} trên phiếu lương`} menuLabel="Phiếu lương" placeholder="Chọn ..." floating
+                      <td><FormSelect ariaLabel={`Hiện cột ${index + 1} trên phiếu lương`} menuLabel="Phiếu lương" placeholder="Chọn ..." floating clearable
                         value={column.showOnPayslip === undefined ? "" : column.showOnPayslip ? "show" : "hide"} options={[{ value: "show", label: "Hiện" }, { value: "hide", label: "Ẩn" }]}
-                        onValueChange={value => updateColumn(column.id, { showOnPayslip: value === "show" })} /></td>
+                        onValueChange={value => updateColumn(column.id, { showOnPayslip: value ? value === "show" : undefined })} /></td>
                       <td><FormSelect ariaLabel={`Hiện cột ${index + 1} trên lương tổng hợp`} menuLabel="Lương tổng hợp" placeholder="Chọn ..." floating clearable
                         disabled={column.inputType === "text"} value={column.showInSummary === undefined ? "" : column.showInSummary ? "show" : "hide"}
                         options={[{ value: "hide", label: "Ẩn" }, { value: "show", label: "Hiện" }]}

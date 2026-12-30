@@ -10,6 +10,7 @@ type MealDay=MealSource&{overtimeMinutes:number;policySnapshot:unknown;flags:str
 export function compileMealFormula(expression:string,scope:"shift"|"overtime"){
   try{
     const compiled=compilePayrollExpression(expression.trim()||"0");
+    if(compiled.payrollOnly)throw new Error("Công thức dùng hàm chỉ có trong bảng lương.");
     const keys=scope==="shift"?shiftKeys:overtimeKeys;
     for(const ref of compiled.references)if(!keys.includes(ref))throw new Error("Từ khóa không thuộc phạm vi: "+ref);
     return (input:Record<string,number|string>)=>{

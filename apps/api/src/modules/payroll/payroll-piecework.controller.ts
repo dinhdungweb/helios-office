@@ -113,7 +113,7 @@ export class PayrollPieceworkController {
       }
       const data = { ...price, dayKind: input.dayKind, quantity };
       const row = await tx.payrollPiecework.upsert({ where, create: { ...identity, ...data }, update: data, select: { id: true } });
-      await this.refresh(tx, id, employee.id, cycle);
+      await this.refresh(tx, user, id, employee.id, cycle);
       await this.writeAudit(tx, user, row.id, existing ? "update" : "create", id, employee.id);
       return row;
     });
@@ -128,7 +128,7 @@ export class PayrollPieceworkController {
       const entry = await tx.payrollPiecework.findFirst({ where: { id: entryId, cycleId: id, employee: access }, select: { employeeId: true } });
       if (!entry) throw new NotFoundException("Không tìm thấy dòng sản lượng.");
       await tx.payrollPiecework.delete({ where: { id: entryId } });
-      await this.refresh(tx, id, entry.employeeId, cycle);
+      await this.refresh(tx, user, id, entry.employeeId, cycle);
       await this.writeAudit(tx, user, entryId, "delete", id, entry.employeeId);
       return { id: entryId };
     });
@@ -154,8 +154,8 @@ export class PayrollPieceworkController {
     return cycle;
   }
 
-  private refresh(tx: Prisma.TransactionClient, id: string, employeeId: string, cycle: Awaited<ReturnType<PayrollPieceworkController["cycle"]>>) {
-    return this.calculations.refreshPiecework(tx, id, employeeId, cycle.columns, cycle.calculationOutputs as PayrollOutputs | null, cycle);
+  private refresh(tx: Prisma.TransactionClient, user: AuthenticatedUser, id: string, employeeId: string, cycle: Awaited<ReturnType<PayrollPieceworkController["cycle"]>>) {
+    return this.calculations.refreshPiecework(tx, user, id, employeeId, cycle.columns, cycle.calculationOutputs as PayrollOutputs | null, cycle);
   }
 
   private async types(tx: Prisma.TransactionClient) {

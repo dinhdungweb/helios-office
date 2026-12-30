@@ -1,12 +1,12 @@
 import { ResponsiveTable } from "@/components/ui/primitives";
-import { payrollAggregates, payrollSources, payrollSystems, type PayrollColumn } from "@/lib/payroll-template";
+import { payrollAggregates, payrollSources, payrollSystemLabel, type PayrollColumn } from "@/lib/payroll-template";
 import { payrollColumnLetter, payrollIdentityColumns } from "@/lib/payroll-cycle";
 import styles from "./payroll-detail.module.css";
 
 export function PayrollFormulaColumns({ columns, includeEmployee = false }: { columns: PayrollColumn[]; includeEmployee?: boolean }) {
   const displayed = includeEmployee ? [
     ...payrollIdentityColumns.map((column): PayrollColumn => ({ ...column, source: "system", aggregate: "last", showOnPayslip: true, showInSummary: false })),
-    ...columns
+    ...columns.filter(({ source, value }) => source !== "system" || !["PERSONNEL_CODE", "PERSONNEL_NAME"].includes(value ?? ""))
   ] : columns;
   return (
     <details open className={styles.panel}>
@@ -21,7 +21,7 @@ export function PayrollFormulaColumns({ columns, includeEmployee = false }: { co
               <td>{column.label}</td>
               <td>{column.key}</td>
               <td>{column.source === "import" ? "Import" : payrollSources.find(({ value }) => value === column.source)?.label}</td>
-              <td>{column.source === "system" ? payrollSystems.find(({ value }) => value === column.value)?.label : column.value}</td>
+              <td>{column.source === "system" ? payrollSystemLabel(column.value) : column.value}</td>
               <td>{column.aggregateFormula || (column.aggregate === "sum" ? "Tổng các giá trị hàng" : column.aggregate === "last"
                 ? "Giá trị của hàng cuối cùng" : payrollAggregates.find(({ value }) => value === column.aggregate)?.label)}</td>
               {includeEmployee ? <><td>{column.showInSummary === false ? "Ẩn" : "Hiện"}</td><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td></> : <><td>{column.showOnPayslip ? "Hiện" : "Ẩn"}</td><td>{column.showInSummary === false ? "Ẩn" : "Hiện"}</td></>}
