@@ -35,7 +35,7 @@ function setup() {
 it("refreshes attendance and salary sources instead of replaying obsolete system values", async () => {
   const { service, tx, sources } = setup();
   await service.calculate(user, "cycle", { employeeId: "employee", expectedRevision: date.toISOString() });
-  expect(sources.prepare).toHaveBeenCalledWith(tx, user, "cycle", { employeeId: "employee", importedValues: {} }, true);
+  expect(sources.prepare).toHaveBeenCalledWith(tx, user, "cycle", { employeeId: "employee", importedValues: {} }, true, true);
   const data = tx.payrollItem.update.mock.calls[0][0].data;
   expect(JSON.parse(data.amountsCipher.slice(7))).toEqual({ gross: null, net: "800" });
   expect(data.netAmount).toBeNull(); expect(data.grossAmount).toBeNull();
@@ -55,6 +55,43 @@ it("preserves saved manual inputs for a manually sourced cycle", async () => {
   await service.calculate(user, "cycle", { employeeId: "employee", expectedRevision: date.toISOString() });
   expect(sources.prepare).not.toHaveBeenCalled();
   expect(JSON.parse(tx.payrollItem.update.mock.calls[0][0].data.amountsCipher.slice(7)).net).toBe("6");
+});
+
+function withImport() {
+  const parts = setup();
+  parts.cycle.application.source = "manual";
+  parts.cycle.pinnedTemplate.columns = [
+    { key: "LUONG", label: "Lương", source: "import", aggregate: "last" },
+    { key: "THUONG", label: "Thưởng", source: "import", aggregate: "last" },
+    { key: "FIXED", label: "Cố định", source: "formula", value: "100", aggregate: "last" },
+    { key: "NET", label: "Thực lĩnh", source: "formula", value: "LUONG * 2 + 100", aggregate: "last" }
+  ] as never;
+  const saved = (call: jest.Mock) => JSON.parse(call.mock.calls.at(-1)[0].data.calculationCipher.slice(7));
+  return { ...parts, saved };
+}
+
+it("calculates an employee nobody entered numbers for, listing the formulas that miss them", async () => {
+  const { service, tx, saved } = withImport(); tx.payrollItem.findFirst.mockResolvedValue(null);
+  await service.calculate(user, "cycle", { employeeId: "employee" });
+  expect(saved(tx.payrollItem.create)).toMatchObject({ inputs: [{ importedValues: {} }],
+    totals: { LUONG: "0", THUONG: "0", FIXED: "100", NET: "0" }, problems: [{ key: "NET", message: "Chưa nhập dữ liệu LUONG." }] });
+  expect(tx.auditLog.create.mock.calls[0][0].data.afterValue.failedColumns).toEqual(["NET"]);
+});
+
+it("clears the problem when the missing number is entered, even if another one is still empty", async () => {
+  const { service, tx, saved } = withImport();
+  await service.calculate(user, "cycle", { employeeId: "employee", netKey: "NET", save: true, expectedRevision: date.toISOString(),
+    segments: [{ systemValues: {}, importedValues: { LUONG: "5" } }] });
+  expect(saved(tx.payrollItem.update).totals).toEqual({ LUONG: "5", THUONG: "0", FIXED: "100", NET: "110" });
+  expect(saved(tx.payrollItem.update).problems).toBeUndefined();
+});
+
+it("still asks for every number when they are first typed in or tried out", async () => {
+  const { service, tx } = withImport();
+  const input = { employeeId: "employee", netKey: "NET", segments: [{ systemValues: {}, importedValues: { LUONG: "5" } }] };
+  await expect(service.calculate(user, "cycle", { ...input, save: false })).rejects.toThrow("THUONG");
+  tx.payrollItem.findFirst.mockResolvedValue(null);
+  await expect(service.calculate(user, "cycle", { ...input, save: true })).rejects.toThrow("THUONG");
 });
 
 it("does not replace the old result when the source is missing or reopened", async () => {

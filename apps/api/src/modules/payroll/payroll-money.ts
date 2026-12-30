@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { PiiCipherService } from "../../common/pii/pii-cipher.service";
 import type { PayrollCycleCalculationSegmentDto } from "./payroll-cycle-calculation.dto";
+import type { PayrollFormulaProblem } from "./payroll-template-preview";
 
 const amountField = { table: "PayrollItem", column: "amountsCipher" };
 const dataField = { table: "PayrollItem", column: "importedDataCipher" };
@@ -21,6 +22,7 @@ export type PayrollCalculationSnapshot = {
   inputs: PayrollCycleCalculationSegmentDto[];
   segments: Record<string, string>[];
   totals: Record<string, string>;
+  problems?: PayrollFormulaProblem[];
 };
 
 export function sealPayrollCalculation(pii: PiiCipherService, snapshot: PayrollCalculationSnapshot) {

@@ -242,7 +242,7 @@ export class PayrollCyclesService {
         canEdit,
         imported: openPayrollImportData(this.pii, importedDataCipher), fieldNotes,
         calculation: calculation && { totals: calculation.totals, segments: calculation.segments,
-          ...(canEdit && { inputs: calculation.inputs, revision: row.updatedAt.toISOString() }) }
+          ...(canEdit && { inputs: calculation.inputs, problems: calculation.problems, revision: row.updatedAt.toISOString() }) }
       };
     });
     const extra = columnDisplay((importedColumns as ImportColumn[] | null) ?? [], settings);

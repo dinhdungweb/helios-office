@@ -81,7 +81,7 @@ export type PayrollCycleItems = {
     currency: string;
     imported: Record<string, string | number | boolean | null>;
     fieldNotes?: PayrollFieldNote[];
-    calculation: { totals: PayrollValues; segments: PayrollValues[]; inputs?: PayrollSegment[]; revision?: string } | null;
+    calculation: { totals: PayrollValues; segments: PayrollValues[]; inputs?: PayrollSegment[]; problems?: { key: string; message: string }[]; revision?: string } | null;
   }[];
   departments: { department: string; currency: string; count: number; gross: string | null; net: string }[];
   summaries: Record<"department" | "position" | "jobTitle" | "businessUnit" | "currency", PayrollCycleSummaryRow[]>;

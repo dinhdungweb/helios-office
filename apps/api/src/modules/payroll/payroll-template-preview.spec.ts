@@ -185,3 +185,16 @@ it("PY-06 takes the employee code and name as text columns", () => {
   expect(previewPayrollTemplate({ columns, segments: [segment()] }, [], { person: { PERSONNEL_CODE: "0012" } }).totals).toEqual({ PERSONNEL_CODE: "0012", MA: "1" });
   expect(() => validatePayrollTemplateColumns([{ ...columns[0], aggregate: "sum" }])).toThrow("Cột chữ");
 });
+
+it("lists failed formulas instead of stopping when problems are collected", () => {
+  const problems: { key: string; message: string }[] = [];
+  const column = (key: string, source: string, value?: string, extra = {}) => ({ key, label: key, source, value, aggregate: "last", ...extra });
+  const result = previewPayrollTemplate({ columns: [
+    column("A", "import"), column("NOTE", "import", undefined, { inputType: "text" }), column("ZERO", "constant", "0"),
+    column("DIV", "formula", "1 / ZERO"), column("USES_A", "formula", "A + 1"), column("OK", "formula", "7"),
+    column("SUMMED", "constant", "3", { aggregateFormula: "A + 3" })
+  ] as never, segments: [{ systemValues: {}, importedValues: { A: "1" } }, { systemValues: {}, importedValues: {} }] }, [], {}, problems);
+  expect(result.segments.map((row) => row.USES_A)).toEqual(["2", "0"]);
+  expect(result.totals).toMatchObject({ A: "0", NOTE: "", DIV: "0", OK: "7", SUMMED: "0" });
+  expect(problems.map(({ key }) => key)).toEqual(["DIV", "USES_A", "SUMMED"]);
+});

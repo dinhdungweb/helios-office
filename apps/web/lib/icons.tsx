@@ -4,6 +4,7 @@ import {
   Activity01Icon,
   Add01Icon,
   AddCircleIcon,
+  Alert02Icon,
   AlertCircleIcon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
@@ -270,5 +271,6 @@ export const UserStatus = createIcon(UserStatusIcon);
 export const Users = createIcon(UserGroupIcon);
 export const UsersThree = createIcon(UserMultiple02Icon);
 export const Wallet = createIcon(Wallet02Icon);
+export const Warning = createIcon(Alert02Icon);
 export const WarningCircle = createIcon(AlertCircleIcon);
 export const X = createIcon(Cancel01Icon);

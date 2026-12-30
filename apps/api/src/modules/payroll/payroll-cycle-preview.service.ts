@@ -88,7 +88,7 @@ export class PayrollCyclePreviewService {
   }
 
   // Used by the writer inside its transaction, so the checked sources and stored inputs agree.
-  async prepare(tx: Prisma.TransactionClient, user: AuthenticatedUser, id: string, input: PayrollCyclePreviewDto, lockSource = false) {
+  async prepare(tx: Prisma.TransactionClient, user: AuthenticatedUser, id: string, input: PayrollCyclePreviewDto, lockSource = false, allowMissing = false) {
     const scope = await this.scopes.resolve(user, [payrollManage]);
       const cycle = await tx.payrollCycle.findUnique({
         where: { id, deletedAt: null },
@@ -173,7 +173,7 @@ export class PayrollCyclePreviewService {
       }
       const piecework = usesPiecework(columns) ? await pieceworkTotals(tx, id, employee.id, segments) : null;
       const dependents = usesDependents(columns) ? String(await payrollDependents(tx, employee.id, cycle)) : null;
-      const imports = importedInputs(input, segments, columns.some(({ source }) => source === "import"));
+      const imports = importedInputs(input, segments, columns.some(({ source }) => source === "import") && !(allowMissing && !Object.keys(input.importedValues ?? {}).length));
       const standardWorkdays = input.standardWorkdays ?? (!selectedSource&&requested.has("NUMBER_WORKDAY") ? await payrollStandardUnits(tx, employee.id, start, end) : undefined);
       const inputs = segments.map(({ from, to, systemValues }, index) => ({
         from, to,
@@ -181,7 +181,7 @@ export class PayrollCyclePreviewService {
         importedValues: imports[index]
       }));
       const result = this.evaluate(columns, inputs, await payrollEmployeeContext(tx, this.pii, id, cycle.periodEnd, columns, employee.id,
-        (cycleId) => coversPayrollCycle(tx, cycleId, scope, this.scopes)));
+        (cycleId) => coversPayrollCycle(tx, cycleId, scope, this.scopes)), allowMissing);
       const template = { id: cycle.pinnedTemplate.templateId, version: cycle.pinnedTemplate.number };
       const salarySegments = segments.map(({ from, to, profileId }) => ({ from, to, profileId }));
       return { cycleId: id, employeeId: employee.id, template, sources, from, to, attendance, salarySegments, inputs, result };
@@ -245,9 +245,9 @@ export class PayrollCyclePreviewService {
     return periods.map(({ month, lockedAt }) => ({ month, lockedAt: lockedAt!.toISOString() }));
   }
 
-  private evaluate(columns: PayrollPreviewColumnDto[], segments: PayrollPreviewSegmentDto[], context: PayrollRowContext) {
+  private evaluate(columns: PayrollPreviewColumnDto[], segments: PayrollPreviewSegmentDto[], context: PayrollRowContext, allowMissing: boolean) {
     try {
-      return previewPayrollTemplate({ columns, segments }, [], context);
+      return previewPayrollTemplate({ columns, segments }, [], context, allowMissing ? [] : undefined);
     } catch (error) {
       if (!(error instanceof PayrollFormulaError)) throw error;
       throw new BadRequestException(error.message);

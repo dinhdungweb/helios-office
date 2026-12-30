@@ -17,7 +17,7 @@ import { openPayrollCalculation, openPayrollFieldNotes, openPayrollImportData, p
   sealPayrollCalculation, sealPayrollFieldNotes, sealPayrollImport } from "./payroll-money";
 import { calculationWorkRanges, dayKey, PIECEWORK_AMOUNT, pieceworkTotals, usesPiecework } from "./payroll-piecework";
 import { NUMBER_DEPENDENT, payrollSystemKeys } from "./payroll-system-keys";
-import { previewPayrollTemplate, type PayrollRowContext } from "./payroll-template-preview";
+import { previewPayrollTemplate, type PayrollFormulaProblem, type PayrollRowContext } from "./payroll-template-preview";
 import type { PayrollPreviewColumnDto } from "./payroll-template-preview.dto";
 
 function pickInputs(record: Record<string, string>, keys: Set<string>) {
@@ -82,24 +82,27 @@ export class PayrollCycleCalculationService {
         const imports = priorInputs.length > 1
           ? { importsBySegment: Object.fromEntries(priorInputs.map(segment => [segment.from ?? "", segment.importedValues])) }
           : { importedValues: priorInputs[0]?.importedValues ?? {} };
-        const prepared = await this.sources.prepare(tx, user, id, { employeeId, ...imports }, save);
+        const prepared = await this.sources.prepare(tx, user, id, { employeeId, ...imports }, save, true);
         if (prepared.inputs.length > 1 && priorInputs.length === 1 && Object.keys(priorInputs[0].formulaOverrides ?? {}).length) throw new ConflictException("Nguồn lương đã tách giai đoạn. Kiểm tra công thức sửa tay theo từng giai đoạn.");
         segments = prepared.inputs.map(segment => ({ ...segment,
           formulaOverrides: priorInputs.find(prior => prior.from === segment.from || priorInputs.length === 1)?.formulaOverrides }));
         sourceAudit = { sources: prepared.sources, salarySegments: prepared.salarySegments };
       }
-      if (!segments?.length) throw new ConflictException("Chưa có số liệu đã lưu để tính toán lại.");
+      if (!segments?.length) segments = [{ systemValues: {}, importedValues: {} }];
       if (prior && (prior.netKey !== outputs.netKey || prior.grossKey !== outputs.grossKey)) {
         throw new ConflictException("Cột tổng thu nhập và thực lĩnh của kỳ đã được xác lập.");
       }
       const current = await this.withLiveValues(tx, id, employeeId, columns, segments, cycle);
-      const { inputs, result, gross, net } = this.evaluate(columns, outputs, current, await payrollEmployeeContext(tx, this.pii, id, cycle.periodEnd, columns, employeeId, this.coverage(tx, scope)));
+      // Entering numbers by hand for the first time, or trying them out, still needs every value.
+      const strict = Boolean(manual) && (!save || !existing);
+      const { inputs, result, gross, net, problems } = this.evaluate(columns, outputs, current,
+        await payrollEmployeeContext(tx, this.pii, id, cycle.periodEnd, columns, employeeId, this.coverage(tx, scope)), strict);
       if (!save) return { ...result, revision, net, gross };
       if (!prior) await tx.payrollCycle.update({ where: { id }, data: { calculationOutputs: outputs } });
       const data = {
         grossAmount: null, netAmount: null,
         ...sealPayrollImport(this.pii, { gross, net }, openPayrollImportData(this.pii, existing?.importedDataCipher ?? null)),
-        calculationCipher: sealPayrollCalculation(this.pii, { inputs, segments: result.segments, totals: result.totals })
+        calculationCipher: sealPayrollCalculation(this.pii, { inputs, segments: result.segments, totals: result.totals, ...(problems.length && { problems }) })
       };
       const row = existing
         ? await tx.payrollItem.update({ where: { id: existing.id }, data, select: { id: true } })
@@ -108,7 +111,8 @@ export class PayrollCycleCalculationService {
         ...this.audit.contextFields(), actorId: user.account?.employeeId, actorAccountId: user.account?.id,
         entityType: "PayrollCycle", entityId: id, action: "payroll_cycle.calculate",
         afterValue: { employeeId, itemId: row.id, source: automatic ? "attendance" : manual ? "manual" : "saved", ...sourceAudit, version: cycle.pinnedTemplate.number, segments: inputs.length,
-          formulaOverrides: inputs.map((segment) => Object.keys(segment.formulaOverrides ?? {})), ...outputs }
+          formulaOverrides: inputs.map((segment) => Object.keys(segment.formulaOverrides ?? {})), ...outputs,
+          ...(problems.length && { failedColumns: [...new Set(problems.map(({ key }) => key))] }) }
       } });
       return { id: row.id };
     }, { isolationLevel: save ? Prisma.TransactionIsolationLevel.ReadCommitted : Prisma.TransactionIsolationLevel.RepeatableRead });
@@ -178,8 +182,8 @@ export class PayrollCycleCalculationService {
             const indexes = split === "all" ? snapshot.inputs.map((_, index) => index)
               : [split === "first" ? 0 : snapshot.inputs.length - 1];
             for (const index of indexes) {
-              if (write === "empty" && snapshot.segments[index]?.[field]) continue;
               const segment = snapshot.inputs[index];
+              if (write === "empty" && (column.source === "import" ? segment.importedValues[field] : snapshot.segments[index]?.[field])) continue;
               const target = column.source === "formula" ? (segment.formulaOverrides ??= {}) : segment.importedValues;
               if (target[field] === input) continue;
               target[field] = input;
@@ -187,11 +191,11 @@ export class PayrollCycleCalculationService {
             }
           }
           if (!changed) continue;
-          const { inputs, result, gross, net } = this.evaluate(columns, outputs, snapshot.inputs, payrollPersonContext(context, row.employee));
+          const { inputs, result, gross, net, problems } = this.evaluate(columns, outputs, snapshot.inputs, payrollPersonContext(context, row.employee));
           await tx.payrollItem.update({ where: { id: row.id }, data: {
             grossAmount: null, netAmount: null,
             ...sealPayrollImport(this.pii, { gross, net }, openPayrollImportData(this.pii, row.importedDataCipher)),
-            calculationCipher: sealPayrollCalculation(this.pii, { inputs, segments: result.segments, totals: result.totals })
+            calculationCipher: sealPayrollCalculation(this.pii, { inputs, segments: result.segments, totals: result.totals, ...(problems.length && { problems }) })
           } });
         } else {
           const amounts = payrollAmounts(this.pii, row);
@@ -243,13 +247,13 @@ export class PayrollCycleCalculationService {
     const snapshot = openPayrollCalculation(this.pii, row.calculationCipher);
     if (!outputs || !snapshot?.inputs.length) throw new ConflictException("Dùng dòng tính theo công thức để ghi nhận sản lượng.");
     const segments = await this.withLiveValues(tx, cycleId, employeeId, columns, snapshot.inputs, period);
-    const { inputs, result, gross, net } = this.evaluate(columns, outputs, segments,
+    const { inputs, result, gross, net, problems } = this.evaluate(columns, outputs, segments,
       await payrollEmployeeContext(tx, this.pii, cycleId, period.periodEnd, columns, employeeId,
         this.coverage(tx, await this.scopes.resolve(user, ["permission.payroll.manage"]))));
     await tx.payrollItem.update({ where: { id: row.id }, data: {
       grossAmount: null, netAmount: null,
       ...sealPayrollImport(this.pii, { gross, net }, openPayrollImportData(this.pii, row.importedDataCipher)),
-      calculationCipher: sealPayrollCalculation(this.pii, { inputs, segments: result.segments, totals: result.totals })
+      calculationCipher: sealPayrollCalculation(this.pii, { inputs, segments: result.segments, totals: result.totals, ...(problems.length && { problems }) })
     } });
   }
 
@@ -272,16 +276,17 @@ export class PayrollCycleCalculationService {
     }));
   }
 
-  private evaluate(columns: PayrollPreviewColumnDto[], outputs: PayrollOutputs, segments: PayrollCycleCalculationSegmentDto[], context: PayrollRowContext) {
+  private evaluate(columns: PayrollPreviewColumnDto[], outputs: PayrollOutputs, segments: PayrollCycleCalculationSegmentDto[], context: PayrollRowContext, strict = false) {
     if (outputs.netKey === outputs.grossKey ||
       [outputs.netKey, outputs.grossKey].some((key) => key && !columns.some((column) => column.key === key && column.inputType !== "text"))) {
       throw new BadRequestException("Chọn cột số hợp lệ cho thực lĩnh và tổng thu nhập.");
     }
     const inputs = this.inputs(columns, segments);
+    const problems: PayrollFormulaProblem[] = [];
     try {
-      const result = previewPayrollTemplate({ columns, segments: inputs }, inputs.map((segment) => segment.formulaOverrides ?? {}), context);
+      const result = previewPayrollTemplate({ columns, segments: inputs }, inputs.map((segment) => segment.formulaOverrides ?? {}), context, strict ? undefined : problems);
       const gross = outputs.grossKey ? amount(result.totals, outputs.grossKey) : null;
-      return { inputs, result, gross, net: amount(result.totals, outputs.netKey) };
+      return { inputs, result, problems, gross, net: amount(result.totals, outputs.netKey) };
     } catch (error) {
       if (!(error instanceof PayrollFormulaError)) throw error;
       throw new BadRequestException(error.message);

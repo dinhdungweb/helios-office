@@ -45,7 +45,8 @@ export function PayrollCycleInlineColumn({ cycleId, employeeId, name, column, ou
     if (!edit || cancel.current || busy) return;
     const raw = edit.value.trim();
     const next = text ? raw : raw.replace(",", ".");
-    if (next === edit.original || (formula && !next && !manual)) return;
+    const entered = formula || Boolean(input.importedValues[column.key]?.trim());
+    if ((next === edit.original && entered) || (!next && !entered) || (formula && !next && !manual)) return;
     if (edit.revision !== revision) {
       setError("Dòng lương vừa thay đổi. Hãy nhập lại.");
       return;

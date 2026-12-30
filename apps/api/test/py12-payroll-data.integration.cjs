@@ -9,6 +9,7 @@ assert.match(url.pathname, /^\/helios_py12_qa_\d+$/);
 const { PrismaService } = require("../src/common/prisma/prisma.service");
 const { PayrollDatasetsController } = require("../src/modules/payroll/payroll-datasets.controller");
 const { PayrollCycleCalculationService } = require("../src/modules/payroll/payroll-cycle-calculation.service");
+const { PayrollCycleMutationsService } = require("../src/modules/payroll/payroll-cycle-mutations.service");
 const { PayrollExportsController } = require("../src/modules/payroll/payroll-exports.controller");
 const { PayrollProductsController } = require("../src/modules/payroll/payroll-products.controller");
 const { PayrollProductTypesController } = require("../src/modules/payroll/payroll-product-types.controller");
@@ -121,6 +122,22 @@ async function main() {
   await calculations.calculate(user, january.id, { employeeId: employee.id, netKey: "NET", segments: [{ systemValues: {}, importedValues: {} }] });
   const saItem = await db.payrollItem.findFirstOrThrow({ where: { payrollCycleId: january.id } });
   assert.deepEqual(JSON.parse(pii.decrypt(saItem.calculationCipher)).totals, { MA: "QA01", TONG: "47400000", NET: String(47400000 + Number(second.NET)) });
+
+  // PY-08: recalculating an employee nobody entered numbers for works like 1Office, and the payroll cannot be locked until it is fixed.
+  const february = await db.payrollCycle.create({ data: { name: "QA 02/2027", periodStart: new Date("2027-02-01"), periodEnd: new Date("2027-02-28"),
+    templateId: template.id, templateVersion: 1, calculationOutputs: { netKey: "NET", grossKey: null }, members: { create: { employeeId: employee.id } } } });
+  const februaryRow = async () => {
+    const row = await db.payrollItem.findFirstOrThrow({ where: { payrollCycleId: february.id } });
+    return { ...JSON.parse(pii.decrypt(row.calculationCipher)), revision: row.updatedAt.toISOString() };
+  };
+  await calculations.calculate(user, february.id, { employeeId: employee.id });
+  const blank = await februaryRow();
+  assert.deepEqual([blank.totals.GROSS, blank.totals.NET, blank.problems.map(({ key }) => key)], ["0", "0", ["KPI", "TAX", "NET"]]);
+  const cycles = new PayrollCycleMutationsService(db, scopes, audit, pii, {});
+  await assert.rejects(cycles.changeLock(user, february.id, "locked"), /công thức lương bị lỗi/);
+  await datasets.importCycle(user, february.id, upload, await file([header, ["QA01", 12, 0]]));
+  await calculations.calculate(user, february.id, { ...input, save: true, expectedRevision: blank.revision });
+  assert.equal((await februaryRow()).problems, undefined);
 
   // PY-22: bulk status, delete, history and export.
   const admin = { ...user, account: { id: null, displayName: "QA", adminRole: "system_admin" } };

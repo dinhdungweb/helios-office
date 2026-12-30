@@ -15,6 +15,7 @@ import { EmptyState, ErrorState } from "@/components/ui/primitives";
 import { UserFrame } from "@/components/user/user-frame";
 import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { canViewPayrollCycles, payrollCyclePath, payrollCycleStatusLabels } from "@/lib/payroll-cycle";
+import { payrollFormulaErrorSlot } from "@/lib/payroll-formula-errors";
 import { canManagePayroll } from "@/lib/payroll-template";
 import { listPayrollCycleSummaries } from "@/lib/payroll-template-actions";
 import { payrollSettingsPath } from "@/lib/payroll-settings";
@@ -82,6 +83,7 @@ export default async function PayrollCyclesPage({ searchParams }: { searchParams
       {active.name}
       {active.calculationProgress != null && <span className={styles.detailProgress}
         data-complete={active.calculationProgress === 100 || undefined}> {active.calculationProgress}%</span>}
+      <span id={payrollFormulaErrorSlot} />
     </> : "Danh sách bảng lương"}
       moduleNavigation={<PayrollNavigation account={account} active="cycles" />}
       search={<PayrollCycleSearch key={`${info.query}:${params.departments}:${params.positions}:${params.status}:${params.match}`}

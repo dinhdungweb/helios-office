@@ -3,10 +3,12 @@ import Link from "next/link";
 import { ErrorState } from "@/components/ui/primitives";
 import { formatPayrollAmount, payrollCycleDetailUrl, payrollCycleStatusLabels, payrollDetailTabs, type PayrollCycleListUrl, type PayrollCycleSummary } from "@/lib/payroll-cycle";
 import { getPayrollCycleApproval, getPayrollCycleAttachments, getPayrollCycleConfiguration, getPayrollCycleItems, getPayrollPiecework, getPayrollTemplate } from "@/lib/payroll-template-actions";
+import { payrollFormulaErrors } from "@/lib/payroll-formula-errors";
 import { payrollTemplatePath } from "@/lib/payroll-template";
 import { PayrollFormulaColumns } from "./payroll-formula-columns";
 import { PayrollPiecework } from "./payroll-piecework";
 import { PayrollCycleWorkspace } from "./payroll-cycle-workspace";
+import { PayrollFormulaErrors } from "./payroll-formula-errors";
 import { PayrollCycleGrid } from "./payroll-cycle-grid";
 import { PayrollCycleSummaryTable } from "./payroll-cycle-summary";
 import { PayrollCycleDashboard } from "./payroll-cycle-dashboard";
@@ -57,6 +59,7 @@ export async function PayrollCycleDetail({ cycle, canManage, baseUrl, tab, mode,
     <PayrollCycleWorkspace key={cycle.id} id={cycle.id} active={active} baseUrl={baseUrl} mode={mode} canExport={canManage}
       name={cycle.name} source={cycle.source} attendanceTemplate={cycle.attendanceTemplate} status={cycle.status} currentTab={group?.tab ?? active} hasTemplate={Boolean(cycle.pinnedTemplate)} hasPiecework={hasPiecework} showPayslip={cycle.showPayslip !== false} approval={approval}>
         {mode !== "full" && <div className={styles.cycleHeading}><h2>{cycle.name}</h2><span>{payrollCycleStatusLabels[cycle.status]}</span></div>}
+        {canManage && data && <PayrollFormulaErrors errors={payrollFormulaErrors(data.items)} />}
         {failure?.ok === false ? (
           failure.verification ? <PayrollTemplateAccess status={failure.verification} /> : <ErrorState title={failure.error} />
         ) : active === "approval" ? (

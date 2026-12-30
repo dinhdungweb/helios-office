@@ -3,6 +3,7 @@ import { implicitPayrollSystemKeys, isPersonKey, NUMBER_DEPENDENT, PERSON_KEYS, 
 import type { PayrollPreviewColumnDto, PayrollTemplatePreviewDto } from "./payroll-template-preview.dto";
 
 export type PayrollRowContext = PayrollFormulaContext & { person?: Partial<Record<(typeof PERSON_KEYS)[number], string>> };
+export type PayrollFormulaProblem = { key: string; message: string };
 type CompiledColumn = PayrollPreviewColumnDto & {
   formula?: ReturnType<typeof compilePayrollExpression>;
   totalFormula?: ReturnType<typeof compilePayrollExpression>;
@@ -136,17 +137,36 @@ export function validatePayrollTemplateColumns(input: PayrollPreviewColumnDto[])
   }));
 }
 
-export function previewPayrollTemplate(input: PayrollTemplatePreviewDto, overrides: Record<string, string>[] = [], context: PayrollRowContext = {}) {
+// With `problems`, a value nobody entered counts as 0 and a formula that fails gives 0 and is listed there, as 1Office does.
+export function previewPayrollTemplate(input: PayrollTemplatePreviewDto, overrides: Record<string, string>[] = [], context: PayrollRowContext = {},
+  problems?: PayrollFormulaProblem[]) {
   const { columns, all } = compileAll(input.columns);
   const order = computationOrder(all);
   const rows = input.segments.map(() => new Map<string, PayrollScalar>(Object.entries(context.person ?? {})));
   const row = { ...context, segments: rows };
+  const missing = input.segments.map(() => new Set<string>());
+  const blank = (column: CompiledColumn) => column.inputType === "text" ? "" : new PayrollDecimal(0);
+  const report = (key: string, message: string) => {
+    if (!problems!.some((problem) => problem.key === key && problem.message === message)) problems!.push({ key, message });
+  };
+  const requireEntered = (formula: NonNullable<CompiledColumn["formula"]>, keys: Set<string>) => {
+    const key = [...formula.references].find((reference) => keys.has(reference));
+    if (key) throw new PayrollFormulaError(`Chưa nhập dữ liệu ${key}.`);
+  };
   // Column by column, so SUB_* can read the other rows of the same employee.
   for (const column of order) {
     for (const [index, segment] of input.segments.entries()) {
       const values = rows[index];
+      const manual = column.formula && overrides[index] && Object.hasOwn(overrides[index], column.key);
+      const inputs = column.source === "import" ? segment.importedValues
+        : column.source === "system" && !isPersonKey(column.value) ? segment.systemValues : null;
+      if (problems && inputs && !inputs[column.source === "import" ? column.key : column.value!]?.trim()) {
+        missing[index].add(column.key);
+        values.set(column.key, blank(column));
+        continue;
+      }
       try {
-        const manual = column.formula && overrides[index] && Object.hasOwn(overrides[index], column.key);
+        if (problems && column.formula && !manual) requireEntered(column.formula, missing[index]);
         const value = manual ? parsePayrollNumber(overrides[index][column.key])
           : column.formula ? column.formula.evaluate(values, row)
           : column.constant ?? (column.source !== "system" ? readInput(segment.importedValues, column.key, column.inputType)
@@ -155,19 +175,31 @@ export function previewPayrollTemplate(input: PayrollTemplatePreviewDto, overrid
         values.set(column.key, checked(value));
       } catch (error) {
         if (!(error instanceof PayrollFormulaError)) throw error;
+        if (problems && column.formula && !manual) {
+          report(column.key, error.message);
+          values.set(column.key, blank(column));
+          continue;
+        }
         throw new PayrollFormulaError(`Dòng ${index + 1}, cột ${column.key}: ${error.message}`);
       }
     }
   }
   const totals = new Map<string, PayrollScalar>(Object.entries(context.person ?? {}));
+  const missingInTotals = new Set(missing.flatMap((keys) => [...keys]));
   const toCell = (value: PayrollScalar) => typeof value === "string" ? value : value.toFixed();
   for (const column of computationOrder(all, "totalFormula")) {
+    const manual = rows.length === 1 && column.formula && overrides[0] && Object.hasOwn(overrides[0], column.key);
     try {
-      const manual = rows.length === 1 && column.formula && overrides[0] && Object.hasOwn(overrides[0], column.key);
+      if (problems && column.totalFormula && !manual) requireEntered(column.totalFormula, missingInTotals);
       const value = column.totalFormula && !manual ? column.totalFormula.evaluate(totals, row) : aggregate(rows.map((row) => row.get(column.key)!), column.aggregate);
       totals.set(column.key, checked(value));
     } catch (error) {
       if (!(error instanceof PayrollFormulaError)) throw error;
+      if (problems && column.totalFormula && !manual) {
+        report(column.key, error.message);
+        totals.set(column.key, blank(column));
+        continue;
+      }
       throw new PayrollFormulaError(`Tổng hợp cột ${column.key}: ${error.message}`);
     }
   }

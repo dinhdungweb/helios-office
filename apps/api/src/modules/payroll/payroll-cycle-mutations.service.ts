@@ -10,7 +10,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { columnDisplay, type CycleConfiguration, type PayrollCycleConfigurationDto } from "./payroll-cycle-configuration";
 import type { AddPayrollMembersDto } from "./payroll-cycle-mutations.dto";
 import { coversPayrollCycle, employedDuringPayroll } from "./payroll-cycle-scope";
-import { openPayrollImportData, payrollAmounts, sealPayrollImport } from "./payroll-money";
+import { openPayrollCalculation, openPayrollImportData, payrollAmounts, sealPayrollImport } from "./payroll-money";
 import { lockPayrollSettings, readPayrollSettings, readPayrollUnlockDays } from "./payroll-settings";
 import { PayrollCycleApprovalService } from "./payroll-cycle-approval.service";
 import type { Notice } from "../approvals/engine/approval-engine.service";
@@ -97,11 +97,14 @@ export class PayrollCycleMutationsService {
         if (calculation && calculation.status !== "completed") throw new ConflictException("Cần hoàn tất lượt tính lương và xử lý hết lỗi trước khi chốt.");
         const [members, items] = await Promise.all([
           tx.payrollCycleMember.findMany({ where: { payrollCycleId: id }, select: { employeeId: true } }),
-          tx.payrollItem.findMany({ where: { payrollCycleId: id }, select: { employeeId: true } })
+          tx.payrollItem.findMany({ where: { payrollCycleId: id }, select: { employeeId: true, calculationCipher: true } })
         ]);
         const finished = new Set(items.map(({ employeeId }) => employeeId));
         if (!items.length || members.some(({ employeeId }) => !finished.has(employeeId))) {
           throw new ConflictException("Cần có kết quả lương cho toàn bộ nhân sự trước khi chốt.");
+        }
+        if (items.some(({ calculationCipher }) => openPayrollCalculation(this.pii, calculationCipher)?.problems?.length)) {
+          throw new ConflictException("Còn công thức lương bị lỗi. Xem biểu tượng cảnh báo cạnh tên bảng lương rồi tính lại trước khi chốt.");
         }
         warnings = await checkPayrollLockRules(tx, this.pii, id, reason);
       } else {
