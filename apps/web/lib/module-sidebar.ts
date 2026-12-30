@@ -5,6 +5,7 @@ import { ATTENDANCE_READ, DEVICE_TAB } from "@/lib/attendance-module";
 import { payrollCyclePath } from "@/lib/payroll-cycle";
 import { canManagePayroll, payrollTemplatePath } from "@/lib/payroll-template";
 import { payrollConsolidationsPath } from "@/lib/payroll-reporting";
+import { payrollTaxPath } from "@/lib/payroll-tax";
 import { payrollProductsPath } from "@/lib/payroll-settings";
 import { describeRequestAccess } from "@/lib/request-api";
 
@@ -81,7 +82,7 @@ export function getModuleSidebar(group: SidebarGroup, account: CurrentSessionUse
         dashboard,
         { key: "cycles", label: "Lương", icon: "payroll", href: payrollCyclePath },
         ...(canManagePayroll(account) ? [{ key: "templates", label: "Bảng lương", icon: "templates", href: payrollTemplatePath }] as const : []),
-        { key: "tax", label: "Thuế TNCN", icon: "tax" },
+        { key: "tax", label: "Thuế TNCN", icon: "tax", ...(canManagePayroll(account) && { href: payrollTaxPath }) },
         { key: "products", label: "Sản phẩm", icon: "products", ...(canManagePayroll(account) && { href: payrollProductsPath }) },
         { ...reports, icon: "chart", ...(canManagePayroll(account) && { href: payrollConsolidationsPath }) }
       ] };

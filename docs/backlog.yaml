@@ -1829,9 +1829,10 @@ modules:
         status: todo
       - id: PY-12
         title: Thuế TNCN luỹ tiến + giảm trừ gia cảnh
-        api: []
+        api: ["GET /payroll-tax", "GET /payroll-tax/export"]
+        ui: /apps/payroll/tax
         status: partial
-        note: "29/12 làm theo Trial: thuế và giảm trừ nằm trong công thức mẫu, không có trang cấu hình riêng. Hàm SA_PIT(thu nhập tính thuế) theo tháng kết thúc kỳ: từ 01/2026 dùng 5 bậc của Luật 109/2025/QH15 điều 9 (10/30/60/100 triệu; 5-35%), trước đó 7 bậc cũ; không làm tròn. Cột hệ thống NUMBER_DEPENDENT (Số người phụ thuộc) đếm người thân đánh dấu phụ thuộc còn hiệu lực bất kỳ ngày nào trong kỳ (HR-23), lấy lại mỗi lần tính. Kiểm bằng apps/api/test/py12-payroll-data.integration.cjs. Còn trang Thuế TNCN và báo cáo thuế của Trial; chưa đối chiếu số SA_PIT với Trial; chờ kế toán xác nhận biểu và mức giảm trừ."
+        note: "29/12 làm theo Trial: thuế và giảm trừ nằm trong công thức mẫu, không có trang cấu hình riêng. Hàm SA_PIT(thu nhập tính thuế) theo tháng kết thúc kỳ: từ 01/2026 dùng 5 bậc của Luật 109/2025/QH15 điều 9 (10/30/60/100 triệu; 5-35%), trước đó 7 bậc cũ; không làm tròn. Cột hệ thống NUMBER_DEPENDENT (Số người phụ thuộc) đếm người thân đánh dấu phụ thuộc còn hiệu lực bất kỳ ngày nào trong kỳ (HR-23), lấy lại mỗi lần tính. Kiểm bằng apps/api/test/py12-payroll-data.integration.cjs. 30/12 thêm trang Thuế TNCN theo Trial: xem theo tháng, quý, năm; lọc công ty, mã, tên; Export Excel. Nguồn là bảng lương đã chốt có liên kết bảng tổng hợp, đọc cột theo từ khóa GROSS_INCOME, TAXABLE_INCOME, NON_TAXABLE_INCOME, NUMBER_RELATION, DEDUCT_INSURANCE, DEDUCT_TOTAL, ASSESSABLE_INCOME, RATE_TAX, PIT (chọn được ở Giá trị cột). Tổng giảm trừ đối chiếu đúng dòng số trên Trial (2022, 2023, 2025). Trial không có dòng nào có thu nhập chịu thuế nên Thuế TNCN phải nộp theo năm (biểu tháng nhân 12) chưa đối chiếu được. Ủy quyền quyết toán thuế để trống vì hồ sơ chưa có trường này. Còn nút Biểu mẫu (tờ khai KK-TNCN, QTT-TNCN); chờ kế toán xác nhận biểu, mức giảm trừ và cách quyết toán năm."
         depends: [HR-23]
       - id: PY-13
         title: Thưởng / phạt / khấu trừ trong kỳ

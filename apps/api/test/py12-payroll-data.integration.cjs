@@ -14,6 +14,7 @@ const { PayrollCycleMutationsService } = require("../src/modules/payroll/payroll
 const { PayrollExportsController } = require("../src/modules/payroll/payroll-exports.controller");
 const { PayrollProductsController } = require("../src/modules/payroll/payroll-products.controller");
 const { PayrollProductTypesController } = require("../src/modules/payroll/payroll-product-types.controller");
+const { PayrollTaxController } = require("../src/modules/payroll/payroll-tax.controller");
 const { PayrollTemplatesService } = require("../src/modules/payroll/payroll-templates.service");
 
 const db = new PrismaService();
@@ -85,6 +86,42 @@ async function main() {
   const logs = await db.auditLog.findMany({ where: { action: { endsWith: "dataset.import" } } });
   assert.equal(logs.length, 3);
   assert.ok(!JSON.stringify(logs).includes("500000"));
+
+  // PY-12: "Thuế TNCN" reads locked payrolls that go to the summary payroll, by the 1Office keywords.
+  const company = await db.department.create({ data: { code: "QA-TAX", name: "Công ty QA", permissionStructure: "company" } });
+  const other = await db.department.create({ data: { code: "QA-TAX2", name: "Công ty QA 2", permissionStructure: "company", parentId: company.id } });
+  await db.department.update({ where: { id: department.id }, data: { parentId: company.id } });
+  await db.employee.update({ where: { id: employee.id }, data: { taxCode: pii.encrypt("8012345678"), taxCodeLast4: "5678" } });
+  const taxCycle = (month, status, configuration) => db.payrollCycle.create({ data: { name: `Thuế ${month} ${status}`, status, configuration,
+    periodStart: new Date(`${month}-01`), periodEnd: new Date(`${month}-28`), items: { create: { employeeId: employee.id, payload: {}, netAmount: 1,
+      calculationCipher: pii.encrypt(JSON.stringify({ inputs: [], segments: [], totals: { TAXABLE_INCOME: "40000000", DEDUCT_INSURANCE: "1000000", PIT: "900000" } })) } } } });
+  await taxCycle("2026-10", "locked");
+  await taxCycle("2026-11", "draft");
+  await taxCycle("2026-09", "locked", { linkSummary: false });
+  let grants = [];
+  const tax = new PayrollTaxController(db, { ...scopes, grantsFor: async () => grants }, { ...pii, mask: (value) => `••••${value}` }, audit);
+  const viewer = { ...user, account: { id: undefined, employeeId: undefined } };
+  const quarter = await tax.list(viewer, { view: "quarter", year: "2026", quarter: "4" });
+  assert.equal(quarter.companyId, company.id);
+  assert.equal(quarter.rows.length, 1);
+  // October counts "Hết hạn" (until 30/11), December counts "Con 2" (from 31/12).
+  const { taxCode, self, dependents, deduction, taxable, tax: withheld } = quarter.rows[0];
+  assert.deepEqual([taxCode, self, dependents, deduction, taxable, withheld], ["••••5678", "31000000", "2", "44400000", "40000000", "900000"]);
+  assert.equal((await tax.list(viewer, { view: "month", year: "2026", months: "9,11" })).rows.length, 0);
+  assert.equal((await tax.list(viewer, { view: "year", year: "2026", company: other.id })).rows.length, 0);
+  assert.equal((await tax.list(viewer, { view: "year", year: "2026", company: "", q: "qa mot" })).rows.length, 1);
+  await assert.rejects(tax.list(viewer, { company: "missing" }), /Công ty không có/);
+  assert.equal(await db.auditLog.count({ where: { action: "payroll_tax.view" } }), 0);
+  grants = [{}];
+  assert.equal((await tax.list(viewer, { view: "year", year: "2026" })).rows[0].taxCode, "8012345678");
+  assert.equal(await db.auditLog.count({ where: { action: "payroll_tax.view" } }), 1);
+  const taxFile = new Workbook();
+  await taxFile.xlsx.load(await tax.export(viewer, { view: "year", year: "2026" }).then((sent) => new Promise((resolve, reject) => {
+    const parts = []; sent.getStream().on("data", (part) => parts.push(part)).on("end", () => resolve(Buffer.concat(parts))).on("error", reject);
+  })));
+  const sheet = taxFile.worksheets[0];
+  assert.deepEqual([sheet.getCell("I1").value, sheet.getCell("J1").value, sheet.getCell("J2").value, sheet.getCell("C3").value, sheet.getCell("I3").value],
+    ["Tổng thu nhập chịu thuế", "Giảm trừ", "Số người phụ thuộc", "8012345678", 40000000]);
 
   // PY-06: inactive templates come back, deleted ones leave the list but their cycles keep working.
   await db.payrollCycle.update({ where: { id: cycle.id }, data: { status: "draft" } });
