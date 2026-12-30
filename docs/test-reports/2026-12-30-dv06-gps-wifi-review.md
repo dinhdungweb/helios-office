@@ -22,6 +22,12 @@ Ngày 30/12/2026 · DV-05, DV-06, DV-07, AT-13, AT-14, MB-04
 - Kiểm thử ca chưa gắn điểm, điểm khác ca, kiểm tra đối tượng, vị trí trong hồ sơ khi bật chấm không ca, đơn làm thêm được duyệt đúng giờ và qua đêm. Đơn không chỉ định điểm không tự cấp quyền sử dụng mọi địa điểm.
 - Đã chạy 2.973 kiểm thử API, 164 kiểm thử tích hợp, 253 kiểm thử giao diện và 3 kiểm thử riêng cho Excel. Kiểm tra kiểu, dựng web, API và audit chức năng. Không có lỗi lint, có 83 cảnh báo trong dự án.
 
+### Hậu kiểm ngày 30/12
+
+- Chrome QA ghép thủ công các cột A đến H, gỡ và chọn lại tệp. GPS nhận 1/4 dòng và Wifi nhận 2/3 dòng, lịch sử từng tệp khớp. Ba điểm được tạo ở trạng thái tạm dừng. Đã dọn cơ sở dữ liệu thử.
+- Production `322aff3` áp dụng đúng migration và giữ cả 10 công tắc. Trang cá nhân có GPS cùng hai nút vào, ra. Chưa có địa chỉ Wifi nên phương thức đó chưa hiển thị trên trang cá nhân.
+- Phát hiện menu nổi Loại địa chỉ và Phòng ban bị dịch theo cửa sổ khi mở bản production. Đã bỏ phép dịch CSS, thử bấm IP và chọn phạm vi trong thành phần thực với dữ liệu giả ở 390, 768 và 1920 px. Ở 1920 px đã thử cả tạo và sửa hai loại. Menu loại địa chỉ cao 110 px, mỗi hàng 38 px như trên Trial.
+
 ### Giới hạn cần kiểm chứng ngoài thực địa
 
 1. Production chưa có IP hoặc BSSID được xác nhận. Trước khi sử dụng Wifi cần thêm địa chỉ thật và gắn vào các ca liên quan. Trình duyệt lấy IP và GPS khi được cho phép. Đọc BSSID tự động từ điện thoại như ứng dụng Trial cần ứng dụng có quyền hệ điều hành. Helios web hỗ trợ nhập BSSID thủ công.

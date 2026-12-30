@@ -2,6 +2,8 @@
 
 Đã đối chiếu hai danh mục và biểu mẫu trên Chrome HELIOSOFFICIAL với 1Office Trial, thử dữ liệu QA, kiểm tra tài khoản ENTERPRISE giới hạn và hoàn nguyên. Bổ sung nhập xuất Excel, lịch sử, nhiều BSSID, đối tượng áp dụng, ngoại lệ xác thực GPS, chọn phương thức và kiểm tra điểm theo ca, hồ sơ hoặc đơn làm thêm. Kiểm tra sáu trang dùng chung thanh điều hướng và phân quyền qua API QA. Nhập Excel thật trên QA bằng Chrome, GPS 1/4, nhập lại 0/4, Wifi 2/3. Đã kiểm chứng dòng lỗi vĩ độ hiển thị tiếng Việt. Đã đối chiếu hai tệp Excel nháp trên Trial và sửa dòng tên tệp, nút gỡ, chọn cột thủ công và lỗi menu tràn khỏi khung. Đã sao lưu và gắn GPS 130 m cho ba ca production, giữ nguyên cài đặt. [Kết quả và giới hạn kiểm thử](test-reports/2026-12-30-dv06-gps-wifi-review.md).
 
+Chrome production bản `322aff3` xác nhận ba ca, mười công tắc và bảng công cá nhân. Tái hiện menu Loại địa chỉ và Phòng ban trong cửa sổ tạo Wifi nằm ngoài vùng bấm do CSS `translate`. Chuyển sang căn giữa bằng khoảng cách hai bên. Dùng chính thành phần tạo và sửa với dữ liệu giả trên Chrome, chọn được IP, phòng và nhân sự ở chiều rộng 1920 px. Kiểm tra thêm tạo Wifi ở 390 và 768 px. Không tạo chốt production.
+
 ## 30/12/2026 · CT-02 · Menu Thao tác khác trên chi tiết hợp đồng
 
 Chrome cùng hồ sơ quản trị. Trên Trial, mũi tên sau Biểu mẫu mở menu phía trên thẻ Liên quan. Trên HOFF production 49817d6, vùng cuộn ngang chỉ để lộ 11 px đầu của menu. Đổi mốc định vị sang thanh chi tiết cho cả trang đầy đủ và ngăn xem nhanh. Giữ quyền của từng mục, đóng khi nhấp ngoài và trả tiêu điểm về mũi tên khi nhấn Escape.

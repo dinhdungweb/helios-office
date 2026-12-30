@@ -114,22 +114,23 @@
   color: var(--color-text-secondary);
 }
 .dialog.dialog:global(.account-dialog)[open] {
-  inset-inline-start: 50vw;
+  /* Keep the viewport as the containing block for the fixed dropdowns. */
+  --dialog-width: 800px;
+  inset-inline: max(8px, (100vw - var(--dialog-width)) / 2) auto;
   margin-inline: 0;
-  translate: -50% 0;
-  width: min(800px, calc(100vw - 16px));
+  width: min(var(--dialog-width), calc(100vw - 16px));
   max-width: none;
   overflow: hidden;
   padding: 0;
 }
 .dialog.wide:global(.account-dialog)[open] {
-  width: min(1322px, calc(100vw - 16px));
+  --dialog-width: 1322px;
 }
 .dialog.wide:global(.account-dialog)[open]:has(.wifi) {
-  width: min(1347px, calc(100vw - 16px));
+  --dialog-width: 1347px;
 }
 .dialog.confirm:global(.account-dialog)[open] {
-  width: min(460px, calc(100vw - 16px));
+  --dialog-width: 460px;
 }
 .form,
 .importer {
@@ -256,6 +257,20 @@
 .field > div > button {
   min-height: 48px;
   width: 100%;
+}
+.dialog .field :global(.form-select-menu.form-menu-floating) {
+  padding: 16px;
+  border: 0;
+  border-radius: 4px;
+}
+.dialog .field :global(.form-select-option) {
+  min-height: 38px;
+  width: 100%;
+  padding: 10px 12px 10px 8px;
+  border-radius: 8px;
+}
+.dialog .field :global(.form-select-option + .form-select-option) {
+  margin-top: 2px;
 }
 .field input::placeholder {
   color: var(--color-text-secondary);
