@@ -1362,3 +1362,142 @@ describe("AT-22 / LV-17 · Trial 553, 29 December, 08:00–09:00 paid absence", 
     }
   });
 });
+
+describe("AT-11 / AT-13 · original punch directions", () => {
+  const date = "2026-12-31";
+  const time = (clock: string) => new Date(`${date}T${clock}+07:00`);
+  const office = shift("hc", 510, 1080, { breakStartMinute: 720, breakEndMinute: 810 });
+  const runDay = (logs: [string, ("in" | "out")?][], options: Partial<EmployeeDaysInput> = {}) => {
+    const punches = logs.map(([clock]) => time(clock));
+    return run({
+      from: date, to: date, shifts: new Map([["hc", office]]), now: +time("14:57:36"), punches,
+      punchDirections: new Map(logs.flatMap(([, dir], i) => dir ? [[+punches[i], dir] as const] : [])),
+      ...options
+    })[0];
+  };
+
+  it("keeps an afternoon In pending until the shift ends, including in the template", () => {
+    const lateIn: [string, "in"] = ["14:48:16.743", "in"];
+    const day = runDay([lateIn]);
+    expect(day.punchCount).toBe(1);
+    expect(day.result).toMatchObject({
+      checkIn: time(lateIn[0]), checkOut: null, status: "pending", flags: ["shift_pending"],
+      earlyMinutes: 0, lateMinutes: 0, workedMinutes: 0
+    });
+    expect(day.shiftParts).toMatchObject([{ checkIn: time(lateIn[0]).toISOString(), checkOut: null, status: "pending" }]);
+    const source = templateSourceDay({ ...day.result!, policySnapshot: { shiftParts: day.shiftParts } },
+      date, new Map([["hc", office as unknown as Shift]]), [], {}, TZ);
+    expect(source.policySnapshot.shiftParts[0].templateValues).toMatchObject({ NO_CHECKIN: 0, NO_CHECKOUT: 0, NO_CHECKINOUT: 0 });
+    const ended = { now: +time("18:00:00") };
+    expect(runDay([lateIn], ended).result).toMatchObject({
+      checkIn: time(lateIn[0]), checkOut: null, status: "missing_checkout", flags: ["needs_explanation"]
+    });
+    expect(runDay([lateIn, ["18:00:00", "out"]], ended).result).toMatchObject({
+      checkIn: time(lateIn[0]), checkOut: time("18:00:00"), status: "late", earlyMinutes: 0
+    });
+  });
+
+  it("never calls an early Out an arrival and still infers direction on unlabelled machines", () => {
+    expect(runDay([["09:00:01", "out"]]).result).toMatchObject({
+      checkIn: null, checkOut: time("09:00:01"), status: "missing_checkin"
+    });
+    expect(runDay([["13:15:00"]]).result?.checkIn).toEqual(time("13:15:00"));
+    expect(runDay([["13:15:01"]]).result?.checkOut).toEqual(time("13:15:01"));
+  });
+
+  it("keeps the completed first/last span when the latest punch is a re-entry", () => {
+    const logs: [string, ("in" | "out")?][] = [
+      ["08:29:54"], ["14:04:59", "in"], ["14:25:36", "out"], ["14:28:08", "out"], ["14:56:37", "in"]
+    ];
+    const day = runDay(logs);
+    expect(day.punchCount).toBe(5);
+    expect(day.result).toMatchObject({
+      checkIn: time("08:29:54"), checkOut: null, status: "pending", earlyMinutes: 0,
+      workedMinutes: runDay(logs.slice(0, -1)).result!.workedMinutes
+    });
+    expect(day.result!.workedMinutes).toBeGreaterThan(0);
+    expect(day.result!.flags).not.toContain("needs_explanation");
+    expect(runDay([...logs, ["18:00:00", "out"]], { now: +time("18:01:00") }).result)
+      .toMatchObject({ checkOut: time("18:00:00"), workedMinutes: 480, status: "on_time" });
+  });
+
+  it.each(["first_last", "pairs"] as const)("does not fabricate opposite punches for duplicate directions (%s)", punchPairing => {
+    const options = { policy: { ...policy, punchPairing } };
+    expect(runDay([["08:30:00", "in"], ["14:00:00", "in"]], options).result)
+      .toMatchObject({ checkIn: time("08:30:00"), checkOut: null, status: "pending", workedMinutes: 0 });
+    expect(runDay([["09:00:00", "out"], ["10:00:00", "out"]], options).result)
+      .toMatchObject({ checkIn: null, checkOut: time("10:00:00"), status: "missing_checkin", workedMinutes: 0 });
+    expect(runDay([["09:00:00", "out"], ["10:00:00", "in"]], options).result)
+      .toMatchObject({ checkIn: time("10:00:00"), checkOut: null, workedMinutes: 0 });
+  });
+
+  it("preserves complete pairs, ignores duplicate In/Out and keeps an open pair separate", () => {
+    const day = runDay([
+      ["08:30:00", "in"], ["08:31:00", "in"], ["09:30:00", "out"], ["09:31:00", "out"],
+      ["10:00:00", "in"], ["11:00:00", "out"], ["14:48:00", "in"]
+    ], { policy: { ...policy, punchPairing: "pairs" } });
+    expect(day.result).toMatchObject({ workedMinutes: 120, earlyMinutes: 0, checkOut: null, status: "pending" });
+  });
+
+  it("retains a completed machine pair before a directed re-entry", () => {
+    const day = runDay([["08:30:00"], ["11:30:00"], ["14:10:00", "in"]]);
+    expect(day.result).toMatchObject({ workedMinutes: 180, earlyMinutes: 0, checkOut: null, status: "pending" });
+  });
+
+  it("honours HR corrections and scheduled automatic attendance", () => {
+    const manual = new Map([[date, { checkIn: time("08:30:00"), checkOut: time("14:48:00") }]]);
+    expect(runDay([["14:48:00", "in"]], { manual }).result?.checkOut).toEqual(time("14:48:00"));
+    const day = runDay([["08:30:00", "out"], ["18:00:00", "in"]], {
+      automaticAttendanceDates: new Set([date]), now: +time("18:01:00")
+    });
+    expect(day.result).toMatchObject({ checkIn: time("08:30:00"), checkOut: time("18:00:00"), workedMinutes: 480 });
+  });
+
+  it("keeps a directed In after midnight on the night shift", () => {
+    const arrival = vn("2027-01-01", "04:15");
+    const [day] = run({
+      from: date, to: date, now: +vn("2027-01-01", "05:50"),
+      assignments: new Map([[date, "night"]]), punches: [arrival], punchDirections: new Map([[+arrival, "in"]])
+    });
+    expect(day.result).toMatchObject({ checkIn: arrival, checkOut: null, status: "pending" });
+  });
+
+  it("resolves a labelled punch within its segment instead of guessing the nearer boundary", () => {
+    const segmented = { shifts: new Map([["hc", { ...office, midShiftPunchRequired: true }]]) };
+    const day = runDay([["16:30:00", "in"]], { ...segmented, now: +time("16:40:00") });
+    expect(day.result).toMatchObject({ checkIn: time("16:30:00"), checkOut: null, status: "pending" });
+    expect(day.result?.flags).not.toContain("needs_explanation");
+    const exit = runDay([["08:40:00", "out"]], segmented);
+    expect(exit.result).toMatchObject({ checkIn: null, checkOut: time("08:40:00"), status: "missing_checkin" });
+  });
+
+  it("assigns a shared directed endpoint to just one of two adjoining shifts", () => {
+    const options: Partial<EmployeeDaysInput> = {
+      planned: new Map([[date, { shiftIds: ["am", "pm"], title: "QA", planId: "qa", kind: "shifts", autoAttendance: false }]]),
+      shifts: new Map([["am", shift("am", 480, 720)], ["pm", shift("pm", 720, 1020)]])
+    };
+    const noon = time("12:00:00").toISOString();
+    expect(runDay([["12:00:00", "in"]], options).shiftParts)
+      .toMatchObject([{ checkIn: null, checkOut: null }, { checkIn: noon, checkOut: null }]);
+    expect(runDay([["12:00:00", "out"]], options).shiftParts)
+      .toMatchObject([{ checkIn: null, checkOut: noon }, { checkIn: null, checkOut: null }]);
+  });
+
+  it("does not relabel a directed exit on a day off", () => {
+    const day = runDay([["10:12:00", "out"]], { assignments: new Map([[date, null]]) });
+    expect(day.result).toMatchObject({ checkIn: null, checkOut: time("10:12:00"), status: "day_off" });
+  });
+
+  it("keeps a directed arrival open despite the fallback used for missing punches after the shift", () => {
+    for (const missingPunchMode of ["half", "scheduled"] as const) {
+      const options = { policy: { ...policy, missingPunchMode } };
+      const logs: [string, "in"][] = [["14:48:16", "in"]];
+      expect(runDay(logs, options).result).toMatchObject({
+        status: "pending", checkIn: time("14:48:16"), checkOut: null, workUnits: 0
+      });
+      const closed = runDay(logs, { ...options, now: +time("18:01:00") }).result!;
+      if (missingPunchMode === "scheduled") expect(closed.checkOut).toEqual(time("18:00:00"));
+      else expect(closed.workUnits).toBe(0.5);
+    }
+  });
+});

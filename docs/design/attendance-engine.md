@@ -116,6 +116,7 @@ input:
   shift         : Shift | null                    // ca đã giải theo mục 5.3; null = ngày nghỉ
   holiday       : Holiday | null
   punches       : Instant[]                       // log trong khung nhận log, đã sắp xếp
+  punchDirections: Map<Instant, "in" | "out">?    // chỉ các lượt có chiều xác định
   policy        : AttendancePolicy                // đã gộp phần ghi đè của ca
   adjustments   : Adjustment[]                    // HR sửa tay; Phase 3: đơn được duyệt
 
@@ -132,20 +133,20 @@ Engine **không đọc DB**. Service lấy dữ liệu, gọi engine, rồi ghi 
 1. **Ngoài thời gian làm việc** (trước `startDate` hoặc sau `endDate`): không tạo kết quả.
 2. **Khung ca:** từ `workDate` và ca, dựng `scheduledStart` và `scheduledEnd` theo múi giờ công ty. Ca qua đêm thì `scheduledEnd` sang ngày hôm sau. Khung nhận log là `[scheduledStart − before, scheduledEnd + after]`.
 3. **Chọn log:** lấy log trong khung nhận log. Một log rơi vào khung của hai ca liền nhau thì thuộc ca có giờ chuẩn gần log hơn. Không log nào được tính hai lần.
-4. **Giờ vào/ra:** theo chính sách là lần đầu + lần cuối, hoặc ghép từng cặp. Có đúng một log thì log đó là giờ vào nếu gần giờ vào hơn, ngược lại là giờ ra. Sau đó làm tròn nếu có cấu hình.
+4. **Giờ vào/ra.** Dùng chiều gốc của lượt chấm Vào hoặc Ra, kể cả khi mốc Vào gần cuối ca hoặc mốc Ra gần đầu ca. Với một chốt chưa có chiều, chọn đầu ca hoặc cuối ca gần nhất. Hai lượt cùng chiều không tạo thành cặp. Khi vào lại sau một lượt ra, giữ khoảng đã hoàn thành theo cách ghép của công ty và chờ giờ ra tiếp theo. Chỉ chốt không có chiều mới được dùng chung cho hai ca liền nhau. Giữ quy tắc làm tròn của ca.
 5. **Đi muộn, về sớm.** Với ca cố định một khung, tính phần thời gian thiếu trong lịch làm sau khi loại hợp các khoảng nghỉ giữa ca, nghỉ phép và vắng mặt được duyệt. Áp ngưỡng miễn và cách tính toàn bộ hay vượt ngưỡng trên phần còn lại. Ca linh hoạt không tính muộn hay sớm.
 6. **Phút làm:** phần giao giữa `[checkIn, checkOut]` và khung ca, trừ phần trùng với giờ nghỉ giữa ca. Phần nằm ngoài khung ca ghi vào `outsideShiftMinutes`.
 7. **Số công.** Với ca cố định một khung tính theo thực tế ở bước 0,01 công, lưu thêm thời lượng và công trước làm tròn trong dữ liệu nguồn SHIFTS. Công thức có thể tự làm tròn sau khi cộng bù. Giữ số của HR, ca có công tác hoặc chế độ riêng và dữ liệu cũ thiếu nguồn chi tiết.
    - Theo giờ thực tế: `workUnits = shift.workUnits × min(1, workedMinutes / requiredMinutes)`, làm tròn theo chính sách.
    - Đủ công nếu có mặt: có đủ vào và ra thì được `shift.workUnits`.
-8. **Thiếu log:** áp lựa chọn "quên chấm", trạng thái `missing_checkin` hoặc `missing_checkout`, cờ `needs_explanation`.
+8. **Thiếu lượt chấm.** Khi ca đang diễn ra và mới có lượt Vào, ngày công ở trạng thái `pending`, chưa yêu cầu giải trình. Khi hết ca, áp dụng cấu hình quên chấm. Thiếu giờ vào là `missing_checkin`, thiếu giờ ra là `missing_checkout`.
 9. **Ngày lễ:** không đi làm và lễ có hưởng lương thì `paidLeaveUnits = shift.workUnits`, trạng thái `holiday`. Có đi làm thì tính công như thường, kèm cờ `worked_on_holiday` để Phase 3/5 áp hệ số OT.
 10. **Không có log, ngày có ca, không phải lễ:** trạng thái `absent`, 0 công.
 11. **Sửa tay** (mục 7): ghi đè các trường HR đã sửa, sau mọi bước trên.
 
 ### 6.3 Trạng thái
 
-`on_time`, `late`, `early_leave`, `late_and_early`, `missing_checkin`, `missing_checkout`, `absent`, `holiday`, `day_off`, `leave` (Phase 3), `adjusted` (HR đã sửa). Trạng thái dùng để lọc và giải thích; ô bảng công tháng hiện theo cách của 1Office (mục 8).
+`pending`, `on_time`, `late`, `early_leave`, `late_and_early`, `missing_checkin`, `missing_checkout`, `absent`, `holiday`, `day_off`, `leave` (Phase 3), `adjusted` (HR đã sửa). Trạng thái dùng để lọc và giải thích; ô bảng công tháng hiện theo cách của 1Office (mục 8).
 
 ### 6.4 Ví dụ (cũng là test bắt buộc)
 

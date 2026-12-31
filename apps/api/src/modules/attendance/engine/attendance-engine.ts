@@ -105,6 +105,9 @@ export type DayInput = {
   shift: EngineShift | null;
   holiday: EngineHoliday | null;
   punches: Date[];
+  // Exact timestamps of directed raw logs. Unknown machine punches retain the time heuristic.
+  punchDirections?: ReadonlyMap<number, "in" | "out">;
+  now?: number;
   // Real punches before automatic attendance supplied the scheduled endpoints.
   automaticRecords?: Date[];
   // Missing evidence of work within the shift, separate from approved absence.
@@ -324,6 +327,45 @@ function timingRemainder(durations: number[]) {
   return durations.reduce((sum, ms) => sum + Math.ceil(ms / 1000) - Math.ceil(ms / MINUTE) * 60, 0);
 }
 
+// A second In never closes the first. A re-entry after a real Out leaves the
+// shift open, but work already completed can still count through that Out.
+function punchBounds(times: number[], directions: DayInput["punchDirections"], window?: Interval) {
+  const last = times.at(-1);
+  if (last == null) return { checkIn: null, checkOut: null, closedEnd: null };
+  const direction = directions?.get(last);
+  if (times.length === 1) {
+    const arrival = direction ? direction === "in"
+      : !window || Math.abs(last - window.start) <= Math.abs(last - window.end);
+    return { checkIn: arrival ? last : null, checkOut: arrival ? null : last, closedEnd: null };
+  }
+  const checkIn = times.find((time, i) => directions?.get(time) === "in" ||
+    (i < times.length - 1 && !directions?.has(time))) ?? null;
+  if (direction !== "in") return { checkIn, checkOut: last, closedEnd: last };
+  let closedEnd: number | null = null;
+  for (let i = times.length - 2; i >= 0 && checkIn !== null && times[i] > checkIn; i--) {
+    if (directions?.get(times[i]) !== "in") {
+      closedEnd = times[i];
+      break;
+    }
+  }
+  return { checkIn, checkOut: null, closedEnd };
+}
+
+function punchPairs(times: number[], directions: DayInput["punchDirections"]) {
+  const spans: Interval[] = [];
+  let start: number | null = null;
+  for (const time of times) {
+    const direction = directions?.get(time);
+    if (start === null) {
+      if (direction !== "out") start = time;
+    } else if (direction !== "in") {
+      spans.push({ start, end: time });
+      start = null;
+    }
+  }
+  return spans;
+}
+
 export function calculateDay(input: DayInput): DayResult | null {
   const { shift, holiday, workDate } = input;
   // An approved requirement for actual punches cannot be satisfied by filling
@@ -459,6 +501,7 @@ export function calculateDay(input: DayInput): DayResult | null {
     return result;
   };
   const punches = [...input.punches].map((punch) => punch.getTime()).sort((a, b) => a - b);
+  const directions = input.automaticRecords ? undefined : input.punchDirections;
   let shiftStartDate: string | null = null;
   const base: DayResult = {
     workDate,
@@ -484,9 +527,10 @@ export function calculateDay(input: DayInput): DayResult | null {
   if (!shift) {
     if (punches.length > 0) {
       flags.push("worked_on_day_off");
-      base.checkIn = new Date(punches[0]);
-      base.checkOut = punches.length > 1 ? new Date(punches[punches.length - 1]) : null;
-      base.outsideShiftMinutes = punches.length > 1 ? minutes(punches[punches.length - 1] - punches[0]) : 0;
+      const { checkIn, checkOut, closedEnd } = punchBounds(punches, directions);
+      base.checkIn = checkIn === null ? null : new Date(checkIn);
+      base.checkOut = checkOut === null ? null : new Date(checkOut);
+      base.outsideShiftMinutes = checkIn !== null && closedEnd !== null ? minutes(closedEnd - checkIn) : 0;
     }
     base.status = holiday && holiday.type !== "compensatory_workday" ? "holiday" : "day_off";
     return finish(base);
@@ -520,7 +564,13 @@ export function calculateDay(input: DayInput): DayResult | null {
 
   // AT-30: a shift of several parts, counted part by part.
   const mid = shift.midShift ?? null;
-  if (shift.type === "fixed" && shift.parts && shift.parts.length > 1 && !manualPunches && (punches.length > 1 || mid?.punchRequired)) {
+  const bounds = punchBounds(punches, directions, shiftInterval);
+  const completed = bounds.checkIn !== null && bounds.closedEnd !== null;
+  // Missing-punch fallbacks only apply once a recorded arrival is due to have an exit.
+  const waitingForExit = !manualPunches && input.now != null && input.now < schedule.end &&
+    punches.length > 0 && directions?.get(punches[punches.length - 1]) === "in";
+  const missingMode = waitingForExit ? "pending" : policy.missingPunchMode;
+  if (shift.type === "fixed" && shift.parts && shift.parts.length > 1 && !manualPunches && (completed || mid?.punchRequired)) {
     const parts = shift.parts.map((part) => ({ start: schedule.start + part.start * MINUTE, end: schedule.start + part.end * MINUTE, workUnits: part.workUnits }));
     breakInterval = { start: parts[0].end, end: parts[1].start };
     if (punches.length === 0 && counted.length === 0) {
@@ -528,7 +578,8 @@ export function calculateDay(input: DayInput): DayResult | null {
       return finish(base);
     }
     if (isHoliday) flags.push("worked_on_holiday");
-    const outcome = calculateParts(base, parts, punches, absences, counted, absenceCreditOnly, schedule.startDate, policy, mid, input.automaticRecords);
+    const outcome = calculateParts(base, parts, punches, absences, counted, absenceCreditOnly,
+      schedule.startDate, policy, mid, bounds, input, waitingForExit);
     lateRemainder = outcome.lateRemainder;
     earlyRemainder = outcome.earlyRemainder;
     presence = outcome.intervals;
@@ -540,26 +591,15 @@ export function calculateDay(input: DayInput): DayResult | null {
   }
 
   // 3–4. Check-in and check-out (manual punches replace recorded ones).
-  let checkIn: number | null = null;
-  let checkOut: number | null = null;
+  let { checkIn, checkOut } = bounds;
   let workIntervals: Interval[] = [];
 
-  if (manual && (manual.checkIn !== undefined || manual.checkOut !== undefined)) {
+  if (manual && manualPunches) {
     checkIn = manual.checkIn ? manual.checkIn.getTime() : null;
     checkOut = manual.checkOut ? manual.checkOut.getTime() : null;
-  } else if (punches.length === 1) {
-    const only = punches[0];
-    if (Math.abs(only - schedule.start) <= Math.abs(only - schedule.end)) checkIn = only;
-    else checkOut = only;
-  } else if (punches.length > 1) {
-    checkIn = punches[0];
-    checkOut = punches[punches.length - 1];
-    if (policy.punchPairing === "pairs") {
-      for (let index = 0; index + 1 < punches.length; index += 2) {
-        workIntervals.push({ start: punches[index], end: punches[index + 1] });
-      }
-      if (punches.length % 2 === 1) flags.push("unpaired_punch");
-    }
+  } else if (punches.length > 1 && policy.punchPairing === "pairs") {
+    workIntervals = punchPairs(punches, directions);
+    if (workIntervals.length * 2 !== punches.length) flags.push("unpaired_punch");
   }
 
   // Time out on company business with no punch at all (out from the start to the end of the
@@ -580,7 +620,7 @@ export function calculateDay(input: DayInput): DayResult | null {
 
   // 8. One punch missing.
   const missing: AttendanceDayStatus | null = checkIn === null ? "missing_checkin" : checkOut === null ? "missing_checkout" : null;
-  if (missing && policy.missingPunchMode === "scheduled") {
+  if (missing && missingMode === "scheduled") {
     checkIn ??= schedule.start;
     checkOut ??= schedule.end;
     flags.push("filled_from_schedule");
@@ -589,18 +629,19 @@ export function calculateDay(input: DayInput): DayResult | null {
   base.checkIn = checkIn !== null && !absenceOnly ? new Date(checkIn) : null;
   base.checkOut = checkOut !== null && !absenceOnly ? new Date(checkOut) : null;
 
-  if (missing && policy.missingPunchMode !== "scheduled") {
+  const openAfterExit = missing === "missing_checkout" && !manualPunches && completed && missingMode === "pending";
+  if (missing && missingMode !== "scheduled") {
     base.status = missing;
-    if (policy.missingPunchMode === "pending") {
+    if (missingMode === "pending") {
       flags.push("needs_explanation");
     } else {
       base.workUnits = roundTo(shift.workUnits * 0.5, policy.workUnitRoundingHundredths);
     }
-    return finish(base);
+    if (!openAfterExit) return finish(base);
   }
 
   const roundedIn = roundPunch(checkIn!, policy.roundingMinutes, "up");
-  const roundedOut = roundPunch(checkOut!, policy.roundingMinutes, "down");
+  const roundedOut = roundPunch(checkOut ?? bounds.closedEnd!, policy.roundingMinutes, "down");
   if (absenceOnly) {
     workIntervals = [];
   } else if (workIntervals.length === 0 || (manual && (manual.checkIn !== undefined || manual.checkOut !== undefined))) {
@@ -626,7 +667,7 @@ export function calculateDay(input: DayInput): DayResult | null {
     const uncovered = (start: number, end: number) => Math.max(0, end - start -
       exclusions.reduce((sum, window) => sum + overlap({ start, end }, window), 0));
     const lateMs = uncovered(schedule.start, Math.min(roundedIn, schedule.end));
-    const earlyMs = uncovered(Math.max(roundedOut, schedule.start), schedule.end);
+    const earlyMs = openAfterExit ? 0 : uncovered(Math.max(roundedOut, schedule.start), schedule.end);
     measuredViolations = true;
     const count = policy.lateEarlyUnit === "second" ? Math.ceil : Math.floor;
     const late = count(lateMs / MINUTE);
@@ -699,7 +740,9 @@ function calculateParts(
   startDate: string,
   policy: EnginePolicy,
   mid: MidShiftSettings | null,
-  automaticRecords?: Date[]
+  bounds: ReturnType<typeof punchBounds>,
+  { punchDirections: directions, automaticRecords }: DayInput,
+  waitingForExit: boolean
 ) {
   const flags = base.flags;
   const last = parts.length - 1;
@@ -707,10 +750,8 @@ function calculateParts(
   let missing: AttendanceDayStatus | null = null;
   let intervals: Interval[] = [];
 
-  if (punches.length > 0) {
-    base.checkIn = new Date(punches[0]);
-    base.checkOut = punches.length > 1 ? new Date(punches[punches.length - 1]) : null;
-  }
+  base.checkIn = bounds.checkIn === null ? null : new Date(bounds.checkIn);
+  base.checkOut = bounds.checkOut === null ? null : new Date(bounds.checkOut);
 
   if (automaticRecords) {
     // Automatic attendance covers each work segment, never the intervening
@@ -718,9 +759,10 @@ function calculateParts(
     intervals = parts.map(({start, end}) => ({start, end}));
     if (mid?.overtimeMode === "auto" && !mid.punchRequired && automaticRecords.length > 1) {
       const times = automaticRecords.map(p => p.getTime()).sort((a,b) => a-b);
-      const step = policy.punchPairing === "pairs" ? 1 : times.length - 1;
-      for (let i = 0; i + step < times.length; i += step + 1) {
-        const span = {start: times[i], end: times[i + step]};
+      const raw = punchBounds(times, directions);
+      const spans = policy.punchPairing === "pairs" ? punchPairs(times, directions)
+        : raw.checkIn !== null && raw.closedEnd !== null ? [{ start: raw.checkIn, end: raw.closedEnd }] : [];
+      for (const span of spans) {
         for (let j = 1; j < parts.length; j++) {
           intervals.push(intersect(span, {start: parts[j-1].end, end: parts[j].start}));
         }
@@ -740,28 +782,40 @@ function calculateParts(
     );
     parts.forEach((part, index) => {
       const own = assigned.get(String(index))!.map((item) => item.getTime()).sort((a, b) => a - b);
-      if (own.length >= 2) {
-        intervals.push({ start: roundPunch(own[0], policy.roundingMinutes, "up"), end: roundPunch(own[own.length - 1], policy.roundingMinutes, "down") });
+      if (own.length === 0) return;
+      const edge = punchBounds(own, directions, part);
+      if (edge.checkIn !== null && edge.checkOut !== null) {
+        intervals.push({ start: roundPunch(edge.checkIn, policy.roundingMinutes, "up"), end: roundPunch(edge.checkOut, policy.roundingMinutes, "down") });
         return;
       }
-      if (own.length === 0) return;
-      const isIn = Math.abs(own[0] - part.start) <= Math.abs(own[0] - part.end);
-      if (policy.missingPunchMode === "scheduled") {
-        intervals.push(isIn ? { start: roundPunch(own[0], policy.roundingMinutes, "up"), end: part.end } : { start: part.start, end: roundPunch(own[0], policy.roundingMinutes, "down") });
+      const finalArrival = index === last && edge.checkIn !== null && directions?.get(own[own.length - 1]) === "in";
+      const mode = finalArrival && waitingForExit ? "pending" : policy.missingPunchMode;
+      if (mode === "scheduled") {
+        intervals.push({
+          start: edge.checkIn === null ? part.start : roundPunch(edge.checkIn, policy.roundingMinutes, "up"),
+          end: edge.checkOut === null ? part.end : roundPunch(edge.checkOut, policy.roundingMinutes, "down")
+        });
         if (!flags.includes("filled_from_schedule")) flags.push("filled_from_schedule");
         return;
       }
-      missing ??= isIn ? "missing_checkout" : "missing_checkin";
-      if (!flags.includes("missing_mid_punch")) flags.push("missing_mid_punch");
-      partUnits[index] = policy.missingPunchMode === "pending" ? 0 : part.workUnits * 0.5;
+      missing ??= edge.checkIn !== null ? "missing_checkout" : "missing_checkin";
+      if (!finalArrival && !flags.includes("missing_mid_punch")) flags.push("missing_mid_punch");
+      if (edge.checkIn !== null && edge.closedEnd !== null && mode === "pending") {
+        intervals.push({ start: roundPunch(edge.checkIn, policy.roundingMinutes, "up"), end: roundPunch(edge.closedEnd, policy.roundingMinutes, "down") });
+        return;
+      }
+      partUnits[index] = mode === "pending" ? 0 : part.workUnits * 0.5;
     });
-    if (missing && policy.missingPunchMode === "pending") flags.push("needs_explanation");
-  } else if (policy.punchPairing === "pairs") {
-    for (let index = 0; index + 1 < punches.length; index += 2) intervals.push({ start: punches[index], end: punches[index + 1] });
-    if (punches.length % 2 === 1) flags.push("unpaired_punch");
-  } else if (punches.length > 1) {
-    intervals = [{ start: roundPunch(punches[0], policy.roundingMinutes, "up"), end: roundPunch(punches[punches.length - 1], policy.roundingMinutes, "down") }];
+  } else if (bounds.checkIn !== null && bounds.closedEnd !== null) {
+    if (bounds.checkOut === null) missing = "missing_checkout";
+    if (policy.punchPairing === "pairs") {
+      intervals = punchPairs(punches, directions);
+      if (intervals.length * 2 !== punches.length) flags.push("unpaired_punch");
+    } else {
+      intervals = [{ start: roundPunch(bounds.checkIn, policy.roundingMinutes, "up"), end: roundPunch(bounds.closedEnd, policy.roundingMinutes, "down") }];
+    }
   }
+  if (missing && policy.missingPunchMode === "pending") flags.push("needs_explanation");
 
   if (absences.length > 0) {
     flags.push("absence");
@@ -802,7 +856,7 @@ function calculateParts(
     else if (partWorked > 0) units += policy.workUnitMode === "presence" ? part.workUnits : part.workUnits * Math.min(1, partWorked / (part.end - part.start));
     if (pieces.length === 0 || absenceCreditOnly) return;
     lateAt[index] = pieces[0].start - part.start;
-    earlyAt[index] = part.end - pieces[pieces.length - 1].end;
+    if (index !== last || missing !== "missing_checkout") earlyAt[index] = part.end - pieces[pieces.length - 1].end;
   });
   base.workUnits = roundTo(units, policy.workUnitRoundingHundredths);
 

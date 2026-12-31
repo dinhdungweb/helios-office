@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-11 / AT-13 / AT-24 · Chiều chấm công
+
+Không cần migration. HOFF lấy chiều gốc của chốt để xác định giờ vào và giờ ra. Trước khi hết ca, chốt Vào còn mở hiển thị Chưa hết ca. Khi tính lại dữ liệu cũ, đối chiếu nhật ký tại thời điểm chạy, kiểm tra khóa kỳ và sửa tay. Tài liệu quy tắc nằm ở [mục 6.2](design/attendance-engine.md).
+
 ## 31/12/2026 · DV-08 · DDNS cho địa điểm Wi-Fi
 
 Nhánh `feat/DV-08-attendance-ddns` đã kiểm tra local. Xem [nhật ký](progress-changelog.md). Chưa triển khai production. Khi phát hành cần áp dụng migration `20261231063000_dv08_location_ddns` và cập nhật API, worker, web cùng phiên bản. Không cần tạo lại địa điểm hoặc gắn lại ca.

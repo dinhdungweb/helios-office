@@ -400,6 +400,33 @@ async function run() {
   }
   console.log("27 requests and 30 completed recalculations");
 
+  // AT-11 / AT-13. Persisted web punch labels survive sync, replay and a later real exit.
+  {
+    const date = "2026-10-29";
+    const record = (direction, time) => p.attendanceRawLog.create({
+      data: { ...act, employeeCode: e.code, source: "web", direction, punchTime: new Date(date + "T" + time + "+07:00") },
+    });
+    const entry = await record("in", "14:48:16.743");
+    await calc.recalculateForPunches([entry]);
+    const before = await detail(date);
+    assert.equal(before.status, "missing_checkout");
+    assert.deepEqual(before.checkIn, entry.punchTime);
+    assert.equal(before.checkOut, null);
+    assert.equal(before.policySnapshot.shiftParts[0].checkIn, entry.punchTime.toISOString());
+    assert.equal(before.policySnapshot.shiftParts[0].checkOut, null);
+    assert.equal((await calcDay(date)).changed, 0);
+    const exit = await record("out", "17:00:00");
+    await calc.recalculateForPunches([exit]);
+    const after = await detail(date);
+    assert.deepEqual(after.checkIn, entry.punchTime);
+    assert.deepEqual(after.checkOut, exit.punchTime);
+    assert.equal(after.status, "late");
+    assert.equal(after.punchCount, 2);
+    assert.equal(after.earlyMinutes, 0);
+    assert.equal((await calcDay(date)).changed, 0);
+    console.log("AT-11: afternoon In and subsequent Out survived sync and replay");
+  }
+
   // LV-39, Trial 549. No assigned shift. Verify the exact source minutes as
   // well as the month view after a raw punch change and a cancellation.
   const { loadCompensation, compensationPeriod } = require(base + "attendance/attendance-template-compensation");

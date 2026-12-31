@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-11 / AT-13 / AT-24 · Chiều chấm công
+
+Kiểm tra nhật ký gốc và kết quả trên production. Đã tái hiện chốt Vào 14h48 bị nhận thành Ra ở ca 08h30–18h và trường hợp Vào lại sau khi đã có Ra. Bộ tính giữ đúng chiều cho ca thường, ngày nghỉ, ca qua đêm và ca nhiều đoạn. Chốt máy không ghi chiều tiếp tục dùng quy tắc cũ. Khi nhân viên trở lại, giữ khoảng làm việc đã hoàn thành và chờ chốt ra cuối cùng. Không đổi bố cục giao diện. Kiểm thử bằng Jest và PostgreSQL tách biệt gồm đồng bộ, tính lại nhiều lần và ghi nhận giờ ra mới.
+
 ## 31/12/2026 · DV-08 · IP động cho từng điểm chấm công Wi-Fi
 
 Trên Chrome, quản trị viên [1Office Trial](https://trial.1office.vn/settings/timekeep-attendance-settings-gps_wifi_setting?name=personnel_wifi_settings) mở Địa chỉ chấm công Wifi → Tạo mới. Loại địa chỉ có BSSID và IP Adress. Không thấy trường DDNS trên biểu mẫu. HOFF bổ sung trường tên miền tùy chọn vào cùng luồng tạo, sửa, nhân bản và import. Tệp Excel xuất giữ nguyên các cột cũ, thêm Tên miền DDNS ở cột M.

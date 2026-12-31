@@ -931,7 +931,7 @@ modules:
       - id: AT-11
         title: Engine tính công (muộn, sớm, thiếu công, công thực tế theo ca)
         status: done
-        note: Engine thuần (modules/attendance/engine) lưu kết quả vào AttendanceDay qua AttendanceCalculationService; đồng bộ máy chấm công tính lại ngày bị ảnh hưởng (gồm ngày trước cho ca đêm), giờ đọc theo múi giờ công ty; chỉ ghi khi kết quả đổi để giữ nguồn thay đổi của ô. Script tính lại toàn bộ npm run attendance:recalculate. 39 test. Thử thật 2026-10-22 (đồng bộ 08:10–17:05 → muộn 10 phút, 0,98 công)
+        note: 31/12/2026 Ưu tiên chiều Vào/Ra ở chốt gốc, chờ lượt ra đến cuối ca, giữ khoảng đã hoàn thành khi có lượt Vào mới. Có kiểm thử đồng bộ, tính lại và công thức AT-13/24/30/51. Engine thuần (modules/attendance/engine) lưu kết quả vào AttendanceDay qua AttendanceCalculationService; đồng bộ máy chấm công tính lại ngày bị ảnh hưởng (gồm ngày trước cho ca đêm), giờ đọc theo múi giờ công ty; chỉ ghi khi kết quả đổi để giữ nguồn thay đổi của ô. Script tính lại toàn bộ npm run attendance:recalculate. 39 test. Thử thật 2026-10-22 (đồng bộ 08:10–17:05 → muộn 10 phút, 0,98 công)
         depends: [AT-05, AT-07, AT-10]
       - id: AT-12
         title: Tính lại công cho khoảng ngày

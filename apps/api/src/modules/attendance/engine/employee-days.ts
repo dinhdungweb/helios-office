@@ -417,6 +417,11 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
         return adjacent.end === original.start ? [original.start] : adjacent.start === original.end ? [original.end] : [];
       });
       recorded = [...new Map([...recorded, ...input.punches.filter(p => endpoints.includes(p.getTime()))].map(p => [p.getTime(), p])).values()].sort((a,b) => a.getTime() - b.getTime());
+      // Only a directionless punch can serve both adjacent shifts.
+      if (endpoints.length && input.punchDirections) {
+        recorded = recorded.filter(punch => !endpoints.includes(+punch) ||
+          input.punchDirections?.get(+punch) !== (+punch === original.start ? "out" : "in"));
+      }
       rawRecorded = recorded;
       if (!automaticAttendance && !input.manual.has(day.date)) {
         const first = [...recorded,...explained].sort((a,b)=>a.getTime()-b.getTime())[0];
@@ -490,6 +495,8 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
       shift: effective,
       holiday: day.holiday,
       punches, automaticRecords, unconfirmedWork,
+      punchDirections: autoCheckout ? undefined : input.punchDirections,
+      now: input.now,
       policy: day.enginePolicy,
       employment: input.employment,
       manual: day.multiple && input.manual.has(day.date) ? { ...input.manual.get(day.date), workUnits: undefined, status: undefined, overtimeMinutes: undefined, workedMinutes: undefined, lateMinutes: undefined, earlyMinutes: undefined } : input.manual.get(day.date) ?? null,
