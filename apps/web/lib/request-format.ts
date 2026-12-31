@@ -364,8 +364,11 @@ export type CheckinOutPayload = {
   reasonId?: string;
   fined?: boolean;
 };
-export type ShiftRef = { id: string; code: string; name: string };
-export type ShiftChangeEntry = { date: string; fromShift: ShiftRef | null; toShift: ShiftRef; reason: string | null; exchange?: { employeeId: string; employeeName?: string; date: string } };
+export type ShiftRef = { id: string; code: string; name: string; startMinute?: number; endMinute?: number };
+export type ShiftChangeEntry = {
+  date: string; fromShift: ShiftRef | null; toShift: ShiftRef; reason: string | null;
+  fromShifts?: ShiftRef[]; toShifts?: ShiftRef[]; exchange?: { employeeId: string; employeeName?: string; date: string }
+};
 export type ShiftChangePayload = ShiftChangeEntry & { entries?: ShiftChangeEntry[] };
 export type ResignationPayload = { lastWorkingDate: string; noticeDays: number; reason: string; reasonId?: string | null; handover: string | null };
 
@@ -380,7 +383,8 @@ export type RequestOptions = {
   shift: (ShiftRef & { startMinute: number; endMinute: number }) | null;
   holiday: { name: string; type: string } | null;
   recorded: { checkIn: string | null; checkOut: string | null; status: string | null; workUnits: number } | null;
-  shifts: Array<ShiftRef & { startMinute: number; endMinute: number }>;
+  scheduledShifts?: Array<ShiftRef & { startMinute: number; endMinute: number }>;
+  shifts: Array<ShiftRef & { startMinute: number; endMinute: number; minutes?: number; breakStartMinute?: number | null; breakEndMinute?: number | null }>;
 };
 
 export type ShiftExchangeOptions = { people: Array<Pick<RequestCreationTarget, "id" | "code" | "fullName">>; shift: RequestOptions["shift"]; employed: boolean };
@@ -388,6 +392,41 @@ export type ShiftExchangeOptions = { people: Array<Pick<RequestCreationTarget, "
 export function minuteLabel(minute: number) {
   const value = ((minute % 1440) + 1440) % 1440;
   return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+}
+
+export function changeShiftLabel(shift: ShiftRef | null) {
+  if (!shift?.id) return "Ngày nghỉ";
+  if (shift.startMinute != null && shift.endMinute != null) {
+    return `${shift.code} (${minuteLabel(shift.startMinute)} - ${minuteLabel(shift.endMinute)})`;
+  }
+  // Old requests have no timestamped hours. Don't infer them from today's catalog.
+  return shift.code === shift.name ? shift.name : [shift.code, shift.name].filter(Boolean).join(" · ");
+}
+
+export function shiftChangeDetail(item: Partial<ShiftChangePayload>) {
+  return {
+    label: "Đổi ca",
+    headers: ["Ngày cần đổi", "Người đổi", "Ngày đổi", "Ca muốn làm"],
+    rows: (item.entries ?? [item]).map((entry, index) => ({
+      key: String(index),
+      cells: [
+        `${formatDate(entry.date)} - ${changeShiftLabel(entry.fromShift ?? null)}`,
+        entry.exchange?.employeeName || "-",
+        formatDate(entry.exchange?.date ?? entry.date),
+        (entry.toShifts ?? (entry.toShift ? [entry.toShift] : [])).map(changeShiftLabel).join("\n")
+      ]
+    }))
+  };
+}
+
+export function changeShiftOption(shift: RequestOptions["shifts"][number]) {
+  const duration = shift.minutes == null ? "" : ` (${Math.round(shift.minutes / 60 * 100) / 100}h)`;
+  const rest = shift.breakStartMinute == null || shift.breakEndMinute == null
+    ? "" : `\nNghỉ giữa ca (${minuteLabel(shift.breakStartMinute)} - ${minuteLabel(shift.breakEndMinute)})`;
+  return {
+    value: shift.id, chipLabel: shift.name,
+    label: `${shift.name}\n${shift.code} ${minuteLabel(shift.startMinute)} - ${minuteLabel(shift.endMinute)}${duration}${rest}`
+  };
 }
 
 export function shiftLabel(shift: { code: string; name: string; startMinute: number; endMinute: number }) {

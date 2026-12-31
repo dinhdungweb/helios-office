@@ -1,0 +1,34 @@
+# AT-24, AT-22, LV-19, LV-33 · Lịch nhân viên và đơn đổi ca
+
+## 1Office Trial
+
+Chrome HELIOSOFFICIAL, tháng 12/2026. Đọc lại [bảy đơn thử trước](2026-12-30-at24-eight-requests.md) cùng đơn đổi ca 45. Hộp duyệt của bảy loại ngoài làm thêm rộng 582 px, cao 213 px. Vùng ý kiến 550 × 48 px. Hộp làm thêm bước đầu có thêm thống kê, cao 398 px. Trường chọn cách ghi nhận ở bước cuối phụ thuộc cấu hình và người duyệt.
+
+Mẫu 553 chỉ gồm QA_AT27_CTRL_1212. Ngày 29/12 ban đầu chưa có ca. Tạo phân ca cá nhân 1102 theo ngày cố định, dùng ca có sẵn [JGA] 08h–17h. Sau duyệt lịch, ca nguồn được chọn tự động. Đơn 45 đổi sang BACKOFFICE 09h–18h, lần lượt Chờ duyệt → Đang duyệt → Đã duyệt. Chờ tiến trình tính công đạt 100% rồi đọc ca được tính. Không có lượt chấm nên công vẫn bằng 0.
+
+Hoàn duyệt hai bước, kiểm tra ca được tính trở về [JGA]. Hoàn duyệt tiếp lịch 1102, tiến trình tính lại đạt 100%, ngày 29 về 0 và ngày 10 giữ 0V. Cả hai bản ghi ở Chờ duyệt. Không thay đổi cấu hình, quy trình hoặc chốt chấm công.
+
+Tài khoản 13155 vẫn khóa khi kiểm tra. Nhóm 1117 có Tạo mới ở Đơn từ, không có quyền quản lý hay xem bảng chấm công. Đã xem cấu hình này bằng tài khoản quản trị. Không suy ra kết quả đăng nhập hay gửi bằng BASIC. Đơn 45 do người được phép tạo hộ trên Trial. Chỉ kiểm tra thao tác chọn nhiều giá trị và ba lựa chọn đặc biệt tại ô Ca muốn làm trên Trial, không trình thêm các tổ hợp.
+
+## HOFF
+
+Trước phát hành, mở và hủy tám hộp từ lịch production trên phiên được bàn giao. Tất cả nhận đúng ngày, không tràn ngang và không tạo đơn. Kiểm tra phân quyền ghi, quyết định và tính công bằng tài khoản mới trên PostgreSQL QA riêng, không gán quyền quản trị. Hai phiên Chrome dùng cùng hồ sơ trên hai tên máy cục bộ.
+
+| Loại | ID Trial | Kết quả HOFF QA với ca gốc 08h–17h, nghỉ giữa ca 1 giờ |
+| --- | --- | --- |
+| Checkin/out | 324 | Bổ sung Ra 17h cho ngày 14, từ thiếu chốt thành 480 phút. |
+| Xin nghỉ | 1196 | Ngày 15 được tính 1 ngày phép hưởng lương. Trial thử nửa ca sau, không quy đổi hai hồ sơ thành cùng số ngày. |
+| Vắng mặt | 342 | Ngày 16, vắng do việc công ty từ 08h đến 09h, 480 phút, hết muộn. |
+| Làm thêm | 553 | Ngày 17 giữ 480 phút chính, cộng 120 phút làm thêm. |
+| Công tác | 139 | Ngày 18, 08h–17h, không có chốt, được 480 phút. |
+| Đổi ca | 45 | Ngày 21 đổi QA8 sang QA9, chốt 09h–18h, từ muộn 60 phút thành 0 và được 480 phút. Ngày 29 hai ca QA9 và QAOT cùng xuất hiện trong kết quả tính, không có chốt nên 0 phút. |
+| Tăng ca | 120 | Ngày 22 giữ 480 phút chính, có thêm 120 phút làm thêm. |
+| Làm theo chế độ | 60 | Ngày 23 miễn muộn 15 phút, thời gian làm việc giữ 465 phút. |
+
+Nhân viên và người được phân công đều đọc được chi tiết. Tự duyệt trả HTTP 403 ở cả tám loại, đơn vẫn chờ. Tài khoản được phân công duyệt thành công. Kiểm tra thêm qua Chrome bằng tám đơn khác, đóng hộp duyệt vẫn giữ nguyên trạng thái, thiếu lý do từ chối bị chặn, duyệt bảy và từ chối một. Nhân viên mở lại đúng kết quả từng đơn. Các trường tự cấu hình và tên người duyệt theo dữ liệu của từng hệ thống.
+
+Ở chiều rộng 1920 px, hai chế độ tự đổi và đổi với người khác rộng 1178 và 1236 px. Hàng năm ô ở chế độ Người khác rộng 271, 271, 162, 230, 200 px. Bảng chi tiết có bốn cột rộng khoảng 421, 168, 204, 409 px, tiêu đề cao 34,5 px, dòng một ca 37,5 px. Đơn cũ không có giờ dùng mã và tên đã lưu. Đơn mới lưu giờ nguồn và đích ngay khi lập.
+
+HOFF dùng quy tắc Phân ca hiện có. Nghỉ tuần, Nghỉ thường/Hủy ca và Tự động lấy ca được chọn riêng cho cả ngày. Ngày nhiều ca chỉ thay ca đã chọn, cấm trùng giờ, việc hoán đổi với đồng nghiệp giới hạn một cặp và cần chính người đó xác nhận. Trên QA ngày 24 và 25 sau duyệt thành ngày nghỉ, ngày 28 tự động không có chốt nên không có công. Chưa có phép đối chiếu tính từng tổ hợp này trên Trial.
+
+Đã kiểm tra API, TypeScript, ESLint, kiểm thử web và kịch bản PostgreSQL `apps/api/test/attendance-approval.integration.cjs` gồm 26 đơn và 28 lượt tính lại. Không cần migration.

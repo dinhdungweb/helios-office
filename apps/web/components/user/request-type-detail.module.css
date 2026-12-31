@@ -1,4 +1,19 @@
 .recorded {margin:0;padding:var(--space-8);color:var(--color-text-secondary);}
+.calendarTable[role="table"] {max-width:100%;min-width:0;overflow-x:auto;padding:0 0 18px;}
+.calendarTable > [role="rowgroup"] {display:table;table-layout:fixed;width:100%;min-width:var(--request-grid-min,760px);border-collapse:collapse;}
+.calendarTable[data-request-grid="shift_change"] {--request-grid-min:1144px;}
+.calendarTable[data-request-grid="shift_extension"],.calendarTable[data-request-grid="absence"] {--request-grid-min:1040px;}
+.calendarTable[data-request-grid="overtime"] {--request-grid-min:1202px;}
+.calendarTable > [role="rowgroup"] > [role="row"] {display:table-row;min-height:0;border-color:#e5e7e9;}
+.calendarTable [role="row"] > :is([role="columnheader"],[role="cell"]) {
+  display:table-cell;
+  padding:var(--space-5) var(--space-8);
+  vertical-align:middle;
+  white-space:pre-line;
+  overflow-wrap:anywhere;
+  font-weight:var(--font-weight-base);
+}
+.calendarTable [role="row"] > [role="columnheader"] {font-weight:var(--font-weight-strong);}
 .attendance {overflow-x:auto;padding:0;}
 .attendance > [role="rowgroup"] {display:table;width:100%;border-collapse:collapse;}
 .attendance > [role="rowgroup"] > [role="row"] {display:table-row;}
@@ -10,11 +25,6 @@
   vertical-align:middle;
   font-weight:var(--font-weight-base);
 }
-.overtime {overflow-x:auto;padding:0;}
-.overtime>[role="rowgroup"] {min-width:1100px;}
-.overtime [role="row"] {grid-template-columns:100px 128px 100px 96px 72px 86px 180px 160px minmax(160px,1fr);gap:0;min-height:40px;padding:0;}
-.overtime [role="columnheader"],.overtime [role="cell"] {padding:var(--space-6) var(--space-8);overflow-wrap:anywhere;}
-.overtime [role="cell"] {font-weight:var(--font-weight-base);}
 .general {--overtime-review-text:#2b6ad1;--overtime-review-background:#cde0ff;--overtime-step-pending-text:#ffb014;--overtime-step-pending-background:#ffefcf;--overtime-step-approved-text:#13ce74;--overtime-step-approved-background:#c5f1dc;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px;padding:var(--space-8);}
 .general :global(.request-field) {gap:var(--space-5);}
 .general :global(.request-badge--pending) {display:inline-flex;align-items:center;height:20px;min-height:20px;padding:0 var(--space-5);border-radius:var(--radius-xs);font-size:11px;line-height:20px;color:var(--overtime-review-text);background:var(--overtime-review-background);}

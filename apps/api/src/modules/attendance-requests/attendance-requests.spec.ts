@@ -185,6 +185,13 @@ describe("Shift exchanges and compensatory overtime", () => {
     db.approvalAssignees.push(consent);
     await rejects(handlers.shiftChange.onApproved(request, context), "chưa xác nhận");
     consent.step.round = 2;
+    db.employees[1].userAccount.accountStatus = "locked";
+    await rejects(handlers.shiftChange.onApproved(request, context), "tài khoản hoạt động");
+    db.employees[1].userAccount.accountStatus = "active";
+    db.employees[1].departmentId = "other";
+    await rejects(handlers.shiftChange.onApproved(request, context), "cùng phòng ban");
+    expect(db.adjustments).toHaveLength(0);
+    db.employees[1].departmentId = "team";
     await handlers.shiftChange.onApproved(request, context);
     expect(db.assignments).toEqual(expect.arrayContaining([
       expect.objectContaining({ employeeId: "staff", shiftId: "night" }),
@@ -517,6 +524,88 @@ describe("CheckinOutRequestHandler (LV-20)", () => {
 });
 
 describe("ShiftChangeRequestHandler (LV-19)", () => {
+  it.each(["off", "cancel", "auto"])("applies %s to only the requested day and then restores the prior shift", async (option) => {
+    const { handlers, context, db, asRequest, runDeferred, recalc } = setup();
+    db.assignments.push({ employeeId: "staff", date: dbDate(TUE), shiftId: "hc", note: "Gốc" });
+    const { payload } = await handlers.shiftChange.prepare({ date: TUE, fromShiftId: "hc", toShiftIds: [option] }, context);
+    const request = asRequest("shift_change", payload);
+    expect(payload.fromShift).toMatchObject({ startMinute: 480, endMinute: 1020 });
+    await handlers.shiftChange.onApproved(request, context);
+    expect(db.plans[0].config).toMatchObject({ sourceRequestId: request.id, rows: [{ date: TUE, employeeIds: ["staff"], slots: { fixed: [option] } }] });
+    expect((await resolveDay(context.tx, "staff", TUE)).shift).toBeNull();
+    expect((await resolveDay(context.tx, "staff", WED)).shift?.id).toBe("hc");
+    await handlers.shiftChange.onCancelledAfterApproval(request, context);
+    expect((await resolveDay(context.tx, "staff", TUE)).shift?.id).toBe("hc");
+    expect(db.assignments[0].note).toBe("Gốc");
+    expect(db.plans[0].active).toBe(false);
+    expect(db.adjustments[0].revokedAt).toBeInstanceOf(Date);
+    await runDeferred();
+    expect(recalc.request.mock.calls.map(([value]) => value.from)).toEqual([TUE, TUE]);
+  });
+
+  it("preserves all chosen hours, treats multiple targets as mixed, and reverts only its own changes", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const { payload, summary } = await handlers.shiftChange.prepare({
+      entries: [{ date: TUE, toShiftIds: ["night", "early"] }, { date: WED, toShiftId: "night" }]
+    }, context);
+    const request = asRequest("shift_change", payload);
+    expect(summary.subType).toBe("mixed");
+    expect(handlers.shiftChange.conditionRecord(request).to_shift).toBe("mixed");
+    expect(payload.entries?.[0].toShifts).toMatchObject([
+      { code: "S", startMinute: 360, endMinute: 600 }, { code: "CD", startMinute: 1320, endMinute: 360 }
+    ]);
+    await handlers.shiftChange.onApproved(request, context);
+    expect(db.plans[0].config.rows[0].slots.fixed).toEqual(["early", "night"]);
+    expect((await resolveDay(context.tx, "staff", WED)).shift?.id).toBe("night");
+    await handlers.shiftChange.onCancelledAfterApproval(request, context);
+    expect(db.assignments).toHaveLength(0);
+    expect(db.plans[0].active).toBe(false);
+  });
+
+  it("replaces just the selected source when two shifts are assigned to the same day", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const plan = await handlers.shiftRegistration.prepare({ entries: [{ date: TUE, shiftId: "hc" }, { date: TUE, shiftId: "night" }] }, context);
+    await handlers.shiftRegistration.onApproved(asRequest("shift_registration", plan.payload), context);
+    await rejects(handlers.shiftChange.prepare({ date: TUE, fromShiftId: "night", toShiftIds: ["off"] }, context), "riêng cho cả ngày");
+    await rejects(handlers.shiftChange.prepare({ date: TUE, fromShiftId: "night", toShiftIds: ["early"] }, context), "trùng giờ");
+    const { payload } = await handlers.shiftChange.prepare({ date: TUE, fromShiftId: "hc", toShiftIds: ["early"] }, context);
+    const request = asRequest("shift_change", payload);
+    await handlers.shiftChange.onApproved(request, context);
+    expect(db.plans[1].config.rows[0].slots.fixed).toEqual(["early", "night"]);
+    await handlers.shiftChange.onCancelledAfterApproval(request, context);
+    expect(db.plans.map(plan => plan.active)).toEqual([true, false]);
+  });
+
+  it("rejects ambiguous, duplicate, overlapping and stale selections before writing to the schedule", async () => {
+    const { handlers, context, db, asRequest } = setup();
+    const change = handlers.shiftChange;
+    await rejects(change.prepare({ date: TUE, toShiftId: "night", toShiftIds: ["early"] }, context), "một danh sách");
+    await rejects(change.prepare({ date: TUE, toShiftIds: ["off", "night"] }, context), "riêng cho cả ngày");
+    await rejects(change.prepare({ date: TUE, toShiftIds: ["early", "early"] }, context), "chưa hợp lệ");
+    await rejects(change.prepare({ date: TUE, toShiftIds: ["early", "hc"] }, context), "trùng giờ");
+    await rejects(change.prepare({ date: TUE, toShiftIds: ["night"], exchangeDate: SAT }, context), "lịch của người đổi");
+    const { payload } = await change.prepare({ date: TUE, toShiftId: "night" }, context);
+    db.shifts[1].startMinute += 5;
+    await rejects(change.onApproved(asRequest("shift_change", payload), context), "đã thay đổi");
+    expect(db.assignments).toHaveLength(0);
+    expect(db.adjustments).toHaveLength(0);
+  });
+
+  it("snapshots the colleague's hours and excludes locked or out-of-department colleagues", async () => {
+    const { handlers, context, db } = setup();
+    const args = { date: TUE, colleagueId: "peer", exchangeDate: WED };
+    const peer = { ...db.employees[0], id: "peer", fullName: "QA", departmentId: "other", userAccount: { accountStatus: "active" } };
+    db.employees.push(peer);
+    await rejects(handlers.shiftChange.prepare(args, context), "cùng phòng ban");
+    peer.departmentId = "team";
+    peer.userAccount.accountStatus = "locked";
+    await rejects(handlers.shiftChange.prepare(args, context), "tài khoản hoạt động");
+    peer.userAccount.accountStatus = "active";
+    db.assignments.push({ employeeId: "peer", date: dbDate(WED), shiftId: "night" });
+    const { payload } = await handlers.shiftChange.prepare(args, context);
+    expect(payload).toMatchObject({ exchange: { employeeName: "QA", date: WED }, fromShift: { startMinute: 480, endMinute: 1020 }, toShift: { startMinute: 1320, endMinute: 360 } });
+  });
+
   it("does not overwrite a different shift on submission or after scheduling changes during approval", async () => {
     const { handlers, context, db, asRequest } = setup();
     const input = { date: TUE, fromShiftId: "hc", toShiftId: "night" };

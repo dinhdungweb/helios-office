@@ -20,16 +20,13 @@ import { ArrowSquareOut, CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt
 import { cancelRequestAction, commentRequestAction, decideRequestAction, finalRequestDecisionAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, submitRequestsOnBehalfAction, type ActionResult } from "@/lib/request-actions";
 import {
   ACTION_LABEL,
-  BUSINESS_TRIP_TYPES,
   formatDate,
   formatDateTime,
   formatDays,
-  formatMoney,
   formatQuantity,
   initials,
   REQUEST_FORM_SLUG,
   requestRange,
-  type BusinessTripPayload,
   type RequestDetail,
   type RequestStep,
   type TimelineEntry
@@ -197,6 +194,8 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
   const assigned = request.steps.find((step) => step.id === permissions.myStepId)?.assignees.map((person) => person.id) ?? [];
   const payload = request.payload;
   const fact = typeFact(request);
+  const calendarRequest = ["checkin_out", "leave", "absence", "overtime", "business_trip", "shift_change", "shift_extension", "work_regime"].includes(request.type);
+  const hasDetailGrid = request.type !== "business_trip" && request.type !== "work_regime";
 
   const run = (work: () => Promise<ActionResult>) => {
     setError(null);
@@ -222,7 +221,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
   const canAct = permissions.canMakeFinalDecision || permissions.myStepId || permissions.canEdit || permissions.canSubmit || permissions.canSubmitOnBehalf || permissions.canRecall || permissions.canCancel;
 
   return (
-    <section className={`request-detail-page ${styles.detailFrame}${embedded ? ` ${styles.embedded}` : ""}`} aria-label={`Chi tiết ${request.title} ${request.code}`}>
+    <section className={`request-detail-page ${styles.detailFrame}${embedded ? ` ${styles.embedded}` : ""}`} data-calendar-detail={calendarRequest && !embedded && tab === "detail" || undefined} aria-label={`Chi tiết ${request.title} ${request.code}`}>
       <header className="request-detail-tabs">
         <nav role="tablist" aria-label="Nội dung đơn">
           <button className={tab === "detail" ? "is-active" : undefined} type="button" role="tab" aria-selected={tab === "detail"} onClick={() => setTab("detail")}>
@@ -244,7 +243,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
                   className="request-action-approve"
                   type="button"
                   disabled={working}
-                  onClick={event => {if(request.type === "overtime"){event.currentTarget.focus();setOvertimeDecision("step");}else run(() => decideRequestAction({ stepId: permissions.myStepId!, action: "approve", version: request.version, requestId: request.id }));}}
+                  onClick={event => {if(calendarRequest){event.currentTarget.focus();setOvertimeDecision("step");}else run(() => decideRequestAction({ stepId: permissions.myStepId!, action: "approve", version: request.version, requestId: request.id }));}}
                 >
                   <CheckCircle size={15} weight="duotone" aria-hidden="true" />
                   Duyệt
@@ -265,7 +264,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
               onClick={() => setShowForward((value) => !value)}><FlowArrow size={15} aria-hidden="true" /> Chuyển tiếp</button>}
             {permissions.canMakeFinalDecision ? (
               <>
-                <button type="button" disabled={working} onClick={event => {if(request.type === "overtime"){event.currentTarget.focus();setOvertimeDecision("final");}else setPending("final_approve");}}>Duyệt toàn đơn</button>
+                <button type="button" disabled={working} onClick={event => {if(calendarRequest){event.currentTarget.focus();setOvertimeDecision("final");}else setPending("final_approve");}}>Duyệt toàn đơn</button>
                 <button type="button" disabled={working} onClick={() => setPending("final_reject")}>Từ chối toàn đơn</button>
               </>
             ) : null}
@@ -353,7 +352,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
         <div className="request-detail-layout">
           <div className="request-detail-main">
             <Panel title="Thông tin chung">
-              {request.type === "overtime" ? <RequestOvertimeSummary request={request} onWorkflow={()=>setTab("workflow")}/> : <dl className="request-general-grid">
+              {calendarRequest ? <RequestOvertimeSummary request={request} onWorkflow={()=>setTab("workflow")}/> : <dl className="request-general-grid">
                 <div className="request-field-column">
                   <div className="request-field">
                     <dt>Họ và tên</dt>
@@ -410,28 +409,6 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
                   <dt>Ngày tạo</dt>
                   <dd>{formatDate(request.createdAt)}</dd>
                 </div>
-                {request.type === "business_trip" && (payload.travelType === "domestic" || payload.travelType === "international") && (
-                  <div className="request-field">
-                    <dt>Hình thức công tác</dt>
-                    <dd>{BUSINESS_TRIP_TYPES[payload.travelType]}</dd>
-                  </div>
-                )}
-                {request.type === "business_trip" && Boolean((payload as Partial<BusinessTripPayload>).charges?.length) && (
-                  <div className="request-field request-field--full">
-                    <dt>Phụ phí công tác</dt>
-                    <dd><ul>{(payload as Partial<BusinessTripPayload>).charges?.map(({ name, amount }, index) => (
-                      <li key={index}>{name} · {formatMoney(amount)}</li>
-                    ))}</ul></dd>
-                  </div>
-                )}
-                {request.type === "shift_change" && typeof payload.exchange === "object" && payload.exchange !== null && "date" in payload.exchange && (
-                  <div className="request-field request-field--full">
-                    <dt>Hoán đổi ca</dt>
-                    <dd>{formatDate(String(payload.date ?? ""))} ↔ {formatDate(String(payload.exchange.date))}
-                      {"employeeName" in payload.exchange && payload.exchange.employeeName ? ` · ${String(payload.exchange.employeeName)}` : ""}
-                    </dd>
-                  </div>
-                )}
                 {payload.compensatory && (
                   <div className="request-field request-field--full">
                     <dt>Nghỉ bù</dt>
@@ -461,12 +438,12 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
               </dl>}
             </Panel>
 
-            {request.type === "overtime"&&<>
-              <Panel title="Chi tiết"><RequestTypeDetailTable request={request}/></Panel>
+            {calendarRequest && <>
+              {hasDetailGrid && <Panel title="Chi tiết"><RequestTypeDetailTable request={request}/></Panel>}
               {payload.formExtras&&<Panel title="Trường tùy chỉnh"><dl className="request-general-grid"><RequestExtrasDetail details={payload.formExtras}/></dl></Panel>}
             </>}
 
-            {(request.type !== "overtime"||request.followers.length>0||permissions.canManageFollowers)&&<Panel title="Người theo dõi">
+            {(!calendarRequest||request.followers.length>0||permissions.canManageFollowers)&&<Panel title="Người theo dõi">
               {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p className="request-detail-panel-empty">Chưa có người theo dõi.</p>}
               {permissions.canManageFollowers && (editingFollowers ? (
                 <>
@@ -492,10 +469,10 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
               ))}
             </Panel>}
 
-            <Panel title={request.type === "overtime"?"Đính kèm":"File đính kèm"}>
+            <Panel title={calendarRequest?"Đính kèm":"File đính kèm"}>
               {request.attachments.length ? <ul>{request.attachments.map((file) => (
                 <li key={file.id}><a href={`/api/files/${encodeURIComponent(file.id)}?download=1`}>{file.fileName}</a></li>
-              ))}</ul> : <p className="request-detail-panel-empty">{request.type === "overtime"?"Bạn không có file đính kèm nào":"Chưa có file đính kèm."}</p>}
+              ))}</ul> : <p className="request-detail-panel-empty">{calendarRequest?"Bạn không có file đính kèm nào":"Chưa có file đính kèm."}</p>}
               {permissions.canAttach ? (
                 <form onSubmit={(event) => {
                   event.preventDefault();
@@ -518,7 +495,7 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
               ) : null}
             </Panel>
 
-            {request.type !== "overtime"&&<Panel title="Chi tiết">
+            {!calendarRequest&&<Panel title="Chi tiết">
               <RequestTypeDetailTable request={request} />
             </Panel>}
           </div>

@@ -4,6 +4,7 @@ import {
   formatDate,
   formatMoney,
   minuteLabel,
+  shiftChangeDetail,
   type BusinessTripPayload,
   type ProposalPayload,
   formatHours,
@@ -57,6 +58,16 @@ export function typeFact(request: RequestDetail): { label: string; value: string
 }
 
 type Table = { label: string; headers: string[]; rows: Array<{ key: string; cells: string[] }> };
+
+// Percentages from the Trial detail grids. The last column takes the remaining space.
+const columnWidths: Record<string, number[]> = {
+  shift_change: [35, 14, 17],
+  checkin_out: [20.55, 16.77, 16.75, 29.54],
+  leave: [30.65, 30.65, 16.87],
+  absence: [16.52, 10, 10, 19.31, 16.82, 12.51],
+  shift_extension: [14.87, 22.08, 13.68, 13.54, 14.78],
+  overtime: [10.56, 11.72, 10.06, 9.96, 7.73, 6.51, 19.19, 16.44]
+};
 
 function leaveDetail({ ranges = [], days = [], wholeRanges }: Partial<LeavePayload>): Table {
   // LV-40 keeps the original intervals for unsplit requests. For split ones,
@@ -173,14 +184,8 @@ function table(request: RequestDetail): Table | null {
         ]
       };
     }
-    case "shift_change": {
-      const item = payload as Partial<ShiftChangePayload>;
-      return {
-        label: "Đổi ca",
-        headers: ["Ngày", "Ca hiện tại", "Đổi sang"],
-        rows: (item.entries ?? [item]).map((entry, index) => ({ key: String(index), cells: [formatDate(entry.date), entry.fromShift ? `${entry.fromShift.code} · ${entry.fromShift.name}` : "Ngày nghỉ", entry.toShift ? `${entry.toShift.code} · ${entry.toShift.name}` : ""] }))
-      };
-    }
+    case "shift_change":
+      return shiftChangeDetail(payload as Partial<ShiftChangePayload>);
     case "business_trip": {
       const item = payload as Partial<BusinessTripPayload>;
       return {
@@ -296,18 +301,19 @@ export function RequestTypeDetailTable({ request }: { request: RequestDetail }) 
   }
   const data = table(request);
   if (!data) return null;
-  const tableStyle = request.type === "overtime" ? styles.overtime : data.headers.length > 4 ? styles.attendance : "";
+  const widths = columnWidths[request.type];
+  const tableStyle = widths ? styles.calendarTable : data.headers.length > 4 ? styles.attendance : "";
   const recorded = request.type === "checkin_out" ? (request.payload as Partial<CheckinOutPayload>).recorded : undefined;
   return (
     <>
     {recorded && (recorded.checkIn || recorded.checkOut) && (
       <p className={styles.recorded}>Đã ghi nhận {formatTime(recorded.checkIn) || "—"} – {formatTime(recorded.checkOut) || "—"}</p>
     )}
-    <div className={`request-detail-table ${tableStyle}`} role="table" aria-label={data.label}>
+    <div className={`request-detail-table ${tableStyle}`} data-request-grid={request.type} role="table" aria-label={data.label}>
       <div role="rowgroup">
         <div role="row">
           {data.headers.map((header, index) => (
-            <span role="columnheader" key={index}>
+            <span role="columnheader" key={index} style={widths?.[index] ? { width: `${widths[index]}%` } : undefined}>
               {header}
             </span>
           ))}

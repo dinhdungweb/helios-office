@@ -83,6 +83,9 @@ export class ShiftChangePayloadDto {
   @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
   @ApiPropertyOptional({ description: "Source shift displayed when the requester chose a replacement." }) @IsOptional() @IsString() @MaxLength(100) fromShiftId?: string;
   @ApiPropertyOptional({ description: "The shift to work instead for a change on the same day." }) @IsOptional() @IsString() toShiftId?: string;
+  @ApiPropertyOptional({ description: "Replacement shifts or one day option (off, cancel, auto).", type: [String] })
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(10) @ArrayUnique() @IsString({ each: true }) @MaxLength(100, { each: true })
+  toShiftIds?: string[];
   @IsOptional() @IsDateString({ strict: true }) @Matches(DATE) exchangeDate?: string;
   @IsOptional() @IsString() @MaxLength(100) colleagueId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(5000) reason?: string;

@@ -93,6 +93,27 @@
   --request-width: 1178px;
   --request-height: 557px;
 }
+.form[data-request-type="shift_change"]:has(:global(.request-shift-change-row.is-colleague)) {
+  --request-width: 1236px;
+}
+.form :global(.request-change-targets) { min-width: 0; }
+.form :global(.request-change-targets [role="group"]) { padding: var(--space-5) var(--space-8); }
+.form :global(.request-change-targets [role="group"] > button) {
+  display: block;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
+  font-style: italic;
+  color: var(--color-text-secondary);
+}
+.form :global(.request-change-targets [role="group"] > button)::first-line {
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-base);
+  font-style: normal;
+  color: var(--color-text-primary);
+}
+.form :global(.request-change-targets [aria-pressed="true"]) { background: var(--color-surface-strong); }
+.form :global(.request-change-targets [data-placeholder]) { color: var(--color-text-secondary); }
 .form[data-request-type="shift_extension"] { --request-width: 1416px; }
 .form[data-request-type="work_regime"] {
   --request-width: 582px;
@@ -244,6 +265,23 @@
   }
   .form :global(.request-shift-change-row:not(.is-colleague)) {
     grid-template-columns: minmax(0, 224fr) minmax(0, 317fr) minmax(0, 159fr) minmax(0, 383fr) 30px;
+  }
+  .form :global(.request-shift-change-row.is-colleague) {
+    grid-template-columns: repeat(2, minmax(0, 271fr)) minmax(0, 162fr) minmax(0, 230fr) minmax(0, 200fr) 30px;
+  }
+  .form :global(.request-shift-change-row .leave-row-remove) { align-self: end; margin-bottom: 7px; }
+  .form :global(.request-shift-change-row .request-date-clear:not(:focus-visible)) { visibility: hidden; }
+  .form :global(.request-shift-change-row .request-date-field-control:is(:hover, :focus-within) .request-date-clear) { visibility: visible; }
+  .form :global(.request-shift-change-row .request-date-field-control:not(:hover, :focus-within) .form-date-button) { padding-inline-end: 12px; }
+  .form :global(.leave-create-section--shift:has(.request-shift-change-row)) { position: relative; }
+  .form :global(.request-colleague-note) {
+    position: absolute;
+    top: 57px;
+    left: 566px;
+    max-width: 450px;
+  }
+  .form :global(.request-shift-change-row + .leave-add-time + .request-colleague-note + .leave-simple-description) {
+    margin-top: 10px;
   }
   .form :global(.leave-create-grid--shift-plan.is-extension) {
     grid-template-columns: repeat(3, minmax(0, 250fr)) minmax(0, 308fr) minmax(0, 250fr) 20px;

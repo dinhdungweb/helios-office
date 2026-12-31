@@ -1,3 +1,9 @@
+## 31/12/2026 · AT-24 / AT-22 / LV-19 / LV-33 · Tám loại đơn và lịch sau đổi ca
+
+Chrome HELIOSOFFICIAL đã mở và hủy đủ tám hộp từ lịch production, đối chiếu chi tiết của tám đơn QA trên Trial. Thử lịch tạm 1102, đơn 45 từ [JGA] sang BACKOFFICE và hoàn duyệt. Tách các số đo cấu hình, quyền và tính công theo môi trường trong [báo cáo](test-reports/2026-12-31-at24-shift-change.md).
+
+HOFF QA kiểm tra bằng nhân viên và quản lý. Bổ sung nhãn người duyệt, bước duyệt, hộp xem xét trước quyết định, bảng đổi ca có người đổi và giờ lưu lúc lập đơn. Hỗ trợ chọn nhiều ca đích hoặc một lựa chọn cho cả ngày. Kiểm tra lại lịch và tư cách đồng nghiệp trước khi ghi. Không đổi quy trình hoặc tạo đơn trên nhân sự production.
+
 ## 30/12/2026 · AT-24 / AT-22 · Gửi tám loại đơn từ Công cá nhân
 
 Đối chiếu Chrome HELIOSOFFICIAL, tám hộp tạo đơn từ lịch Trial và HOFF, hai vai trò HOFF QA. Căn lại khung, nút, trường theo lý do và nội dung chi tiết. Khi gửi kiểm tra giờ công tác, lý do từng ca tăng, các chiều làm theo chế độ và ca gốc. Không ghi đè lịch đã thay đổi khi chờ duyệt. Giữ lưu nháp tại trang Đơn từ.

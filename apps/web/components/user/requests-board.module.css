@@ -386,6 +386,26 @@
   overflow-wrap: anywhere;
 }
 
+.detailFrame[data-calendar-detail] :global(.request-detail-panel) { border: 0; }
+.detailFrame[data-calendar-detail] :global(.request-detail-panel-header) { min-height: 57px; }
+@media (min-width: 1021px) {
+  .detailFrame[data-calendar-detail] {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 62px);
+  }
+  .detailFrame[data-calendar-detail] :global(.request-detail-tabs) { min-height: 48px; flex: none; }
+  .detailFrame[data-calendar-detail] :global(.request-detail-layout) {
+    overflow-y: auto;
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+    scrollbar-gutter: stable;
+    grid-template-columns: minmax(0, calc((100% - var(--space-5)) * 2 / 3)) minmax(0, 1fr);
+  }
+  .detailFrame[data-calendar-detail] :global(.request-detail-layout)::-webkit-scrollbar { width: 6px; }
+  .detailFrame[data-calendar-detail] :global(.request-detail-layout)::-webkit-scrollbar-thumb { background: var(--color-border-strong); border-radius: var(--radius-md); }
+}
+
 .embedded :global(.request-detail-layout) {
   grid-template-columns: minmax(0, 1fr);
 }

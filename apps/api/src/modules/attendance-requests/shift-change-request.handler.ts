@@ -4,14 +4,19 @@ import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type 
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
 import { ShiftChangeEntriesDto, ShiftChangePayloadDto } from "./attendance-requests.dto";
 import { assertPeriodsOpen, dbDate, parsePayload, recalculateLater, resolveDay, revokeAdjustments, sameTypeRequests } from "./request-day";
-import { applyShiftExchange, prepareShiftExchange, undoShiftExchange, type ShiftExchange, type ShiftRef } from "./shift-exchange";
+import { applyShiftExchange, prepareShiftExchange, shiftSnapshot, undoShiftExchange, type ShiftExchange, type ShiftRef } from "./shift-exchange";
+import { applyChangePlan, assertUnchangedShifts, needsChangePlan, replacementFor } from "./shift-change-targets";
 
-export type ShiftChangeEntry = { date: string; fromShift: ShiftRef | null; toShift: ShiftRef; reason: string | null; exchange?: ShiftExchange };
+export type ShiftChangeEntry = {
+  date: string; fromShift: ShiftRef | null; toShift: ShiftRef; reason: string | null; exchange?: ShiftExchange;
+  fromShifts?: ShiftRef[]; toShifts?: ShiftRef[];
+};
 export type ShiftChangePayload = ShiftChangeEntry & { entries?: ShiftChangeEntry[] };
 
 export function shiftChangePayloadOf(request: Pick<Request, "payload">): ShiftChangePayload {
   const payload = (request.payload ?? {}) as Partial<ShiftChangePayload>;
-  return { date: payload.date ?? "", fromShift: payload.fromShift ?? null, toShift: payload.toShift ?? { id: "", code: "", name: "" }, reason: payload.reason ?? null, exchange: payload.exchange, entries: payload.entries };
+  return { date: payload.date ?? "", fromShift: payload.fromShift ?? null, toShift: payload.toShift ?? { id: "", code: "", name: "" },
+    fromShifts: payload.fromShifts, toShifts: payload.toShifts, reason: payload.reason ?? null, exchange: payload.exchange, entries: payload.entries };
 }
 
 // What the schedule held on the date before the approved change, kept to put it back on cancel.
@@ -44,14 +49,16 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
       const prepared = [];
       for (const entry of dto.entries) prepared.push(await this.prepare({ ...entry, reason: dto.reason }, context));
       const entries = prepared.map(({ payload }) => payload);
+      const codes = new Set(entries.flatMap(entry => (entry.toShifts ?? [entry.toShift]).map(shift => shift.code)));
       return {
         payload: { ...entries[0], entries, reason: dto.reason?.trim() || null },
-        summary: { title: `Đổi ca ${entries.length} ngày`, subType: new Set(entries.map(({ toShift }) => toShift.code)).size === 1 ? entries[0].toShift.code : "mixed", fromDate: dbDate(dates[0]), toDate: dbDate(dates[dates.length - 1]), quantity: entries.length, unit: "day" }
+        summary: { title: `Đổi ca ${entries.length} ngày`, subType: codes.size === 1 ? entries[0].toShift.code : "mixed", fromDate: dbDate(dates[0]), toDate: dbDate(dates[dates.length - 1]), quantity: entries.length, unit: "day" }
       };
     }
     const dto = await parsePayload(ShiftChangePayloadDto, raw, "Thông tin đơn đổi ca chưa hợp lệ: cần ngày (YYYY-MM-DD) và ca muốn đổi sang.");
     const { tx, requesterId } = context;
     if (dto.colleagueId || (dto.exchangeDate && dto.exchangeDate !== dto.date)) {
+      if (dto.toShiftIds || dto.toShiftId) throw new BadRequestException("Khi hoán đổi, ca muốn làm được lấy từ lịch của người đổi.");
       if (!dto.exchangeDate) throw new BadRequestException("Hãy chọn ngày hoán đổi.");
       const pair = await prepareShiftExchange(context, dto.date, dto.exchangeDate, dto.colleagueId);
       const dates = [dto.date, dto.exchangeDate].sort();
@@ -61,15 +68,17 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
       };
     }
 
-    if (!dto.toShiftId) throw new BadRequestException("Hãy chọn ca muốn đổi sang.");
-    const target = await tx.shift.findUnique({ where: { id: dto.toShiftId }, select: { id: true, code: true, name: true, status: true } });
-    if (!target || target.status !== "active") throw new BadRequestException("Ca muốn đổi sang không tồn tại hoặc đã ngừng sử dụng.");
+    if (dto.toShiftIds && dto.toShiftId) throw new BadRequestException("Chỉ gửi một danh sách ca muốn làm.");
+    const ids = dto.toShiftIds ?? (dto.toShiftId ? [dto.toShiftId] : []);
+    if (!ids.length) throw new BadRequestException("Hãy chọn ca muốn đổi sang.");
     const day = await resolveDay(tx, requesterId, dto.date);
     if (!day.employed) throw new BadRequestException(`Ngày ${dto.date} bạn chưa (hoặc không còn) làm việc tại công ty.`);
-    if (dto.fromShiftId && dto.fromShiftId !== day.shift?.id) {
+    const scheduled = day.shifts ?? [];
+    const source = dto.fromShiftId ? scheduled.find(shift => shift.id === dto.fromShiftId) : day.shift;
+    if (dto.fromShiftId && !source) {
       throw new BadRequestException(`Ca cần đổi ngày ${dto.date} không khớp lịch làm việc. Hãy chọn lại ca.`);
     }
-    if ((!day.shifts || day.shifts.length === 1) && day.shift?.id === target.id) throw new BadRequestException(`Ngày ${dto.date} bạn đã làm ca ${target.code}.`);
+    const { targets } = await replacementFor(tx, scheduled, source?.id, ids);
 
     const other = (await sameTypeRequests(tx, this.type, requesterId, dto.date, dto.date, context.requestId)).find((item) => {
       const payload = shiftChangePayloadOf(item);
@@ -78,11 +87,13 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
     if (other) throw new BadRequestException(`Ngày ${dto.date} đã có đơn đổi ca ${other.code}.`);
     await assertPeriodsOpen(tx, [dto.date], "đơn đổi ca");
 
-    const fromShift = day.shift ? { id: day.shift.id, code: day.shift.code, name: day.shift.name } : null;
-    const toShift = { id: target.id, code: target.code, name: target.name };
+    const fromShift = source ? shiftSnapshot(source) : null;
+    const toShift = targets[0];
     return {
-      payload: { date: dto.date, fromShift, toShift, reason: dto.reason?.trim() || null },
-      summary: { title: `Đổi ca ${fromShift?.code ?? "nghỉ"} → ${toShift.code}`, subType: toShift.code, fromDate: dbDate(dto.date), toDate: dbDate(dto.date), quantity: null, unit: null }
+      payload: { date: dto.date, fromShift, toShift, reason: dto.reason?.trim() || null,
+        ...(scheduled.length > 1 ? { fromShifts: scheduled.map(shiftSnapshot) } : {}),
+        ...(targets.length > 1 ? { toShifts: targets } : {}) },
+      summary: { title: `Đổi ca ${fromShift?.code ?? "nghỉ"} → ${targets.map(shift => shift.code).join(", ")}`, subType: targets.length > 1 ? "mixed" : toShift.code, fromDate: dbDate(dto.date), toDate: dbDate(dto.date), quantity: null, unit: null }
     };
   }
 
@@ -96,7 +107,7 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
   conditionRecord(request: Request) {
     const payload = shiftChangePayloadOf(request);
     const entries = payload.entries ?? [payload];
-    const to = [...new Set(entries.map(({ toShift }) => toShift.code))];
+    const to = [...new Set(entries.flatMap(entry => (entry.toShifts ?? [entry.toShift]).map(shift => shift.code)))];
     const from = [...new Set(entries.map(({ fromShift }) => fromShift?.code ?? null))];
     return { to_shift: to.length === 1 ? to[0] : "mixed", from_shift: from.length === 1 ? from[0] : "mixed" };
   }
@@ -119,22 +130,28 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
       recalculateLater(this.recalc, { ...request, requesterId: payload.exchange.employeeId }, context, [payload.exchange.date]);
       return;
     }
-    const target = await tx.shift.findUnique({ where: { id: payload.toShift.id }, select: { status: true } });
-    if (!target || target.status !== "active") throw new BadRequestException(`Ca ${payload.toShift.code} đã ngừng sử dụng, không duyệt đơn đổi ca được.`);
-
+    await assertPeriodsOpen(tx, [payload.date], "đơn đổi ca");
     const key = { employeeId_date: { employeeId: request.requesterId, date: dbDate(payload.date) } };
     const existing = await tx.shiftAssignment.findUnique({ where: key, select: { shiftId: true, note: true } });
     const effective = await resolveDay(tx, request.requesterId, payload.date);
-    if (payload.fromShift && payload.fromShift.id !== effective.shift?.id) {
-      throw new BadRequestException(`Lịch làm việc ngày ${payload.date} đã thay đổi. Hãy kiểm tra lại ca trước khi duyệt.`);
-    }
+    if (!effective.employed) throw new BadRequestException("Ngày cần đổi nằm ngoài thời gian làm việc.");
+    const scheduled = effective.shifts ?? [];
+    // Legacy requests could start from a day off. A new submission must have a source shift.
+    assertUnchangedShifts(payload.fromShifts ?? (payload.fromShift ? [payload.fromShift] : []), scheduled, payload.date);
+    const requested = payload.toShifts ?? [payload.toShift];
+    const { targets, slots } = await replacementFor(tx, scheduled, payload.fromShift?.id, requested.map(shift => shift.id));
+    assertUnchangedShifts(requested, targets, payload.date);
     const before: Before = { assignment: effective.fromPlan ? null : existing };
     const note = `Đổi ca theo đơn ${request.code}`;
-    await tx.shiftAssignment.upsert({
-      where: key,
-      create: { employeeId: request.requesterId, date: dbDate(payload.date), shiftId: payload.toShift.id, note, createdById: context.actorId ?? null },
-      update: { shiftId: payload.toShift.id, note }
-    });
+    if (needsChangePlan(payload)) {
+      await applyChangePlan(request, context, payload.date, slots);
+    } else {
+      await tx.shiftAssignment.upsert({
+        where: key,
+        create: { employeeId: request.requesterId, date: dbDate(payload.date), shiftId: payload.toShift.id, note, createdById: context.actorId ?? null },
+        update: { shiftId: payload.toShift.id, note }
+      });
+    }
     await tx.attendanceAdjustment.create({
       data: {
         employeeId: request.requesterId,
@@ -142,7 +159,7 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
         type: "shift_swap",
         punchesSet: false,
         before: before as Prisma.InputJsonValue,
-        reason: `${request.code} · Đổi ca ${payload.fromShift?.code ?? "nghỉ"} → ${payload.toShift.code}`,
+        reason: `${request.code} · Đổi ca ${payload.fromShift?.code ?? "nghỉ"} → ${requested.map(shift => shift.code).join(", ")}`,
         sourceRequestId: request.id,
         createdById: context.actorId ?? null
       }
@@ -161,7 +178,17 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
       return;
     }
     const entries = payload.entries ?? [payload];
-    for (const entry of entries) await this.restoreSingleShift(request, context, entry, Boolean(payload.entries));
+    const planned = entries.filter(needsChangePlan);
+    if (planned.length) {
+      const removed = await context.tx.shiftAssignmentPlan.updateMany({
+        where: { active: true, config: { path: ["sourceRequestId"], equals: request.id } },
+        data: { active: false, withdrawnAt: new Date() }
+      });
+      if (removed.count !== planned.length) throw new ConflictException("Lịch của đơn đổi ca đã thay đổi, không thể hoàn tác.");
+    }
+    for (const entry of entries) {
+      if (!needsChangePlan(entry)) await this.restoreSingleShift(request, context, entry, Boolean(payload.entries));
+    }
     await revokeAdjustments(request, context);
     recalculateLater(this.recalc, request, context, entries.map(({ date }) => date));
   }
@@ -170,8 +197,8 @@ export class ShiftChangeRequestHandler implements RequestTypeHandler<ShiftChange
     const { tx } = context;
     const record = await tx.attendanceAdjustment.findFirst({ where: { sourceRequestId: request.id, type: "shift_swap", revokedAt: null, employeeId: request.requesterId, workDate: dbDate(payload.date) }, select: { before: true } });
     const key = { employeeId_date: { employeeId: request.requesterId, date: dbDate(payload.date) } };
-    const current = await tx.shiftAssignment.findUnique({ where: key, select: { shiftId: true } });
-    if (!record || current?.shiftId !== payload.toShift.id) {
+    const current = await tx.shiftAssignment.findUnique({ where: key, select: { shiftId: true, note: true } });
+    if (!record || current?.shiftId !== payload.toShift.id || current.note !== `Đổi ca theo đơn ${request.code}`) {
       if (strict) throw new ConflictException(`Lịch ngày ${payload.date} đã thay đổi sau khi duyệt; không thể hoàn tác đơn.`);
       return;
     }

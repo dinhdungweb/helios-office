@@ -4,13 +4,16 @@ import { shiftConsentEmployee, shiftConsentNode, shiftExchangeOf } from "../appr
 import type { HandlerContext } from "../approvals/engine/request-types";
 import { assertPeriodsOpen, dbDate, resolveDay, type ResolvedDay, type Tx } from "./request-day";
 
-export type ShiftRef = { id: string; code: string; name: string };
+export type ShiftRef = { id: string; code: string; name: string; startMinute?: number; endMinute?: number };
 export type ShiftExchange = { date: string; employeeId: string; employeeName?: string };
 type Slot = { employeeId: string; date: string; beforeId: string | null; afterId: string | null };
 type Snapshot = NonNullable<ResolvedDay["assignment"]> | null;
 type PairPayload = { date: string; fromShift: ShiftRef | null; toShift: ShiftRef; exchange: ShiftExchange };
 
-const reference = (shift: ResolvedDay["shift"]): ShiftRef | null => shift ? { id: shift.id, code: shift.code, name: shift.name } : null;
+export function shiftSnapshot({ id, code, name, startMinute, endMinute }: Pick<NonNullable<ResolvedDay["shift"]>, "id" | "code" | "name" | "startMinute" | "endMinute">) {
+  return { id, code, name, startMinute, endMinute };
+}
+const reference = (shift: ResolvedDay["shift"]): ShiftRef | null => shift ? shiftSnapshot(shift) : null;
 const dayOff: ShiftRef = { id: "", code: "Nghỉ", name: "Ngày nghỉ" };
 
 export async function findShiftColleague(tx: Tx, requesterId: string, employeeId: string) {
@@ -30,6 +33,9 @@ export async function prepareShiftExchange(context: HandlerContext & { requestId
   const employeeId = colleague?.id ?? requesterId;
   const [first, second] = await Promise.all([resolveDay(tx, requesterId, date), resolveDay(tx, employeeId, exchangeDate)]);
   if (!first.employed || !second.employed) throw new BadRequestException("Ngày đổi nằm ngoài thời gian làm việc của nhân sự.");
+  if ([first, second].some(day => (day.shifts?.length ?? 0) > 1)) {
+    throw new BadRequestException("Chỉ hoán đổi một cặp ca. Ngày có nhiều ca cần đổi từng ca trên lịch của mình.");
+  }
   const fromShift = reference(first.shift);
   const toShift = reference(second.shift) ?? dayOff;
   if ((fromShift?.id ?? "") === toShift.id) throw new BadRequestException("Hai ngày có cùng ca. Hãy chọn ca khác để hoán đổi.");
@@ -73,6 +79,8 @@ export async function applyShiftExchange(request: Request, context: HandlerConte
   const { tx } = context;
   const colleague = shiftConsentEmployee(request);
   if (colleague) {
+    // Eligibility can change between the colleague's consent and the final approval.
+    await findShiftColleague(tx, request.requesterId, colleague);
     const consent = await tx.approvalAssignee.count({ where: {
       employeeId: colleague, status: "approved", onBehalfOfId: null,
       step: { requestId: request.id, nodeId: shiftConsentNode(request.id), round: request.round, status: "approved" }
@@ -85,7 +93,12 @@ export async function applyShiftExchange(request: Request, context: HandlerConte
   for (const slot of slots) {
     const { employeeId, date, beforeId, afterId } = slot;
     const day = await resolveDay(tx, employeeId, date);
-    if (!day.employed || (day.shift?.id ?? null) !== beforeId) throw new ConflictException("Ca đã thay đổi từ lúc lập đơn. Hãy lập lại đơn với lịch mới.");
+    const original = employeeId === request.requesterId && date === payload.date ? payload.fromShift : payload.toShift;
+    if (!day.employed || (day.shifts?.length ?? 0) > 1 || (day.shift?.id ?? null) !== beforeId ||
+      (original?.startMinute != null && original.startMinute !== day.shift?.startMinute) ||
+      (original?.endMinute != null && original.endMinute !== day.shift?.endMinute)) {
+      throw new ConflictException("Ca đã thay đổi từ lúc lập đơn. Hãy lập lại đơn với lịch mới.");
+    }
     const key = { employeeId, date: dbDate(date) };
     if (day.assignment) {
       const updated = await tx.shiftAssignment.updateMany({ where: { ...key, ...day.assignment }, data: { shiftId: afterId, note } });

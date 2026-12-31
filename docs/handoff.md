@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-24 / AT-22 / LV-19 / LV-33 · Đổi ca và chi tiết đơn
+
+Xem [đối chiếu tám đơn](test-reports/2026-12-31-at24-shift-change.md). Đã đo đủ hai bước của đơn đổi ca Trial 45 và hoàn duyệt cả đơn lẫn phân ca 1102. Bảng 553 đã về ban đầu. Hai bản ghi ở Chờ duyệt, chưa xóa vĩnh viễn. QA 13155 vẫn khóa. Đã xem nhóm 1117 từ phiên quản trị, chưa xác nhận đăng nhập lại BASIC trong lần này. Không dùng hồ sơ thật để thử duyệt trên production.
+
 ## 30/12/2026 · AT-24 / AT-22 · Tám loại đơn trên lịch nhân viên
 
 Xem [báo cáo đối chiếu](test-reports/2026-12-30-at24-eight-requests.md). Không đổi cấu hình Trial. Bảy đơn tạo hộ đã hoàn duyệt, bảng 553 về ban đầu. Để thử đường thành công của đổi ca trên Trial cần ngày có ca trong hạn. Không tự gửi thêm đơn ngoài phạm vi được phép. Thao tác bằng phiên BASIC lần này chưa được xác minh lại.
