@@ -49,11 +49,22 @@
   box-sizing: border-box;
 }
 .directory :global(.admin-user-filter-popover) {
-  width: 240px;
+  --filter-max-height: calc(100dvh - 168px - var(--mobile-nav-offset));
+  width: max-content;
+  max-height: var(--filter-max-height);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .directory :global(.admin-user-submenu) {
   overflow: auto;
-  max-height: min(460px, 60vh);
+  max-height: min(460px, 60vh, var(--filter-max-height));
+}
+@media (max-width: 540px) {
+  /* The stacked menu and its options share one scroll area above the bottom bar. */
+  .directory :global(.admin-user-submenu) {
+    max-height: none;
+    overflow: visible;
+  }
 }
 .directory .split {
   border: 1px solid currentColor;
@@ -213,7 +224,8 @@
   padding: var(--space-7);
   box-sizing: border-box;
 }
-.menu hr {
+.menu hr,
+.directory :global(.admin-user-filter-menu) > hr {
   width: 100%;
   border: 0;
   border-bottom: 1px solid var(--color-border-subtle);

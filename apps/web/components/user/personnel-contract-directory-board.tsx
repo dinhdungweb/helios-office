@@ -692,28 +692,33 @@ export function PersonnelContractDirectoryBoard({
                     <ListBullets size={17} weight="duotone" aria-hidden="true" />
                     <span>Chọn cột hiển thị</span>
                   </button>
+                  <hr />
                   <button
                     type="button"
                     role="menuitem"
                     onMouseEnter={() => setActiveFilterPanel(null)}
+                    onFocus={() => setActiveFilterPanel(null)}
                     onClick={() => {
                       setOrder({ index: 15, direction: -1 });
                       setCurrentPage(1);
                       setIsFilterOpen(false);
                     }}
                   >
-                    Bỏ sắp xếp
+                    <X size={17} weight="duotone" aria-hidden="true" />
+                    <span>Bỏ sắp xếp</span>
                   </button>
                   <button
                     type="button"
                     role="menuitem"
                     onMouseEnter={() => setActiveFilterPanel(null)}
+                    onFocus={() => setActiveFilterPanel(null)}
                     onClick={() => {
                       toggleColumn(defaults[tab]);
                       setIsFilterOpen(false);
                     }}
                   >
-                    Bỏ chọn cột hiển thị
+                    <X size={17} weight="duotone" aria-hidden="true" />
+                    <span>Bỏ chọn cột hiển thị</span>
                   </button>
                 </div>
 

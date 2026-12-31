@@ -1,3 +1,15 @@
+## 31/12/2026 · CT-01 / MB-01 · Bộ lọc danh sách hợp đồng
+
+Trên Chrome, menu Loại hợp đồng của 1Office Trial ở màn hình lớn và 390 px có đường phân cách và biểu tượng × trước hai mục Bỏ sắp xếp và Bỏ chọn cột hiển thị. HOFF trước khi sửa đặt chữ vào cột biểu tượng 22 px, khiến hai dòng cao 63 và 105 px. Cả năm dòng nay cao 40 px, chữ thẳng hàng. Khi hai phần của menu xếp dọc, toàn bộ danh sách cuộn cùng nhau phía trên thanh điều hướng dưới.
+
+Đã kiểm tra bằng tài khoản quản trị HOFF local trong cùng hồ sơ Chrome, có lọc theo phòng ban. Đo menu ở 320, 390, 430, 540, 541, 768, 844, 950, 1280 và 1920 px. Đã chọn mục cuối để sắp xếp ở 320 px và gộp nhóm ở 390 px, bỏ gộp, trả về sắp xếp theo ngày tạo và khôi phục cột vừa ẩn. Bộ lọc phòng ban được giữ nguyên. Đã thử Tab, Esc và xóa bộ lọc sau khi kiểm tra.
+
+## 31/12/2026 · MB-01 / HR-27 / HR-47 · Thẻ Ý thức làm việc trên điện thoại
+
+Trên Chrome ở 425 px, cả hồ sơ cá nhân và hồ sơ quản trị 1Office Trial có lề tiêu đề và bảng 16 px, khung hướng dẫn 12 px, nút Đã hiểu chữ trắng. Trên HOFF, các cột thu hẹp khoảng cách ở giữa và giữ 16 px ở hai mép. Nút dùng màu chữ chung của nút chính.
+
+Đã đo trên HOFF local ở hai vai trò tại 320, 390, 430 px và màn hình lớn, thêm 375 px cho nhân viên. Cả hàng tiêu đề và sáu hàng dữ liệu đều cách hai mép 16 px, không tràn ngang. Bấm Đã hiểu để ẩn hướng dẫn vẫn giữ lề. Đã thử chữ trắng trên cả chín màu trong hồ sơ cá nhân và khôi phục màu Cam.
+
 ## 31/12/2026 · AT-22 / AT-24 / LV-15 / LV-40 · Tám loại đơn trên production
 
 Đã thử bằng ba tài khoản nhóm Nhân viên, 8 đơn và 5 trường hợp đối chứng. Kiểm tra thêm ngày nghỉ không có ca, trạng thái lịch sau duyệt và phân quyền qua API. Mở lại trên Chrome cả hai lịch, đơn QA 1196 và tùy chọn chặn của Trial. Xem [bảng kết quả theo từng loại](test-reports/2026-12-31-at24-production.md).

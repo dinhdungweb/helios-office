@@ -376,13 +376,7 @@
   padding: var(--space-3) var(--space-7);
   font-weight: var(--font-weight-strong);
   color: var(--color-primary-contrast);
-  background: var(--indicator-value);
-}
-@supports (color: contrast-color(white)) {
-  .hint button:not(:hover) {
-    color: contrast-color(var(--color-primary));
-    background: var(--color-primary);
-  }
+  background: var(--color-primary);
 }
 .hint button:hover {
   background: color-mix(
@@ -447,9 +441,11 @@
   .metrics > div,
   .metrics > button {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) min(38%, 130px);
+    padding-inline: var(--space-8);
+    column-gap: var(--space-5);
   }
   .metrics > * > span {
-    margin-inline: var(--space-5);
+    margin-inline: 0;
   }
   .metrics > button > span:not(:first-child) {
     padding-inline: var(--space-5);
