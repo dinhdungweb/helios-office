@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
+import { REMEMBER_COOKIE, sessionCookieMaxAges } from "@/lib/remember-login";
 import { getServerEnv } from "@/lib/server-env";
 
 export const AUTH_COOKIE_NAMES = {
@@ -8,7 +9,8 @@ export const AUTH_COOKIE_NAMES = {
   idToken: "helios_id_token",
   authState: "helios_auth_state",
   pkceVerifier: "helios_pkce_verifier",
-  redirectTo: "helios_auth_redirect"
+  redirectTo: "helios_auth_redirect",
+  remember: REMEMBER_COOKIE
 } as const;
 
 export type KeycloakTokenSet = {
@@ -19,13 +21,14 @@ export type KeycloakTokenSet = {
   id_token?: string;
 };
 
-function cookieOptions(maxAge: number) {
+// Without a maxAge the cookie lasts until the browser closes.
+function cookieOptions(maxAge?: number) {
   return {
     httpOnly: true,
     sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge
+    ...(maxAge !== undefined && { maxAge })
   };
 }
 
@@ -93,12 +96,14 @@ async function persistSessionCookies(tokenSet: KeycloakTokenSet) {
     return;
   }
 
+  const ages = sessionCookieMaxAges(tokenSet, cookieStore.get(AUTH_COOKIE_NAMES.remember)?.value === "1");
+
   try {
     setCookie.call(
       cookieStore,
       AUTH_COOKIE_NAMES.accessToken,
       tokenSet.access_token,
-      cookieOptions(tokenSet.expires_in ?? 60 * 60)
+      cookieOptions(ages.access)
     );
 
     if (tokenSet.refresh_token) {
@@ -106,8 +111,12 @@ async function persistSessionCookies(tokenSet: KeycloakTokenSet) {
         cookieStore,
         AUTH_COOKIE_NAMES.refreshToken,
         tokenSet.refresh_token,
-        cookieOptions(tokenSet.refresh_expires_in ?? 30 * 24 * 60 * 60)
+        cookieOptions(ages.refresh)
       );
+    }
+
+    if (ages.refresh !== undefined) {
+      setCookie.call(cookieStore, AUTH_COOKIE_NAMES.remember, "1", cookieOptions(ages.refresh));
     }
 
     if (tokenSet.id_token) {
@@ -115,7 +124,7 @@ async function persistSessionCookies(tokenSet: KeycloakTokenSet) {
         cookieStore,
         AUTH_COOKIE_NAMES.idToken,
         tokenSet.id_token,
-        cookieOptions(tokenSet.refresh_expires_in ?? tokenSet.expires_in ?? 60 * 60)
+        cookieOptions(ages.refresh)
       );
     }
   } catch {
@@ -190,18 +199,21 @@ export function setTransientAuthCookies(
   response.cookies.set(AUTH_COOKIE_NAMES.redirectTo, redirectTo, options);
 }
 
-export function setSessionCookies(response: NextResponse, tokenSet: KeycloakTokenSet) {
+// `remember` is the "Ghi nhớ đăng nhập" box: ticked, the cookies outlive the browser window.
+export function setSessionCookies(response: NextResponse, tokenSet: KeycloakTokenSet, remember: boolean) {
+  const ages = sessionCookieMaxAges(tokenSet, remember);
   response.cookies.set(
     AUTH_COOKIE_NAMES.accessToken,
     tokenSet.access_token,
-    cookieOptions(tokenSet.expires_in ?? 60 * 60)
+    cookieOptions(ages.access)
   );
+  response.cookies.set(AUTH_COOKIE_NAMES.remember, remember ? "1" : "", cookieOptions(remember ? ages.refresh : 0));
 
   if (tokenSet.refresh_token) {
     response.cookies.set(
       AUTH_COOKIE_NAMES.refreshToken,
       tokenSet.refresh_token,
-      cookieOptions(tokenSet.refresh_expires_in ?? 30 * 24 * 60 * 60)
+      cookieOptions(ages.refresh)
     );
   }
 
@@ -209,7 +221,7 @@ export function setSessionCookies(response: NextResponse, tokenSet: KeycloakToke
     response.cookies.set(
       AUTH_COOKIE_NAMES.idToken,
       tokenSet.id_token,
-      cookieOptions(tokenSet.refresh_expires_in ?? tokenSet.expires_in ?? 60 * 60)
+      cookieOptions(ages.refresh)
     );
   }
 }
@@ -224,6 +236,7 @@ export function clearSessionCookies(response: NextResponse) {
   response.cookies.set(AUTH_COOKIE_NAMES.accessToken, "", cookieOptions(0));
   response.cookies.set(AUTH_COOKIE_NAMES.refreshToken, "", cookieOptions(0));
   response.cookies.set(AUTH_COOKIE_NAMES.idToken, "", cookieOptions(0));
+  response.cookies.set(AUTH_COOKIE_NAMES.remember, "", cookieOptions(0));
   clearTransientAuthCookies(response);
 }
 

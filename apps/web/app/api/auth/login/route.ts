@@ -10,8 +10,9 @@ import {
   setSessionCookies,
   type KeycloakTokenSet
 } from "@/lib/auth-session";
-import { checkHeliosAccount, endKeycloakSession, isRefusedAccount } from "@/lib/auth-account-check";
+import { checkHeliosSession, endKeycloakSession, isRefusedAccount } from "@/lib/auth-account-check";
 import { recordLoginEvent } from "@/lib/login-events";
+import { isOfflineToken } from "@/lib/remember-login";
 import { buildRequestUrl, getRequestOrigin } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
@@ -24,7 +25,7 @@ function sanitizeRedirectTo(value: FormDataEntryValue | string | null) {
   return value;
 }
 
-function buildLoginPageUrl(request: NextRequest, redirectTo: string, error?: string) {
+function buildLoginPageUrl(request: NextRequest, redirectTo: string, error?: string, remember = true) {
   const url = buildRequestUrl(request, "/login");
 
   if (redirectTo !== "/user") {
@@ -35,20 +36,25 @@ function buildLoginPageUrl(request: NextRequest, redirectTo: string, error?: str
     url.searchParams.set("error", error);
   }
 
+  // The box starts ticked; keep it unticked for the next try.
+  if (!remember) {
+    url.searchParams.set("remember", "0");
+  }
+
   return url;
 }
 
-function loginErrorResponse(request: NextRequest, redirectTo: string, error: string) {
-  return NextResponse.redirect(buildLoginPageUrl(request, redirectTo, error), 303);
+function loginErrorResponse(request: NextRequest, redirectTo: string, error: string, remember = true) {
+  return NextResponse.redirect(buildLoginPageUrl(request, redirectTo, error, remember), 303);
 }
 
-async function exchangePasswordForToken(config: WebAuthConfig, username: string, password: string) {
+async function exchangePasswordForToken(config: WebAuthConfig, username: string, password: string, offline = false) {
   const body = new URLSearchParams({
     grant_type: "password",
     client_id: config.clientId,
     username,
     password,
-    scope: "openid email profile"
+    scope: offline ? "openid email profile offline_access" : "openid email profile"
   });
 
   if (config.clientSecret) {
@@ -78,33 +84,51 @@ async function exchangePasswordForToken(config: WebAuthConfig, username: string,
   return response.json() as Promise<KeycloakTokenSet>;
 }
 
+// Swaps the new session for a 30-day one. When Keycloak will not give one, the normal session
+// stays: the person is still signed in, only for a shorter time.
+async function rememberSession(config: WebAuthConfig, username: string, password: string, current: KeycloakTokenSet) {
+  const remembered = await exchangePasswordForToken(config, username, password, true).catch(() => null);
+  if (!remembered?.access_token || !isOfflineToken(remembered.refresh_token)) {
+    if (remembered) await endKeycloakSession(config, remembered.refresh_token);
+    return current;
+  }
+
+  await endKeycloakSession(config, current.refresh_token);
+  return remembered;
+}
+
 async function buildLoginResponse(request: NextRequest, formData: FormData) {
   const redirectTo = sanitizeRedirectTo(formData.get("redirectTo"));
   const username = String(formData.get("username") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const remember = formData.has("remember");
 
   if (!username || !password) {
-    return loginErrorResponse(request, redirectTo, "missing_credentials");
+    return loginErrorResponse(request, redirectTo, "missing_credentials", remember);
   }
 
   const origin = getRequestOrigin(request);
   const config = getWebAuthConfig(origin);
-  const tokenSet = await exchangePasswordForToken(config, username, password);
+  let tokenSet = await exchangePasswordForToken(config, username, password);
 
   if (!tokenSet.access_token) {
-    return loginErrorResponse(request, redirectTo, "token");
+    return loginErrorResponse(request, redirectTo, "token", remember);
   }
 
-  const account = await checkHeliosAccount(tokenSet.access_token);
+  const { account, autoLogout } = await checkHeliosSession(tokenSet.access_token);
   if (isRefusedAccount(account)) {
     await recordLoginEvent(request, { username, outcome: account, accessToken: tokenSet.access_token });
     await endKeycloakSession(config, tokenSet.refresh_token);
-    return loginErrorResponse(request, redirectTo, account);
+    return loginErrorResponse(request, redirectTo, account, remember);
+  }
+
+  if (remember && autoLogout === false) {
+    tokenSet = await rememberSession(config, username, password, tokenSet);
   }
 
   await recordLoginEvent(request, { username, outcome: "success", accessToken: tokenSet.access_token });
   const response = NextResponse.redirect(new URL(redirectTo, origin), 303);
-  setSessionCookies(response, tokenSet);
+  setSessionCookies(response, tokenSet, remember);
   clearTransientAuthCookies(response);
 
   return response;
@@ -122,16 +146,18 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   let redirectTo = "/user";
   let username = "";
+  let remember = true;
 
   try {
     const formData = await request.formData();
     redirectTo = sanitizeRedirectTo(formData.get("redirectTo"));
     username = String(formData.get("username") ?? "").trim();
+    remember = formData.has("remember");
     return await buildLoginResponse(request, formData);
   } catch (error) {
     if (error instanceof Error && error.message === "invalid_credentials") {
       await recordLoginEvent(request, { username, outcome: "invalid_credentials" });
-      return loginErrorResponse(request, redirectTo, "credentials");
+      return loginErrorResponse(request, redirectTo, "credentials", remember);
     }
 
     if (error instanceof Error && error.message === "password_update_required") {
@@ -145,6 +171,6 @@ export async function POST(request: NextRequest) {
       return authConfigErrorResponse(request, redirectTo);
     }
 
-    return loginErrorResponse(request, redirectTo, "provider");
+    return loginErrorResponse(request, redirectTo, "provider", remember);
   }
 }

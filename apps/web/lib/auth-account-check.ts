@@ -15,6 +15,13 @@ export function isRefusedAccount(check: HeliosAccountCheck): check is "account_n
 // "unknown" when the API cannot answer (down, timeout, unexpected status): the login goes ahead,
 // since the API still checks the account on every request.
 export async function checkHeliosAccount(accessToken: string): Promise<HeliosAccountCheck> {
+  return (await checkHeliosSession(accessToken)).account;
+}
+
+// Also tells whether idle users are signed out automatically (AU-19); such a company keeps no
+// remembered sessions. Null when the API did not say.
+export async function checkHeliosSession(accessToken: string): Promise<{ account: HeliosAccountCheck; autoLogout: boolean | null }> {
+  const only = (account: HeliosAccountCheck) => ({ account, autoLogout: null });
   try {
     const response = await fetch(`${getApiBaseUrl()}/auth/me`, {
       headers: { Authorization: `Bearer ${accessToken}` },
@@ -22,13 +29,17 @@ export async function checkHeliosAccount(accessToken: string): Promise<HeliosAcc
       signal: AbortSignal.timeout(5_000)
     });
 
-    if (response.ok) return "ok";
-    if (response.status !== 401) return "unknown";
+    if (response.ok) {
+      const me = (await response.json().catch(() => null)) as { sessionPolicy?: { autoLogoutEnabled?: unknown } } | null;
+      const autoLogout = me?.sessionPolicy?.autoLogoutEnabled;
+      return { account: "ok", autoLogout: typeof autoLogout === "boolean" ? autoLogout : null };
+    }
+    if (response.status !== 401) return only("unknown");
 
     const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
-    return body?.code === "account_not_linked" || body?.code === "account_inactive" ? body.code : "unknown";
+    return only(body?.code === "account_not_linked" || body?.code === "account_inactive" ? body.code : "unknown");
   } catch {
-    return "unknown";
+    return only("unknown");
   }
 }
 

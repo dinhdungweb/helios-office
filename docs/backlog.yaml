@@ -356,6 +356,11 @@ modules:
         public: true
         status: done
         note: Keycloak từ chối password grant với "Account is not fully set up" khi mật khẩu đúng nhưng là mật khẩu tạm (UPDATE_PASSWORD), nên trước đây tài khoản tạo kèm mật khẩu tạm không đăng nhập được qua trang /login. Trang đăng nhập giờ chuyển sang /login/change-password; API tự kiểm tra mật khẩu tạm với Keycloak rồi mới đổi
+      - id: AU-26
+        title: Ghi nhớ đăng nhập
+        ui: /login (ô Ghi nhớ đăng nhập)
+        status: done
+        note: Trước đây ô chỉ để hiển thị. Tích (mặc định) thì web đăng nhập bằng phiên offline của Keycloak, giữ 30 ngày tính từ lần dùng gần nhất, kể cả khi đóng trình duyệt; không tích thì cookie mất khi đóng trình duyệt và phiên hết theo thời gian không hoạt động của realm. Khi công ty bật Tự động đăng xuất (AU-19) thì không cấp phiên dài và phiên dài đang có bị kết thúc ở lần làm mới kế tiếp. Danh sách phiên, thu hồi, giới hạn số phiên và buộc đăng xuất (AU-16, AU-17, AU-19) gồm cả phiên offline, vì lệnh logout user của Keycloak bỏ sót loại này. Đã thử với Keycloak 26.6.2 cục bộ. Chưa đối chiếu được thời hạn thật của 1Office vì tài liệu công khai không nêu và phiên Trial đang đăng nhập
 
   # ---------------------------------------------------------------------------
   - code: DV

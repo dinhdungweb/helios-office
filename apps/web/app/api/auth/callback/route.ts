@@ -98,7 +98,7 @@ export async function GET(request: NextRequest) {
 
     await recordLoginEvent(request, { username, outcome: "success", accessToken: tokenSet.access_token });
     const response = NextResponse.redirect(new URL(redirectTo, origin), 303);
-    setSessionCookies(response, tokenSet);
+    setSessionCookies(response, tokenSet, false);
     clearTransientAuthCookies(response);
 
     return response;

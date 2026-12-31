@@ -7,7 +7,8 @@ import {
   refreshSessionTokenSet,
   setSessionCookies
 } from "@/lib/auth-session";
-import { checkHeliosAccount, endKeycloakSession, isRefusedAccount } from "@/lib/auth-account-check";
+import { checkHeliosSession, endKeycloakSession, isRefusedAccount } from "@/lib/auth-account-check";
+import { isOfflineToken } from "@/lib/remember-login";
 import { buildRequestUrl, getRequestOrigin } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
@@ -46,7 +47,7 @@ export async function GET(request: NextRequest) {
 
     // An account unlinked or locked after login loses its session here, at the latest when the
     // access token next expires.
-    const account = await checkHeliosAccount(tokenSet.access_token);
+    const { account, autoLogout } = await checkHeliosSession(tokenSet.access_token);
     if (isRefusedAccount(account)) {
       await endKeycloakSession(config, tokenSet.refresh_token ?? refreshToken);
       const response = loginRedirect(request, redirectTo, account);
@@ -54,8 +55,17 @@ export async function GET(request: NextRequest) {
       return response;
     }
 
+    // Automatic sign-out was turned on after this session was remembered: remembered sessions
+    // outlive the idle limit, so this one ends here.
+    if (autoLogout && isOfflineToken(tokenSet.refresh_token ?? refreshToken)) {
+      await endKeycloakSession(config, tokenSet.refresh_token ?? refreshToken);
+      const response = loginRedirect(request, redirectTo, "session_expired");
+      clearSessionCookies(response);
+      return response;
+    }
+
     const response = NextResponse.redirect(new URL(redirectTo, origin), 303);
-    setSessionCookies(response, tokenSet);
+    setSessionCookies(response, tokenSet, request.cookies.get(AUTH_COOKIE_NAMES.remember)?.value === "1");
 
     return response;
   } catch {

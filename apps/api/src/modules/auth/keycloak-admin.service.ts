@@ -310,6 +310,8 @@ export class KeycloakAdminService {
   }
 
   // Ends every Keycloak session of the user; their refresh tokens stop working at the next refresh.
+  // Keycloak's own user logout leaves offline sessions ("Ghi nhớ đăng nhập", AU-26) running, so
+  // those are ended one by one.
   async logoutUser(userId: string) {
     const token = await this.getAdminToken();
     const response = await fetch(this.adminUrl(`users/${encodeURIComponent(userId)}/logout`), {
@@ -319,6 +321,10 @@ export class KeycloakAdminService {
 
     if (!response.ok) {
       await this.throwKeycloakError("logout user", response);
+    }
+
+    for (const session of await this.listOfflineSessions(userId, token)) {
+      await this.endSession(session.id, true, token);
     }
   }
 
@@ -332,12 +338,40 @@ export class KeycloakAdminService {
       await this.throwKeycloakError("list user sessions", response);
     }
 
-    return response.json() as Promise<KeycloakUserSession[]>;
+    const online = (await response.json()) as KeycloakUserSession[];
+    return [...online, ...(await this.listOfflineSessions(userId, token))];
   }
 
   async deleteSession(sessionId: string) {
     const token = await this.getAdminToken();
-    const response = await fetch(this.adminUrl(`sessions/${encodeURIComponent(sessionId)}`), {
+    await this.endSession(sessionId, false, token);
+    await this.endSession(sessionId, true, token);
+  }
+
+  // Remembered sign-ins of the web client. Keycloak lists offline sessions per client, by its
+  // internal id.
+  private async listOfflineSessions(userId: string, token: string) {
+    const headers = { Authorization: `Bearer ${token}` };
+    const clientId = this.config.get<string>("KEYCLOAK_CLIENT_ID");
+    if (!clientId) return [];
+
+    const clientUrl = this.adminUrl("clients");
+    clientUrl.searchParams.set("clientId", clientId);
+    const clientResponse = await fetch(clientUrl, { headers });
+    if (!clientResponse.ok) await this.throwKeycloakError("find web client", clientResponse);
+    const [client] = (await clientResponse.json()) as Array<{ id: string }>;
+    if (!client) return [];
+
+    const response = await fetch(this.adminUrl(`users/${encodeURIComponent(userId)}/offline-sessions/${encodeURIComponent(client.id)}`), { headers });
+    if (!response.ok) await this.throwKeycloakError("list offline sessions", response);
+
+    return response.json() as Promise<KeycloakUserSession[]>;
+  }
+
+  private async endSession(sessionId: string, offline: boolean, token: string) {
+    const url = this.adminUrl(`sessions/${encodeURIComponent(sessionId)}`);
+    if (offline) url.searchParams.set("isOffline", "true");
+    const response = await fetch(url, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` }
     });

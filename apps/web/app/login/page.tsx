@@ -93,7 +93,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </label>
 
         <div className="login-options">
-          <FormCheckbox className="login-remember" defaultChecked label="Ghi nhớ đăng nhập" />
+          <FormCheckbox className="login-remember" name="remember" value="1" defaultChecked={params?.remember !== "0"} label="Ghi nhớ đăng nhập" />
           <a href="/login/forgot-password">Quên mật khẩu đăng nhập?</a>
         </div>
 
