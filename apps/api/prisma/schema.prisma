@@ -1240,9 +1240,12 @@ model Comment {
   postId    String
   authorId  String
   body      String
+  bodyHtml   String?
   post      Post     @relation(fields: [postId], references: [id])
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([postId, createdAt])
 }
 
 model Reaction {
@@ -2826,6 +2829,7 @@ model ContractAppendixComment {
   authorId   String
   authorName String
   body       String
+  bodyHtml   String?
   createdAt  DateTime @default(now())
 
   @@index([appendixId, createdAt])
@@ -3270,6 +3274,7 @@ model ContractComment {
   authorId String
   authorName String
   body String
+  bodyHtml String?
   createdAt DateTime @default(now())
   @@index([contractId, createdAt])
 }

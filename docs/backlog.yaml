@@ -769,7 +769,7 @@ modules:
         api: ["GET /contracts/:id", "POST /contracts/:id/comments", "GET /contracts/directory/statistics", "POST /contracts/directory/statistics"]
         ui: /apps/personnel-contract-contract/view
         status: partial
-        note: "30/12 Căn giữa nội dung thảo luận và nút Gửi trong khung 48 px, tự giãn theo nội dung trên Chrome. 30/12 Menu Thao tác khác neo theo thanh chi tiết, giữ cuộn ngang và đóng bằng Escape hoặc nhấp ngoài. 21/12 Biểu đồ loại hợp đồng và chi tiết dùng cùng tên danh mục với danh sách. 21/12 Sáu bố cục ghép và 14 lựa chọn thống kê có nguồn nội bộ, nhóm điều kiện, lọc theo người tạo và bộ lọc menu. Chưa có dữ liệu ký số, chưa đối chiếu số dương IVAN. 21/12 Thử năm kiểu chia cột, tùy chỉnh tác vụ, lịch sử tạo sửa, chặn tài khoản thường. Chưa đồng bộ tùy chỉnh giữa thiết bị. 21/12 Dùng chung chi tiết toàn trang và ngăn xem, gửi thảo luận bằng Enter. 21/12 Thảo luận, lịch sử và bảng lương theo khoản, ký số chưa kết nối. 20/12 Chi tiết kỳ lương hiển thị mã và bậc tại lúc lập hợp đồng theo quyền xem lương. Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
+        note: "31/12 Hợp đồng dùng chung ô thảo luận với đơn từ, giữ bản nháp khi đổi tab hoặc gửi lỗi. Tệp bình luận theo quyền xem hợp đồng, tách khỏi bản scan. 30/12 Căn giữa nội dung thảo luận và nút Gửi trong khung 48 px, tự giãn theo nội dung trên Chrome. 30/12 Menu Thao tác khác neo theo thanh chi tiết, giữ cuộn ngang và đóng bằng Escape hoặc nhấp ngoài. 21/12 Biểu đồ loại hợp đồng và chi tiết dùng cùng tên danh mục với danh sách. 21/12 Sáu bố cục ghép và 14 lựa chọn thống kê có nguồn nội bộ, nhóm điều kiện, lọc theo người tạo và bộ lọc menu. Chưa có dữ liệu ký số, chưa đối chiếu số dương IVAN. 21/12 Thử năm kiểu chia cột, tùy chỉnh tác vụ, lịch sử tạo sửa, chặn tài khoản thường. Chưa đồng bộ tùy chỉnh giữa thiết bị. 21/12 Dùng chung chi tiết toàn trang và ngăn xem, gửi thảo luận bằng Enter. 21/12 Thảo luận, lịch sử và bảng lương theo khoản, ký số chưa kết nối. 20/12 Chi tiết kỳ lương hiển thị mã và bậc tại lúc lập hợp đồng theo quyền xem lương. Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
       - id: CT-03
         title: Tạo hợp đồng
         api: ["POST /contracts", "GET /contracts/employee/:employeeId/salary-grades", "GET /contracts/form/draft", "POST /contracts/form/draft", "DELETE /contracts/form/draft/:id"]
@@ -798,7 +798,7 @@ modules:
         api: ["GET /contracts/:id/appendices", "POST /contracts/:id/appendices", "PATCH /contract-appendices/:id", "DELETE /contract-appendices/:id", "GET /contract-appendices/:id/activity", "POST /contract-appendices/:id/comments", "POST /contract-appendices/:id/files", "GET /contract-appendices/:id/reasons", "POST /contract-appendices/:id/terminate", "POST /contract-appendices/:id/render"]
         ui: ["/apps/personnel-contract-contract/view", "/apps/personnel-contract-appendix/view", "/apps/personnel-contract-appendix/add"]
         status: done
-        note: "CT-07: mẫu A4 mặc định có bảng tiền và vùng ký, Word/PDF che sáu dấu sao khi thiếu quyền xem lương, bảng phụ lục che riêng lương và phụ cấp, hiển thị đơn vị theo danh mục cho người được xem, thanh lý riêng, mô tả có định dạng, biểu mẫu Word/PDF theo quyền, danh sách, tạo, sửa, nhân bản, chi tiết, lịch sử, thảo luận và tệp riêng. Nhiều kỳ lương, che số tiền theo phạm vi. Phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
+        note: "31/12 Phụ lục dùng ô thảo luận chung trên desktop và mobile. Nội dung, tệp và nhật ký thuộc đúng phụ lục, độc lập với hợp đồng mẹ. CT-07: mẫu A4 mặc định có bảng tiền và vùng ký, Word/PDF che sáu dấu sao khi thiếu quyền xem lương, bảng phụ lục che riêng lương và phụ cấp, hiển thị đơn vị theo danh mục cho người được xem, thanh lý riêng, mô tả có định dạng, biểu mẫu Word/PDF theo quyền, danh sách, tạo, sửa, nhân bản, chi tiết, lịch sử, thảo luận và tệp riêng. Nhiều kỳ lương, che số tiền theo phạm vi. Phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
       - id: CT-08
         title: Danh mục loại hợp đồng
         api: ["GET /contract-types", "POST /contract-types", "PATCH /contract-types/:id", "DELETE /contract-types/:id"]
@@ -1419,7 +1419,7 @@ modules:
         title: Bình luận trên đơn
         api: ["GET /requests/:id/comments", "POST /requests/:id/comments"]
         status: done
-        note: "Thảo luận trên trang chi tiết và khung xem đơn, tách khỏi lịch sử hoạt động. Giữ nội dung và tệp đang soạn khi sửa người theo dõi, đổi tab hoặc gửi lỗi. Có định dạng, emoji và tệp theo quyền xem đơn. Đã thử trên Chrome desktop và khung điện thoại."
+        note: "31/12 Dùng chung ô soạn, danh sách, xử lý tệp và định dạng với hợp đồng, phụ lục và bảng tin. Giữ nguyên quyền và quy định khóa bình luận của đơn. Thảo luận trên trang chi tiết và khung xem đơn, tách khỏi lịch sử hoạt động. Giữ nội dung và tệp đang soạn khi sửa người theo dõi, đổi tab hoặc gửi lỗi. Có định dạng, emoji và tệp theo quyền xem đơn. Đã thử trên Chrome desktop và khung điện thoại."
       - id: LV-08
         title: Đính kèm file vào đơn
         api: ["POST /requests/:id/attachments"]
@@ -1962,7 +1962,8 @@ modules:
         title: Bảng tin
         api: ["GET /posts"]
         status: partial
-        note: Đang trả mock-data
+        ui: /social
+        note: "31/12 Nối dữ liệu thật cho bài đã đăng toàn công ty, tác giả, tổng phản ứng và số bình luận. Chờ luồng đăng bài WP-02 và đối tượng khác WP-04. Thông tin phụ trên hai thanh bên còn dùng dữ liệu mẫu."
       - id: WP-02
         title: Tạo / sửa / xoá bài viết
         api: ["POST /posts", "PATCH /posts/:id", "DELETE /posts/:id"]
@@ -1980,8 +1981,10 @@ modules:
         status: todo
       - id: WP-06
         title: Bình luận và trả lời
+        ui: /social
         api: ["GET /posts/:id/comments", "POST /posts/:id/comments", "PATCH /comments/:id", "DELETE /comments/:id"]
-        status: todo
+        status: partial
+        note: "31/12 Đọc và gửi bình luận bằng ô thảo luận dùng chung, kèm định dạng, emoji và tệp theo quyền hiện tại của bài đã đăng toàn công ty. Có nhật ký và kiểm thử. Còn trả lời theo luồng, sửa và xóa bình luận."
       - id: WP-07
         title: "@mention trong bài viết và bình luận"
         status: todo

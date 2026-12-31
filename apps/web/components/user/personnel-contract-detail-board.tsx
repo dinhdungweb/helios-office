@@ -406,7 +406,8 @@ export function PersonnelContractDetailBoard({
                   <ContractAppendicesTable templates={appendixTemplates} templateError={templateError} contract={contract} options={options} />
                 </DetailPanel>
               ) : null,
-            discussion: <ContractDiscussion key={contract.id} appendix={!!child} id={contract.id} comments={contract.comments} history={contract.history} />,
+            discussion: <ContractDiscussion key={contract.id} appendix={!!child} id={contract.id}
+              code={contract.code} employee={contract.employee} comments={contract.comments} history={contract.history} />,
             files: <ContractFilesPanel key={contract.id} appendix={!!child} contract={contract} />,
             related: <RelatedPanel contract={contract} />
           }}

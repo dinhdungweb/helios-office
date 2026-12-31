@@ -1,11 +1,12 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Patch, Post, Put, Query, UseGuards, UploadedFile, UploadedFiles, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor, FilesInterceptor } from "@nestjs/platform-express";
+import { FileInterceptor } from "@nestjs/platform-express";
 import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { ApiConsumes, ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { CommentDto, CreateOnBehalfDto, CreateRequestDto, FinalRequestDecisionDto, ReasonDto, RequestFollowersDto, RequestLabelsDto, RequestListQueryDto, SubmitOnBehalfDto, UpdateRequestDto } from "./requests.dto";
+import { CommentDto, CommentUploads } from "../../common/discussion/comment.dto";
+import { CreateOnBehalfDto, CreateRequestDto, FinalRequestDecisionDto, ReasonDto, RequestFollowersDto, RequestLabelsDto, RequestListQueryDto, SubmitOnBehalfDto, UpdateRequestDto } from "./requests.dto";
 import { RequestsService } from "./requests.service";
 
 // Anyone signed in creates and follows their own requests; seeing other people's needs
@@ -125,8 +126,7 @@ export class RequestsController {
   }
 
   @Post(":id/comments")
-  @ApiConsumes("application/json", "multipart/form-data")
-  @UseInterceptors(FilesInterceptor("files", 5, { limits: { fileSize: 10 * 1024 * 1024, files: 5, fields: 2 } }))
+  @CommentUploads()
   @ApiOkResponse({ description: "Comment on a request (LV-07)." })
   addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: CommentDto, @UploadedFiles() files?: Express.Multer.File[]) {
     return this.requests.addComment(user, id, dto.body ?? "", dto.bodyHtml, files);

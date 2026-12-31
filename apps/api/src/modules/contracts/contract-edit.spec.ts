@@ -61,17 +61,19 @@ describe("CT-02 / CT-04", () => {
     expect(validateSync(plainToInstance(ContractCommentDto, { body: "   " }))).toHaveLength(1);
   });
 
-  it("checks visibility and audits just the comment id", async () => {
+  it("checks visibility and audits only comment and file ids", async () => {
     const { tx, service, load } = editFixture(false);
     await service.addComment(user, "c", "   nội dung ");
     expect(load).toHaveBeenCalledWith(user, "c", "view");
     expect(tx.contractComment.create.mock.calls[0][0].data).toEqual({
+      id: expect.any(String),
       contractId: "c",
       body: "nội dung",
+      bodyHtml: null,
       authorId: "qa",
       authorName: "QA"
     });
-    expect(tx.auditLog.create.mock.calls[0][0].data.afterValue).toEqual({ commentId: "note" });
+    expect(tx.auditLog.create.mock.calls[0][0].data.afterValue).toEqual({ commentId: "note", fileIds: [] });
   });
 
   it("blocks salary changes even for a contract manager outside salary scope", async () => {

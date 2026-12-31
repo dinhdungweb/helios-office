@@ -2,7 +2,7 @@ import Image from "next/image";
 import { initials, type Person } from "@/lib/request-format";
 import styles from "./requests-board.module.css";
 
-export function RequestPersonAvatar({ person }: { person: Person | null }) {
+export function RequestPersonAvatar({ person }: { person: Pick<Person, "avatarUrl" | "fullName"> | null }) {
   const src = person?.avatarUrl;
   const safe = src && ((src.startsWith("/") && !src.startsWith("//")) || src.startsWith("https://"));
   return (

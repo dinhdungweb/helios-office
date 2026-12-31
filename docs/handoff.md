@@ -1,3 +1,9 @@
+## 31/12/2026 · LV-07 / CT-02 / CT-07 / WP-01 / WP-06 · Thảo luận dùng chung
+
+Trước khi chạy API và web mới, áp dụng migration `20261231112000_lv07_ct02_wp06_discussions` sau migration thảo luận đơn từ. Đã thử trên PostgreSQL local. Ba cột `bodyHtml` mới cho phép null để hiển thị bình luận cũ nguyên văn. Tệp thảo luận được phân quyền theo bản ghi gốc, không đưa vào hồ sơ hay bản scan.
+
+Đơn từ, hợp đồng, phụ lục và bảng tin dùng chung `DiscussionComposer` và `DiscussionList`. Khi tích hợp thêm, đặt khóa theo bản ghi, giữ ô soạn khi chuyển tab và chỉ trả thành công sau khi API đã xác nhận. Bản nháp nằm trong bộ nhớ của màn hình hiện tại. Trang `/social` chỉ hiện bài đã đăng toàn công ty, có thể trống khi chưa có bài. Không tạo bài mẫu lúc triển khai. WP-01 và WP-06 vẫn còn một phần, xem [nhật ký kiểm tra](progress-changelog.md).
+
 ## 31/12/2026 · LV-04 / LV-07 / LV-32 / AP-20 · Chi tiết đơn từ
 
 Trước khi chạy API mới, áp dụng migration `20261231101500_lv07_discussion_format` thêm `RequestComment.bodyHtml` cho thảo luận có định dạng. Đã thử trên bản sao local. Tệp bình luận dùng quyền xem của đơn và tách khỏi danh sách tệp đã trình duyệt. Bản nháp được giữ trong màn hình của từng đơn, không lưu vào bộ nhớ trình duyệt khi rời trang.

@@ -2,6 +2,9 @@
 
 import {useLayout,LayoutEditor,ConfirmContractDelete} from "./contract-preferences";
 import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import * as Tabs from "@radix-ui/react-tabs";
+import { DiscussionComposer, DiscussionList } from "@/components/discussion/discussion";
+import { formatDateTime } from "@/lib/request-format";
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -12,7 +15,7 @@ import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
 import { TERMINATION_REASON_LABEL, type ContractDetail, type TerminationReason } from "@/lib/contracts";
 
-import { PaperPlaneTilt, ArchiveRestore, CaretDown, Certificate, CloudUpload, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
+import { ArchiveRestore, CaretDown, Certificate, CloudUpload, LinkSimple, PencilSimple, Paperclip, Plus, Trash } from "@/lib/icons";
 import { ContractFileMenu, ContractScanPanel } from "./contract-scans";
 import { AppendixDialog } from "./appendix-editor";
 
@@ -293,49 +296,47 @@ const eventNames:Record<string,string>={
   "contract.import":"Import hợp đồng","contract.terminate":"Thanh lý hợp đồng","contract.comment":"Thảo luận"
 };
 
-export function ContractDiscussion({id,comments=[],history=[],appendix=false}:Pick<ContractDetail,"id"|"comments"|"history"> & {appendix?:boolean}) {
-  const [log,setLog]=useState(false);
-  const panel=useRef<HTMLElement>(null);
-  useEffect(()=>{
-    const show=(event:Event)=>{if((event as CustomEvent).detail===id){setLog(true);panel.current?.scrollIntoView({block:"nearest"})}};
-    window.addEventListener("contract-history",show);
-    return ()=>window.removeEventListener("contract-history",show);
-  },[id]);
-  const [text,setText]=useState("");
-  const [error,setError]=useState("");
-  const [pending,start]=useTransition();
-  const router=useRouter();
-  const rows=log ? history : comments;
-  return <section ref={panel} className={css.discussion}>
-    <header><button type="button" aria-pressed={!log} onClick={()=>setLog(false)}>Thảo luận</button>
-      <button type="button" aria-pressed={log} onClick={()=>setLog(true)}>Lịch sử hoạt động</button></header>
-    <div aria-live="polite">
-      {!rows.length && <p>{log ? "Chưa có hoạt động" : "Không có thảo luận nào"}</p>}
-      {rows.map(row=><article key={row.id}>
-        <strong>{row.authorName}</strong> <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"})}</time>
-        <div>{"body" in row ? row.body : eventNames[row.action] ?? "Cập nhật hợp đồng"}</div>
-      </article>)}
-    </div>
-    {!log && <form onSubmit={event=>{
-      event.preventDefault();
-      if(!text.trim()||pending)return;
-      setError("");
-      start(async()=>{
-        const result=await commentOnContract(id,text,appendix);
-        if(!result.ok) return setError(result.error);
-        setText("");router.refresh();
-      });
-    }}>
-      <textarea rows={1} aria-label="Nội dung thảo luận" placeholder="Viết thảo luận..." maxLength={4000}
-        value={text} disabled={pending} onChange={e=>setText(e.target.value)}
-        onKeyDown={event=>{
-          if(event.key==="Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-            event.preventDefault();
-            if(text.trim()) event.currentTarget.form?.requestSubmit();
-          }
-        }}/>
-      <button type="submit" aria-label="Gửi" title="Gửi" disabled={pending||!text.trim()}><PaperPlaneTilt size={18} aria-hidden="true"/></button>
-    </form>}
-    {error && <p role="alert">{error}</p>}
-  </section>;
+export function ContractDiscussion({
+  id, code, employee, comments = [], history = [], appendix = false
+}: Pick<ContractDetail, "id" | "code" | "employee" | "comments" | "history"> & { appendix?: boolean }) {
+  const [tab, setTab] = useState("comments");
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const show = (event: Event) => {
+      if ((event as CustomEvent).detail !== id) return;
+      setTab("history");
+      panel.current?.scrollIntoView({ block: "nearest" });
+    };
+    window.addEventListener("contract-history", show);
+    return () => window.removeEventListener("contract-history", show);
+  }, [id]);
+  const messages = comments.map(({ authorName, createdAt, ...entry }) => ({
+    ...entry, at: createdAt, author: { fullName: authorName }
+  }));
+  return (
+    <Tabs.Root asChild value={tab} onValueChange={setTab}>
+      <section ref={panel} className={css.discussion} aria-label="Thảo luận và lịch sử hoạt động">
+        <Tabs.List className={css.discussionTabs} aria-label="Hoạt động">
+          <Tabs.Trigger value="comments">Thảo luận</Tabs.Trigger>
+          <Tabs.Trigger value="history">Lịch sử hoạt động</Tabs.Trigger>
+        </Tabs.List>
+        <Tabs.Content forceMount value="comments" className={css.discussionBody}>
+          <div className={css.discussionLog} aria-live="polite">
+            <DiscussionList comments={messages} />
+          </div>
+          <DiscussionComposer key={id} keywords={{ [appendix ? "Mã phụ lục" : "Mã HĐ"]: code ?? "", "Tên nhân sự": employee.fullName }}
+            onSend={(html, uploads) => commentOnContract(id, "", appendix, html, uploads)} />
+        </Tabs.Content>
+        <Tabs.Content value="history" className={css.discussionLog}>
+          {!history.length && <p>Chưa có hoạt động</p>}
+          {history.map(row => (
+            <article key={row.id}>
+              <strong>{row.authorName}</strong> <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time>
+              <div>{eventNames[row.action] ?? "Cập nhật hợp đồng"}</div>
+            </article>
+          ))}
+        </Tabs.Content>
+      </section>
+    </Tabs.Root>
+  );
 }

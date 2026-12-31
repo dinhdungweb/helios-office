@@ -1,6 +1,7 @@
+import { CommentUploads } from "../../common/discussion/comment.dto";
 import { WidgetQuery, InsuranceEntry } from "./contract-statistics";
 import { EMPLOYEE_MANAGE_KEYS } from "../employees/employee-permissions";
-import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UploadedFile, UploadedFiles, UseGuards, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { ApiBearerAuth, ApiConsumes, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { FilesService } from "../../common/files/files.service";
@@ -139,8 +140,10 @@ export class ContractsController {
   }
 
   @Post(":id/comments")
-  addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto) {
-    return this.contracts.addComment(user, id, input.body);
+  @CommentUploads()
+  addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto,
+    @UploadedFiles() files?: Express.Multer.File[]) {
+    return this.contracts.addComment(user, id, input.body ?? "", input.bodyHtml, files);
   }
 
   @Delete(":id")

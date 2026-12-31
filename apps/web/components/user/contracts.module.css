@@ -158,7 +158,7 @@
   font-size: var(--font-size-sm);
 }
 .directory .panes :is(td, th) button,
-.discussion button {
+.discussionTabs button {
   font: inherit;
   color: inherit;
   cursor: pointer;
@@ -314,84 +314,36 @@
   padding: 0 var(--space-8) var(--space-8);
   min-width: 0;
 }
-.discussion header {
-  height: 56px;
+.discussionTabs {
+  min-height: 56px;
   border-bottom: 1px solid var(--color-border-subtle);
   display: flex;
-  gap: 20px;
+  gap: var(--space-8);
   font-size: var(--font-size-lg);
   color: var(--color-text-secondary);
-  font-weight: 600;
+  font-weight: var(--font-weight-strong);
 }
-.discussion button[aria-pressed="true"] {
-  color: var(--color-primary);
+.discussionTabs button { white-space: normal; }
+.discussionTabs button[data-state="active"] {
+  color: var(--color-accent-primary);
   border-bottom: 2px solid currentColor;
 }
-.discussion > div {
-  max-height: 390px;
+.discussionBody[data-state="inactive"] { display: none; }
+.discussionLog {
+  max-height: min(390px, 52dvh);
   overflow: auto;
+  padding-block: var(--space-8);
 }
-.discussion p {
+.discussionLog > p {
   margin: 0;
   color: var(--color-text-secondary);
   text-align: center;
-  padding: 26px 0;
+  padding: var(--space-7) 0;
 }
-.discussion article {
-  padding: 12px 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-.discussion time {
+.discussionLog > article { overflow-wrap: anywhere; }
+.discussionLog > article + article { margin-top: var(--space-7); }
+.discussionLog > article time {
   font-size: var(--font-size-sm);
-  color: var(--color-text-secondary);
-}
-.discussion form {
-  display: flex;
-  align-items: center;
-  gap: var(--space-6);
-  box-sizing: border-box;
-  min-height: 48px;
-  padding: var(--space-4) var(--space-3) var(--space-4) var(--space-8);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--space-7);
-}
-.discussion form:focus-within {
-  border-color: var(--color-primary);
-}
-.discussion form:has(textarea:focus-visible) {
-  outline: 1px solid var(--color-primary);
-}
-.discussion textarea {
-  flex: 1 1 0;
-  min-width: 0;
-  field-sizing: content;
-  max-height: 160px;
-  overflow-y: auto;
-  resize: none;
-  padding: var(--space-3) 0;
-  border: none;
-  background: transparent;
-  color: inherit;
-  line-height: 20px;
-}
-/* The whole composer carries the focus indicator, including the send control. */
-.discussion form:focus-within textarea:focus {
-  outline: none;
-}
-.discussion textarea::placeholder {
-  color: var(--color-text-secondary);
-}
-.discussion form button {
-  display: grid;
-  place-items: center;
-  flex: 0 0 36px;
-  height: 32px;
-}
-.discussion form button:enabled {
-  color: var(--color-primary-strong);
-}
-.discussion button:disabled {
   color: var(--color-text-secondary);
 }
 .createPage.createPage {

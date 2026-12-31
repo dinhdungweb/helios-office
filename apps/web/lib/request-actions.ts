@@ -1,5 +1,6 @@
 "use server";
 
+import { sendDiscussion } from "@/lib/discussion-api";
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
@@ -185,39 +186,9 @@ export async function finalRequestDecisionAction(id: string, action: "approve" |
 }
 
 export async function commentRequestAction(id: string, body: string, bodyHtml?: string, uploads?: FormData): Promise<ActionResult> {
-  const path = `/requests/${encodeURIComponent(id)}/comments`;
-  if (!uploads) {
-    const result = await call(path, "POST", { body, bodyHtml });
-    if (result.ok) refresh(id);
-    return result;
-  }
-  const token = await getSessionAccessToken();
-  if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." };
-  const files = uploads.getAll("files");
-  const data = new FormData();
-  let total = 0;
-  for (const file of files) {
-    if (!(file instanceof File) || !file.size || files.length > 5 || (total += file.size) > 10 * 1024 * 1024) {
-      return { ok: false, error: "Chọn tối đa 5 tệp có nội dung, tổng dung lượng không quá 10 MB." };
-    }
-    data.append("files", file);
-  }
-  data.set("body", body);
-  if (bodyHtml) data.set("bodyHtml", bodyHtml);
-  try {
-    const response = await fetch(getApiBaseUrl() + path, {
-      method: "POST", headers: { Authorization: `Bearer ${token}` }, body: data, cache: "no-store"
-    });
-    if (!response.ok) {
-      const result = await response.json().catch(() => null);
-      const message = Array.isArray(result?.message) ? result.message.join(". ") : result?.message;
-      return { ok: false, error: response.status < 500 && message || "Không gửi được thảo luận. Hãy thử lại." };
-    }
-    refresh(id);
-    return { ok: true, data: null };
-  } catch {
-    return { ok: false, error: "Không kết nối được máy chủ. Hãy thử lại." };
-  }
+  const result = await sendDiscussion("requests", id, body, bodyHtml, uploads);
+  if (result.ok) refresh(id);
+  return result;
 }
 
 export async function adjustBalanceAction(input: { employeeId: string; leaveTypeId: string; year: number; amount: number; reason: string }) {

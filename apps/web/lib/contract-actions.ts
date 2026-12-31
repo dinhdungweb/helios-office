@@ -1,5 +1,6 @@
 "use server";
 
+import { sendDiscussion } from "@/lib/discussion-api";
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
@@ -192,9 +193,8 @@ export async function deleteContractTypesAction(ids: string[]): Promise<Result> 
   return { ok: true };
 }
 
-export async function commentOnContract(id: string, body: string, appendix = false) {
-  if (!ID.test(id) || !body.trim()) return { ok: false as const, error: "Nhập nội dung thảo luận." };
-  const result = await send<{id: string}>(`/${appendix ? "contract-appendices" : "contracts"}/${id}/comments`, "POST", {body});
+export async function commentOnContract(id: string, body: string, appendix = false, html?: string, uploads?: FormData) {
+  const result = await sendDiscussion(appendix ? "contract-appendices" : "contracts", id, body, html, uploads);
   if (result.ok) revalidatePath(appendix ? "/apps/personnel-contract-appendix/view" : "/apps/personnel-contract-contract/view");
   return result;
 }

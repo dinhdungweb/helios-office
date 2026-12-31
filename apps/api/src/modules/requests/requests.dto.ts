@@ -196,20 +196,6 @@ export class ReturnDto {
   version?: number;
 }
 
-export class CommentDto {
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(5000)
-  body?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(50000)
-  bodyHtml?: string;
-}
-
 export class FinalRequestDecisionDto {
   @IsOptional()
   @ValidateNested()

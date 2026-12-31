@@ -17595,28 +17595,6 @@ small {
   padding-bottom: var(--space-8);
 }
 
-.comment-composer {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 34px 34px 34px;
-  align-items: center;
-  gap: var(--space-6);
-  padding: var(--space-7);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-}
-
-.comment-composer:focus-within {
-  border-color: var(--color-info);
-  box-shadow: 0 0 0 2px var(--color-info-soft);
-}
-
-.comment-composer input {
-  min-width: 0;
-  height: 34px;
-  border: 0;
-  outline: 0;
-}
-
 .avatar {
   width: 34px;
   height: 34px;
@@ -17637,6 +17615,8 @@ small {
 
 .post-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: var(--space-8);
   padding: var(--space-8);
 }
@@ -17684,6 +17664,18 @@ small {
   color: var(--color-text-secondary);
 }
 
+.post-stats button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.post-stats button:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--color-accent-primary);
+}
 .post-stats span:first-child {
   display: inline-flex;
   align-items: center;
@@ -24754,18 +24746,25 @@ small {
     grid-template-columns: 1fr;
   }
 
-  .comment-composer {
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
-  }
-
-  .comment-composer .icon-button:nth-of-type(1),
-  .comment-composer .icon-button:nth-of-type(2) {
-    display: none;
-  }
-
   .post-actions {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: 1fr 1.25fr 1fr;
+    gap: var(--space-3);
+  }
+  .post-actions button {
+    min-width: 0;
+    min-height: 40px;
+    padding-inline: 0;
+    gap: var(--space-4);
+    white-space: nowrap;
+  }
+  @media (max-width: 365px) {
+    .post-actions button {
+      flex-direction: column;
+      font-size: var(--font-size-sm);
+      gap: var(--space-2);
+      min-height: 48px;
+    }
   }
 
   :root:has(.user-mobile-nav, .bottom-nav, [data-mobile-nav]) {

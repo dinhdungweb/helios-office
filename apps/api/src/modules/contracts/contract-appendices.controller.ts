@@ -1,3 +1,4 @@
+import { CommentUploads } from "../../common/discussion/comment.dto";
 import { ContractTemplatesService } from "./contract-templates.service";
 import { RenderAppendixDto, TerminateAppendixDto } from "./contracts.dto";
 import { Header, StreamableFile } from "@nestjs/common";
@@ -7,7 +8,7 @@ import {
   BadRequestException,
   Get,
   Post,
-  UploadedFile,
+  UploadedFile, UploadedFiles,
   UseInterceptors,
   Body,
   Controller,
@@ -65,8 +66,10 @@ export class ContractAppendicesController {
   }
 
   @Post(":id/comments")
-  comment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto) {
-    return this.contracts.addAppendixComment(user, id, input.body);
+  @CommentUploads()
+  comment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto,
+    @UploadedFiles() files?: Express.Multer.File[]) {
+    return this.contracts.addAppendixComment(user, id, input.body ?? "", input.bodyHtml, files);
   }
 
   @Post(":id/files")

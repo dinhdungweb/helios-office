@@ -1,8 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, type Request } from "@prisma/client";
-import { randomUUID } from "node:crypto";
 import { ObjectStorageService } from "../../common/files/object-storage.service";
-import { COMMENT_FILE, commentAttachments, commentContent, stageCommentFiles } from "./request-comment-content";
+import { COMMENT_FILE, commentAttachments, prepareComment } from "../../common/discussion/comment-content";
 import { requestCreationScope, REQUEST_MANAGE_PERMISSIONS } from "./request-creation-scope";
 import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { prepareRequestFormExtras } from "./request-form-fields";
@@ -647,7 +646,7 @@ export class RequestsService {
       this.prisma.approvalAction.findMany({ where: { requestId: id }, include: { step: { select: { id: true, name: true, round: true } } }, orderBy: { createdAt: "asc" } }),
       this.prisma.requestComment.findMany({ where: { requestId: id }, orderBy: { createdAt: "asc" } })
     ]);
-    const files = await commentAttachments(this.prisma, comments.map(item => item.id));
+    const files = await commentAttachments(this.prisma, comments.map(item => item.id), COMMENT_FILE);
     const people = await this.prisma.employee.findMany({
       where: { id: { in: [...new Set([...actions.map((item) => item.actorId), ...comments.map((item) => item.authorId)].filter((value): value is string => Boolean(value)))] } },
       select: { id: true, fullName: true, avatarUrl: true }
@@ -678,7 +677,7 @@ export class RequestsService {
     const comments = await this.prisma.requestComment.findMany({ where: { requestId: id }, orderBy: { createdAt: "asc" } });
     const people = await this.prisma.employee.findMany({ where: { id: { in: comments.map((item) => item.authorId) } }, select: { id: true, fullName: true, avatarUrl: true } });
     const byId = new Map(people.map((person) => [person.id, person]));
-    const files = await commentAttachments(this.prisma, comments.map(item => item.id));
+    const files = await commentAttachments(this.prisma, comments.map(item => item.id), COMMENT_FILE);
     return comments.map((comment) => ({ ...comment, attachments: files.get(comment.id) ?? [], author: byId.get(comment.authorId) ?? null }));
   }
 
@@ -689,6 +688,8 @@ export class RequestsService {
 
   async addComment(user: AuthenticatedUser, id: string, body: string, html?: string, uploads: Express.Multer.File[] = []) {
     const actor = this.actor(user);
+    const accountId = actor.accountId;
+    if (!accountId) throw new ForbiddenException();
     const checkPermission = async () => {
       const request = await this.find(id);
       const access = await this.access(user, request);
@@ -697,20 +698,12 @@ export class RequestsService {
       return request;
     };
     let request = await checkPermission();
-    const content = commentContent(body, html, uploads.length > 0);
-    const commentId = randomUUID();
-    const ids = await stageCommentFiles(this.prisma, this.storage, commentId, uploads);
-    if (ids.length) request = await checkPermission();
+    const draft = await prepareComment(this.prisma, this.storage, COMMENT_FILE, body, html, uploads);
+    if (draft.fileIds.length) request = await checkPermission();
     return this.prisma.$transaction(async (tx) => {
-      const created = await tx.requestComment.create({ data: { id: commentId, requestId: id, authorId: actor.employeeId, ...content } });
-      if (ids.length) {
-        const result = await tx.storedFile.updateMany({
-          where: { id: { in: ids }, purpose: COMMENT_FILE, ownerId: commentId, status: "pending" },
-          data: { status: "ready", uploadedById: actor.accountId }
-        });
-        if (result.count !== ids.length) throw new ConflictException("Chưa lưu đủ tệp. Hãy gửi lại thảo luận.");
-      }
-      await this.writeAudit(tx, "request.comment", request, actor, { commentId: created.id, fileIds: ids });
+      const created = await tx.requestComment.create({ data: { ...draft.data, requestId: id, authorId: actor.employeeId } });
+      await draft.publish(tx, accountId);
+      await this.writeAudit(tx, "request.comment", request, actor, { commentId: created.id, fileIds: draft.fileIds });
       return created;
     });
   }

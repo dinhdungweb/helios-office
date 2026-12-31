@@ -1,3 +1,4 @@
+import { ContractCommentPolicies } from "./contract-comment.policies";
 import { ContractWarningsController } from "./contract-warnings.controller";
 import { ContractWarningsService } from "./contract-warnings.service";
 import { ContractScansController } from "./contract-scans.controller";
@@ -34,6 +35,7 @@ import { ContractCatalogsService } from "./contract-catalogs.service";
     ContractSettingsController, ContractCatalogsController
   ],
   providers: [
+    ContractCommentPolicies,
     ContractWarningsService, ContractsService, ContractScanFilePolicy, ContractTemplateFilePolicy, ContractTemplatesService, ContractExpiryService,
     ContractSheetImports, ContractImportHandler, ContractExportHandler, ContractSettingsService, ContractCatalogsService, ContractApprovalHandler
   ],

@@ -48,21 +48,6 @@ export type SystemNotice = {
   type: string;
 };
 
-export type FeedPost = {
-  id: string;
-  author: string;
-  role: string;
-  avatar: string;
-  timestamp: string;
-  scope: string;
-  title: string;
-  body: string;
-  tags: string[];
-  reactions: number;
-  comments: number;
-  requiresAck?: boolean;
-};
-
 export type Announcement = {
   id: string;
   title: string;
@@ -175,38 +160,6 @@ export const systemNotices: SystemNotice[] = [
     title: "[1OFFICE] THÔNG BÁO THAY ĐỔI ĐỊA CHỈ DỊCH VỤ",
     time: "08:30 21/06/2026",
     type: "Thông báo"
-  }
-];
-
-export const feedPosts: FeedPost[] = [
-  {
-    id: "post-001",
-    author: "HELIOS",
-    role: "Trần Văn Thức",
-    avatar: "HE",
-    timestamp: "11:01 06/07/2026",
-    scope: "Công ty",
-    title: "Thông báo cập nhật chính sách hàng hóa vòng tay ngày 06/07/2026",
-    body:
-      "Thời gian áp dụng: 06/07/2026. Đối tượng áp dụng: các sản phẩm vòng tay được sản xuất từ ngày 06/07/2026. Các phòng ban bán hàng, marketing và kho vận cần cập nhật quy trình tư vấn, đóng gói và bàn giao.",
-    tags: ["Chính sách", "Bán hàng"],
-    reactions: 1,
-    comments: 0,
-    requiresAck: true
-  },
-  {
-    id: "post-002",
-    author: "HELIOS",
-    role: "Trần Văn Thức",
-    avatar: "HE",
-    timestamp: "09:36 04/07/2026",
-    scope: "Phòng ban",
-    title: "Thông báo thay đổi sản phẩm ra mắt ngày 07/07/2026",
-    body:
-      "Sản phẩm Lotus Signature Keychain sẽ dừng ra mắt vào đợt 07/07/2026. Các sản phẩm khác vẫn ra mắt bình thường. Phòng Marketing cập nhật nội dung, phòng bán hàng nhận thông tin và thay đổi kịch bản tư vấn.",
-    tags: ["Ra mắt", "Marketing"],
-    reactions: 8,
-    comments: 3
   }
 ];
 

@@ -3,7 +3,7 @@ import type { StoredFile } from "@prisma/client";
 import type { FileAccessPolicy } from "../../common/files/file-access-policy";
 import { FilesService } from "../../common/files/files.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
-import { COMMENT_FILE } from "./request-comment-content";
+import { COMMENT_FILE } from "../../common/discussion/comment-content";
 import { RequestsService } from "./requests.service";
 
 @Injectable()

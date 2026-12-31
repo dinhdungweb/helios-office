@@ -1,0 +1,14 @@
+.body { white-space: pre-wrap; }
+.reply {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+.reply > span { margin-top: var(--space-4); }
+.reply:has([data-expanded="true"]) { grid-template-columns: minmax(0, 1fr); }
+.reply:has([data-expanded="true"]) > span { display: none; }
+@media (max-width: 380px) {
+  .reply { grid-template-columns: minmax(0, 1fr); }
+  .reply > span { display: none; }
+}
