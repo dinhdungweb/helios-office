@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import "./check-in-method.css";
 import { CheckInCamera } from "@/components/attendance/check-in-camera";
@@ -34,8 +34,8 @@ function currentPosition(): Promise<{ position: CheckInPosition; problem: string
   );
 }
 
-// AT-13: check in and out from this browser, under the device card on the personal timesheet.
-export function CheckInPanel({ rules, punches: initial, approved = false }: { rules: CheckInRules; punches: MyPunch[]; approved?:boolean }) {
+// AT-13: check in and out from this browser, under the device card in the check-in dialog.
+export function CheckInPanel({ rules, punches, approved = false, onNotice }: { rules: CheckInRules; punches: MyPunch[]; approved?:boolean; onNotice: (notice: { tone: "success" | "error"; text: string }) => void }) {
   const [chosen,setChosen]=useState<"gps"|"wifi">(rules.requireGps?"gps":"wifi");
   const method=rules.requireGps && rules.requireOfficeNetwork ? chosen : rules.requireGps ? "gps" : "wifi";
   const policy=rules[method];
@@ -45,9 +45,8 @@ export function CheckInPanel({ rules, punches: initial, approved = false }: { ru
     appOnly ? "Mạng này xác thực bằng BSSID. Trình duyệt chỉ xác thực được IP văn phòng." : null;
   const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
-  const [punches, setPunches] = useState(initial);
   const [busy, setBusy] = useState<"in" | "out" | null>(null);
-  const [message, setMessage] = useState<{ tone: "success" | "error" | "info"; text: string; hint?: string } | null>(null);
+  const [message, setMessage] = useState<{ tone: "error" | "info"; text: string; hint?: string } | null>(null);
   // AT-14: with photos required, a tap opens the camera first.
   const [camera, setCamera] = useState<"in" | "out" | null>(null);
 
@@ -69,6 +68,17 @@ export function CheckInPanel({ rules, punches: initial, approved = false }: { ru
     else void punch(direction);
   };
 
+  // The dialog can be closed while a punch is on its way: its error then goes to the page.
+  const shown = useRef(true);
+  useEffect(() => {
+    shown.current = true;
+    return () => { shown.current = false; };
+  }, []);
+  const fail = (text: string, hint?: string) => {
+    if (shown.current) setMessage({ tone: "error", text, hint });
+    else onNotice({ tone: "error", text: hint ? `${text} ${hint}` : text });
+  };
+
   const punch = async (direction: "in" | "out", photo?: string) => {
     setBusy(direction);
     setMessage(method==="gps" ? { tone: "info", text: "Đang lấy vị trí..." } : null);
@@ -76,25 +86,24 @@ export function CheckInPanel({ rules, punches: initial, approved = false }: { ru
     setMessage(null);
     if (photo) setMessage({ tone: "info", text: "Đang gửi ảnh..." });
     if(method==="gps" && !located.position) {
-      setBusy(null);setMessage({tone:"error",text:located.problem??"Không lấy được vị trí."});return;
+      setBusy(null);fail(located.problem??"Không lấy được vị trí.");return;
     }
     const result = await checkInAction(direction, located.position, photo, method).catch(()=>null);
-    if (!result) { setBusy(null);setMessage({tone:"error",text:"Không xác nhận được lần chấm. Kiểm tra lịch sử trước khi thử lại."});return; }
+    if (!result) { setBusy(null);fail("Không xác nhận được lần chấm. Kiểm tra lịch sử trước khi thử lại.");return; }
     setMessage(null);
     setBusy(null);
     if (!result.ok) {
       // GPS and Wifi have their own photo rule: the server says when this punch's method needs one.
-      if (result.reason === "photo_required" && !photo) {
+      if (result.reason === "photo_required" && !photo && shown.current) {
         setMessage({ tone: "info", text: "Cách chấm công này cần ảnh, hãy chụp ảnh để tiếp tục." });
         setCamera(direction);
         return;
       }
-      setMessage({ tone: "error", text: result.error, hint: result.reason === "no_position" || result.reason === "outside_places" ? located.problem ?? undefined : undefined });
+      fail(result.error, result.reason === "no_position" || result.reason === "outside_places" ? located.problem ?? undefined : undefined);
       return;
     }
-    setPunches(result.punches);
     const label = punchLabel(result.punch);
-    setMessage({
+    onNotice({
       tone: "success",
       text: result.duplicate ? `Bạn vừa chấm lúc ${label.time}, lần bấm này không tính thêm.` : `Đã chấm công ${direction === "in" ? "vào" : "ra"} lúc ${label.time}${result.punch.place ? ` tại ${result.punch.place}` : ""}.`
     });

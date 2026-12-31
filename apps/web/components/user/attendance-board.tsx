@@ -3,6 +3,8 @@ import { FormMonthPicker } from "@/components/ui/form-month-picker";
 import { AttendanceConfirmationButton, monthAnswerNotice, needsMonthAnswer } from "@/components/attendance/attendance-confirmation-button";
 import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
 import { StateBlock } from "@/components/ui/primitives";
+import { CheckInDialog } from "@/components/attendance/my-device-card";
+import type { MyDeviceData } from "@/lib/my-device";
 import { AttendanceRequestMenu } from "@/components/attendance/attendance-request-menu";
 import type { AttendanceRequestOptions } from "@/lib/attendance-request-options";
 import type {PersonalTemplateReport} from "@/lib/personal-attendance-templates";
@@ -647,7 +649,7 @@ export function AttendanceBoard({
   templateReport?:PersonalTemplateReport;
   confirmation?: MyMonthConfirmation | null;
   notices?: PageNotice[];
-  device?: ReactNode;
+  device?: MyDeviceData | null;
   requestOptions?: AttendanceRequestOptions | null;
   data: AttendanceData;
   moduleTabs: ReactNode;
@@ -729,15 +731,16 @@ export function AttendanceBoard({
 
         <AttendanceConfirmationButton data={confirmation} onOpen={() => setSelectedDate(null)}
           onSaved={text => setFlash({ id: "saved-" + Date.now(), tone: "success", text })}/>
-        {device && <button className="attendance-device-toggle" type="button" aria-expanded={deviceOpen}
-          onClick={() => { setSelectedDate(null); setDeviceOpen(open => !open); }}>
+        {device && <button className="attendance-device-toggle" type="button" aria-haspopup="dialog"
+          onClick={() => { setSelectedDate(null); setDeviceOpen(true); }}>
           <Clock size={16} aria-hidden/> Chấm công<span> GPS/Wi-Fi</span>
         </button>}
         <FormMonthPicker compact required={false} disabled={isNavigating} label={pad(monthNumber) + "/" + year}
           value={pad(monthNumber) + "/" + year} currentYear={year}
           onChange={value => goToMonth(value.slice(3) + "-" + value.slice(0, 2))}/>
       </header>
-      {deviceOpen && device}
+      {deviceOpen && device && <CheckInDialog data={device} onClose={() => setDeviceOpen(false)}
+        onNotice={({ tone, text }) => setFlash({ id: "punch-" + Date.now(), tone, text })}/>}
 
       {data.blocked ? <StateBlock title="Không xem được bảng chấm công tháng này">{data.error}</StateBlock> : null}
 

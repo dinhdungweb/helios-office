@@ -76,8 +76,7 @@
   background: var(--attendance-danger);
 }
 .page :global(.attendance-confirm-toggle:hover),
-.page :global(.attendance-device-toggle:hover),
-.page :global(.attendance-device-toggle[aria-expanded="true"]) {
+.page :global(.attendance-device-toggle:hover) {
   color: var(--color-accent-primary);
 }
 .page :global(.form-month-picker.is-compact) {

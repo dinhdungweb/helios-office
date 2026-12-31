@@ -131,9 +131,23 @@ function DevicesDialog({ devices, maxDevices, onClose }: { devices: MyDevice[]; 
   );
 }
 
-// DV-05 and AT-13: this browser's approval for check-in and the check-in buttons, on the personal
-// timesheet. Check-in shows once the device is approved, or always when the policy needs no device.
-export function MyDeviceCard({ data }: { data: MyDeviceData }) {
+export type CheckInNotice = { tone: "success" | "error"; text: string };
+
+// Check-in opens from the toolbar. A recorded punch closes it and is announced on the page.
+export function CheckInDialog({ data, onClose, onNotice }: { data: MyDeviceData; onClose: () => void; onNotice: (notice: CheckInNotice) => void }) {
+  const ref = useModal();
+  return (
+    <ModalDialog className="check-in-dialog" ref={ref} title="Chấm công" onCancel={onClose} onCloseRequest={onClose}>
+      <div className="account-dialog-form">
+        <MyDeviceCard data={data} onNotice={(notice) => { onNotice(notice); if (notice.tone === "success") onClose(); }} />
+      </div>
+    </ModalDialog>
+  );
+}
+
+// DV-05 and AT-13: this browser's approval for check-in and the check-in buttons, in the check-in
+// dialog. Check-in shows once the device is approved, or always when the policy needs no device.
+function MyDeviceCard({ data, onNotice }: { data: MyDeviceData; onNotice: (notice: CheckInNotice) => void }) {
   const [dialog, setDialog] = useState<"register" | "list" | null>(null);
   if (data.source === "unavailable") return null;
   const current = data.current;
@@ -190,7 +204,7 @@ export function MyDeviceCard({ data }: { data: MyDeviceData }) {
           Thiết bị của tôi ({data.devices.length})
         </button>
       </div>
-      {canCheckIn ? <CheckInPanel punches={data.punches} rules={data.rules} approved={current?.status==="approved"} /> : null}
+      {canCheckIn ? <CheckInPanel punches={data.punches} rules={data.rules} approved={current?.status==="approved"} onNotice={onNotice} /> : null}
       {dialog === "register" ? <RegisterDialog resend={Boolean(current)} suggestedName={current?.deviceName ?? data.suggestedName} onClose={() => setDialog(null)} /> : null}
       {dialog === "list" ? <DevicesDialog devices={data.devices} maxDevices={data.maxDevices} onClose={() => setDialog(null)} /> : null}
     </section>

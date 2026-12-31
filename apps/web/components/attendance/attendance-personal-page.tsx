@@ -3,7 +3,6 @@ import css from "./attendance-personal-page.module.css";
 import { UserFrame } from "@/components/user/user-frame";
 import { AttendanceBoard } from "@/components/user/attendance-board";
 import { StateBlock } from "@/components/ui/primitives";
-import { MyDeviceCard } from "./my-device-card";
 import { PersonalTemplateTabs } from "./personal-template-tabs";
 import { getPersonalTemplateChoices, getPersonalTemplateReport } from "@/lib/personal-attendance-templates";
 import {
@@ -74,7 +73,7 @@ export async function AttendancePersonalPage({ month: requested, template: reque
       <AttendanceBoard
         className={css.page}
         requestOptions={data.source === "api" && !data.blocked ? requests : null}
-        device={device.source === "api" ? <MyDeviceCard data={device} /> : null}
+        device={device.source === "api" ? device : null}
         key={month + (template ?? "")}
         data={data}
         schedule={schedule}
