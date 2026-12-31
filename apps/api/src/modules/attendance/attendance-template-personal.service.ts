@@ -13,6 +13,7 @@ import {compileTemplateFormulas} from "./attendance-template-formulas";
 import {personalMonthViewable} from "./personal-timesheet-access";
 import {isPersonalStatistic,personalStatisticRows} from "./attendance-personal-statistics";
 import {localDate} from "./engine/zoned-time";
+import {dayPenalties} from "./attendance-day-penalties";
 
 type Report=Awaited<ReturnType<AttendanceTemplateService["report"]>>;
 export function projectPersonalTemplate(report:Report,employeeId:string,lockedAt:Date|null){
@@ -23,7 +24,11 @@ export function projectPersonalTemplate(report:Report,employeeId:string,lockedAt
  const values=(raw:Record<string,number|string|null>|null|undefined,prefix:string)=>Object.fromEntries(Object.entries(raw??{}).filter(([key])=>keys.has(prefix+key)));
  return {id:report.template.id,name:report.template.name,from:report.from,to:report.to,dates:report.dates,display:report.personalDisplay??report.display,lockedAt:lockedAt?.toISOString()??null,statistics,columns,
   rows:own.map(row=>({segment:row.segment,totalUnits:row.totalUnits,aggregates:row.aggregates,formulaValues:values(row.formulaValues,"MONTH!"),formulaTotals:values(row.formulaTotals,""),formulaIssues:row.formulaIssues,
-   cells:row.cells.map(({date,result,leave,displayValue,personalDisplayValue,formulaValues})=>({date,result:result?{...result,workDate:date,leave}:null,leave,displayValue:personalDisplayValue===undefined?displayValue:personalDisplayValue,formulaValues:values(formulaValues,"")}))}))};
+   cells:row.cells.map(({date,result,leave,displayValue,personalDisplayValue,formulaValues,penalties,shiftFigures,calculatedCore})=>({date,
+    // A closed period keeps every formula output, so its fines are read from there.
+    penalties:result?penalties??dayPenalties(formulaValues)??[]:[],shiftFigures:shiftFigures??null,
+    dayFigures:result&&calculatedCore?{units:calculatedCore.CAL_WORKDAY??null,hours:(calculatedCore as Record<string,number|null>).CAL_WORKHOUR??null}:null,
+    result:result?{...result,workDate:date,leave}:null,leave,displayValue:personalDisplayValue===undefined?displayValue:personalDisplayValue,formulaValues:values(formulaValues,"")}))}))};
 }
 
 @Injectable()

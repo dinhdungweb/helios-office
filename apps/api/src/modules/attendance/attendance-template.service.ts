@@ -880,11 +880,11 @@ export class AttendanceTemplateService {
         const overtimeMinutes=customWork?calculatedOvertime===null?null:calculatedOvertime*scale:approved;
         const displayValue=cell.result&&(!customWork||display.startsWith("work")||minutes!==null&&overtimeMinutes!==null)?templateDisplayCell(display,units,minutes??0,overtimeMinutes??0,overtimeUnits):null;
         const personalDisplayValue=cell.result?templateDisplayCell(personalDisplay,units,minutes??0,overtimeMinutes??0,overtimeUnits):null;
-        const penalties = cell.result && !personal && !allFormulaColumns && query.shared !== "1"
+        const penalties = cell.result && !allFormulaColumns && query.shared !== "1"
           ? dayPenalties(output?.columns) : undefined;
         // Keep the shift figures distinct from the day totals. A formula may include
         // overtime, holidays or missions, even when the selected display omits them.
-        const shiftFigures = customWork && cell.result && !personal && !allFormulaColumns && query.shared !== "1"
+        const shiftFigures = customWork && cell.result && !allFormulaColumns && query.shared !== "1"
           ? { units: computed("CAL_WORKDAY_SHIFT"), hours: computed("CAL_WORKHOUR_SHIFT") } : undefined;
         return {...cell,shiftFigures,penalties,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),CAL_WORKDAY:customWork?computedWork:cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
       });

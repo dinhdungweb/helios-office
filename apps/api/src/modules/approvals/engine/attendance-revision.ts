@@ -1,9 +1,10 @@
 import type { ApprovalAssignee, ApprovalStep, Request } from "@prisma/client";
 import type { RequestType } from "./request-types";
 
-const calendarTypes = new Set<string>([
+export const calendarRequestTypes: string[] = [
   "checkin_out", "leave", "absence", "overtime", "business_trip", "shift_change", "shift_extension", "work_regime"
-] satisfies RequestType[]);
+] satisfies RequestType[];
+const calendarTypes = new Set<string>(calendarRequestTypes);
 
 export function isCalendarRequest(type: string) {
   return calendarTypes.has(type);

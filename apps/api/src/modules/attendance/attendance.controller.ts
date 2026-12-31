@@ -150,6 +150,14 @@ export class AttendanceController {
     return this.confirmations.resolve(user, month, employeeId, body.resolution);
   }
 
+  @Get("me/days/:date")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  @ApiOkResponse({ description: "One of my days (AT-24): its punches and my calendar requests on it." })
+  findMyDay(@CurrentUser() user: AuthenticatedUser, @Param("date") date: string) {
+    return this.attendanceService.findMyDay(user, date);
+  }
+
   @Get("me/timesheet")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

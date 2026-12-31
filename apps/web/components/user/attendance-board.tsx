@@ -5,7 +5,7 @@ import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
 import { StateBlock } from "@/components/ui/primitives";
 import { CheckInDialog } from "@/components/attendance/my-device-card";
 import type { MyDeviceData } from "@/lib/my-device";
-import { AttendanceRequestMenu } from "@/components/attendance/attendance-request-menu";
+import { AttendanceDayPopup, type PopupDay } from "@/components/attendance/attendance-day-popup";
 import type { AttendanceRequestOptions } from "@/lib/attendance-request-options";
 import type {PersonalTemplateReport} from "@/lib/personal-attendance-templates";
 import {PersonalTemplateStats} from "@/components/attendance/personal-template-stats";
@@ -16,9 +16,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { MyMonthConfirmation, AttendanceData, AttendanceDayResult, AttendanceDayStatus, MonthStandard, MyScheduleData, MyScheduleDay, MyScheduleShift } from "@/lib/attendance-api";
 import {
   CalendarCheck,
-  CheckCircle,
-  Clock,
-  X
+  Clock
 } from "@/lib/icons";
 
 import { attendanceCredit, presentAttendanceDay, type AttendanceTone as ScoreTone } from "@/lib/personal-attendance-presentation";
@@ -40,7 +38,7 @@ type AttendanceDay = {
   timeTone?: ScoreTone;
   symbols?: string[];
   description?: string;
-  computed?: {name:string;value:number|null;unit:string;columns:{label:string;value:number|string|null}[]};
+  computed?: PopupDay["computed"] & { unit: string };
   schedule?: MyScheduleDay;
   result?: AttendanceDayResult;
   isToday?: boolean;
@@ -59,13 +57,6 @@ type AttendanceDetailPosition = {
 
 const weekdays = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
 const longWeekdays = ["Chủ nhật", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7"];
-const SOURCE_LABELS: Record<MyScheduleDay["source"], string> = {
-  assignment: "Xếp riêng cho bạn",
-  department: "Ca mặc định của phòng ban",
-  company: "Ca mặc định của công ty",
-  none: ""
-};
-
 function pad(value: number) {
   return String(value).padStart(2, "0");
 }
@@ -76,11 +67,6 @@ function minuteToTime(minute: number) {
 
 function shiftHours(shift: MyScheduleShift) {
   return `${minuteToTime(shift.startMinute)} - ${minuteToTime(shift.endMinute)}`;
-}
-
-function formatHours(minutes: number) {
-  const hours = minutes / 60;
-  return Number.isInteger(hours) ? String(hours) : hours.toFixed(1);
 }
 
 // AT-50: check-in/out follow the policy's Định dạng thời gian (24 giờ by default).
@@ -97,26 +83,6 @@ function isDayOffHoliday(schedule: MyScheduleDay | undefined) {
 }
 
 const VIOLATIONS = new Set<AttendanceDayStatus>(["late", "early_leave", "late_and_early", "missing_checkin", "missing_checkout"]);
-
-const STATUS_LABELS: Record<AttendanceDayStatus, string> = {
-  on_time: "Đúng giờ",
-  late: "Đi muộn",
-  early_leave: "Về sớm",
-  late_and_early: "Đi muộn, về sớm",
-  missing_checkin: "Thiếu giờ vào",
-  missing_checkout: "Thiếu giờ ra",
-  pending: "Chưa hết ca",
-  absent: "Vắng",
-  holiday: "Nghỉ lễ",
-  day_off: "Ngày nghỉ",
-  leave: "Nghỉ phép"
-};
-
-const CHANGE_SOURCE_LABELS: Record<string, string> = {
-  punch_sync: "có lượt chấm công mới",
-  recalculation: "tính lại", daily: "tính toán lại hằng ngày", backfill: "tính bổ sung ngày còn thiếu",
-  manual: "HR sửa tay"
-};
 
 function violationCaption(result: AttendanceDayResult) {
   const parts: string[] = [];
@@ -188,7 +154,7 @@ function buildPersonalTemplateDays(report:PersonalTemplateReport,results:Attenda
  const days=months.flatMap(month=>buildAttendanceDays(month,results,scheduleDays,timeFormat)).filter(day=>day.date&&dates.has(day.date)).map(day=>{
   const cell=cells.get(day.date!);
   if(!cell||day.isFuture||!cell.result)return day;
-  return {...day,score:day.score==="N"?"N":cell.displayValue==null?"—":String(Number(cell.displayValue.toFixed(4))),computed:{name:report.name,value:cell.displayValue,unit,columns:report.columns.filter(column=>column.scope!=="MONTH").map(column=>({label:column.label,value:cell.formulaValues[column.scope+"!"+column.key]??null}))}};
+  return {...day,score:day.score==="N"?"N":cell.displayValue==null?"—":String(Number(cell.displayValue.toFixed(4))),computed:{unit,penalties:cell.penalties,shiftFigures:cell.shiftFigures,dayFigures:cell.dayFigures}};
  });
  const leading=days[0]?.date?(new Date(days[0].date).getUTCDay()+6)%7:0;
  const result:AttendanceDay[]=[...Array.from({length:leading},()=>({isEmpty:true})),...days];
@@ -249,208 +215,6 @@ function AttendanceDayCell({
       </span>
     </button>
   );
-}
-
-function AttendanceDetailDialog({
-  day,
-  onClose,
-  position,
-  requestOptions,
-  timeFormat = "24h"
-}: {
-  day: AttendanceDay;
-  onClose: () => void;
-  position: AttendanceDetailPosition;
-  requestOptions?: AttendanceRequestOptions | null;
-  timeFormat?: TimeFormat;
-}) {
-  const popup = useRef<HTMLElement>(null);
-  const [expanded, setExpanded] = useState(!requestOptions);
-  const [offset, setOffset] = useState(0);
-  useEffect(() => {
-    const element = popup.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => {
-      const box = element.getBoundingClientRect();
-      const anchor = element.offsetParent?.getBoundingClientRect().top ?? 0;
-      setOffset(Math.min(0, window.innerHeight - 16 - box.height - anchor - position.top));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [position]);
-  const result = day.result ?? null;
-  const schedule = day.schedule;
-  const credit = result ? attendanceCredit(result, schedule) : null;
-  const shift = schedule?.shift ?? null;
-  const checkIn = formatTime(result?.checkIn ?? null, timeFormat);
-  const checkOut = formatTime(result?.checkOut ?? null, timeFormat);
-  const inNote = result?.lateMinutes ? `Muộn ${result.lateMinutes} phút` : checkIn ? "Đúng giờ" : null;
-  const outNote = result?.earlyMinutes ? `Sớm ${result.earlyMinutes} phút` : checkOut ? "Đúng giờ" : null;
-  const cardClass = (value: string | null, late: boolean) =>
-    !value ? "attendance-detail-card attendance-detail-card--missing" : late ? "attendance-detail-card attendance-detail-card--late" : "attendance-detail-card attendance-detail-card--success";
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) onClose();
-    };
-    const outside = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Element) || target.closest("[data-attendance-popup]") ||
-          popup.current?.contains(target) || document.querySelector("dialog[open]")) return;
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", outside);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", outside);
-    };
-  }, [onClose]);
-
-  return (
-    <div className="attendance-detail-layer" role="presentation">
-      <section
-        ref={popup}
-        className="attendance-detail-dialog"
-        style={{ top: position.top + offset, left: position.left }}
-        role="dialog"
-        aria-labelledby="attendance-detail-title"
-      >
-        <header className="attendance-detail-header">
-          <h2 id="attendance-detail-title">
-            Chấm công, ngày {day.fullDate}
-          </h2>
-          <button className="attendance-inspect" type="button" aria-expanded={expanded}
-            aria-controls="attendance-extra" onClick={() => setExpanded(value => !value)}
-            aria-label="Chi tiết ca và cách tính">{expanded ? "Thu gọn" : "Chi tiết"}</button>
-          <button className="icon-button" type="button" aria-label="Đóng chi tiết chấm công" onClick={onClose}>
-            <X size={18} weight="duotone" aria-hidden="true" />
-          </button>
-        </header>
-
-        <div className="attendance-detail-summary">
-          <article className={cardClass(checkIn, Boolean(result?.lateMinutes))}>
-            <span>Giờ vào</span>
-            <strong>{checkIn ?? "__:__"}</strong>
-            {inNote ? <small>{inNote}</small> : null}
-            {checkIn && !result?.lateMinutes ? <CheckCircle size={23} weight="duotone" aria-hidden="true" /> : null}
-          </article>
-
-          <article className={cardClass(checkOut, Boolean(result?.earlyMinutes))}>
-            <span>Giờ ra</span>
-            <strong>{checkOut ?? "__:__"}</strong>
-            {outNote ? <small>{outNote}</small> : null}
-            {checkOut && !result?.earlyMinutes ? <CheckCircle size={23} weight="duotone" aria-hidden="true" /> : null}
-          </article>
-
-          <article className="attendance-detail-card attendance-detail-card--workday">
-            <span>
-              {credit && credit.minutes > 0 ? `${formatHours(credit.minutes)}h` : "-"}
-            </span>
-            <div aria-hidden="true" />
-            <strong title="Công được hưởng">{credit ? Number((credit.workUnits + credit.leavePaid + credit.onlinePaid + credit.holidayPaid).toFixed(2)) : 0}</strong>
-          </article>
-        </div>
-
-        {requestOptions && day.date && <AttendanceRequestMenu date={day.date} options={requestOptions} close={onClose}/>}
-        <div id="attendance-extra" className="attendance-extra" hidden={!expanded}>
-        <p className="attendance-detail-shift">Ca làm việc</p>
-        {shift ? (
-          <>
-            <div className="attendance-detail-shift-card">
-              <ShiftChip shift={shift} />
-              <div>
-                <strong>{shift.name}</strong>
-                <small>
-                  {shift.type === "flexible" ? `Linh hoạt trong ${shiftHours(shift)}` : shiftHours(shift)}
-                  {shift.endMinute <= shift.startMinute ? " (qua đêm)" : ""} · {formatHours(shift.requiredMinutes)} giờ · {shift.workUnits} công · {SOURCE_LABELS[schedule!.source]}
-                  {schedule!.note ? ` · ${schedule!.note}` : ""}
-                </small>
-              </div>
-            </div>
-          </>
-        ) : (
-          <p className="attendance-detail-empty">
-            {schedule && !schedule.employed
-              ? "Ngày này nằm ngoài thời gian làm việc của bạn."
-              : schedule
-                ? "Bạn không có ca làm việc ngày này."
-                : "Chưa xem được lịch ca của bạn."}
-          </p>
-        )}
-        {schedule?.holiday ? (
-          <p className="attendance-detail-holiday">
-            {schedule.holiday.type === "compensatory_workday" ? "Ngày làm bù" : "Ngày nghỉ lễ"}: <strong>{schedule.holiday.name}</strong>
-            {schedule.holiday.type !== "compensatory_workday" ? (schedule.holiday.paid ? " · có hưởng công" : " · không hưởng công") : null}
-          </p>
-        ) : null}
-
-        {day.computed&&<><p className="attendance-detail-shift">Kết quả theo mẫu {day.computed.name}</p><dl className="attendance-detail-table"><div><dt>{day.computed.unit}</dt><dd>{day.computed.value??"—"}</dd></div>{day.computed.columns.map((column,index)=><div key={index}><dt>{column.label}</dt><dd>{column.value??"—"}</dd></div>)}</dl></>}
-        <p className="attendance-detail-shift">Kết quả tính công gốc</p>
-        {result ? (
-          <>
-            <dl className="attendance-detail-table">
-              <div>
-                <dt>Trạng thái</dt>
-                <dd className={VIOLATIONS.has(result.status) || result.status === "absent" ? "is-danger" : undefined}>{STATUS_LABELS[result.status]}</dd>
-              </div>
-              {result.lateMinutes > 0 ? (
-                <div>
-                  <dt>Đi muộn</dt>
-                  <dd className="is-danger">{result.lateMinutes} phút</dd>
-                </div>
-              ) : null}
-              {result.earlyMinutes > 0 ? (
-                <div>
-                  <dt>Về sớm</dt>
-                  <dd className="is-danger">{result.earlyMinutes} phút</dd>
-                </div>
-              ) : null}
-              <div>
-                <dt>Giờ làm trong ca</dt>
-                <dd>{formatHours(result.workedMinutes)} giờ</dd>
-              </div>
-              {result.outsideShiftMinutes > 0 ? (
-                <div>
-                  <dt>Giờ ngoài ca</dt>
-                  <dd>{formatHours(result.outsideShiftMinutes)} giờ</dd>
-                </div>
-              ) : null}
-              {result.nightMinutes > 0 ? (
-                <div>
-                  <dt>Giờ làm đêm</dt>
-                  <dd>{formatHours(result.nightMinutes)} giờ</dd>
-                </div>
-              ) : null}
-              <div>
-                <dt>Số công làm việc</dt>
-                <dd>{result.workUnits}</dd>
-              </div>
-              {credit && credit.holidayPaid > 0 ? <div><dt>Công lễ</dt><dd>{credit.holidayPaid}</dd></div> : null}
-              {credit && credit.leavePaid > 0 ? <div><dt>Công nghỉ có lương</dt><dd>{credit.leavePaid}</dd></div> : null}
-              {credit && credit.onlinePaid > 0 ? <div><dt>Công làm online</dt><dd>{credit.onlinePaid}</dd></div> : null}
-              {result.leave?.map(item => <div key={`${item.code}:${item.paid}`}><dt>{item.name} ({item.symbol})</dt><dd>{item.units} công · {item.paid ? "có lương" : "không lương"}</dd></div>)}
-            </dl>
-            <p className="attendance-detail-meta">
-              {result.punchCount} lần chấm · cập nhật {formatTime(result.calculatedAt)} {formatDayMonth(result.calculatedAt)} từ{" "}
-              {CHANGE_SOURCE_LABELS[result.lastChangeSource] ?? result.lastChangeSource}
-              {result.flags.includes("needs_explanation") ? " · cần giải trình" : ""}
-              {result.flags.includes("adjusted") ? " · đã sửa tay" : ""}
-            </p>
-          </>
-        ) : (
-          <p className="attendance-detail-empty">{day.isFuture ? "Chưa tới ngày này." : "Ngày này chưa được tính công."}</p>
-        )}
-        </div>
-      </section>
-    </div>
-  );
-}
-
-// "22/10" in Vietnam time.
-function formatDayMonth(value: string) {
-  const [, month, day] = vietnamDate(new Date(value)).split("-");
-  return `${day}/${month}`;
 }
 
 const isScheduledDay = (day: AttendanceDay) => Boolean(day.schedule?.employed && day.schedule.shift && !isDayOffHoliday(day.schedule));
@@ -759,7 +523,7 @@ export function AttendanceBoard({
               <AttendanceDayCell day={day} isSelected={Boolean(day.date) && day.date === selectedDate} key={day.date ?? `empty-${index}`} onSelect={handleSelectDay} />
             ))}
           </div>
-          {detailDay ? <AttendanceDetailDialog key={detailDay.date} requestOptions={requestOptions} day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} timeFormat={timeFormat} /> : null}
+          {detailDay ? <AttendanceDayPopup key={detailDay.date} requestOptions={requestOptions} day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} timeFormat={timeFormat} /> : null}
         </div>
 
         {templateReport?<PersonalTemplateStats data={templateReport} month={month} remainingUnits={advance&&schedule.source==="api"?remainingScheduledUnits(attendanceDays,month):null}/>:<AttendanceStatsPanel advance={advance} days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />}

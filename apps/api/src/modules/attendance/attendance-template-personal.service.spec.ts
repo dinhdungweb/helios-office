@@ -46,4 +46,13 @@ describe("AT-26/27 own template reports",()=>{
   const {service}=setup();await expect(service.report({account:{id:"account"}} as never,"t","2026-11")).rejects.toThrow("chưa gắn");
   expect(projectPersonalTemplate(report as never,"unknown",null).rows).toHaveLength(0);
  });
+ it("gives each of my days its fines, live or from a closed period, and hides company columns",()=>{
+  const day=(extra:object)=>({...report,items:[{...report.items[0],cells:[{...report.items[0].cells[0],...extra}]}]});
+  const fine={key:"CAL_FINE_LATE",label:"Tiền phạt đi muộn",amount:48000,unit:"₫"};
+  const live=projectPersonalTemplate(day({penalties:[fine],shiftFigures:{units:.5,hours:4},calculatedCore:{CAL_WORKDAY:.5,CAL_WORKHOUR:4}}) as never,"self",null).rows[0].cells[0];
+  expect(live).toMatchObject({penalties:[fine],shiftFigures:{units:.5,hours:4},dayFigures:{units:.5,hours:4}});
+  const closed=projectPersonalTemplate(day({formulaValues:{"DATES!CAL_FINE_LATE":48000,"MONTH!COMPANY":999}}) as never,"self",new Date()).rows[0].cells[0];
+  expect(closed.penalties).toEqual([fine]);
+  expect(closed.formulaValues).toEqual({});
+ });
 });

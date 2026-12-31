@@ -18,6 +18,7 @@ const items = [
   ["shift_extension", "Đơn tăng ca", FileText],
   ["work_regime", "Đơn làm theo chế độ", Clock]
 ] as const;
+export const calendarRequestLabels: Record<string, string> = Object.fromEntries(items.map(([type, label]) => [type, label]));
 export type CalendarRequestType = (typeof items)[number][0];
 
 export function AttendanceRequestMenu({

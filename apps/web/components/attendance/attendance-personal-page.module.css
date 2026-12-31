@@ -366,68 +366,6 @@
   font-weight: 500;
 }
 
-/* The summary stays compact. Schedule and calculation details remain available. */
-.page :global(.attendance-detail-dialog) {
-  max-height: min(74dvh, 620px);
-  overflow: auto;
-  overscroll-behavior: contain;
-  border: 0;
-  border-radius: 6px;
-}
-.page :global(.attendance-detail-header) {
-  height: 49px;
-  min-height: 49px;
-  padding: 0 12px 0 16px;
-}
-.page :global(.attendance-detail-header) h2 {
-  font-weight: 500;
-  font-size: 14px;
-  margin: 0;
-}
-.page :global(.attendance-detail-header .icon-button) {
-  color: var(--color-accent-primary);
-}
-.page :global(.attendance-inspect) {
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: 12px;
-  cursor: pointer;
-  margin-left: auto;
-  padding: 3px;
-}
-.page :global(.attendance-inspect:hover) {
-  color: var(--color-accent-primary);
-}
-.page :global(.attendance-detail-summary) {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding: 12px 12px 16px;
-}
-.page :global(.attendance-detail-card) {
-  min-height: 97.5px;
-  padding: 12px;
-  border-radius: 8px;
-  gap: 2px;
-}
-.page :global(.attendance-detail-card) span {
-  font-size: 12px;
-  color: var(--color-text-primary);
-}
-.page :global(.attendance-detail-card--missing) {
-  background: #cde0ff;
-  color: var(--attendance-info);
-}
-.page :global(.attendance-detail-card--missing) strong {
-  color: var(--attendance-info);
-  font-size: 21px;
-}
-.page :global(.attendance-detail-card--workday) {
-  background: #e5dbff;
-}
-.page :global(.attendance-extra) {
-  border-top: 1px solid var(--line);
-}
 @media (max-width: 1250px) {
   .page :global(.attendance-summary-grid) {
     padding: 12px;
@@ -498,17 +436,6 @@
   }
   .page :global(.attendance-board-toolbar:has(> .attendance-confirm-toggle) > button) > svg {
     display: none;
-  }
-  .page :global(.attendance-detail-header) {
-    gap: 3px;
-    padding-inline: 8px;
-  }
-  .page :global(.attendance-detail-card) {
-    padding: 8px;
-  }
-  .page :global(.attendance-detail-summary) {
-    padding: 8px;
-    gap: 4px;
   }
   .page :global(.attendance-summary-card) {
     min-height: 75px;

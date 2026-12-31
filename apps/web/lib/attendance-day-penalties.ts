@@ -52,3 +52,13 @@ export function penaltyDisplay(penalties: DayPenalty[], time?: PenaltyMinutes, s
   }
   return { tabLabel: count ? `Phạt (${count})` : "Phạt", lines };
 }
+
+// The two columns of the personal day popup: "Phạt tiền đi muộn", "48,000 (24 phút)".
+export function penaltyRows(penalties: DayPenalty[], time?: PenaltyMinutes) {
+  return penalties.filter(({ amount }) => amount !== 0).map(({ key, label, unit, amount }) => ({
+    key,
+    label: `Phạt ${unit === "₫" ? "tiền" : "công"} ${label.replace(/^(Tiền|Công) phạt /, "")}`,
+    value: amount !== null && Number.isFinite(amount)
+      ? formatAmount.format(amount) + penaltyTime(key, time).replace("\u00a0", " ") : "Không tính được"
+  }));
+}

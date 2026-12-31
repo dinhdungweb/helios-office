@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 require("ts-node").register({ transpileOnly: true, skipProject: true, compilerOptions: { module: "CommonJS", moduleResolution: "node" } });
-const { penaltyDisplay } = require("./attendance-day-penalties.ts");
+const { penaltyDisplay, penaltyRows } = require("./attendance-day-penalties.ts");
 const late = { key: "CAL_FINE_LATE", label: "Tiền phạt đi muộn", amount: 32000, unit: "₫" };
 
 test("matches the Trial penalty tab and line for an unexcused absence", () => {
@@ -58,4 +58,10 @@ test("does not append time to other penalties, formula failures or missing data"
   assert.deepEqual(penaltyDisplay(other, time), penaltyDisplay(other));
   assert.deepEqual(penaltyDisplay([{ ...late, amount: 0 }], time), { tabLabel: "Phạt", lines: [] });
   assert.equal(penaltyDisplay([late]).lines[0].text, "Phạt tiền do đi muộn: 32,000");
+});
+
+test("the personal day popup puts the reason and the amount in two columns", () => {
+  assert.deepEqual(penaltyRows([{ ...late, amount: 48000 }, { ...early, amount: 0 }], { lateMinutes: 24, earlyMinutes: 0 }),
+    [{ key: "CAL_FINE_LATE", label: "Phạt tiền đi muộn", value: "48,000 (24 phút)" }]);
+  assert.equal(penaltyRows([{ ...late, amount: null }])[0].value, "Không tính được");
 });

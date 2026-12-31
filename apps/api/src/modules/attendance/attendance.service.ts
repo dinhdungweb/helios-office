@@ -14,6 +14,7 @@ import {
 } from "./attendance-sync.dto";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 import { loadPersonalAttendanceLeave } from "./personal-attendance-leave";
+import { loadPersonalDay } from "./personal-attendance-day";
 import { loadPersonalRequestTypes } from "./personal-attendance-requests";
 import { assertPersonalMonthsViewable, monthsBetween } from "./personal-timesheet-access";
 
@@ -118,6 +119,19 @@ export class AttendanceService {
         approvedRequestRange: approved?.ranges.length === 1 ? approved.ranges[0] : null
       };
     });
+  }
+
+  // GET /attendance/me/days/:date (AT-24): the punches and requests behind one of my days.
+  async findMyDay(user: AuthenticatedUser, date: string) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)) || dbDate(date).toISOString().slice(0, 10) !== date) {
+      throw new BadRequestException("Ngày không hợp lệ.");
+    }
+    const employeeId = user.account?.employeeId;
+    if (!employeeId) return { date, punches: [], requests: [] };
+    const policy = await this.calculation.getPolicy();
+    const currentMonth = localDate(Date.now(), policy.timezone).slice(0, 7);
+    await assertPersonalMonthsViewable(this.prisma, policy.personalTimesheetMonths, [date.slice(0, 7)], currentMonth);
+    return loadPersonalDay(this.prisma, employeeId, date, policy.timezone);
   }
 
   // Dashboard figures for the current month, over the people in the caller's scope. The first
