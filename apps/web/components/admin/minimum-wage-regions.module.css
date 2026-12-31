@@ -32,7 +32,7 @@
 .dialog :global(.account-dialog-actions){display:flex;justify-content:flex-end;gap:12px;margin:0 -16px;padding:8px;border-top:1px solid var(--color-border-subtle)}
 .dialog :global(.account-dialog-actions button){height:36px;min-height:36px;font-size:11px}
 .error{color:var(--danger,#df2828);margin:12px 16px}.notice{margin:12px 16px;color:var(--color-text-secondary)}
-@media(max-width:600px){.panel{margin-top:16px}.editorRow{grid-template-columns:minmax(0,1fr) 110px 20px}.table{min-width:660px}}
+@media(max-width:600px){.panel{margin-top:16px}.editorRow{grid-template-columns:minmax(0,1fr) 110px 20px}.editorRow:has(>:nth-child(2):last-child){grid-template-columns:minmax(0,1fr) 20px}.table{min-width:660px}}
 
 .required{color:var(--danger,#df2828);line-height:0}
 .deleteDialog{width:min(274px,calc(100vw - 32px));border:0;border-radius:var(--radius-md)}
@@ -70,7 +70,10 @@
 @media(max-width:900px){:global(.personnel-settings-shell):has(.panel){grid-template-columns:minmax(0,1fr)}}
 .tools{display:flex;align-items:center;gap:16px}
 .tools>button{display:inline-flex;align-items:center;gap:6px;color:var(--color-text-secondary);font-size:12px}
-.tabs{display:flex;align-items:center;gap:20px}
+.tabs{display:flex;align-items:center;gap:20px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:none;white-space:nowrap;overscroll-behavior-inline:contain}
+.tabs>*{flex:none}
+.toolbar:has(>.tabs){flex-wrap:wrap;column-gap:20px}
+.toolbar:has(>.tabs)>.tools{margin-left:auto;min-height:44px;white-space:nowrap}
 .tabLink{padding:16px 0 15px;color:var(--color-text-secondary);font-size:14px;text-decoration:none}
 .tabLink:hover{color:var(--color-accent-primary)}
 .tab{text-decoration:none}

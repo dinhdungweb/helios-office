@@ -3837,13 +3837,18 @@
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    min-height: 0;
+    min-height: calc(100dvh - 62px);
     padding: var(--space-7);
   }
 
   .personnel-catalog-panel {
     width: 100%;
     min-width: 0;
+  }
+
+  /* The nine-column list otherwise leaves only a few pixels for the description. */
+  .personnel-catalog-table:has(> thead th:nth-child(9)) {
+    min-width: 1180px;
   }
 
   .personnel-catalog-table-shell {
