@@ -1,6 +1,8 @@
 "use client";
 
 import { useMemo, useState, useTransition, type ReactNode } from "react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminListFilter, nextSort, type ListSort } from "@/components/admin/admin-list-filter";
 import { ConfigurableRowMenu, type RowMenuConfig } from "@/components/admin/configurable-row-menu";
@@ -10,7 +12,7 @@ import { usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
 import { Badge } from "@/components/ui/badge";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import type { PageNotice } from "@/components/ui/page-toasts";
-import { Copy, Export, GearSix, PencilSimple, Trash } from "@/lib/icons";
+import { ArrowSquareOut, Copy, Export, GearSix, LinkSimple, PencilSimple, Trash } from "@/lib/icons";
 import { deleteDepartmentCatalogsAction } from "@/lib/department-tools-actions";
 import type { CatalogKind, DepartmentCatalogItem } from "@/lib/org-chart-api";
 import filterCss from "@/components/admin/admin-list-filter.module.css";
@@ -28,9 +30,9 @@ const columnsOf: Record<CatalogKind, { key: ColumnKey; label: string }[]> = {
     { key: "createdAt", label: "Ngày tạo" }, { key: "updatedBy", label: "Người sửa" }, { key: "updatedAt", label: "Ngày sửa" }
   ]
 };
-const menuOf = (title: string, scope: string): RowMenuConfig<"edit" | "delete" | "copy"> => ({
-  title, scope, defaults: [["edit", "delete", "copy"]],
-  actions: { edit: { label: "Sửa", Icon: PencilSimple }, delete: { label: "Xóa", Icon: Trash }, copy: { label: "Nhân bản", Icon: Copy } }
+const menuOf = (title: string, scope: string): RowMenuConfig<"edit" | "delete" | "copy" | "detail"> => ({
+  title, scope, defaults: [["edit", "delete", "copy", "detail"]],
+  actions: { edit: { label: "Sửa", Icon: PencilSimple }, delete: { label: "Xóa", Icon: Trash }, copy: { label: "Nhân bản", Icon: Copy }, detail: { label: "Chi tiết", Icon: ArrowSquareOut } }
 });
 const rowMenus: Record<CatalogKind, ReturnType<typeof menuOf>> = {
   businessUnit: menuOf("Khối nghiệp vụ", "admin.department-units.row-actions"),
@@ -154,7 +156,8 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
       edit: { run: () => setEditing(item) },
       delete: { run: () => setDeleting([item.id]) },
       // 1Office shows it for units too, but switched off.
-      copy: { run: () => setEditing({ name: item.name, active: item.active }), disabled: kind === "businessUnit" }
+      copy: { run: () => setEditing({ name: item.name, active: item.active }), disabled: kind === "businessUnit" },
+      detail: { submenu: (close) => <DetailLinks href={`/admin/settings/org-chart/catalogs/${encodeURIComponent(item.id)}` as Route} close={close} say={say} /> }
     })} />
     {editing ? <DepartmentCatalogDialog kind={kind} item={editing} onClose={() => setEditing(null)} onSaved={() => {
       say("success", editing.id ? "Đã cập nhật thành công" : "Đã tạo mới thành công");
@@ -164,5 +167,17 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
     {deleting ? <DepartmentConfirmDialog pending={pending} onClose={() => setDeleting(null)} onConfirm={() => remove(deleting)}>
       {deleting.length > 1 ? `Bạn có chắc muốn xóa ${deleting.length} bản ghi này` : "Bạn có chắc muốn xóa bản ghi này"}
     </DepartmentConfirmDialog> : null}
+  </>;
+}
+
+function DetailLinks({ href, close, say }: { href: Route; close: () => void; say: (tone: PageNotice["tone"], text: string) => void }) {
+  return <>
+    <Link className="org-directory-edit" href={href} onClick={close}><ArrowSquareOut size={16} aria-hidden="true" />Xem chi tiết</Link>
+    <button className="org-directory-edit" type="button" onClick={() => {
+      close();
+      void navigator.clipboard.writeText(new URL(href, window.location.origin).href)
+        .then(() => say("success", "Sao chép đường dẫn thành công."), () => say("error", "Trình duyệt không cho sao chép đường dẫn."));
+    }}><LinkSimple size={16} aria-hidden="true" />Sao chép đường dẫn</button>
+    <a className="org-directory-edit" href={href} target="_blank" rel="noreferrer" onClick={close}><Copy size={16} aria-hidden="true" />Mở tab mới</a>
   </>;
 }

@@ -22,10 +22,10 @@ export function catalogChangedFields(before:Prisma.JsonValue|null,after:Prisma.J
 }
 
 type HistoryRow={id:string;action:string;createdAt:Date;beforeValue:Prisma.JsonValue|null;afterValue:Prisma.JsonValue|null;actorAccount:{displayName:string}|null;employee:{fullName:string}|null};
-export async function readCatalogHistory(prisma:{auditLog:{findMany:(args:Prisma.AuditLogFindManyArgs)=>Promise<unknown>}},where:Prisma.AuditLogWhereInput,prefix:string,labels:readonly (readonly [string,string])[],page=1){
+export async function readCatalogHistory(prisma:{auditLog:{findMany:(args:Prisma.AuditLogFindManyArgs)=>Promise<unknown>}},where:Prisma.AuditLogWhereInput,prefix:string,labels:readonly (readonly [string,string])[],page=1,differences?:(before:Prisma.JsonValue|null,after:Prisma.JsonValue|null)=>{label:string;before:string;after:string;changed:boolean}[]){
  if(!Number.isInteger(page)||page<1||page>10000)throw new BadRequestException("Trang lịch sử không hợp lệ.");
  const rows=await prisma.auditLog.findMany({where,orderBy:[{createdAt:"desc"},{id:"desc"}],skip:(page-1)*50,take:51,select:{id:true,action:true,createdAt:true,beforeValue:true,afterValue:true,actorAccount:{select:{displayName:true}},employee:{select:{fullName:true}}}}) as HistoryRow[];
- return {entries:rows.slice(0,50).map(row=>({id:row.id,action:row.action.slice(prefix.length),createdAt:row.createdAt,actor:row.actorAccount?.displayName??row.employee?.fullName??null,changedFields:catalogChangedFields(row.beforeValue,row.afterValue,labels)})),nextPage:rows.length>50?page+1:null};
+ return {entries:rows.slice(0,50).map(row=>({id:row.id,action:row.action.slice(prefix.length),createdAt:row.createdAt,actor:row.actorAccount?.displayName??row.employee?.fullName??null,changedFields:catalogChangedFields(row.beforeValue,row.afterValue,labels),...(differences&&row.action===prefix+"update"?{details:differences(row.beforeValue,row.afterValue)}:{})})),nextPage:rows.length>50?page+1:null};
 }
 
 export function catalogImportStatus(text:string){

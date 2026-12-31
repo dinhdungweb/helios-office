@@ -174,6 +174,15 @@ export async function getOrgChartData(): Promise<OrgChartData> {
   }
 }
 
+// One "Khối nghiệp vụ" or "Loại phòng ban"; null when it was deleted.
+export async function getDepartmentCatalog(id: string): Promise<{ item: DepartmentCatalogItem | null } | { error: true }> {
+  try {
+    return { item: (await requestJson<DepartmentCatalogItem[]>("/departments/catalogs")).find((row) => row.id === id) ?? null };
+  } catch {
+    return { error: true };
+  }
+}
+
 // Read the two authorized catalogs only when a department dialog opens.
 // Do not send the permission keys or account details to the client.
 export async function getDepartmentSupervisorGroups() {

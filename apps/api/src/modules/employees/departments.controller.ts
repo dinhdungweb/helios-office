@@ -6,7 +6,7 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { DepartmentImportDto } from "./department-import.dto";
-import { DeleteDepartmentCatalogsDto, DepartmentCatalogDto, UpdateDepartmentCatalogDto } from "./department-catalog.dto";
+import { DeleteDepartmentCatalogsDto, DepartmentCatalogDto, DepartmentCatalogHistoryDto, UpdateDepartmentCatalogDto } from "./department-catalog.dto";
 import { DepartmentCatalogService } from "./department-catalog.service";
 import { DepartmentToolsService } from "./department-tools.service";
 import { DepartmentStructureService } from "./department-structure.service";
@@ -75,6 +75,12 @@ export class DepartmentsController {
   @ApiOkResponse({ description: "Rename, stop or reactivate a catalog row." })
   updateCatalog(@Param("id") id: string, @Body() body: UpdateDepartmentCatalogDto, @CurrentUser() user: AuthenticatedUser) {
     return this.catalogs.update(user, id, body);
+  }
+
+  @Get("catalogs/:id/history")
+  @ApiOkResponse({ description: "Activity of one catalog row, newest first, by day and action." })
+  catalogHistory(@Param("id") id: string, @Query() query: DepartmentCatalogHistoryDto) {
+    return this.catalogs.history(id, query);
   }
 
   @Post("sync-employees")

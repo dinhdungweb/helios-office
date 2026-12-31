@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ModalDialog } from "@/components/ui/primitives";
 import { CaretRight } from "@/lib/icons";
-import type { CategoryHistory } from "@/lib/personnel-category-types";
+import type { CategoryHistory, SettingDifference } from "@/lib/personnel-category-types";
 import css from "./contract-history-detail.module.css";
 
 const tabs = ["Thay đổi", "Toàn bộ cài đặt"];
@@ -17,6 +17,30 @@ export function ContractHistoryDetail({ entry, close }: {
   entry: CategoryHistory["entries"][number]; close: () => void;
 }) {
   return <SettingsHistoryDetail entry={entry} close={close} object="Hợp đồng lao động" section="Hợp đồng lao động" />;
+}
+
+// "Chi tiết thay đổi" of a catalog row: the changed fields only.
+export function ChangedFieldsDetail({ fields, close }: { fields: SettingDifference[]; close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+  const rows = fields.filter(({ changed }) => changed);
+  return createPortal(<ModalDialog ref={dialog} className={css.detail} data-changes title="Chi tiết thay đổi" onCloseRequest={close} onCancel={event => {
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  }}>
+    <div className={css.changes}>
+      <table>
+        <thead><tr><th scope="col">Trường thay đổi</th><th scope="col">Giá trị cũ</th><th scope="col">Giá trị mới</th></tr></thead>
+        <tbody>{rows.map(({ label, before, after }) => <tr key={label}><td>{label}</td><td>{before}</td><td>{after}</td></tr>)}</tbody>
+      </table>
+      {!rows.length && <p>Không có thay đổi</p>}
+    </div>
+  </ModalDialog>, document.body);
 }
 
 export function SettingsHistoryDetail({ entry, close, object, section, compact = false }: {

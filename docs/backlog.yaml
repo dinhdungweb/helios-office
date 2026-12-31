@@ -476,10 +476,11 @@ modules:
           - "POST /departments/catalogs"
           - "PATCH /departments/catalogs/:id"
           - "POST /departments/catalogs/delete"
+          - "GET /departments/catalogs/:id/history"
           - "POST /departments/sync-employees"
         ui: /admin/settings/org-chart
         status: done
-        note: 31/12 Tùy chỉnh menu chuột phải ở cả bốn tab trang Phòng ban theo Trial, lưu riêng từng tab theo tài khoản. Danh sách phòng ban theo 1Office gồm cây đủ phòng ban, sắp xếp, tìm kiếm nâng cao, bốn tab, Lịch sử, Export chọn trường và Import Excel có lịch sử. Khối nghiệp vụ và Loại phòng ban là danh mục tự quản lý (thêm, sửa, ngừng, xóa, export, tạo nhanh ngay trong form). Đồng bộ nhân sự tính lại trường tùy biến lấy theo phòng ban (HR-35) qua hàng đợi nền. Chuột phải có Up, Down, Đóng, Sửa, Xóa, Nhân bản và Khôi phục theo Trial. Đóng hoặc xóa phòng ban thì phòng ban con lên một cấp. Phòng ban còn nhân sự và cấp Công ty không đóng, không xóa được.
+        note: 01/01/2027 trang chi tiết của Khối nghiệp vụ và Loại phòng ban (Sửa, Xóa, Nhân bản, Lịch sử, Tùy chỉnh) và mục Chi tiết trong menu chuột phải theo Trial. 31/12 Tùy chỉnh menu chuột phải ở cả bốn tab trang Phòng ban theo Trial, lưu riêng từng tab theo tài khoản. Danh sách phòng ban theo 1Office gồm cây đủ phòng ban, sắp xếp, tìm kiếm nâng cao, bốn tab, Lịch sử, Export chọn trường và Import Excel có lịch sử. Khối nghiệp vụ và Loại phòng ban là danh mục tự quản lý (thêm, sửa, ngừng, xóa, export, tạo nhanh ngay trong form). Đồng bộ nhân sự tính lại trường tùy biến lấy theo phòng ban (HR-35) qua hàng đợi nền. Chuột phải có Up, Down, Đóng, Sửa, Xóa, Nhân bản và Khôi phục theo Trial. Đóng hoặc xóa phòng ban thì phòng ban con lên một cấp. Phòng ban còn nhân sự và cấp Công ty không đóng, không xóa được.
       - id: HR-10
         title: Vị trí công việc CRUD + lưu trữ/khôi phục
         api:

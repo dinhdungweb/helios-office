@@ -8,6 +8,7 @@ export type ResponsiveToolbarAction = {
   icon: ReactNode;
   key: string;
   label: string;
+  disabled?: boolean;
   // The clicked button, so a menu can open beside it.
   onClick?: (anchor: HTMLElement) => void;
 };
@@ -67,7 +68,7 @@ export function ResponsiveToolbarActionMenu({
               <span>{action.label}</span>
             </a>
           ) : (
-            <button type="button" key={action.key} onClick={(event) => action.onClick?.(event.currentTarget)}>
+            <button type="button" key={action.key} disabled={action.disabled} onClick={(event) => action.onClick?.(event.currentTarget)}>
               {action.icon}
               <span>{action.label}</span>
             </button>
@@ -96,7 +97,7 @@ export function ResponsiveToolbarActionMenu({
                   <span>{action.label}</span>
                 </a>
               ) : (
-                <button type="button" key={action.key} role="menuitem" onClick={(event) => runAction(action, event.currentTarget)}>
+                <button type="button" key={action.key} role="menuitem" disabled={action.disabled} onClick={(event) => runAction(action, event.currentTarget)}>
                   {action.icon}
                   <span>{action.label}</span>
                 </button>

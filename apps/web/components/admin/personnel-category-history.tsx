@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from "react";
 import {createPortal} from "react-dom";
 import {ModalDialog} from "@/components/ui/primitives";
-import {ContractHistoryDetail} from "./contract-history-detail";
+import {ChangedFieldsDetail,ContractHistoryDetail} from "./contract-history-detail";
 import detailCss from "./contract-history-detail.module.css";
 import {FormSelect} from "@/components/ui/form-controls";
 import {TemplateFilterDate} from "@/components/attendance/template-filter-date";
@@ -21,7 +21,7 @@ type HistorySource = {kind:CategoryKind;loadHistory?:never} | {
  kind?:never;
  loadHistory:(query:CategoryHistoryQuery)=>ReturnType<typeof getCategoryHistoryAction>;
 };
-export function PersonnelCategoryHistoryDialog({kind,item,onClose,loadHistory}:HistorySource & {item:{id:string;name:string};onClose:()=>void}){
+export function PersonnelCategoryHistoryDialog({kind,item,onClose,loadHistory,changesOnly=false}:HistorySource & {changesOnly?:boolean;item:{id:string;name:string};onClose:()=>void}){
  const [detail, setDetail] = useState<CategoryHistory["entries"][number]>();
  const dialog=useRef<HTMLDialogElement>(null),[filtersOpen,setFiltersOpen]=useState(false),[draft,setDraft]=useState({from:"",to:"",action:""}),[query,setQuery]=useState<CategoryHistoryQuery>({page:1}),[data,setData]=useState<CategoryHistory>({entries:[],nextPage:null}),[loading,setLoading]=useState(true),[error,setError]=useState("");
  useEffect(()=>{const element=dialog.current;element?.showModal();return()=>element?.close();},[]);
@@ -58,6 +58,6 @@ export function PersonnelCategoryHistoryDialog({kind,item,onClose,loadHistory}:H
    {error&&<p role="alert" className={css.error}>{error}<button type="button" className="text-button" onClick={()=>{setLoading(true);setQuery(current=>({...current}));}}>Thử lại</button></p>}
    {!loading&&!error&&data.nextPage&&<button type="button" className="text-button" onClick={()=>{setLoading(true);setQuery(current=>({...current,page:data.nextPage!}));}}>Xem thêm</button>}
   </div>
-  {detail && <ContractHistoryDetail entry={detail} close={()=>setDetail(undefined)}/>}
+  {detail && (changesOnly ? <ChangedFieldsDetail fields={detail.details??[]} close={()=>setDetail(undefined)}/> : <ContractHistoryDetail entry={detail} close={()=>setDetail(undefined)}/>)}
  </ModalDialog>,document.body);
 }

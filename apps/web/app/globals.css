@@ -31173,7 +31173,7 @@ small {
   padding: 10px 0;
   font-size: var(--font-size-md);
 }
-.payroll-template-row-menu button.org-directory-edit {
+.payroll-template-row-menu :is(button, a).org-directory-edit {
   min-height: 38px;
   padding-inline: 20px;
   gap: 14px;

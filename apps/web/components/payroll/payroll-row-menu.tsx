@@ -61,7 +61,7 @@ export function PayrollRowMenu({ controller, label, children }: {
   ) : null;
 }
 
-export function PayrollRowSubmenu({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+export function PayrollRowSubmenu({ icon, label, className, children }: { icon: ReactNode; label: string; className?: string; children: ReactNode }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -85,7 +85,7 @@ export function PayrollRowSubmenu({ icon, label, children }: { icon: ReactNode; 
       if (event.key === "ArrowLeft") trigger.current?.focus();
       else requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>("button:not(:disabled), a")?.focus());
     }}>
-    <button type="button" ref={trigger} aria-expanded={open} style={{ width: "100%" }}
+    <button type="button" className={className} ref={trigger} aria-expanded={open} style={{ width: "100%" }}
       onClick={(event) => setOpen((value) => event.detail && window.matchMedia("(hover: hover)").matches ? true : !value)}>
       {icon}{label}<CaretRight size={14} aria-hidden="true" style={{ marginInlineStart: "auto" }} />
     </button>

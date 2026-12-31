@@ -26,6 +26,8 @@ import filterCss from "@/components/admin/admin-list-filter.module.css";
 import css from "@/components/admin/department-tools.module.css";
 
 type Tab = "departments" | "business" | "types" | "inactive";
+// The page of a catalog row returns to its tab.
+const landingTabs: Record<string, Tab> = { businessUnit: "business", departmentType: "types" };
 type ColumnKey = "title" | "permissionStructure" | "departmentType" | "businessUnit" | "createdAt" | "parent" | "archivedBy" | "archivedAt";
 
 const columnLabels: Record<ColumnKey, string> = {
@@ -121,7 +123,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
   const pathname = usePathname();
   const router = useRouter();
   const context = usePayrollRowMenu<DirectoryRow>();
-  const [tab, setTab] = useState<Tab>("departments");
+  const [tab, setTab] = useState<Tab>(() => landingTabs[searchParams.get("tab") ?? ""] ?? "departments");
   const [sort, setSort] = useState<ListSort<ColumnKey>>(null);
   const [visible, setVisible] = useState({ departments: new Set(tabColumns.departments.shown), inactive: new Set(tabColumns.inactive.shown) });
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -135,7 +137,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
   const [importMenu, setImportMenu] = useState<{ x: number; y: number } | null>(null);
   const [confirmSync, setConfirmSync] = useState(false);
   const [syncing, startSync] = useTransition();
-  const [notice, setNotice] = useState<PageNotice | null>(null);
+  const [notice, setNotice] = useState<PageNotice | null>(() => searchParams.get("deleted") ? { id: "deleted", tone: "success", text: "Xóa thành công 1 bản ghi" } : null);
   const isCreating = searchParams.get("create") === "department";
 
   const query = searchParams.get("q") ?? "";
@@ -185,6 +187,14 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
 
   // A row hidden by a search or tab change must not stay selected for Đóng or Xóa.
   useEffect(() => { setSelected(new Set()); }, [tab, query, filter]);
+
+  // A reload must not announce the same deletion again.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("deleted")) return;
+    url.searchParams.delete("deleted");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
 
   const say = useCallback((tone: PageNotice["tone"], text: string) => setNotice({ id: crypto.randomUUID(), tone, text }), []);
   const closeOrDelete = ({ mode, ids }: { mode: "archive" | "delete"; ids: string[] }) => startChange(async () => {

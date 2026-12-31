@@ -30,6 +30,22 @@ describe("DepartmentCatalogService", () => {
     expect(tx.departmentCatalog.createMany).not.toHaveBeenCalled();
   });
 
+  it("lists what an edit changed, and nothing for a creation", async () => {
+    const row = (action: string, beforeValue: unknown, afterValue: unknown) => ({ id: action, action: "department_catalog." + action, createdAt: new Date(0), beforeValue, afterValue, actorAccount: { displayName: "QA" }, employee: null });
+    const findMany = jest.fn().mockResolvedValue([
+      row("update", { kind: "businessUnit", name: "A", active: true }, { kind: "businessUnit", name: "B", active: true }),
+      row("create", null, { kind: "businessUnit", name: "A", active: true })
+    ]);
+    const service = new DepartmentCatalogService({ auditLog: { findMany } } as never, {} as never, {} as never, {} as never);
+    const { entries, nextPage } = await service.history("u1", { action: "update" });
+    expect(findMany.mock.calls[0][0].where).toEqual({ entityType: "DepartmentCatalog", entityId: "u1", action: { in: ["department_catalog.update"] } });
+    expect(entries[0]).toMatchObject({ action: "update", actor: "QA", details: [
+      { label: "Tên nghiệp vụ", before: "A", after: "B", changed: true }, { label: "Trạng thái", before: "Hoạt động", after: "Hoạt động", changed: false }
+    ] });
+    expect(entries[1]).not.toHaveProperty("details");
+    expect(nextPage).toBeNull();
+  });
+
   it("empties the value on departments when a row is deleted", async () => {
     const { tx, service } = setup(0, ["sales"], []);
     await expect(service.remove({ account: { id: "a", employeeId: null } } as never, ["sales", "gone"])).resolves.toEqual({ deleted: 1 });

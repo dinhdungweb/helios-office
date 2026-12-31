@@ -7,10 +7,12 @@ import { EMPLOYEE_SYNC_QUEUE } from "../../common/queue/queue.constants";
 import { QueueService, QueueUnavailableError } from "../../common/queue/queue.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { EmployeeFieldsService } from "../employee-fields/employee-fields.service";
+import { catalogHistoryWhere, readCatalogHistory, type CatalogHistoryQuery } from "../employee-records/personnel-catalog";
 import type { DepartmentCatalogDto, UpdateDepartmentCatalogDto } from "./department-catalog.dto";
 import { BUSINESS_UNITS, catalogId, DEPARTMENT_TYPES } from "./department-import";
 
 const ENTITY = "DepartmentCatalog";
+const PREFIX = "department_catalog.";
 const KINDS = [{ kind: "businessUnit", labels: BUSINESS_UNITS }, { kind: "departmentType", labels: DEPARTMENT_TYPES }] as const;
 export type EmployeeSyncJobData = { requestId: string; actorId: string | null; actorAccountId: string };
 
@@ -63,6 +65,10 @@ export class DepartmentCatalogService {
       updatedByName: names.get(updatedById ?? "") ?? null,
       departments: [...unitOf, ...typeOf].map(({ name }) => name)
     }));
+  }
+
+  async history(id: string, query: CatalogHistoryQuery) {
+    return readCatalogHistory(this.prisma, catalogHistoryWhere(ENTITY, PREFIX, id, query), PREFIX, [], query.page, catalogDifferences);
   }
 
   async create(user: AuthenticatedUser, body: DepartmentCatalogDto) {
@@ -131,6 +137,15 @@ export class DepartmentCatalogService {
     if (!account) throw new BadRequestException("Không xác định được tài khoản thực hiện.");
     return { ...this.audit.contextFields(), actorId: account.employeeId ?? null, actorAccountId: account.id };
   }
+}
+
+// The form of a business unit names its first field differently from the one of a department type.
+function catalogDifferences(before: Prisma.JsonValue | null, after: Prisma.JsonValue | null) {
+  const [from, to] = [before, after].map((value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {}));
+  const name = (to.kind ?? from.kind) === "businessUnit" ? "Tên nghiệp vụ" : "Tiêu đề";
+  const status = (row: Prisma.JsonObject) => (row.active === false ? "Không hoạt động" : "Hoạt động");
+  return [[name, String(from.name ?? "--"), String(to.name ?? "--")], ["Trạng thái", status(from as Prisma.JsonObject), status(to as Prisma.JsonObject)]]
+    .map(([label, old, value]) => ({ label, before: old, after: value, changed: old !== value }));
 }
 
 const json = (value: unknown) => JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;

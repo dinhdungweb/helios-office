@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import type { CatalogKind } from "@/lib/org-chart-api";
-import type { SettingDifference } from "@/lib/personnel-category-types";
+import type { CategoryHistory, CategoryHistoryQuery, SettingDifference } from "@/lib/personnel-category-types";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 export type DepartmentHistoryEntry = {
@@ -64,6 +64,11 @@ export async function deleteDepartmentCatalogsAction(ids: string[]) {
   const result = await request<{ deleted: number }>("/departments/catalogs/delete", { ids });
   if (result.ok) revalidatePath("/admin/settings/org-chart");
   return result;
+}
+
+export async function getDepartmentCatalogHistoryAction(id: string, query: CategoryHistoryQuery) {
+  const params = new URLSearchParams(Object.entries(query).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]));
+  return request<CategoryHistory>(`/departments/catalogs/${encodeURIComponent(id)}/history?${params}`);
 }
 
 // `fields` is the number of profile fields taken from the department; nothing runs when there is none.

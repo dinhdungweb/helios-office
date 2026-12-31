@@ -24,10 +24,11 @@ export function useModal() {
 }
 
 // HR-09: form of a "Khối nghiệp vụ" or "Loại phòng ban". `quick` is the short one opened by "+" in a department form.
-export function DepartmentCatalogDialog({ kind, item, quick = false, onClose, onSaved }: {
+export function DepartmentCatalogDialog({ kind, item, quick = false, title, onClose, onSaved }: {
   kind: CatalogKind;
   item?: { id?: string; name: string; active: boolean };
   quick?: boolean;
+  title?: string;
   onClose: () => void;
   onSaved: (saved: SavedDepartmentCatalog) => void;
 }) {
@@ -41,7 +42,7 @@ export function DepartmentCatalogDialog({ kind, item, quick = false, onClose, on
 
   // In a portal: a form cannot sit inside the department form.
   return createPortal(
-    <ModalDialog ref={dialog} className="business-unit-dialog org-department-dialog org-department-dialog--quick" title={quick ? text.quick : item?.id ? text.edit : text.create}
+    <ModalDialog ref={dialog} className="business-unit-dialog org-department-dialog org-department-dialog--quick" title={title ?? (quick ? text.quick : item?.id ? text.edit : text.create)}
       onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }} onCloseRequest={() => { if (!saving) onClose(); }}>
       <form className="account-dialog-form org-department-form business-unit-form" autoComplete="off" onSubmit={(event) => {
         event.preventDefault();
