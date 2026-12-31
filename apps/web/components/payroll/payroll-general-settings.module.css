@@ -181,8 +181,17 @@
     white-space: nowrap;
   }
 
+  /* The page's own bar stays first, with the section tabs under it. */
   .shell :global(.personnel-settings-workspace) {
-    grid-column: 1;
+    display: contents;
+  }
+
+  .topbar {
+    order: -1;
+  }
+
+  .shell :global(.personnel-settings-main) {
+    min-width: 0;
   }
 
   .mobileBack {

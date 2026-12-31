@@ -796,8 +796,8 @@ export function PersonnelContractDirectoryBoard({
             )}
           </div>
           {property && (
-            <button className={css.chip} onClick={() => filterProperty(null)}>
-              {columns[property.index][0]} · {property.value} ×
+            <button type="button" className={css.chip} title="Bỏ lọc" onClick={() => filterProperty(null)}>
+              <span>{columns[property.index][0]} · {property.value}</span> ×
             </button>
           )}
           {hasSelectedRows ? (

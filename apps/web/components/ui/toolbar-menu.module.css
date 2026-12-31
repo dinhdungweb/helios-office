@@ -15,6 +15,8 @@
   :has(> .trigger.trigger) > :not(.trigger, .menu) { flex-shrink: 0; margin-block: 0; white-space: nowrap; }
   /* Icons and paging keep their size. Only the record count, the title and the tabs give way. */
   :has(> .trigger.trigger) > :is(div, h2, strong):has(+ .trigger) { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; padding-block: 0; }
+  /* A lone title is a tab here: its underline stays as wide as the words. */
+  :has(> .trigger.trigger) > :is(h2, strong):has(+ .trigger) { flex-grow: 0; }
   :has(> .trigger.trigger) > div:has(+ .trigger) > :not(span, h2, p, nav, div) { flex-shrink: 0; }
   :has(> .trigger.trigger) > span:not([aria-hidden]),
   :has(> .trigger.trigger) > div:has(+ .trigger) > :is(span:not([aria-hidden]), h2, p) {

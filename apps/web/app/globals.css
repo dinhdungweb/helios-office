@@ -31807,3 +31807,14 @@ small {
 @media (max-width: 620px) {
   .personnel-contract-list-strip { scrollbar-width: none; }
 }
+
+@media (max-width: 700px) {
+  /* Pages under a module: its tabs get the same white row as everywhere else. */
+  .attendance-board-page > .attendance-module-header { margin: calc(-1 * var(--space-7)) calc(-1 * var(--space-7)) 0; padding: 0 var(--space-7); background: var(--color-surface-muted); border-bottom: 1px solid var(--color-border-subtle); }
+  .attendance-module-header > .attendance-board-tabs { flex: 1; min-width: 0; height: 48px; overflow-x: auto; scrollbar-width: none; }
+  .attendance-module-header > .attendance-board-tabs > a { box-sizing: border-box; flex: none; height: 100%; font-weight: 500; white-space: nowrap; }
+  .attendance-module-header > .attendance-board-tabs > a.is-active { color: var(--color-accent-primary); border-bottom-color: currentColor; }
+  .attendance-board-page > .attendance-subpage-back { margin-bottom: 0; }
+  .admin-approval-table--alerts tbody th { white-space: normal; overflow-wrap: anywhere; }
+  .admin-approval-table--alerts tbody th :is(strong, small) { max-width: min(290px, calc(100vw - 100px)); white-space: normal; }
+}

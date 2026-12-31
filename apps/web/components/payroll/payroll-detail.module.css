@@ -711,10 +711,38 @@
   }
 }
 
-@media (max-width: 600px) {
-  .detailActions {
-    margin-inline-start: 0;
+/* Phones: tabs above, actions below, each on one row that scrolls sideways.
+   The menus hang from the bar itself, so the scrolling row does not clip them. */
+@media (max-width: 820px) {
+  .detailBar:has(> .detailTabs) {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-inline: 0;
   }
+  .detailTabs,
+  .detailTabs + .detailActions {
+    flex-wrap: nowrap;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+  .detailTabs { padding-inline: var(--space-8); border-bottom: 1px solid var(--color-border-subtle); }
+  .detailTabs > * { flex: none; white-space: nowrap; }
+  .detailTabs + .detailActions {
+    align-items: center;
+    justify-content: safe flex-end;
+    min-height: 44px;
+    margin-inline-start: 0;
+    padding-inline: var(--space-6);
+  }
+  .detailTabs + .detailActions > * { flex: none; }
+  /* The overflow button stays put while the other actions scroll. */
+  .detailTabs + .detailActions:has(.actionToggle) { margin-inline-end: 44px; padding-inline-end: 0; }
+  .detailBar .cycleActions > .actionToggle { position: absolute; inset-block-end: 8px; inset-inline-end: var(--space-6); }
+  /* Closing the quick view must not need a sideways scroll either. */
+  .detailTabs:has(+ .detailActions > .iconAction) { margin-inline-end: 44px; }
+  .detailTabs + .detailActions > .iconAction { position: absolute; inset-block-start: 6px; inset-inline-end: var(--space-6); }
 }
 
 .sheetFrame {
@@ -1104,9 +1132,10 @@
   padding-block: var(--space-3);
 }
 
-@media (max-width: 640px) {
-  .detailActions { position: relative; }
+@media (max-width: 820px) {
   .cycleActions { position: static; }
+  .detailBar .cycleActions > .actionMenu { inset-inline: auto var(--space-5); }
+  .detailBar .cycleActions > .actionMenu[aria-label="Import dữ liệu vào kỳ lương"] { inset-inline: var(--space-5) auto; }
 }
 
 @media (max-width: 640px), (max-height: 780px) {

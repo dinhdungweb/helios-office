@@ -72,7 +72,28 @@
 }
 .split[aria-expanded="true"],
 .directory .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  max-width: 280px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--color-primary);
+  font-size: inherit;
+  white-space: nowrap;
+}
+.chip > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 620px) {
+  /* The active filter takes a row of its own below the tools. */
+  .directory :global(.admin-user-toolbar-left):has(> .chip) { position: relative; height: auto; padding-bottom: 32px; }
+  .directory :global(.personnel-contract-toolbar):has(.chip) { height: auto; align-items: flex-start; padding-top: 6px; }
+  .directory .chip { position: absolute; bottom: 0; left: var(--space-5); max-width: calc(100% - var(--space-8)); height: 32px; }
 }
 .panes {
   display: flex;
@@ -241,6 +262,7 @@
   cursor: pointer;
 }
 .detail .more .menu {
+  position: absolute;
   top: calc(100% - var(--space-4));
   right: var(--contract-actions-inset, var(--space-8));
   left: auto;
@@ -879,25 +901,47 @@ main.detail :global(.personnel-contract-detail-tabbar) {
   .directory :global(.personnel-contract-bulk-actions) {
     padding-inline-start: calc(70px + var(--space-7));
   }
-  main.detail :global(.personnel-contract-detail-tabbar) {
+  .detail.detail :global(.personnel-contract-detail-tabbar) {
     --contract-rail: 0px;
-    display: flex;
-    padding-inline-start: var(--space-8);
-    gap: var(--space-5);
+    --contract-actions-inset: var(--space-5);
+    /* Tabs above, actions below, each on one row that scrolls sideways. */
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    height: auto;
+    padding-inline: 0;
+    overflow: visible;
   }
-  main.detail :global(.personnel-contract-detail-actions) {
+  .detail.detail :global(.admin-group-detail-tabs) {
+    padding-inline: var(--space-8);
+    border-bottom: 1px solid var(--color-border-subtle);
+  }
+  .detail.detail :global(.personnel-contract-detail-actions) {
     justify-content: safe flex-end;
+    min-height: 44px;
+    padding-inline: var(--space-5);
   }
-  main.detail :global(.admin-group-detail-tabs) {
-    flex: none;
+  /* The overflow button stays put while the other actions scroll. */
+  .detail.detail :global(.personnel-contract-detail-actions):has(> .more) {
+    margin-inline-end: 44px;
+    padding-inline-end: 0;
   }
-}
-@media (max-width: 559px) {
-  /* Keep the template trigger on screen, with the other actions scrollable. */
-  main.detail :global(.personnel-contract-detail-actions) > [data-contract-export] {
-    position: sticky;
-    right: 0;
-    background: var(--color-surface-muted);
+  .preview .detail.detail :global(.personnel-contract-detail-tabbar) {
+    height: auto;
+    padding-right: 0;
+    overflow: visible;
+  }
+  /* Takes no room, so the bar below it keeps the full width. */
+  .preview .closePreview {
+    margin-bottom: -38px;
+  }
+  .preview .detail.detail :global(.admin-group-detail-tabs) {
+    padding-right: 52px;
+  }
+  .detail.detail .more > summary {
+    position: absolute;
+    right: var(--space-6);
+    bottom: 8px;
   }
 }
 .createPage .people > svg {

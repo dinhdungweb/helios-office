@@ -1,4 +1,5 @@
 "use client";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 import Link from "next/link";
 import {useRef,useState,useTransition} from "react";
 import {useRouter} from "next/navigation";
@@ -28,13 +29,13 @@ export function AttendanceTemplateView({embedded=false,template,people,tab,month
  const activity=history.filter(item=>["attendance_template.create","attendance_template.update","attendance_template.status"].includes(item.action));
  const profile=(id:string)=>`/user?customMenu=employee-profile&employeeId=${id}` as const;
  return <Container className={css.page} data-embedded={embedded||undefined}>
-  <div className={css.bar}><nav aria-label="Chi tiết mẫu bảng công"><Link scroll={!embedded} href={embedded?`${path}?${view.query({tab:""})}`:path} aria-current={tab==="general"?"page":undefined}>Thông tin chung</Link><Link scroll={!embedded} href={embedded?`${path}?${view.query({tab:"formula"})}`:`${path}?tab=formula`} aria-current={tab==="formula"?"page":undefined}>Công thức chấm công</Link></nav><div className={css.actions}>
+  <div className={css.bar}><nav aria-label="Chi tiết mẫu bảng công"><Link scroll={!embedded} href={embedded?`${path}?${view.query({tab:""})}`:path} aria-current={tab==="general"?"page":undefined}>Thông tin chung</Link><Link scroll={!embedded} href={embedded?`${path}?${view.query({tab:"formula"})}`:`${path}?tab=formula`} aria-current={tab==="formula"?"page":undefined}>Công thức chấm công</Link></nav><ToolbarMenu className={css.actions}>
    {embedded&&<Link href={tab==="formula"?`${fullPath}?tab=formula`:fullPath}><ArrowSquareOut size={16}/>Chi tiết</Link>}
    <button ref={origin} type="button" onClick={()=>keywords.current?.showModal()}><Key size={16} aria-hidden/>Từ khóa</button>
    {template.active&&<Link href={`/user/attendance/timesheet/boards?template=${template.id}&month=${month}`}><ArrowSquareOut size={16} aria-hidden/>Đi tới</Link>}
    {canEdit&&<><details ref={statusRef} onClick={statusAction} className={css.statusMenu}><summary><Reload size={16} aria-hidden/>Trạng thái</summary><div><button type="button" disabled={pending||template.active} onClick={()=>changeStatus(true)}>Hoạt động</button><button type="button" disabled={pending||!template.active} onClick={()=>changeStatus(false)}>Không hoạt động</button></div></details><Link href={`/user/attendance/timesheet/boards?edit=${template.id}&returnTo=${tab}`}><PencilSimple size={16} aria-hidden/>Sửa</Link></>}
    {canManage&&<Link href={`/user/attendance/timesheet/boards?copy=${template.id}&returnTo=${tab}`}><Copy size={16} aria-hidden/>Nhân bản</Link>}
-  </div></div>
+  </ToolbarMenu></div>
   {error&&<p className={css.error} role="alert">{error}</p>}
   <div className={`${css.body} ${tab==="formula"?css.formula:""}`}>
    <div className={css.primary}><AttendanceTemplateDetails data={data} view={tab} className={css.details}/>

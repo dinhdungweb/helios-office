@@ -80,7 +80,7 @@ export function WorkflowRunCreateBoard({ templates, initialTemplateId, me }: { t
         <div className={css.field}><span>Áp dụng quy trình <b>*</b></span>
           <FormSelect ariaLabel="Áp dụng quy trình" menuLabel="Áp dụng quy trình" placeholder="Chọn quy trình" value={templateId} onValueChange={(value) => { setTemplateId(value); setTemplate(null); setLoading(Boolean(value)); setError(""); }} options={options} />
         </div>
-        <div className={css.row}>
+        <div className={css.row} data-stack>
           <div className={css.field} style={{ flex: "0 0 270px" }}><span>Bắt đầu</span><div className={css.row}><FormTimePicker ariaLabel="Giờ bắt đầu" value={time} onValueChange={setTime} /><FormDatePicker ariaLabel="Ngày bắt đầu" placeholder="dd/mm/yyyy" value={date} onValueChange={setDate} /></div></div>
           <label className={css.field}><span>Kết thúc</span><FormInput value={template ? formatShortDateTime(endAt) : ""} disabled aria-label="Kết thúc dự kiến" /></label>
         </div>

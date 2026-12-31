@@ -85,14 +85,16 @@ export function PayrollDetailShell({ kind, mode, label, listUrl, url, recordUrl,
 
   return <Root aria-label={label} className={className}>
     <div className={styles.detailBar} ref={bar}>
-      {mode === "full" && <Link className={styles.iconAction} href={listUrl} aria-label={`Danh sách ${noun.toLocaleLowerCase("vi")}`}><CaretLeft size={16} /></Link>}
-      {tabs.map((tab, index) => {
-        const active = !data && index === current;
-        return <Link key={index} className={active ? styles.currentTab : undefined} href={(index ? `${url}&tab=${index}` : url) as Route} scroll={false}
-          aria-current={active ? "page" : undefined}>{tab.name}</Link>;
-      })}
-      {dataTabs.map((tab) => <Link key={tab.key} className={tab.key === data?.key ? styles.currentTab : undefined} title={tab.title} href={tab.href} scroll={false}
-        aria-current={tab.key === data?.key ? "page" : undefined}>{tab.label}</Link>)}
+      <nav className={styles.detailTabs} aria-label={label}>
+        {mode === "full" && <Link className={styles.iconAction} href={listUrl} aria-label={`Danh sách ${noun.toLocaleLowerCase("vi")}`}><CaretLeft size={16} /></Link>}
+        {tabs.map((tab, index) => {
+          const active = !data && index === current;
+          return <Link key={index} className={active ? styles.currentTab : undefined} href={(index ? `${url}&tab=${index}` : url) as Route} scroll={false}
+            aria-current={active ? "page" : undefined}>{tab.name}</Link>;
+        })}
+        {dataTabs.map((tab) => <Link key={tab.key} className={tab.key === data?.key ? styles.currentTab : undefined} title={tab.title} href={tab.href} scroll={false}
+          aria-current={tab.key === data?.key ? "page" : undefined}>{tab.label}</Link>)}
+      </nav>
       <div className={styles.detailActions}>
         {inBar.map((key) => render(key, true))}
         {mode !== "full" && <Link href={recordUrl} title="Mở chi tiết toàn trang"><ArrowSquareOut size={16} aria-hidden="true" /> Chi tiết</Link>}
