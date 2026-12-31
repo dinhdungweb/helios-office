@@ -443,10 +443,12 @@ export function toRequestInputs(adjustments: WindowAdjustment[], options: { over
       }
     }
   }
+  const explanationCheckins = new Set(correctedPunches
+    .filter(punch => punch.direction === "in").map(punch => punch.time.getTime()));
   const explanationCheckouts = new Set(correctedPunches
     .filter(punch => punch.direction === "out").map(punch => punch.time.getTime()));
   return { absences, overtime, overtimeWindows, requestCompensatoryWindows, requestCompensatoryCredits,
-    explanations, explanationCheckouts, businessTrips, workRegimes };
+    explanations, explanationCheckins, explanationCheckouts, businessTrips, workRegimes };
 }
 
 function toManualOverride(adjustment: {

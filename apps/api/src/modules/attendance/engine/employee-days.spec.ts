@@ -1435,6 +1435,23 @@ describe("AT-11 / AT-27 · Trial 553, JGA after 17:00", () => {
       .toMatchObject({ checkOut: vn(date, "16:55"), earlyMinutes: 5 });
   });
 
+  it.each([["in", "14:48"], ["out", "08:11"]])("preserves a lone approved %s even near the opposite endpoint", (direction, time) => {
+    const stamp = vn(date, time), arrival = direction === "in";
+    const extra = {
+      explanations: new Map([[date, [stamp]]]),
+      explanationCheckins: new Set(arrival ? [+stamp] : []),
+      explanationCheckouts: new Set(arrival ? [] : [+stamp])
+    };
+    expect(calculate([], "18:00", extra).result).toMatchObject({
+      checkIn: arrival ? stamp : null, checkOut: arrival ? null : stamp,
+      status: arrival ? "missing_checkout" : "missing_checkin", workedMinutes: 0, earlyMinutes: 0, lateMinutes: 0
+    });
+    // A real event with a direction wins over an explanation at the identical instant.
+    const collision = calculate([[time, arrival ? "out" : "in"]], "18:00", extra);
+    expect(collision.punchCount).toBe(1);
+    expect(collision.result).toMatchObject({ checkIn: arrival ? null : stamp, checkOut: arrival ? stamp : null });
+  });
+
   it("keeps the actual checkout and the last raw event distinct in the calculation workbook", async () => {
     const { trace } = report(reentry);
     const book = new Workbook();

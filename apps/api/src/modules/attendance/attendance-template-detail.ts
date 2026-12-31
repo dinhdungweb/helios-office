@@ -61,7 +61,7 @@ export function clockDetails(logs:TemplateValues[],date:string,keys:string[]){
   for(const {LOCATION_KEY:names} of logs)if(typeof names==="string")
     for(const key of new Set(names.split(" ")))if(Object.hasOwn(counts,key))counts[key]=Number(counts[key])+1;
   return {...counts,CHECK_FIRST:clocks[0]??"",CHECK_END:clocks.at(-1)??"",
-    CHECKINOUT_REASON:[...new Set(logs.map(row=>row.REASON).filter(Boolean))].join(",")};
+    CHECKINOUT_REASON:[...new Set(logs.filter(row=>!row.WORK_DATE||row.WORK_DATE===date).map(row=>row.REASON).filter(Boolean))].join(",")};
 }
 
 export function leaveDetails(leave:TimesheetLeaveDay[],start:string,end:string,hoursPerUnit:number|null,zone:string){

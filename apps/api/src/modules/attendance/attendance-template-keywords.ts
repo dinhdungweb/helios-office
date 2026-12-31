@@ -25,7 +25,7 @@ const observedAttendanceKeywords:AttendanceKeyword[]=[
  ...Object.entries(shiftMoreLabels).map(([key,label])=>sums(key,label,["SHIFTS"])),
  sums("SHIFT_TYPE","Loại ca được phân (Hành chính - Ca kíp)",["SHIFTS"]),
  sums("IS_SHIFT_TRANSFER","Ngày đi làm lưu động",["DATES"]),
- // Missing punch flags are observations. Only a configured count contributes to the monthly total.
+ // A missing edge alone counts zero. Approved NO_FINGER corrections supply the shift value.
  sums("NO_CHECKINOUT_NUMBER","Số lần quên chốt",["SHIFTS"],{SHIFTS:"0"}),
  sums("WORKHOUR_DAY","Giờ làm trong ca của ngày thực tế",sd,{DATES:"SUMIFS(SHIFTS!WORKHOUR_DAY,SHIFTS!DATE,DATE)"}),
  ...["TODAY_NIGHT","TODAY_LIGHT","NEXTDAY_NIGHT","NEXTDAY_LIGHT"].map((suffix,index)=>sums("WORKHOUR_"+suffix,["Giờ làm ban đêm (hôm nay)","Giờ làm ban ngày (hôm nay)","Giờ làm ban đêm (hôm sau)","Giờ làm ban ngày (hôm sau)"][index],["SHIFTS"])),

@@ -1,3 +1,8 @@
+## 31/12/2026 · AT-22 / LV-20 / AT-27 / AT-18 · Giải trình thiếu chốt
+
+- Trên Chrome HELIOSOFFICIAL, dùng ca JGA của hồ sơ QA trên 1Office Trial. Đơn Vào 326 và đơn Ra 327 chỉ có hiệu lực khi duyệt xong. Cả hai ngày cho 460 phút, 0,9583 công, 9 phút muộn, 11 phút sớm, 1 lần quên và 0 ₫ phạt theo mẫu 553. Hoàn duyệt trả bốn trang tính về đúng dữ liệu trước khi gửi.
+- Sửa chiều chốt bổ sung đơn lẻ, đếm chốt được duyệt theo ngày làm việc, giữ công thức phạt và tránh nhân đôi ở ngày nhiều ca. Xếp chốt theo giờ trong Excel. Đã chạy PostgreSQL tách biệt, đọc lại tệp HOFF, so 210 ô với Trial và tính lại trên bản sao bằng Calc. [Chi tiết](test-reports/2026-12-31-at22-missing-punch-request.md).
+
 ## 31/12/2026 · LV-07 / CT-02 / CT-07 / WP-01 / WP-06 · Thảo luận dùng chung
 
 - Trên cùng hồ sơ Google Chrome, đối chiếu [Đơn vắng mặt](https://trial.1office.vn/apps/approval-absence-absence/view?ID=340&from=approval), [Hợp đồng](https://trial.1office.vn/apps/personnel-contract-contract/view?ID=351) và [Bảng tin](https://trial.1office.vn/social) của 1Office Trial. Kiểm tra vị trí ô nhập, mở định dạng bên trái, tệp, emoji và gửi bên phải, chuyển lịch sử và bố cục dưới từng bài. Không gửi bình luận lên Trial.

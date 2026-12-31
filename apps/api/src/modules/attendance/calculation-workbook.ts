@@ -240,6 +240,11 @@ export function calculationWorkbook(
     const ws = wb.addWorksheet(sheet);
     const month = sheet === "MONTH";
     const records = sheet === "SHIFTMORES" ? more : rowsFor(sheet);
+    // Approved corrections and device logs arrive from separate queries. Retain
+    // each original trace index when merging them chronologically for Excel.
+    if (sheet === "CHECKINOUTS") {
+      records.sort((a, b) => a.date.localeCompare(b.date) || String(a.values.TIME).localeCompare(String(b.values.TIME)));
+    }
     if (records.length > 100000 || records.length * fields.size > 500000)
       throw new BadRequestException("Quá nhiều dòng dữ liệu trong kỳ xuất.");
     if (month) {
@@ -288,6 +293,10 @@ export function calculationWorkbook(
         if (sheet === "CHECKINOUTS" && key === "DATETIME") {
           cell.value = timestamp(values, timezone);
           return;
+        }
+        if (sheet === "CHECKINOUTS" && key === "TYPE" && values.TYPE === "APP") {
+          // Keep the source code for COUNTIF and show the Trial label in Excel.
+          cell.numFmt = 'General;General;General;"Đơn từ"';
         }
         const raw = month ? trace.monthInputs : values;
         const compared = matched.get(id);

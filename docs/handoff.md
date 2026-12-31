@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-22 / LV-20 / AT-27 / AT-18 · Đơn bổ sung chốt
+
+[Đối chiếu bảng 553](test-reports/2026-12-31-at22-missing-punch-request.md) trên Chrome HELIOSOFFICIAL với hai đơn QA 326, 327 và lịch 1106. HOFF giữ chiều Vào, Ra, đếm chốt quên sau duyệt theo ca, tách số lần khỏi tiền phạt và xếp nhật ký Excel theo giờ. Không cần migration mới. Giữ nguyên công thức riêng của công ty và dữ liệu công đã lưu. Đã hoàn duyệt cả ba bản ghi, 95 ô khớp lại. Chỉ xóa vĩnh viễn đúng hai đơn, hai chốt gốc thử và lịch khi đã được xác nhận.
+
 ## 31/12/2026 · LV-07 / CT-02 / CT-07 / WP-01 / WP-06 · Thảo luận dùng chung
 
 Trước khi chạy API và web mới, áp dụng migration `20261231112000_lv07_ct02_wp06_discussions` sau migration thảo luận đơn từ. Đã thử trên PostgreSQL local. Ba cột `bodyHtml` mới cho phép null để hiển thị bình luận cũ nguyên văn. Tệp thảo luận được phân quyền theo bản ghi gốc, không đưa vào hồ sơ hay bản scan.

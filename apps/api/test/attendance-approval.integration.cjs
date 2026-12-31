@@ -459,6 +459,94 @@ async function run() {
     console.log("AT-11: one Out, re-entry and delayed final Out match Trial 553 after replay");
   }
 
+  // AT-22 / LV-20 / AT-27. Replay Trial requests 326 and 327 on an empty database.
+  {
+    const { loadTemplateExtraSources } = require(base + "attendance/attendance-template-extra-sources");
+    const { evaluateTemplateFormulas, compileTemplateFormulas } = require(base + "attendance/attendance-template-formulas");
+    const { templateSourceDay } = require(base + "attendance/attendance-template-sources");
+    const { clockDetails } = require(base + "attendance/attendance-template-detail");
+    const { calculationWorkbook } = require(base + "attendance/calculation-workbook");
+    const dates = ["2026-12-21", "2026-12-22"];
+    const reason = reasons.find(item => item.code === "NO_FINGER");
+    assert.equal(reason.fined, false);
+    const zone = "Asia/Ho_Chi_Minh";
+    const at = (date, time) => new Date(date + "T" + time + ":00+07:00");
+    const logs = await Promise.all(dates.map((date, i) => p.attendanceRawLog.create({
+      data: { ...act, employeeCode: e.code, source: "web", direction: i ? "in" : "out",
+        punchTime: at(date, i ? "08:09" : "16:49") },
+    })));
+    await calc.recalculateForPunches(logs);
+    const before = await Promise.all(dates.map(day));
+    assert.deepEqual(before.map(d => d.status), ["missing_checkin", "missing_checkout"]);
+    const verify = async (count, file = false) => {
+      const scopes = new Set(file ? ["CORRECTIONS", "CHECKINOUTS"] : ["CORRECTIONS"]);
+      const byDate = (await loadTemplateExtraSources(p, [e.id], dates[0], dates[1], dates[1], zone, scopes)).get(e.id);
+      const inputs = await Promise.all(dates.map(async (date, i) => {
+        const d = await detail(date);
+        const approved = i < count;
+        assert.deepEqual([d.workedMinutes, d.lateMinutes, d.earlyMinutes, d.punchCount],
+          approved ? [460, 9, 11, 2] : [0, 0, 0, 1]);
+        assert.deepEqual(d.checkIn, approved || i ? at(date, "08:09") : null);
+        assert.deepEqual(d.checkOut, approved || !i ? at(date, "16:49") : null);
+        const clocks = byDate?.get(date)?.CHECKINOUTS;
+        if (file) assert.equal(clocks.length, approved ? 2 : 1);
+        else assert.equal(clocks, undefined);
+        const values = file ? clockDetails(clocks, date, []) : {};
+        const source = templateSourceDay(d, date, new Map([[s.id, s]]), [], values, zone);
+        return { date, source, values };
+      }));
+      let trace;
+      const report = evaluateTemplateFormulas([], inputs, dates, undefined, {}, byDate, t => { trace = t; });
+      assert.deepEqual(report.issues, []);
+      assert.deepEqual([report.month.NO_CHECKINOUT, report.figure("CAL_FINE")], [count, 0]);
+      for (const i of [0, 1]) {
+        assert.equal(trace.read("SHIFTS", i, "NO_CHECKINOUT"), Number(i >= count));
+        assert.equal(trace.read("SHIFTS", i, "NO_CHECKINOUT_NUMBER"), Number(i < count));
+        assert.equal(trace.read("DATES", i, "NO_CHECKINOUT"), Number(i < count));
+      }
+      if (!file) return;
+      const book = new (require("exceljs").Workbook)();
+      await book.xlsx.load(await calculationWorkbook(trace)());
+      if (count === 2) {
+        const punches = book.getWorksheet("CHECKINOUTS");
+        assert.deepEqual([2, 3, 4, 5].map(i => punches.getCell("C" + i).value.slice(0, 5)),
+          ["08:09", "16:49", "08:09", "16:49"]);
+        for (const i of [2, 5]) {
+          assert.equal(punches.getCell("D" + i).value, "APP");
+          assert.match(punches.getCell("D" + i).numFmt, /Đơn từ/);
+          assert.equal(punches.getCell("E" + i).value, "NO_FINGER");
+        }
+      }
+      const month = book.getWorksheet("MONTH");
+      assert.deepEqual([123, 125, 126, 149].map(i => month.getCell("B" + i).result),
+        [count, Number((count * 0.9583).toFixed(4)), Number((count * 7.6667).toFixed(4)), 0]);
+      for (const i of [0, 1]) assert.equal(book.getWorksheet("DATES").getCell("AD" + (2 + i)).result, Number(i < count));
+      const rows = compileTemplateFormulas([{ key: "CAL_FINE_NO_CHECKINOUT", scope: "SHIFTS", kind: "formula",
+        label: "QA", expression: '=IF(CHECKINOUT_REASON="NO_FINGER",50000,0)', result: "number",
+        personal: true, company: true, description: "" }]);
+      const configured = evaluateTemplateFormulas(rows, inputs, dates, undefined, {}, byDate);
+      assert.deepEqual(configured.issues, []);
+      assert.equal(configured.figure("CAL_FINE"), 50000 * count);
+    };
+    await verify(0);
+    const arrival = await prepare("checkin_out", { date: dates[0], checkIn: "08:09", reasonId: reason.id });
+    const exit = await prepare("checkin_out", { date: dates[1], checkOut: "16:49", reasonId: reason.id });
+    await verify(0, true);
+    await engine.decide(arrival.step.id, mgr, "approve");
+    await verify(1, true);
+    await engine.decide(exit.step.id, mgr, "approve");
+    await verify(2);
+    await verify(2, true);
+    for (const date of dates) assert.equal((await calcDay(date)).changed, 0);
+    await engine.cancel(exit.r.id, mgr, "QA", true);
+    await verify(1);
+    await engine.cancel(arrival.r.id, mgr, "QA", true);
+    await verify(0, true);
+    assert.deepEqual(await Promise.all(dates.map(day)), before);
+    assert.equal(await p.attendanceRawLog.count({ where: { ...act, id: { in: logs.map(log => log.id) } } }), 2);
+    console.log("AT-22: both missing directions, approvals 0/1/2/1/0, raw punches, Excel and fines verified");
+  }
+
   // LV-39, Trial 549. No assigned shift. Verify the exact source minutes as
   // well as the month view after a raw punch change and a cancellation.
   const { loadCompensation, compensationPeriod } = require(base + "attendance/attendance-template-compensation");

@@ -113,7 +113,8 @@ export type EmployeeDaysInput = {
   requestCompensatoryWindows?: Map<string, Array<{ start: Date; end: Date }>>;
   workRegimes?: Map<string, WorkRegimeAllowance>;
   explanations?: Map<string, Date[]>;
-  // Only actual approved exit corrections, excluding overtime and directionless punches.
+  // Only actual approved corrections, excluding overtime and directionless punches.
+  explanationCheckins?: ReadonlySet<number>;
   explanationCheckouts?: ReadonlySet<number>;
   // LV-22: approved business trip days. A null start / end means from the shift's start / to its
   // end, so a whole day follows the shift worked that day.
@@ -490,12 +491,25 @@ export function calculateEmployeeDays(input: EmployeeDaysInput): EmployeeDay[] {
     const unconfirmedWork = singleRecordedShift && absenceSchedule && effective?.type === "fixed" &&
       effective.endMinute > effective.startMinute && day.enginePolicy.punchPairing === "first_last"
       ? unconfirmedMorning(approved, absenceSchedule, rawRecorded, input.punchDirections) : undefined;
+    // LV-20: keep the declared edge even for a lone afternoon In or morning Out.
+    // Never relabel an actual punch at the same instant, or an automatic endpoint.
+    let punchDirections = autoCheckout ? undefined : input.punchDirections;
+    if (!autoCheckout && explained.length) {
+      const directions = new Map<number, "in" | "out">();
+      for (const punch of punches) {
+        const time = punch.getTime();
+        const direction = input.punchDirections?.get(time) ??
+          (input.explanationCheckins?.has(time) ? "in" : input.explanationCheckouts?.has(time) ? "out" : undefined);
+        if (direction) directions.set(time, direction);
+      }
+      punchDirections = directions;
+    }
     const input_ = {
       workDate: day.date,
       shift: effective,
       holiday: day.holiday,
       punches, automaticRecords, unconfirmedWork,
-      punchDirections: autoCheckout ? undefined : input.punchDirections,
+      punchDirections,
       now: input.now,
       policy: day.enginePolicy,
       employment: input.employment,

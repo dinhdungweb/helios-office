@@ -33,14 +33,19 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
   const end=to<today?to:today;
   const result=new Map<string,Map<string,TemplateExtraRows>>();
   if(!ids.length||from>end||!scopes.size)return result;
-  const add=(employeeId:string,date:string,scope:ExtraTemplateScope,values:Values)=>{
-    if(date<from||date>end)return;
+  const recordsFor=(employeeId:string,date:string):TemplateExtraRows=>{
     const byDate=result.get(employeeId)??new Map<string,TemplateExtraRows>();
     const existing=byDate.get(date)??{};
-    (existing[scope]??=[]).push({DATE:date,ROW_COUNT:1,...values});
     byDate.set(date,existing);result.set(employeeId,byDate);
+    return existing;
   };
-  const requestsTypes=[...(scopes.has("MEETINGS")?["absence"]:[]),...(scopes.has("MISSIONS")?["business_trip"]:[]),...(scopes.has("CHECKINOUTS")?["checkin_out"]:[])];
+  const add=(employeeId:string,date:string,scope:ExtraTemplateScope,values:Values)=>{
+    if(date<from||date>end)return;
+    const existing=recordsFor(employeeId,date);
+    (existing[scope]??=[]).push({DATE:date,ROW_COUNT:1,...values});
+  };
+  const corrections=scopes.has("CORRECTIONS")||scopes.has("CHECKINOUTS");
+  const requestsTypes=[...(scopes.has("MEETINGS")?["absence"]:[]),...(scopes.has("MISSIONS")?["business_trip"]:[]),...(corrections?["checkin_out"]:[])];
   // Group carry dates once per report. Scanning every employee-day for each
   // approved trip is expensive when only the built-in total needs the data.
   const datesByTrip = new Map<string,string[]>();
@@ -131,8 +136,20 @@ export async function loadTemplateExtraSources(prisma:PrismaService,ids:string[]
     }
     if(request.type==="checkin_out"){
       const date=str(p.date);if(!date)continue;
+      const reason=["NO_FINGER","FAIL_MACHINE","MISSION"].find(code=>code===(p.reasonCode??p.reason))??"";
       for(const [key,direction] of [["checkIn","in"],["checkOut","out"]] as const){
-        const time=str(p[key]);if(time)add(request.requesterId,key==="checkOut"&&p.checkOutNextDay===true?addDays(date,1):date,"CHECKINOUTS",{TIME:time,TYPE:"APP",DIRECTION:direction,MACHINE_CODE:null,REASON:["NO_FINGER","FAIL_MACHINE","MISSION"].find(code=>code===(p.reasonCode??p.reason))??"",ADDRESS:""});
+        const time=str(p[key]);
+        if(!time||!/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(time))continue;
+        const punchDate=key==="checkOut"&&p.checkOutNextDay===true?addDays(date,1):date;
+        if(date>=from&&date<=end&&reason){
+          const [hour,minute,second=0]=time.split(":").map(Number);
+          const day=recordsFor(request.requesterId,date);
+          (day.corrections??=[]).push({edge:key,time:zonedInstant(punchDate,hour*60+minute,timezone)+second*1000,reason,shiftCode:str(p.shiftCode)});
+        }
+        if(scopes.has("CHECKINOUTS"))add(request.requesterId,punchDate,"CHECKINOUTS",{
+          TIME:time,TYPE:"APP",DIRECTION:direction,MACHINE_CODE:null,REASON:reason,ADDRESS:"",
+          ...(punchDate!==date?{WORK_DATE:date}:{})
+        });
       }
     }
   }

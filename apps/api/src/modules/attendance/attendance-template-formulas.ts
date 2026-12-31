@@ -22,7 +22,10 @@ export type TemplateValues = Record<string, number | string | null>;
 type Values = TemplateValues;
 export const EXTRA_TEMPLATE_SCOPES = ["MEETINGS", "MISSIONS", "CHECKINOUTS"] as const;
 export type ExtraTemplateScope = typeof EXTRA_TEMPLATE_SCOPES[number];
-export type TemplateExtraRows = Partial<Record<ExtraTemplateScope, Values[]>>;
+// The calendar log of an overnight exit and the shift that earns the correction
+// can be on different days. These work-date facts are not a public formula table.
+type PunchCorrection = { edge: "checkIn" | "checkOut"; time: number; reason: string; shiftCode: string | null };
+export type TemplateExtraRows = Partial<Record<ExtraTemplateScope, Values[]>> & { corrections?: PunchCorrection[] };
 type SourceDay = MealSource & { lateSeconds?: number; earlySeconds?: number; overtimeMinutes: number; flags: string[]; policySnapshot: unknown; outsideMinutes?: number; nightMinutes?: number; holidayType?: string | null; checkIn?: Date | string | null; checkOut?: Date | string | null; templateValues?: Values; overtimeParts?: Values[] };
 export const TEMPLATE_SOURCE_KEYWORDS = ATTENDANCE_KEYWORDS;
 const aliases = ["WORKED_MINUTES", "WORK_UNITS", "LATE_MINUTES", "EARLY_MINUTES"];
@@ -116,6 +119,23 @@ function sourceValues(day: MealSource & Partial<SourceDay>, date: string): Value
   };
 }
 
+// A reason belongs to a particular work shift, not every row of a multi-shift day.
+// Prefer the actual edge, then an unambiguous explained part (e.g. auto checkout).
+function correctionsByShift(parts: Array<MealSource & Partial<SourceDay>>, corrections: PunchCorrection[]) {
+  const result = parts.map(() => [] as string[]);
+  const explained = parts.flatMap((part, i) => part.flags?.includes("explained") ? [i] : []);
+  for (const { edge, time, reason, shiftCode } of corrections) {
+    let index = parts.length === 1 ? 0 : parts.findIndex(part => {
+      const punch = part[edge];
+      return punch != null && +new Date(punch) === time;
+    });
+    if (index < 0 && explained.length === 1) index = explained[0];
+    if (index < 0 && shiftCode) index = parts.findIndex(part => part.templateValues?.CODE === shiftCode);
+    if (index >= 0) result[index].push(reason);
+  }
+  return result;
+}
+
 type RecordContext = { values: Values; date: string; source: boolean; extension?:boolean };
 export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string; source: SourceDay | null; values?: Values; extensions?:Values[] }[], dates: string[], legacy?: { shift: (input: Record<string, number | string>) => number; overtime: (input: Record<string, number | string>) => number }, monthInputs: Values = {}, extras: ReadonlyMap<string, TemplateExtraRows> = new Map(), capture?:(trace:CalculationTrace)=>void) {
   const issues: string[] = [], tables = Object.fromEntries(TEMPLATE_FORMULA_SCOPES.map(scope => [scope, []])) as unknown as Record<TemplateFormulaScope, RecordContext[]>;
@@ -144,6 +164,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
   for (const cell of cells) {
     for (const scope of EXTRA_TEMPLATE_SCOPES) for (const values of extras.get(cell.date)?.[scope] ?? []) tables[scope].push({ values: { DATE: cell.date, ROW_COUNT: 1, ...values }, date: cell.date, source: true });
     const day = cell.source;
+    const corrections = extras.get(cell.date)?.corrections;
     const context: Values = { DATE: cell.date, WEEKDAY: (new Date(cell.date).getUTCDay() || 7) + 1, ...cell.values };
     if (day) {
       const snapshot = day.policySnapshot as { shiftParts?: Array<MealSource & Partial<SourceDay>>; shiftCode?: string } | null;
@@ -156,10 +177,19 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
       if (sources === null) {
         tables.SHIFTS.push({ values: { ...context, ...Object.fromEntries(sourceKeys("SHIFTS").filter(key => key !== "DATE").map(key => [key, null])) }, date: cell.date, source: true });
         issues.push(`${cell.date}: Chưa có dữ liệu riêng từng ca; cần tính lại kỳ mở.`);
-      } else for (const part of sources) {
-        const values = { ...context, ...sourceValues(part, cell.date) };
-        values.CAL_MEALDAY = meal("shift", values);
-        tables.SHIFTS.push({ values, date: cell.date, source: true });
+      } else {
+        const reasons = corrections && correctionsByShift(sources, corrections);
+        for (const [i, part] of sources.entries()) {
+          const values = { ...context, ...sourceValues(part, cell.date) };
+          if (reasons) {
+            // Trial 553: an approved NO_FINGER counts even when its fine is zero.
+            // Explicit template formulas still override these source values.
+            values.CHECKINOUT_REASON = [...new Set(reasons[i])].join(",");
+            values.NO_CHECKINOUT_NUMBER = reasons[i].filter(code => code === "NO_FINGER").length;
+          }
+          values.CAL_MEALDAY = meal("shift", values);
+          tables.SHIFTS.push({ values, date: cell.date, source: true });
+        }
       }
       if (day.overtimeMinutes > 0 || day.overtimeParts?.length) {
         const parts = day.overtimeParts?.length ? day.overtimeParts : [{ WORKHOUR: day.overtimeMinutes / 60, WORKMINUTE: day.overtimeMinutes, WORKDAY: 0, NIGHT: 0 }];
@@ -177,11 +207,12 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     // flow through OVERTIMES, so do not duplicate them in the shift totals.
     if(context.HOLIDAY!==1&&day?.holidayType!=="holiday")for(const extra of cell.extensions??[]){
       tables.SHIFTS.push({date:cell.date,source:true,extension:true,values:{
-        ...context, ...extra, WORKDAY:0,WORKHOUR:0,WORKMINUTE:0,REAL_WORKHOUR:0,REAL_WORKMINUTE:0,
+        ...context, ...extra, ...(corrections ? { CHECKINOUT_REASON: "" } : {}), WORKDAY:0,WORKHOUR:0,WORKMINUTE:0,REAL_WORKHOUR:0,REAL_WORKMINUTE:0,
         TOTAL_WORKDAY:0,CAL_WORKDAY:0,CAL_WORKHOUR:0,CAL_WORKMINUTE:0,CAL_MEALDAY:0
       }});
     }
     const values: Values = day ? { ...context, ...sourceValues(day, cell.date), OVERTIME_MINUTES: day.overtimeMinutes } : { ...context, OVERTIME_MINUTES: 0 };
+    if (corrections) values.CHECKINOUT_REASON = [...new Set(corrections.map(item => item.reason))].join(",");
     // Derived daily fields must read actual shift rows, including formula changes.
     for (const keyword of ATTENDANCE_KEYWORDS) if (keyword.defaults?.DATES) delete values[keyword.key];
     tables.DATES.push({ values, date: cell.date, source: Boolean(day) });

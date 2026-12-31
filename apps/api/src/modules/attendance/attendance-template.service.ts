@@ -67,7 +67,7 @@ import {AttendanceRecalcService, monthChunks} from "./attendance-recalc.service"
 import { AttendanceCalculationService } from "./attendance-calculation.service";
 import { localDate, zonedInstant, addDays } from "./engine/zoned-time";
 import { datesBetween,resolveDayShift } from "../shifts/shift-resolver";
-import {compileTemplateFormulas,evaluateTemplateFormulas,TEMPLATE_SOURCE_KEYWORDS,EXTRA_TEMPLATE_SCOPES} from "./attendance-template-formulas";
+import {compileTemplateFormulas,evaluateTemplateFormulas,TEMPLATE_SOURCE_KEYWORDS,EXTRA_TEMPLATE_SCOPES,type ExtraTemplateScope} from "./attendance-template-formulas";
 import {validateTemplateStandards,templateStandardFor} from "./attendance-template-standards";
 import {effectivePlanDay,planPersonSelect} from "../shifts/assignment-plan";
 import {loadAssignmentPlans} from "../shifts/assignment-plan-loader";
@@ -598,10 +598,13 @@ export class AttendanceTemplateService {
     if(profileKeys.size&&!personal&&!await canReadEmployeeCustomFields(this.scopes,user))
       throw new ForbiddenException("Không có quyền đọc dữ liệu hồ sơ nhân sự.");
     if((salaryNeeded||fields.size>0||profileKeys.size>0)&&!personal&&!await canReadSalaryFieldFilters(this.scopes,user))throw new ForbiddenException("Không có quyền xem lương.");
-    const extraScopes=new Set(formulas.flatMap(row=>[row.scope,...row.ranges.map(range=>range.scope)]).filter(scope=>(EXTRA_TEMPLATE_SCOPES as readonly string[]).includes(scope)));
+    const extraScopes = new Set<ExtraTemplateScope | "CORRECTIONS">(EXTRA_TEMPLATE_SCOPES.filter(scope =>
+      formulas.some(row => row.scope === scope || row.ranges.some(range => range.scope === scope))));
     // Even an empty formula grid shows approved trips and includes their
     // built-in credits. No financial fields are requested by default.
     extraScopes.add("MISSIONS");
+    // Count approved forgotten punches even on a plain board, without fetching device logs.
+    extraScopes.add("CORRECTIONS");
     if(file)extraScopes.add("MEETINGS");
     if(details.punches)extraScopes.add("CHECKINOUTS");
     // The punctuality reports need only the fine amounts for the authorized
