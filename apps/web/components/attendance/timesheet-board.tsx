@@ -15,7 +15,6 @@ import type { AttendancePeriod, Timesheet, TimesheetCell, TimesheetData, Timeshe
 import { clockLabel, type TimeFormat } from "@/lib/attendance-clock";
 import { CaretDown, CaretLeft, CaretRight, Check, Clock, Eye, Export, FileImport, GearSix, Lock, Reload, Plus } from "@/lib/icons";
 import {FormMonthPicker} from "@/components/ui/form-month-picker";
-import { TimesheetSearch } from "./timesheet-controls";
 import { useAttendanceToolsMenu } from "./attendance-tools-menu";
 import styles from "./timesheet.module.css";
 import { TIMESHEET_IMPORTS, type TimesheetImportType } from "./timesheet-imports";
@@ -253,10 +252,10 @@ function PeriodBadge({ period }: { period: AttendancePeriod }) {
   return period.status === "locked" ? <span className="timesheet-period is-locked">Đã chốt</span> : <span className="timesheet-period">Đang mở</span>;
 }
 
-type Props = { data: TimesheetData; canConfirm: boolean; canEdit: boolean; canLock: boolean; departmentId: string; q: string };
+type Props = { data: TimesheetData; canConfirm: boolean; canEdit: boolean; canLock: boolean; departmentId: string };
 
 // Monthly locks and employee confirmations apply to the calendar period, independently of templates.
-export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, canLock, departmentId, q }: Props) {
+export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, canLock, departmentId }: Props) {
   // AT-41: an allowed department head may edit too; the API says so with the sheet.
   const canEdit = canEditPermission || (data.source === "api" && Boolean(data.sheet.access?.edit));
   const router = useRouter();
@@ -391,7 +390,6 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
           {canConfirm && <Link className={styles.action} href="/user/attendance/timesheet/standard-workdays">Cài đặt công chuẩn</Link>}
           <Link className={styles.action} href="/user/attendance/settings/timekeeping"><GearSix size={15} aria-hidden="true" />Cài đặt</Link>
         </ToolbarMenu>
-        <div className={styles.mobileSearch}><TimesheetSearch month={sheet.month} department={departmentId} q={q} departments={data.departments} /></div>
       </div>
       <div className={styles.pagination} aria-label="Phân trang bảng chấm công">
         <span>Hiển thị {sheet.total ? `${first} - ${last}` : "0"} / {sheet.total} bản ghi</span>

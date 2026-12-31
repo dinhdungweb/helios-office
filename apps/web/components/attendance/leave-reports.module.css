@@ -496,9 +496,6 @@
   min-height: 35px;
   padding-inline: 12px;
 }
-.mobileSearch {
-  display: none;
-}
 /* The balances stay visible while scrolling through the four groups. */
 @media (min-width: 1001px) {
   .table {
@@ -555,18 +552,6 @@
   }
 }
 @media (max-width: 900px) {
-  .mobileSearch {
-    display: block;
-    background: var(--color-surface-muted);
-    padding: 8px 12px;
-  }
-  .mobileSearch > div {
-    display: block;
-  }
-  .mobileSearch :global(.user-top-search) {
-    display: flex;
-    width: 100%;
-  }
   .pager {
     gap: 10px;
     flex-wrap: wrap;

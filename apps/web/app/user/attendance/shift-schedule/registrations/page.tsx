@@ -1,4 +1,3 @@
-import machine from "@/components/attendance/attendance-machines.module.css";
 import { ShiftSearch, ShiftShortcuts } from "@/components/hcns/shift-search";
 import { RegistrationExport } from "@/components/hcns/shift-planning-export";
 import { PlanningPagination, PlanningSettingsLink, PlanningSort } from "@/components/hcns/shift-planning-controls";
@@ -56,7 +55,6 @@ export default async function ShiftRegistrationsPage({ searchParams }: { searchP
             {(admin || keys.has(SHIFT_SETUP_PERMISSION)) && <PlanningSettingsLink />}
           </ToolbarMenu>
         </div>
-        <div className={machine.mobileSearch}>{search}</div>
         <PlanningPagination data={data} path={SHIFT_REGISTRATIONS_PATH} query={query} />
         <div className={styles.tableArea}>
           <RegistrationRows rows={data.items} dates={dates} offset={(data.page - 1) * data.limit} header={<thead>

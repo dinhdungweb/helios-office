@@ -1,4 +1,5 @@
 "use client";
+import { PhoneSearch } from "@/components/ui/phone-search";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -67,7 +68,7 @@ export function WorkflowTemplateListBoard({ data, status, query, error }: { data
     <div className={css.toolbar}>
       <span>Hiển thị {items.length ? `1 - ${items.length}` : "0"} / {items.length} bản ghi</span>
       <span className={css.spacer} />
-      <form action="/workflow" role="search"><input type="hidden" name="status" value={status} /><input className="form-input" type="search" name="q" defaultValue={query} placeholder="Tìm kiếm" aria-label="Tìm quy trình" /></form>
+      <PhoneSearch><form action="/workflow" role="search"><input type="hidden" name="status" value={status} /><input className="form-input" type="search" name="q" defaultValue={query} placeholder="Tìm kiếm" aria-label="Tìm quy trình" /></form></PhoneSearch>
     </div>
     {(error || message) && <p className={css.error} role="alert">{error ?? message}</p>}
     <div className={css.card}>

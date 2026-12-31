@@ -180,16 +180,6 @@
 .filter footer {
   flex-wrap: wrap;
 }
-@media (max-width: 680px) {
-  .search:global(.user-top-search) {
-    display: flex;
-    min-width: 72px;
-    max-width: 130px;
-  }
-  .search input {
-    min-width: 0;
-  }
-}
 
 .editor :global(.form-menu-floating),
 .config :global(.form-menu-floating),

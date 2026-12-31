@@ -747,10 +747,6 @@ button.rowLink {
     opacity: 1;
   }
 
-  .cycleSearch :global(.user-top-search) {
-    width: min(260px, 40vw);
-  }
-
   .searchPanel {
     position: fixed;
     inset: 64px 12px auto auto;

@@ -157,9 +157,6 @@
 .historyLink:focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 3px; }
 .month :global(.form-month-picker-grid button.is-active) { color: var(--color-text-on-accent, white); background: var(--color-accent-primary); }
 
-.mobileSearch { display: none; }
-@media (max-width: 767px) { .mobileSearch { display: block; flex-basis: 100%; padding: 0 0 10px; } .mobileSearch .search { display: flex; width: 100%; } .mobileSearch .search input[type=search] { flex: 1; } .mobileSearch .filterMenu { width: min(300px, calc(100vw - 48px)); } }
-
 @media (max-width: 900px) { .board :global(.timesheet-col-code) { max-width: 110px; } .board :global(.timesheet-col-name) { max-width: 164px; } }
 @media (max-width: 600px) { .board :global(.timesheet-col-name) { max-width: 150px; } }
 

@@ -1,3 +1,4 @@
+import { PhoneSearch } from "@/components/ui/phone-search";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { PersonnelSettingsMobileNavigation } from "@/components/admin/personnel-settings-mobile-navigation";
@@ -192,20 +193,22 @@ export async function PersonnelSettingsWorkspaceShell({
 
           <h1>Nhân sự</h1>
 
-          <form className="personnel-settings-search" action={searchAction} role="search">
-            <MagnifyingGlass size={17} weight="duotone" aria-hidden="true" />
-            <label className="sr-only" htmlFor="personnel-settings-search">Tìm kiếm</label>
-            <input
-              defaultValue={searchDefaultValue}
-              id="personnel-settings-search"
-              name="q"
-              placeholder="Tìm kiếm"
-              type="search"
-            />
-            <button className="icon-button" type="submit" aria-label="Tìm kiếm danh mục">
-              <SlidersHorizontal size={17} weight="duotone" aria-hidden="true" />
-            </button>
-          </form>
+          <PhoneSearch>
+            <form className="personnel-settings-search" action={searchAction} role="search">
+              <MagnifyingGlass size={17} weight="duotone" aria-hidden="true" />
+              <label className="sr-only" htmlFor="personnel-settings-search">Tìm kiếm</label>
+              <input
+                defaultValue={searchDefaultValue}
+                id="personnel-settings-search"
+                name="q"
+                placeholder="Tìm kiếm"
+                type="search"
+              />
+              <button className="icon-button" type="submit" aria-label="Tìm kiếm danh mục">
+                <SlidersHorizontal size={17} weight="duotone" aria-hidden="true" />
+              </button>
+            </form>
+          </PhoneSearch>
 
           <nav className="personnel-settings-top-actions" aria-label="Truy cập nhanh">
             <span className="personnel-settings-brand" aria-hidden="true">Λ</span>

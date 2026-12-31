@@ -1,11 +1,10 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { PlanningPeriod } from "./shift-planning-period";
 import { ShiftShortcuts } from "./shift-search";
-import machine from "@/components/attendance/attendance-machines.module.css";
 import { SCHEDULE_SHORTCUTS } from "@/lib/shift-search-fields";
 import { matchesSchedule, parseScheduleFilter } from "@/lib/shift-schedule-filter";
 import { PlanningMenu } from "./shift-planning-menu";
@@ -48,10 +47,10 @@ function ShiftBadge({ cell, shift }: { cell: ScheduleCell; shift: ScheduleShift 
   return <span className={styles.code} style={{ "--shift-color": shift.color ?? "var(--color-text-primary)" } as CSSProperties}>{shift.code}</span>;
 }
 
-type BoardProps = { data: ScheduleData; departmentId: string; view: "week" | "month"; q: string; canManage: boolean; templateId?: string; templates: { id: string; name: string }[]; filter: string; search: ReactNode; today: string };
+type BoardProps = { data: ScheduleData; departmentId: string; view: "week" | "month"; q: string; canManage: boolean; templateId?: string; templates: { id: string; name: string }[]; filter: string; today: string };
 
 // AT-07/31: the grid is a read view like Trial; assignment starts at the topbar + menu.
-export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, templateId, templates, filter, search, today }: BoardProps) {
+export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, templateId, templates, filter, today }: BoardProps) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -150,7 +149,6 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
           {canManage && <Link className={ui.action} href="/user/attendance/settings/shifts"><GearSix size={15} />Cài đặt</Link>}
         </ToolbarMenu>
       </div>
-      <div className={machine.mobileSearch}>{search}</div>
       <div className={`${planning.pageNav} ${planning.recordTools} ${styles.recordBar}`}><span>Hiển thị {employees.length ? `${firstRow + 1} - ${firstRow + pageEmployees.length}` : "0"} / {employees.length} bản ghi</span>{pageCount > 1 && <ListPagination ariaLabel="Chọn trang phân ca" currentPage={page} pageCount={pageCount} onPageChange={goToPage} />}</div>
       <div className={`${planning.tableArea} ${styles.tableArea}`}>
         <div key={page} className={`timesheet-table-shell ${planning.tableWrap} ${styles.tableWrap}`} tabIndex={0} aria-label="Lịch phân ca có thể cuộn ngang">

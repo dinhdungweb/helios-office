@@ -35,7 +35,7 @@ export default async function TimesheetPage({ searchParams }: TimesheetPageProps
     search={<TimesheetSearch month={month} department={departmentId} q={q} departments={departments} />}>
     <main className={styles.page} aria-label="Quản lý kỳ công tháng">
       <TimesheetBoard canConfirm={canConfirm} canEdit={canEdit} canLock={canLock} data={data}
-        departmentId={departmentId} key={`${month}-${departmentId}-${q}`} q={q} />
+        departmentId={departmentId} key={`${month}-${departmentId}-${q}`} />
     </main>
   </UserFrame>;
 }

@@ -46,7 +46,6 @@ export default async function AttendanceLeaveBalancesPage({
             key={query.toString()}
             data={report.data}
             canAdjust={access.canManageLeave}
-            options={options}
           />
         ) : (
           <StateBlock tone="error" title="Chưa tải được bảng phép">

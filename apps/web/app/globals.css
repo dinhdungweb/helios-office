@@ -3802,12 +3802,13 @@
   }
 
   .personnel-settings-topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    display: flex;
     gap: var(--space-7);
     padding: 0 var(--space-7);
   }
 
   .personnel-settings-topbar h1 {
+    flex: 1 1 0;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3825,7 +3826,7 @@
   }
 
   .personnel-settings-search {
-    display: none;
+    flex: 0 1 260px;
   }
 
   .personnel-settings-top-actions > .icon-button,
@@ -31719,6 +31720,8 @@ small {
 @media (max-width: 620px) {
   /* Neither button does anything yet, and the page title needs the room. */
   .user-topbar .user-top-optional { display: none; }
+  .user-topbar .user-top-actions { gap: 0; }
+  .user-topbar { gap: var(--space-4); }
 }
 @media (max-width: 580px) {
   /* Request details: label and value share a line. */

@@ -18,7 +18,6 @@ import { requestColumns, requestDetailUrl, requestDisplayStatus, requestSorts, r
 import listStyles from "@/components/payroll/payroll-list.module.css";
 import styles from "./requests-board.module.css";
 import { RequestLabelFilter, RequestRowLabels } from "./request-labels";
-import { RequestListSearch } from "./request-list-search";
 import { StatusBadge } from "./request-status-badge";
 import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
@@ -198,8 +197,6 @@ export function RequestsBoard({ params, active, tabs, list, listError, canViewAl
           </nav>
         </>}
       </header>
-
-      <div className={styles.phoneSearch}><RequestListSearch params={params} /></div>
 
       <section className={styles.toolbar} aria-label="Công cụ danh sách">
         <div className={styles.pager}>

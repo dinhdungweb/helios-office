@@ -8,6 +8,7 @@ import {
   SlidersHorizontal
 } from "@/lib/icons";
 import type { ReactNode } from "react";
+import { PhoneSearch } from "@/components/ui/phone-search";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
 import { getLauncherDestinations, type LauncherDestinations } from "@/lib/app-launcher";
 import { ProfileMenu } from "@/components/user/profile-menu";
@@ -138,7 +139,7 @@ function UserTopbar({
         <h1>{title ?? user.name}</h1>
       </div>
 
-      {search ?? (showSearch ? (
+      {search ? <PhoneSearch>{search}</PhoneSearch> : search ?? (showSearch ? (
         <form className="user-top-search" role="search" aria-label="Tìm kiếm đơn từ">
           <MagnifyingGlass size={17} weight="duotone" aria-hidden="true" />
           <label className="sr-only" htmlFor="user-top-search">

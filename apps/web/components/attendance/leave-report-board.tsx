@@ -38,9 +38,7 @@ import {
   type LeaveReportRow,
   type LeaveManualData,
   type LeaveManualRow,
-  type LeaveReportOptions,
 } from "@/lib/leave-report-format";
-import { LeaveReportSearch } from "./leave-report-search";
 import styles from "./leave-reports.module.css";
 import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 const number = (n: number) =>
@@ -346,11 +344,9 @@ export function LeaveEditDialog({
 export function LeaveReportBoard({
   data,
   canAdjust,
-  options,
 }: {
   data: LeaveReport;
   canAdjust: boolean;
-  options: LeaveReportOptions;
 }) {
   const router = useRouter(),
     params = useSearchParams();
@@ -505,9 +501,6 @@ export function LeaveReportBoard({
           ) : null}
         </ToolbarMenu>
       </header>
-      <div className={styles.mobileSearch}>
-        <LeaveReportSearch options={options} />
-      </div>
       <div className={styles.pager}>
         <span>
           Hiển thị {data.total ? first + 1 : 0} -{" "}

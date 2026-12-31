@@ -1,4 +1,5 @@
 "use client";
+import { PhoneSearch } from "@/components/ui/phone-search";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -55,7 +56,7 @@ export function WorkflowRunListBoard({ data, view, query, error, admin = false }
       <span>Hiển thị {total ? `${(page - 1) * size + 1} - ${Math.min(page * size, total)}` : "0"} / {total} bản ghi</span>
       <ListPagination currentPage={page} pageCount={Math.ceil(total / size)} onPageChange={(next) => router.push(href({ page: next }))} />
       <span className={css.spacer} />
-      <form action="/apps/work-process-process" role="search">{view !== "group" && <input type="hidden" name="view" value={view} />}<input className="form-input" type="search" name="q" defaultValue={query} placeholder="Tìm kiếm" aria-label="Tìm quy trình" /></form>
+      <PhoneSearch><form action="/apps/work-process-process" role="search">{view !== "group" && <input type="hidden" name="view" value={view} />}<input className="form-input" type="search" name="q" defaultValue={query} placeholder="Tìm kiếm" aria-label="Tìm quy trình" /></form></PhoneSearch>
       {admin && <ToolbarMenu><Link className={css.toolLink} href={"/settings/work-task-settings-process_settings" as Route}><GearSix size={16} />Cài đặt</Link></ToolbarMenu>}
     </div>
     {error && <p className={css.error} role="alert">{error}</p>}

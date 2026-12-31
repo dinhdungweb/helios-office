@@ -1222,18 +1222,9 @@
   }
 }
 @media (max-width: 520px) {
-  :global(.user-topbar):has(+ .root) :global(.user-title-cluster) h1 {
-    display: none;
-  }
-  :global(.user-topbar):has(+ .root) :global(.user-title-cluster) {
-    flex: none;
-  }
   :global(.user-topbar):has(+ .root) {
     gap: 10px;
     padding-right: 8px;
-  }
-  .searchSlot {
-    flex: 1;
   }
   .root > .tabs {
     padding-right: 16px;

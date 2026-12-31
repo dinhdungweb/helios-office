@@ -1,7 +1,6 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import machine from "@/components/attendance/attendance-machines.module.css";
 import { AttendanceListLayout } from "@/components/attendance/attendance-list-layout";
 import { AttendanceTabBar } from "@/components/attendance/attendance-tab-bar";
 import { TemplatePanel } from "@/components/attendance/template-panel";
@@ -93,7 +92,6 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
             <ShiftPlanHeading><AttendanceTabBar storageKey="shift-plans" title="Phân công ca làm việc" active={selectedTab}
               tabs={tabs.map(([key, label]) => ({ key, label: `${label} (${data.counts[key]})`, href: planningHref(SHIFT_PLANS_PATH, query, { kind: key === "all" || key === "pending" ? undefined : key, status: key === "pending" ? key : undefined, page: undefined }) }))} /></ShiftPlanHeading>
           </div>
-          <div className={machine.mobileSearch}>{search}</div>
           <PlanningPagination data={data} path={SHIFT_PLANS_PATH} query={query} count={(text) => <ShiftPlanCount>{text}</ShiftPlanCount>}
             leading={<>
               <AttendanceListLayout reorder savePreference={saveShiftPlanPreference} columns={PLAN_COLUMNS.map(({ key, label, width, required, sort, defaultHidden }) => ({ key, label, width, required, sort, defaultHidden }))} path={SHIFT_PLANS_PATH} fallbackSort="createdAt" />

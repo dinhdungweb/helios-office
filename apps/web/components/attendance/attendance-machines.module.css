@@ -95,7 +95,6 @@
 .filters h2 { font-size: 14px; font-weight: 400; margin: 0; }
 .filters footer { display: flex; justify-content: flex-end; gap: 8px; }
 .filters > .pair { row-gap: 20px; }
-.mobileSearch { display: none; }
 .relatedBoard { border: 0 !important; border-radius: 0 !important; margin: 0 !important; }
 .board :focus-visible, .editor :focus-visible, .filters :focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
 @media(max-width: 900px) {
@@ -106,10 +105,6 @@
  .pageEditor { margin: 12px; padding: 20px 12px 90px; }
  .pageEditor > .editorFooter { left: 0; bottom: var(--mobile-nav-offset); }
  .pair, .locationPair { grid-template-columns: 1fr; gap: 20px; }
- .searchWrap { display: none; }
- .mobileSearch { display: block; padding: 10px 12px; background: var(--color-surface-muted); }
- .mobileSearch .searchWrap { display: block; }
- .mobileSearch :global(.user-top-search) { display: flex; width: 100%; }
  .filters { position: fixed; top: 75px; right: 12px; max-height: calc(100dvh - 170px); overflow-y: auto; }
  .dialogBody dl { grid-template-columns: 1fr; gap: 6px; }
  .dialogBody dd { margin-bottom: 12px; }
