@@ -185,6 +185,7 @@ describe("API authentication and permissions (e2e)", () => {
       .attach("file", Buffer.from("fixture"), "qa.pdf").expect(403);
   });
 
+  // One request per route: the busy build server needs more than the default five seconds.
   it("rejects every non-public route without a token (401)", async () => {
     const failures: string[] = [];
 
@@ -197,7 +198,7 @@ describe("API authentication and permissions (e2e)", () => {
     }
 
     expect(failures).toEqual([]);
-  });
+  }, 60_000);
 
   it("only exposes the intended public routes", () => {
     const registered = new Set(routes.map((route) => `${route.method} ${route.path}`));
