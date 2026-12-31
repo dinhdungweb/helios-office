@@ -25552,10 +25552,6 @@ small {
   }
 
   .attendance-summary-grid,
-  .attendance-stat-tabs {
-    grid-template-columns: 1fr;
-  }
-
   .salary-detail-list div {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-5);
@@ -31742,6 +31738,8 @@ small {
   .user-dashboard--personal .attendance-card small { white-space: nowrap; }
   .user-dashboard--personal .attendance-total { grid-column: 1 / -1; min-height: 0; padding: var(--space-6) var(--space-7); display: flex; align-items: center; justify-content: space-between; }
 
+  .attendance-stat-tabs { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); }
+  .attendance-stat-tabs button { padding: 0 var(--space-3); font-size: var(--font-size-md); white-space: nowrap; }
   .salary-board-page .salary-board-toolbar { flex-direction: row; align-items: center; }
   .salary-board-page .toolbar-actions form { display: flex; align-items: center; gap: var(--space-5); }
   .salary-board-page .salary-year-select { background: var(--color-surface-muted); border-color: var(--color-border-subtle); }

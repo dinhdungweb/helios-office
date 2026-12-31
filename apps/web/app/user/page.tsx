@@ -232,12 +232,12 @@ async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
         <section className="user-dashboard-column" aria-label="Công việc cá nhân">
           <PersonalWorkPanel id="pending-work" title="Việc cần thực hiện" emptyMessage="Tuyệt vời. Bạn đã xử lý hết công việc!"
             items={newestFirst([...requests(toApprove, "to_approve"), ...workflows.assigned])}
-            failed={toApprove?.ok === false || runs?.ok === false} allHref="/user/requests?box=to_approve" />
+            failed={toApprove?.ok === false || runs?.ok === false} />
           <PersonalWorkPanel id="my-requests" title="Đề xuất của bạn" emptyMessage="Đề xuất của bạn đã được xử lý hết."
-            items={newestFirst(requests(mine, "mine"))} failed={mine?.ok === false} allHref={personalRequestsPath} />
+            items={newestFirst(requests(mine, "mine"))} failed={mine?.ok === false} />
           <PersonalWorkPanel id="followed-work" title="Việc bạn giao, theo dõi" emptyMessage="Công việc bạn theo dõi đã được xử lý hết."
             items={newestFirst([...requests(following, "following"), ...workflows.followed])}
-            failed={following?.ok === false || runs?.ok === false} allHref="/user/requests?box=following" />
+            failed={following?.ok === false || runs?.ok === false} />
         </section>
 
         <section className="user-dashboard-column" aria-label="Lịch và thông báo">

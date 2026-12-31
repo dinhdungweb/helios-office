@@ -12,8 +12,8 @@ import css from "./personal-work-panel.module.css";
 const SHOWN = 5;
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
 
-export function PersonalWorkPanel({ id, title, emptyMessage, items, failed, allHref }: {
-  id: string; title: string; emptyMessage: string; items: HomeWorkItem[]; failed: boolean; allHref: string;
+export function PersonalWorkPanel({ id, title, emptyMessage, items, failed }: {
+  id: string; title: string; emptyMessage: string; items: HomeWorkItem[]; failed: boolean;
 }) {
   const [type, setType] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -45,12 +45,11 @@ export function PersonalWorkPanel({ id, title, emptyMessage, items, failed, allH
             </li>
           ))}
         </ul>
-        <footer className={css.footer}>
-          {matching.length > SHOWN && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {matching.length > SHOWN && <footer className={css.footer}>
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
             {expanded ? "Thu gọn" : `Xem thêm ${matching.length - SHOWN}`}
-          </button>}
-          <Link href={allHref as Route} prefetch={false}>Xem danh sách đơn từ</Link>
-        </footer>
+          </button>
+        </footer>}
       </> : !failed && (
         <div className="user-empty-state">
           <ClipboardText size={36} weight="duotone" aria-hidden="true" />
