@@ -471,35 +471,63 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
   const today = vietnamDate(new Date());
   const remainingUnits = scheduled.filter((day) => day.date && day.date > today).reduce((total, day) => total + day.schedule!.shift!.workUnits, 0);
   const showAdvance = advance && scheduleAvailable && month >= today.slice(0, 7);
-  const overtime = [
-    ["otNormalDayMinutes", "Làm thêm ngày thường ca ngày"],
-    ["otNormalNightMinutes", "Làm thêm ngày thường ca đêm"],
-    ["otRestDayMinutes", "Làm thêm ngày nghỉ ca ngày"],
-    ["otRestNightMinutes", "Làm thêm ngày nghỉ ca đêm"],
-    ["otHolidayDayMinutes", "Làm thêm ngày lễ ca ngày"],
-    ["otHolidayNightMinutes", "Làm thêm ngày lễ ca đêm"]
-  ] as const;
+  const hours = (pick: (result: AttendanceDayResult) => number | undefined) => round(sum((result) => pick(result) ?? 0) / 60);
+  const count = (match: (result: AttendanceDayResult) => boolean) => String(results.filter(match).length);
+  const overtimeMinutes = sum((result) => result.overtimeMinutes ?? 0);
+  const absentUnits = monthDays.reduce((value, day) => value + (day.result?.status === "absent" ? day.result.shift?.workUnits ?? day.schedule?.shift?.workUnits ?? 0 : 0), 0);
+  const onTrip = results.some((result) => result.flags.includes("business_trip") || result.approvedRequestTypes?.includes("business_trip"));
+  // The 1Office list in its order. This board has no formulas: fines are 0 until a timesheet
+  // template sets them, and "--" marks figures only a template can work out.
   const generatedStats: AttendanceStat[] = [
     ...(showAdvance ? [{ label: "Công tạm tính đến cuối tháng", value: round(creditedUnits + remainingUnits) }] : []),
     { label: "Công làm việc", value: round(workUnits) },
+    { label: "Giờ làm việc thực tính", value: round(workedHours) },
+    { label: groupStandard ? `Số công chuẩn (${groupStandard.rule ?? "theo nhóm"})` : "Số công chuẩn (theo lịch ca)", value: standard(standardUnits) },
+    { label: "Số lần đi muộn", value: count((result) => result.lateMinutes > 0) },
+    { label: "Số lần về sớm", value: count((result) => result.earlyMinutes > 0) },
+    { label: "Số phút đi muộn", value: String(sum((result) => result.lateMinutes)) },
+    { label: "Số phút về sớm", value: String(sum((result) => result.earlyMinutes)) },
+    { label: "Số công nghỉ không lý do", value: round(absentUnits) },
+    { label: "Số lần quên check in/out", value: count((result) => result.status === "missing_checkin" || result.status === "missing_checkout") },
+    { label: "Giờ làm việc thực tính ban đêm", value: hours((result) => result.nightMinutes) },
+    { label: "Giờ làm việc thực tính ban ngày", value: hours((result) => Math.max(0, result.workedMinutes - result.nightMinutes)) },
+    { label: "Công làm thêm", value: overtimeMinutes ? "--" : "0" },
+    { label: "Giờ làm thêm", value: round(overtimeMinutes / 60) },
+    { label: "Công ăn làm thêm", value: "--" },
+    { label: "Công ăn theo ca", value: "--" },
+    { label: "Công ăn", value: "--" },
+    { label: "Tiền phạt đi muộn", value: "₫0" },
+    { label: "Tiền phạt về sớm", value: "₫0" },
+    { label: "Tiền phạt nghỉ không lý do", value: "₫0" },
+    { label: "Tiền phạt quên check in/out", value: "₫0" },
+    { label: "Tiền phạt chấm công", value: "₫0" },
+    { label: "Công phạt đi muộn", value: "0" },
+    { label: "Công phạt về sớm", value: "0" },
+    { label: "Công phạt nghỉ không lý do", value: "0" },
+    { label: "Công phạt quên check in/out", value: "0" },
+    { label: "Công theo ca", value: round(workUnits) },
     { label: "Công lễ", value: round(total("holidayPaid")) },
+    { label: "Công công tác", value: onTrip ? "--" : "0" },
+    { label: "Giờ làm thêm ban đêm", value: hours((result) => (result.otNormalNightMinutes ?? 0) + (result.otRestNightMinutes ?? 0) + (result.otHolidayNightMinutes ?? 0)) },
+    { label: "Giờ làm thêm trong ngày lễ", value: hours((result) => (result.otHolidayDayMinutes ?? 0) + (result.otHolidayNightMinutes ?? 0)) },
+    { label: "Giờ làm thêm trong ngày nghỉ tuần", value: hours((result) => (result.otRestDayMinutes ?? 0) + (result.otRestNightMinutes ?? 0)) },
+    { label: "Giờ làm thêm trong ngày đi làm", value: hours((result) => (result.otNormalDayMinutes ?? 0) + (result.otNormalNightMinutes ?? 0)) },
+    { label: "Làm thêm ngày thường ca ngày", value: hours((result) => result.otNormalDayMinutes) },
+    { label: "Làm thêm ngày thường ca đêm", value: hours((result) => result.otNormalNightMinutes) },
+    { label: "Làm thêm ngày nghỉ ca ngày", value: hours((result) => result.otRestDayMinutes) },
+    { label: "Làm thêm ngày nghỉ ca đêm", value: hours((result) => result.otRestNightMinutes) },
+    { label: "Làm thêm ngày lễ ca ngày", value: hours((result) => result.otHolidayDayMinutes) },
+    { label: "Làm thêm ngày lễ ca đêm", value: hours((result) => result.otHolidayNightMinutes) },
+    { label: "Số công tăng ca", value: "" },
+    { label: "Số giờ tăng ca", value: "" },
+    { label: "Số công nghỉ phép", value: round(total("leavePaid") + total("leaveUnpaid")) },
+    // Helios figures without a 1Office counterpart.
     { label: "Công nghỉ có lương", value: round(total("leavePaid")) },
     { label: "Công làm online", value: round(total("onlinePaid")) },
     { label: "Công nghỉ không lương", value: round(total("leaveUnpaid")) },
-    { label: "Số công nghỉ phép", value: round(total("leavePaid") + total("leaveUnpaid")) },
-    { label: "Giờ làm việc thực tính", value: round(workedHours) },
-    { label: groupStandard ? `Số công chuẩn (${groupStandard.rule ?? "theo nhóm"})` : "Số công chuẩn (theo lịch ca)", value: standard(standardUnits) },
     { label: "Số ngày có ca", value: scheduleAvailable ? String(scheduled.length) : "--" },
-    { label: "Số lần đi muộn", value: String(results.filter((result) => result.lateMinutes > 0).length) },
-    { label: "Số phút đi muộn", value: String(sum((result) => result.lateMinutes)) },
-    { label: "Số lần về sớm", value: String(results.filter((result) => result.earlyMinutes > 0).length) },
-    { label: "Số phút về sớm", value: String(sum((result) => result.earlyMinutes)) },
-    { label: "Số lần quên check in/out", value: String(results.filter((result) => result.status === "missing_checkin" || result.status === "missing_checkout").length) },
-    { label: "Số ngày vắng", value: String(results.filter((result) => result.status === "absent").length) },
-    { label: "Giờ làm việc thực tính ban đêm", value: round(sum((result) => result.nightMinutes) / 60) },
-    { label: "Giờ ngoài ca", value: round(sum((result) => result.outsideShiftMinutes) / 60) },
-    { label: "Giờ làm thêm", value: round(sum(result => result.overtimeMinutes ?? 0) / 60) },
-    ...overtime.map(([key, label]) => ({ label, value: round(sum(result => result[key] ?? 0) / 60) }))
+    { label: "Số ngày vắng", value: count((result) => result.status === "absent") },
+    { label: "Giờ ngoài ca", value: hours((result) => result.outsideShiftMinutes) }
   ];
   const standardSource = groupStandard ? groupStandard.rule ?? "Theo nhóm" : "Theo lịch ca";
   const populated = (item: AttendanceStat) => Number.isFinite(Number(item.value)) && Number(item.value) !== 0;

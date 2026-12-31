@@ -69,6 +69,11 @@ describe("AT-26/27 closing a template cycle",()=>{
   expect(templates.report).not.toHaveBeenCalled();
   expect(prisma.employee.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{AND:expect.arrayContaining([{id:{in:["e","outside"]}},{id:{in:["e"]}}])}}));
  });
+ it("AT-24 keeps the employee's own statistics out of the shared closed board",async()=>{
+  const {service,prisma}=fixture();
+  prisma.attendanceTemplatePeriod.findUnique.mockResolvedValue({employeeIds:["e"],lockedAt:new Date(),snapshot:{...result,items:[{...result.items[0],statistics:{CAL_FINE_LATE:12345}}]}} as never);
+  expect(JSON.stringify(await service.report(actor,"t",{month:"2026-11"}))).not.toMatch(/statistics|12345/);
+ });
  it("denies a viewer and an owner without period-lock permission",async()=>{
   for(const account of [{...actor.account!,id:"viewer"},{...actor.account!,effectivePermissionKeys:[]}]){
    const {service,prisma}=fixture();await expect(service.change({account} as never,"t",{month:"2026-11",action:"lock"})).rejects.toThrow("quyền");expect(prisma.attendanceTemplatePeriod.upsert).not.toHaveBeenCalled();

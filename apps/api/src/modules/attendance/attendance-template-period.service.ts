@@ -71,6 +71,8 @@ export class AttendanceTemplatePeriodService{
     const columns=compileTemplateFormulas(snapshot.template.formulaRows).filter(row=>row.company);
     const columnKeys=new Set(columns.map(column=>column.scope+"!"+column.key));
     const items=matching.filter(row=>pageIds.has(row.employee.id)).map(row=>({...row,
+      // Kept in the snapshot for the employee's own page only: it includes their fines.
+      statistics:undefined,
       formulaTotals:Object.fromEntries(Object.entries(row.formulaTotals??{}).filter(([key])=>columnKeys.has(key))),
       formulaValues:Object.fromEntries(Object.entries(row.formulaValues??{}).filter(([key])=>columnKeys.has("MONTH!"+key))),
       cells:row.cells.map(cell=>({

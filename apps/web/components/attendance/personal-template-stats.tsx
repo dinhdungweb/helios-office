@@ -3,6 +3,8 @@ import { useState } from "react";
 import { CalendarCheck, Clock } from "@/lib/icons";
 import type { PersonalTemplateReport } from "@/lib/personal-attendance-templates";
 const number = (value: number | null) => (value === null ? "—" : String(Number(value.toFixed(4))));
+const money = (value: number) => (value < 0 ? "-" : "") + "₫" + Math.abs(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+type Stat = { id: string; label: string; value: number | string | null; unit?: "₫" | null };
 export function PersonalTemplateStats({ data, month }: { data: PersonalTemplateReport; month: string }) {
   const [tab, setTab] = useState("active");
   const [year, m] = month.split("-");
@@ -17,7 +19,7 @@ export function PersonalTemplateStats({ data, month }: { data: PersonalTemplateR
   const units = data.rows.some((row) => row.totalUnits === null)
     ? null
     : data.rows.reduce((total, row) => total + (row.totalUnits ?? 0), 0);
-  const stats = data.columns.map((column) => {
+  const own: Stat[] = data.columns.map((column) => {
     const values = data.rows.map(
       (row) =>
         row.formulaTotals?.[column.scope + "!" + column.key] ??
@@ -30,8 +32,20 @@ export function PersonalTemplateStats({ data, month }: { data: PersonalTemplateR
           ? null
           : values.reduce<number>((sum, value) => sum + Number(value), 0)
         : values.filter((value) => value !== null && value !== "").join(" | ");
-    return { ...column, value };
+    return { id: column.scope + "!" + column.key, label: column.label, value };
   });
+  // The fixed 1Office list comes first, then the board's own columns. 1Office always leaves the two
+  // "tăng ca" figures empty and puts them just before "Số công nghỉ phép".
+  const fixed: Stat[] = data.statistics.flatMap(({ key, ...row }) => [
+    ...(key === "LEAVE_P" ? [
+      { id: "OVERTIME_UNITS", label: "Số công tăng ca", value: "" },
+      { id: "OVERTIME_HOURS", label: "Số giờ tăng ca", value: "" }
+    ] : []),
+    { id: key, ...row }
+  ]);
+  const stats = [...fixed, ...own];
+  const shown = ({ value, unit }: Stat) =>
+    typeof value === "number" ? (unit === "₫" ? money(value) : number(value)) : (value ?? "—");
   const generated = (value: number | string | null) => value !== null && value !== 0 && value !== "";
   const visible = stats.filter((row) => (tab === "active" ? generated(row.value) : !generated(row.value)));
   const issues = [...new Set(data.rows.flatMap((row) => row.formulaIssues))];
@@ -87,9 +101,9 @@ export function PersonalTemplateStats({ data, month }: { data: PersonalTemplateR
       </div>
       <dl className="attendance-stat-list">
         {visible.map((row) => (
-          <div key={row.scope + row.key}>
+          <div key={row.id}>
             <dt>{row.label}</dt>
-            <dd>{typeof row.value === "number" ? number(row.value) : (row.value ?? "—")}</dd>
+            <dd>{shown(row)}</dd>
           </div>
         ))}
       </dl>

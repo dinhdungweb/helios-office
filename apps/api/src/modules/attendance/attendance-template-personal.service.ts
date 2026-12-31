@@ -11,15 +11,18 @@ import {attendanceTemplateBounds} from "./attendance-template-rules";
 import {loadTemplateSubjects} from "./attendance-template-filter-facts";
 import {compileTemplateFormulas} from "./attendance-template-formulas";
 import {personalMonthViewable} from "./personal-timesheet-access";
+import {isPersonalStatistic,personalStatisticRows} from "./attendance-personal-statistics";
 import {localDate} from "./engine/zoned-time";
 
 type Report=Awaited<ReturnType<AttendanceTemplateService["report"]>>;
 export function projectPersonalTemplate(report:Report,employeeId:string,lockedAt:Date|null){
- const columns=compileTemplateFormulas(report.template.formulaRows).filter(column=>column.personal).map(({scope,key,label,displayLabel,result})=>({scope,key,label:displayLabel?.trim()||label,result}));
+ const own=report.items.filter(row=>row.employee.id===employeeId);
+ const statistics=personalStatisticRows(own);
+ const columns=compileTemplateFormulas(report.template.formulaRows).filter(column=>column.personal&&!(statistics.length&&isPersonalStatistic(column.scope,column.key))).map(({scope,key,label,displayLabel,result})=>({scope,key,label:displayLabel?.trim()||label,result}));
  const keys=new Set(columns.map(column=>column.scope+"!"+column.key));
  const values=(raw:Record<string,number|string|null>|null|undefined,prefix:string)=>Object.fromEntries(Object.entries(raw??{}).filter(([key])=>keys.has(prefix+key)));
- return {id:report.template.id,name:report.template.name,from:report.from,to:report.to,dates:report.dates,display:report.personalDisplay??report.display,lockedAt:lockedAt?.toISOString()??null,columns,
-  rows:report.items.filter(row=>row.employee.id===employeeId).map(row=>({segment:row.segment,totalUnits:row.totalUnits,aggregates:row.aggregates,formulaValues:values(row.formulaValues,"MONTH!"),formulaTotals:values(row.formulaTotals,""),formulaIssues:row.formulaIssues,
+ return {id:report.template.id,name:report.template.name,from:report.from,to:report.to,dates:report.dates,display:report.personalDisplay??report.display,lockedAt:lockedAt?.toISOString()??null,statistics,columns,
+  rows:own.map(row=>({segment:row.segment,totalUnits:row.totalUnits,aggregates:row.aggregates,formulaValues:values(row.formulaValues,"MONTH!"),formulaTotals:values(row.formulaTotals,""),formulaIssues:row.formulaIssues,
    cells:row.cells.map(({date,result,leave,displayValue,personalDisplayValue,formulaValues})=>({date,result:result?{...result,workDate:date,leave}:null,leave,displayValue:personalDisplayValue===undefined?displayValue:personalDisplayValue,formulaValues:values(formulaValues,"")}))}))};
 }
 

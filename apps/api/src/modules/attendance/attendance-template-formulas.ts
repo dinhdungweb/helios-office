@@ -306,5 +306,6 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     skipCustom:index=>!cells[index].source&&!cells[index].extensions?.length&&
       !EXTRA_TEMPLATE_SCOPES.some(scope=>extras.get(cells[index].date)?.[scope]?.length)
   });
-  return report;
+  // Reads one more monthly figure without adding its error to the report.
+  return { ...report, figure: (key: string) => supplemental("MONTH", 0, key) };
 }

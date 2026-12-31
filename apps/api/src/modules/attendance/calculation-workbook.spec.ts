@@ -105,7 +105,7 @@ it("exports editable shift, day and month formulas with their evaluated values a
   const result = evaluateTemplateFormulas(...args, (trace) => {
     save = calculationWorkbook(trace);
   });
-  expect(result).toEqual(evaluateTemplateFormulas(...args));
+  expect(result).toEqual({ ...evaluateTemplateFormulas(...args), figure: expect.any(Function) });
   expect(result.month.QA_TONG).toBe(1);
   const bytes = await save();
   const xml = new PizZip(bytes).file("xl/workbook.xml")!.asText();
