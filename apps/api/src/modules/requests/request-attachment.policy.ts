@@ -6,6 +6,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { requestCreationScope } from "./request-creation-scope";
+import { awaitingFirstReview, isCalendarRequest } from "../approvals/engine/attendance-revision";
 
 @Injectable()
 export class RequestAttachmentPolicy implements FileAccessPolicy, OnModuleInit {
@@ -20,8 +21,18 @@ export class RequestAttachmentPolicy implements FileAccessPolicy, OnModuleInit {
   async canUpload(user: AuthenticatedUser, owner: FileOwner) {
     const employeeId = user.account?.employeeId;
     if (!employeeId || owner.ownerType !== "Request") return false;
-    const request = await this.prisma.request.findUnique({ where: { id: owner.ownerId } });
-    if (!request || (request.status !== "draft" && request.status !== "returned")) return false;
+    const request = await this.prisma.request.findUnique({
+      where: { id: owner.ownerId },
+      select: {
+        id: true, requesterId: true, status: true, type: true, round: true,
+        steps: { select: { round: true, status: true, assignees: { select: { status: true } } } }
+      }
+    });
+    if (!request) return false;
+    if (request.status === "pending") {
+      return request.requesterId === employeeId && isCalendarRequest(request.type) && awaitingFirstReview(request, request.steps);
+    }
+    if (request.status !== "draft" && request.status !== "returned") return false;
     if (request.requesterId === employeeId) return true;
     return request.status === "draft" && this.isScopedCreator(user, request.id);
   }

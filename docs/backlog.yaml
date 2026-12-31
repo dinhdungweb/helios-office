@@ -1008,7 +1008,7 @@ modules:
         api: ["GET /attendance/me/timesheet", "POST /attendance/me/timesheet/:month/confirm", "POST /attendance/timesheets/:month/confirmation", "POST /attendance/timesheets/:month/confirmations/:employeeId/resolve"]
         ui: /user/attendance
         status: done
-        note: HR mở / đóng xác nhận công theo tháng trên bảng chấm công, thấy cột Xác nhận và bộ đếm, đọc và ghi cách xử lý phản hồi; nhân viên xác nhận hoặc phản hồi trên bảng công cá nhân, đổi được tới khi chốt. Chính sách bắt buộc xác nhận thì chặn chốt kỳ khi còn người chưa xác nhận. Thử trình duyệt 2026-10-23 hai vai (admin, khanglm) Đã đối chiếu Chrome với nhân viên Trial ngày 30/12/2026. Tách Theo lịch ca khi trùng tên mẫu, phân nhóm chỉ tiêu theo số phát sinh, cho tạo 8 loại đơn theo ngày và kiểm tra lại quyền chia sẻ khi mở hoặc xuất bảng. Nút chọn tháng trong Công cá nhân căn theo mép phải thanh công cụ, lưới 12 tháng dùng ô tròn 44 px. Đã kiểm tra trên Chrome ở 320, 390, 768 và 1920 px. Kiểm tra bổ sung ngày 30/12, tám mẫu từ lịch cá nhân và luồng duyệt, từ chối, hoàn duyệt, tính lại công tại HOFF QA. Xem docs/test-reports/2026-12-30-at24-eight-requests.md về bảy đơn đã duyệt trên Trial và giới hạn đối chiếu đổi ca. 31/12/2026 Đã mở tám hộp từ lịch production và đối chiếu tám trang chi tiết, xác nhận trước khi duyệt. Xem docs/test-reports/2026-12-31-at24-shift-change.md.
+        note: HR mở / đóng xác nhận công theo tháng trên bảng chấm công, thấy cột Xác nhận và bộ đếm, đọc và ghi cách xử lý phản hồi; nhân viên xác nhận hoặc phản hồi trên bảng công cá nhân, đổi được tới khi chốt. Chính sách bắt buộc xác nhận thì chặn chốt kỳ khi còn người chưa xác nhận. Thử trình duyệt 2026-10-23 hai vai (admin, khanglm) Đã đối chiếu Chrome với nhân viên Trial ngày 30/12/2026. Tách Theo lịch ca khi trùng tên mẫu, phân nhóm chỉ tiêu theo số phát sinh, cho tạo 8 loại đơn theo ngày và kiểm tra lại quyền chia sẻ khi mở hoặc xuất bảng. Nút chọn tháng trong Công cá nhân căn theo mép phải thanh công cụ, lưới 12 tháng dùng ô tròn 44 px. Đã kiểm tra trên Chrome ở 320, 390, 768 và 1920 px. Kiểm tra bổ sung ngày 30/12, tám mẫu từ lịch cá nhân và luồng duyệt, từ chối, hoàn duyệt, tính lại công tại HOFF QA. Xem docs/test-reports/2026-12-30-at24-eight-requests.md về bảy đơn đã duyệt trên Trial và giới hạn đối chiếu đổi ca. 31/12/2026 Đã mở tám hộp từ lịch production và đối chiếu tám trang chi tiết, xác nhận trước khi duyệt. Xem docs/test-reports/2026-12-31-at24-shift-change.md. Đã thử tự gửi cả tám đơn từ tài khoản nhân viên, đối chiếu quyền sửa và các ký hiệu sau duyệt. Xem docs/test-reports/2026-12-31-at24-employee.md.
         depends: [AT-16]
       - id: AT-25
         title: Công chuẩn theo phòng ban / vị trí
@@ -1388,15 +1388,15 @@ modules:
         status: done
         note: "Trang chi tiết có thông tin, các ngày nghỉ, sơ đồ theo phiên bản gắn với đơn, chi tiết người duyệt và các lần gửi trước, lịch sử và thao tác theo quyền. Safari đã thử đổi chế độ sơ đồ, mở chi tiết bước và quay về đúng hộp từ Mặc định, Trượt qua hoặc Chia đôi."
       - id: LV-05
-        title: Sửa đơn nháp / bị trả lại
+        title: Sửa đơn nháp, đơn bị trả lại hoặc đơn chấm công chưa ai xử lý
         api: ["PATCH /requests/:id"]
         status: done
-        note: "Thử trình duyệt: sửa đơn nháp từ cả ngày sang buổi sáng (0,5 ngày) rồi gửi"
+        note: "Thử trình duyệt sửa đơn nháp từ cả ngày sang buổi sáng (0,5 ngày) rồi gửi. Ngày 31/12/2026 đã đối chiếu tám loại đơn cá nhân trên Trial. Trước lượt xử lý đầu tiên, chủ đơn có thể sửa và thêm tệp. Cập nhật hợp lệ giữ nguyên mã và mở một vòng duyệt mới. Xem docs/test-reports/2026-12-31-at24-employee.md."
       - id: LV-06
         title: Huỷ / rút lại đơn
         api: ["POST /requests/:id/cancel", "POST /requests/:id/recall"]
         status: done
-        note: "21/12 Duyệt và hủy 7 loại đơn, kiểm tra kỳ đã chốt, sai quyền, trả lại, từ chối và rút đơn. Thử trình duyệt: rút đơn khi chưa ai xử lý (về nháp, nhả quỹ phép), huỷ đơn bị trả lại có lý do"
+        note: "21/12 Duyệt và hủy 7 loại đơn, kiểm tra kỳ đã chốt, sai quyền, trả lại, từ chối và rút đơn. Thử trình duyệt rút đơn khi chưa ai xử lý (về nháp, nhả quỹ phép), huỷ đơn bị trả lại có lý do. 31/12/2026 kiểm tra cả vòng duyệt hiện tại trước khi cho nhân viên rút hoặc huỷ tám loại đơn chấm công. Quyền xử lý của quản lý giữ nguyên."
       - id: LV-07
         title: Bình luận trên đơn
         api: ["GET /requests/:id/comments", "POST /requests/:id/comments"]

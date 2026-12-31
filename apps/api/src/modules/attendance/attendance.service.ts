@@ -14,6 +14,7 @@ import {
 } from "./attendance-sync.dto";
 import { addDays, localDate, zonedInstant } from "./engine/zoned-time";
 import { loadPersonalAttendanceLeave } from "./personal-attendance-leave";
+import { loadPersonalRequestTypes } from "./personal-attendance-requests";
 import { assertPersonalMonthsViewable, monthsBetween } from "./personal-timesheet-access";
 
 type AcceptedPunch = {
@@ -96,19 +97,27 @@ export class AttendanceService {
     if ((Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > MAX_MY_DAYS) throw new BadRequestException(`Xem tối đa ${MAX_MY_DAYS} ngày một lần.`);
     await assertPersonalMonthsViewable(this.prisma, policy.personalTimesheetMonths, monthsBetween(from, to), today.slice(0, 7));
 
-    const [days, leave] = await Promise.all([
+    const [days, leave, requestTypes] = await Promise.all([
       this.prisma.attendanceDay.findMany({
         where: { employeeId, workDate: { gte: dbDate(from), lte: dbDate(to) } },
         include: { ...DAY_INCLUDE, shift: { select: { ...DAY_INCLUDE.shift.select, requiredMinutes: true, workUnits: true } } },
         orderBy: { workDate: "asc" }
       }),
-      loadPersonalAttendanceLeave(this.prisma, employeeId, dbDate(from), dbDate(to))
+      loadPersonalAttendanceLeave(this.prisma, employeeId, dbDate(from), dbDate(to)),
+      loadPersonalRequestTypes(this.prisma, employeeId, dbDate(from), dbDate(to))
     ]);
-    return days.map(day => ({
-      ...toDayView(day),
-      shift: day.shift ? { ...day.shift, workUnits: Number(day.shift.workUnits) } : null,
-      leave: leave.get(day.workDate.toISOString().slice(0, 10)) ?? []
-    }));
+    return days.map(day => {
+      const date = day.workDate.toISOString().slice(0, 10);
+      const approved = requestTypes.get(date);
+      return {
+        ...toDayView(day),
+        shift: day.shift ? { ...day.shift, workUnits: Number(day.shift.workUnits) } : null,
+        leave: leave.get(date) ?? [],
+        approvedRequestTypes: [...(approved?.types ?? [])].sort(),
+        // Never merge disjoint periods into a fictitious continuous interval.
+        approvedRequestRange: approved?.ranges.length === 1 ? approved.ranges[0] : null
+      };
+    });
   }
 
   // Dashboard figures for the current month, over the people in the caller's scope. The first

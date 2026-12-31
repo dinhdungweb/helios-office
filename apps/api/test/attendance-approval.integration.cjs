@@ -83,6 +83,15 @@ async function run() {
     });
   const boss = await employee(uid + "B"),
     e = await employee(uid + "E", boss.id);
+  const peer = await employee(uid + "P", boss.id);
+  const scope = make("../common/data-scope/data-scope.service", "DataScopeService", p);
+  const files = make("requests/request-attachment.policy", "RequestAttachmentPolicy", p, null, scope);
+  const requests = make("requests/requests.service", "RequestsService", p, audit, scope, engine, reg, files);
+  const personal = person => ({
+    sub: person.code, roles: [], claims: {},
+    account: { id: person.userAccountId, employeeId: person.id, adminRole: "user", effectivePermissionKeys: ["requests.personal.create"] },
+  });
+  const owner = personal(e), outsider = personal(peer), manager = personal(boss);
   const act = { employeeId: e.id },
     mgr = { employeeId: boss.id };
   const shift = (code, t) =>
@@ -171,7 +180,7 @@ async function run() {
       "09",
       "work_regime",
       ["08:15", "17:00"],
-      (date) => ({ fromDate: date, toDate: date, reasonCode: regimes[0]?.code, late: 15, early: 15, flexible: false, total: 30 }),
+      (date) => ({ fromDate: date, toDate: date, reasonCode: regimes[0]?.code, late: 15, early: 15, flexible: false, total: 30, reason: "QA" }),
     ],
     ["10", "leave", [], (date) => ({ leaveTypeCode: "QAP", ranges: [{ fromDate: date, toDate: date }], reason: "QA" })],
     ["26", "shift_extension", ["08:00", "20:00"], (date) => ({
@@ -187,7 +196,36 @@ async function run() {
     await calcDay(date);
     const initial = await day(date);
     const before = await p.attendanceRecalcJob.count();
-    const { r, step } = await prepare(type, raw(date));
+    const { r, step: first } = await prepare(type, raw(date));
+    const file = { ownerType: "Request", ownerId: r.id };
+    const original = await requests.detail(owner, r.id);
+    const edit = { payload: raw(date), version: original.version };
+    assert.equal(original.permissions.canEdit, true, type);
+    assert.equal(original.permissions.canAttach, true);
+    assert.equal(original.permissions.canSubmit, false);
+    assert.equal(original.permissions.canRecall, true);
+    assert.equal(original.permissions.myStepId, null);
+    assert.equal(await files.canUpload(owner, file), true);
+    assert.equal(await files.canUpload(outsider, file), false);
+    assert.equal((await requests.detail(manager, r.id)).permissions.canEdit, false);
+    await assert.rejects(requests.detail(outsider, r.id), err => err.status === 404);
+    await assert.rejects(requests.timeline(outsider, r.id), err => err.status === 404);
+    await assert.rejects(requests.update(outsider, r.id, edit), err => err.status === 403);
+    await assert.rejects(requests.update(owner, r.id, { payload: edit.payload }), err => err.status === 409);
+    await checked(() => requests.update(owner, r.id, edit));
+    assert.equal((await requests.detail(owner, r.id)).version, original.version);
+    assert.equal((await requests.detail(manager, r.id)).permissions.myStepId, first.id);
+    const revised = await requests.update(owner, r.id, edit);
+    assert.equal(revised.status, "pending");
+    assert.equal(revised.round, original.round + 1);
+    assert.equal(revised.code, original.code);
+    await assert.rejects(requests.update(owner, r.id, edit), err => err.status === 409);
+    await assert.rejects(engine.decide(first.id, mgr, "approve"), err => err.status === 409);
+    const active = await p.approvalStep.findMany({ where: { requestId: r.id, status: "active" } });
+    assert.equal(active.length, 1);
+    const [step] = active;
+    assert.notEqual(step.id, first.id);
+    assert.equal((await requests.detail(manager, r.id)).permissions.myStepId, step.id);
     assert.deepEqual(await day(date), initial);
     await assert.rejects(engine.decide(step.id, act, "approve"), /không phải người duyệt/);
     await checked(() => engine.decide(step.id, mgr, "approve"));
@@ -196,6 +234,10 @@ async function run() {
     assert.equal(await p.attendanceRecalcJob.count(), before);
     await engine.decide(step.id, mgr, "approve");
     assert.equal(await state(r.id), "approved");
+    const processed = await requests.detail(owner, r.id);
+    for (const key of ["canEdit", "canAttach", "canRecall", "canCancel"]) assert.equal(processed.permissions[key], false, type + " " + key);
+    assert.equal(await files.canUpload(owner, file), false);
+    await assert.rejects(requests.update(owner, r.id, { ...edit, version: processed.version }), err => err.status === 409);
     const approved = await day(date);
     const j1 = await p.attendanceRecalcJob.count();
     await assert.rejects(engine.decide(step.id, mgr, "approve"), (err) => err.status === 409);
@@ -337,7 +379,7 @@ async function run() {
   assert.equal(await p.attendanceRecalcJob.count(), 28);
   assert.equal(await p.attendanceRecalcJob.count({ where: { status: "done" } }), 28);
   assert.equal(await p.request.count(), 26);
-  for (const [action, count] of Object.entries({ submit: 26, approve: 14, cancel: 15, return: 1, reject: 9, recall: 1 })) {
+  for (const [action, count] of Object.entries({ submit: 26, update: 8, resubmit: 8, approve: 14, cancel: 15, return: 1, reject: 9, recall: 1 })) {
     assert.equal(await p.auditLog.count({ where: { action: "request." + action } }), count, action);
   }
   console.log("26 requests and 28 completed recalculations");

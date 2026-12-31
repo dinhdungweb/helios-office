@@ -5,6 +5,21 @@ const schedule = { employed: true, shift: { name: "HC", requiredMinutes: 480, wo
 const result = (attrs = {}) => ({ status: "on_time", workUnits: 1, workedMinutes: 480, lateMinutes: 0, earlyMinutes: 0, paidLeaveUnits: 0, flags: [], holidayType: null, ...attrs });
 const leave = (symbol, paid, units = 1) => ({ symbol, code: symbol, name: symbol, paid, units });
 const display = (attrs, temporal = "past", day = schedule) => presentAttendanceDay(result(attrs), day, temporal);
+test("personal day markers follow approved requests, without inferring requests from punches or overtime", () => {
+  for (const [type, marker] of Object.entries({
+    checkin_out: "IO", absence: "V", overtime: "+", business_trip: "CT",
+    shift_change: "ĐC", shift_extension: "T", work_regime: "CĐ"
+  })) {
+    assert.deepEqual(display({ approvedRequestTypes: [type, type] }).symbols, [marker]);
+  }
+  assert.deepEqual(display({ overtimeMinutes: 120 }).symbols, []);
+  assert.deepEqual(display({ status: "missing_checkin", workedMinutes: 0, approvedRequestTypes: ["checkin_out"] }).symbols, ["IO"]);
+  assert.deepEqual(display({ flags: ["absence"], approvedRequestTypes: ["absence"] }).symbols, ["V"]);
+  const extra = display({ status: "day_off", workedMinutes: 0, outsideShiftMinutes: 120, overtimeMinutes: 120, approvedRequestTypes: ["shift_extension"] });
+  assert.deepEqual([extra.score, extra.symbols], ["2", ["T"]]);
+  const regime = display({ status: "day_off", workedMinutes: 0, approvedRequestTypes: ["work_regime"] });
+  assert.deepEqual([regime.score, regime.symbols], ["0", ["CĐ"]]);
+});
 test("paid leave and online use actual credited hours and approved metadata", () => {
   for (const symbol of ["P", "ONL"]) {
     const d = display({ status: "leave", workedMinutes: 0, workUnits: 0, paidLeaveUnits: 1, leave: [leave(symbol, true)] });

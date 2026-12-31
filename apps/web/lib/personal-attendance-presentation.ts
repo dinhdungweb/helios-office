@@ -41,8 +41,16 @@ export function presentAttendanceDay(result: AttendanceDayResult | undefined, sc
   const credit = attendanceCredit(result, schedule);
   const leave = result.leave ?? [];
   const symbols = [...new Set(leave.flatMap(item => [item.symbol, ...(!item.paid && item.symbol !== "KL" ? ["KL"] : [])]))];
-  const mission = result.flags.includes("business_trip");
-  if (mission && !symbols.includes("CT")) symbols.push("CT");
+  const approved = new Set(result.approvedRequestTypes);
+  const mission = result.flags.includes("business_trip") || approved.has("business_trip");
+  const markers = [
+    ["checkin_out", "IO"], ["shift_change", "ĐC"], ["work_regime", "CĐ"],
+    ["overtime", "+"], ["shift_extension", "T"], ["business_trip", "CT"], ["absence", "V"]
+  ];
+  if (mission) approved.add("business_trip");
+  for (const [type, marker] of markers) {
+    if (approved.has(type) && !symbols.includes(marker)) symbols.push(marker);
+  }
   const names = leave.map(item => item.name).join(", ");
   const leaveLabel = leave.length ? (symbols.includes("ONL") ? "Làm online" : "Xin nghỉ") : undefined;
   const hasHoliday = result.status === "holiday" || (result.holidayType != null && result.holidayType !== "compensatory_workday");
@@ -50,6 +58,10 @@ export function presentAttendanceDay(result: AttendanceDayResult | undefined, sc
     return { ...plain(hours(credit.minutes), "danger", ["L", ...symbols], schedule?.holiday?.name ?? "Nghỉ lễ"), leaveLabel };
   }
   if (result.status === "day_off") {
+    if (symbols.length) {
+      const minutes = Math.max(credit.minutes, result.outsideShiftMinutes ?? 0, result.overtimeMinutes ?? 0);
+      return { ...plain(hours(minutes), elapsed ? "success" : "muted", symbols, names || undefined), leaveLabel };
+    }
     return result.outsideShiftMinutes > 0 ? plain(hours(result.outsideShiftMinutes), "success", [], "Làm ngày nghỉ") : plain("N", elapsed ? "success" : "muted");
   }
   if (result.status === "leave") {
@@ -62,10 +74,10 @@ export function presentAttendanceDay(result: AttendanceDayResult | undefined, sc
   }
   const late = result.lateMinutes > 0 || result.earlyMinutes > 0 || ["late", "early_leave", "late_and_early"].includes(result.status);
   const missing = result.status === "absent" || result.status === "missing_checkin" || result.status === "missing_checkout";
-  const absence = result.flags.includes("absence") && !mission;
+  const absence = (result.flags.includes("absence") || approved.has("absence")) && !mission;
   const incompleteToday = temporal === "today" && missing && result.status !== "absent";
   const credited = hours(credit.minutes);
-  if ((missing || absence) && !incompleteToday) symbols.push("V");
+  if ((absence || (missing && !approved.has("checkin_out"))) && !incompleteToday) symbols.push("V");
   const required = result.shift?.requiredMinutes ?? shift?.requiredMinutes;
   const tone = incompleteToday ? "info" : late ? "danger" : missing || (absence && (required == null || credit.minutes < required)) ? "warning" : "success";
   const description = names || (mission ? "Công tác" : undefined) || (missing && !incompleteToday ? "Vắng hoặc thiếu lượt chấm" : undefined);

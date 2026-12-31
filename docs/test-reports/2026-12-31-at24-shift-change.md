@@ -1,5 +1,26 @@
 # AT-24, AT-22, LV-19, LV-33 · Lịch nhân viên và đơn đổi ca
 
+## Kết quả hậu kiểm ngày 31/12/2026
+
+Bản `e8e2323` đã triển khai lúc 08h51 giờ Việt Nam. Web, API và worker cùng mã. Cơ sở dữ liệu, Redis và worker đều hoạt động. Năm tệp JavaScript và CSS kiểm tra qua tên miền công khai khớp bản dựng. Truy cập API đơn từ khi chưa đăng nhập trả 401.
+
+Chrome HELIOSOFFICIAL. Trial có vùng hiển thị 1920 × 847 px và HOFF production 1920 × 791 px. Hộp cao nhất ở mỗi bên chiếm khoảng 98% chiều cao cửa sổ. Ngày trong bảng là ngày chọn ở lịch HOFF. Cả tám hộp nhận đúng ngày, không tràn ngang, không còn liên kết cấu hình và có hai nút Hủy bỏ, Cập nhật. Cập nhật cách mép phải 8 px. Đã hủy cả tám.
+
+| Đơn | Ngày | Trial (px) | HOFF (px) |
+|---|---|---|---|
+| Checkin/out | 14/12 | 1286 × 777 | 1286 × 775 |
+| Xin nghỉ | 15/12 | 794 × 830 | 794 × 775 |
+| Vắng mặt | 16/12 | 1063 × 779 | 1063 × 775 |
+| Làm thêm | 17/12 | 1882 × 830 | 1882 × 775 |
+| Công tác | 18/12 | 626 × 830 | 626 × 775 |
+| Đổi ca | 21/12 | 1178 × 557 | 1178 × 557 |
+| Tăng ca | 22/12 | 1416 × 830 | 1416 × 775 |
+| Làm theo chế độ | 23/12 | 582 × 683 | 582 × 683 |
+
+Ở chế độ Chính mình, độ rộng các ô từ trái qua phải là 224, 317, 159, 383 px. Ở chế độ Người khác, hộp rộng 1236 px, cao 557 px, các ô rộng 271, 271, 162, 230 và 200 px. Các số đo khớp Trial. Một dòng không có thanh cuộn thừa. Thêm dòng thứ hai cuộn dọc thêm 95 px, bỏ dòng trở về ban đầu. Thử chọn hai ca, bỏ một, chọn từng giá trị đặc biệt, mở danh sách đồng nghiệp. Đều hủy trước khi gửi.
+
+Sau khi được phép đã xóa đơn 45 rồi lịch 1102. Cả hai liên kết Trial đều báo đối tượng đã bị xóa hoặc không tồn tại. Kiểm tra lại bảng 553 đạt 100%, ngày 10/12 giữ 0V và ngày 29/12 giữ 0. Đã dọn hai tài khoản và hai cơ sở dữ liệu QA tạm ở local. Tài khoản Trial 13155 vẫn khóa. Chưa thử gửi trực tiếp từ BASIC trong đợt này.
+
 ## 1Office Trial
 
 Chrome HELIOSOFFICIAL, tháng 12/2026. Đọc lại [bảy đơn thử trước](2026-12-30-at24-eight-requests.md) cùng đơn đổi ca 45. Hộp duyệt của bảy loại ngoài làm thêm rộng 582 px, cao 213 px. Vùng ý kiến 550 × 48 px. Hộp làm thêm bước đầu có thêm thống kê, cao 398 px. Trường chọn cách ghi nhận ở bước cuối phụ thuộc cấu hình và người duyệt.

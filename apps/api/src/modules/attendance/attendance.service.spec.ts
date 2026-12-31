@@ -96,6 +96,37 @@ describe("AttendanceService reads (AT-02, AT-03)", () => {
     expect(day).not.toHaveProperty("payload");
   });
 
+  it("shows only the active adjustments of my approved calendar requests, once per type", async () => {
+    const { service, prisma } = setup();
+    prisma.attendanceAdjustment.findMany.mockImplementation(async ({ where }) => where.type === "leave" ? [] :
+      ["r1", "r1", "r2", "not-approved"].map(sourceRequestId => ({ sourceRequestId, workDate: storedDay.workDate })));
+    prisma.request.findMany.mockResolvedValue([{ id: "r1", type: "shift_extension" }, { id: "r2", type: "overtime" }]);
+    const [day] = await service.findMyDays(user(), {});
+    expect(prisma.attendanceAdjustment.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ employeeId: "emp-1", revokedAt: null, type: { notIn: ["manual", "leave"] } })
+    }));
+    expect(prisma.request.findMany).toHaveBeenCalledWith({
+      where: { requesterId: "emp-1", status: "approved", id: { in: ["r1", "r2", "not-approved"] } },
+      select: { id: true, type: true }
+    });
+    expect(day.approvedRequestTypes).toEqual(["overtime", "shift_extension"]);
+    expect(day).not.toHaveProperty("sourceRequestId");
+  });
+
+  it("keeps an approved interval separate from punches and omits a misleading span for split requests", async () => {
+    const { service, prisma } = setup();
+    const range = { sourceRequestId: "r", workDate: storedDay.workDate, checkIn: new Date("2026-10-19T01:00Z"), checkOut: new Date("2026-10-19T02:00Z") };
+    const ranges = [range];
+    prisma.attendanceAdjustment.findMany.mockImplementation(async ({ where }) => where.type === "leave" ? [] : ranges);
+    prisma.request.findMany.mockResolvedValue([{ id: "r", type: "absence" }]);
+    const [day] = await service.findMyDays(user(), {});
+    expect(day.approvedRequestRange).toEqual({ from: range.checkIn.toISOString(), to: range.checkOut.toISOString() });
+    expect(day.checkIn).toBeFalsy();
+    ranges.push({ ...range, checkIn: new Date("2026-10-19T07:00Z"), checkOut: new Date("2026-10-19T08:00Z") });
+    const [split] = await service.findMyDays(user(), {});
+    expect(split.approvedRequestRange).toBeNull();
+  });
+
   it("summarises this month for the dashboards", async () => {
     const { service } = setup();
 

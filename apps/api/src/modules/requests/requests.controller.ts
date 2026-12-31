@@ -89,7 +89,7 @@ export class RequestsController {
   }
 
   @Patch(":id")
-  @ApiOkResponse({ description: "Edit a draft or returned request (LV-05)." })
+  @ApiOkResponse({ description: "Edit a draft or returned request. For calendar requests awaiting first review, a version is required and saving restarts approval atomically (LV-05)." })
   update(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: UpdateRequestDto) {
     return this.requests.update(user, id, dto);
   }

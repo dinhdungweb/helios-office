@@ -378,7 +378,7 @@ describe("ApprovalEngineService", () => {
     expect(db.actions.map((item) => item.action)).toContain("resubmit");
   });
 
-  it("lets the requester recall until someone acts on the current step", async () => {
+  it("lets the requester withdraw an attendance request only before the first review of this round", async () => {
     const { engine, submit, openStep, request, handler } = setup();
     await submit();
 
@@ -391,8 +391,11 @@ describe("ApprovalEngineService", () => {
     await engine.decide(openStep().id, { employeeId: "head" }, "approve");
     const flowAll = openStep();
     expect(flowAll.nodeId).toBe("hr");
-    await engine.recall("req-1", { employeeId: "staff" });
-    expect(request().status).toBe("draft");
+    await expect(engine.recall("req-1", { employeeId: "staff" })).rejects.toThrow(ConflictException);
+    await expect(engine.cancel("req-1", { employeeId: "staff" }, undefined, false)).rejects.toThrow(ConflictException);
+    expect(request().status).toBe("pending");
+    expect(openStep().id).toBe(flowAll.id);
+    expect(handler.onWithdrawn).toHaveBeenCalledTimes(1);
   });
 
   it("reopens a pending or rejected request as a new round that starts from the first step", async () => {

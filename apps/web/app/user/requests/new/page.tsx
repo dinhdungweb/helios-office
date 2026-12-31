@@ -22,7 +22,7 @@ type NewRequestPageProps = {
   searchParams?: Promise<{
     // Form slug (absence, overtime, checkin-out, shift-change, resignation) or the request type itself.
     type?: string;
-    // Editing a draft or returned request.
+    // The API checks both ownership and the current review stage.
     id?: string;
     mode?: string;
     back?: string;
@@ -83,19 +83,26 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
   );
   const request = params?.id ? await getRequestDetail(params.id) : null;
   const editable = request?.ok && request.data.permissions.canEdit && request.data.type === type ? request.data : null;
-  const requestError =
-    request && !request.ok
-      ? request.error
-      : request?.ok && !editable
-        ? "Đơn này không còn sửa được (chỉ sửa đơn nháp hoặc đơn bị trả lại của chính bạn)."
-        : undefined;
+  // A stale edit link must never fall back to a blank create form.
+  if (request && !editable) {
+    return (
+      <UserFrame activeModule="requests" requestBackHref={back} showSearch title="Sửa đơn">
+        <main className="leave-create-page">
+          <section className="request-creation-unavailable">
+            <h2 role="alert">{request.ok ? "Đơn này không còn sửa được." : request.error}</h2>
+            <Link className="secondary-button" href={back}>Quay lại</Link>
+          </section>
+        </main>
+      </UserFrame>
+    );
+  }
 
   if (type === "work_regime") {
     const [reasons, session] = await Promise.all([workRegimeReasonsAction(), getCurrentSessionUserOrSignOut()]);
     const canManage = session?.account?.adminRole === "system_admin" || Boolean(session?.account?.effectivePermissionKeys.includes("permission.attendance-timesheets.manage"));
     return (
       <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : "Tạo mới đơn làm theo chế độ"}>
-        {withContext(<WorkRegimeRequestCreateBoard request={editable} loadError={reasons.ok ? requestError : reasons.error} reasons={reasons.ok ? reasons.data : []} canManage={canManage} />)}
+        {withContext(<WorkRegimeRequestCreateBoard request={editable} loadError={reasons.ok ? undefined : reasons.error} reasons={reasons.ok ? reasons.data : []} canManage={canManage} />)}
       </UserFrame>
     );
   }
@@ -104,13 +111,13 @@ export default async function NewRequestPage({ searchParams }: NewRequestPagePro
   if (form) {
     return (
       <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : form.title}>
-        {withContext(form.render({ request: editable, loadError: requestError }))}
+        {withContext(form.render({ request: editable }))}
       </UserFrame>
     );
   }
 
   const [leaveTypes, balances] = await Promise.all([onBehalf ? getLeaveTypes() : getLeaveTypeOptions(), onBehalf ? null : getMyBalances()]);
-  const loadError = !leaveTypes.ok ? leaveTypes.error : requestError;
+  const loadError = !leaveTypes.ok ? leaveTypes.error : undefined;
 
   return (
     <UserFrame activeModule="requests" requestBackHref={back} showSearch title={editable ? `Sửa đơn ${editable.code}` : "Tạo mới đơn xin nghỉ"}>

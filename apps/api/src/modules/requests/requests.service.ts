@@ -14,6 +14,7 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { directoryParticipants } from "../directory/directory.service";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { ApprovalEngineService, canMakeFinalDecision, type EngineActor, type Notice } from "../approvals/engine/approval-engine.service";
+import { awaitingFirstReview, isCalendarRequest } from "../approvals/engine/attendance-revision";
 import { defaultFlow, parseFlow } from "../approvals/engine/flow";
 import { shiftConsentEmployee, shiftConsentNode, withShiftConsent } from "../approvals/engine/shift-consent";
 import { REQUEST_CODE_PREFIX, REQUEST_TYPE_LABEL, RequestTypeRegistry, isRequestType, isRequestWorkflowType, type RequestType } from "../approvals/engine/request-types";
@@ -263,13 +264,19 @@ export class RequestsService {
     return this.engine.submit(tx, request, actor);
   }
 
-  // LV-05: the requester edits a draft or a returned request.
+  // LV-05: editing an untouched calendar submission replaces its pending round atomically.
   async update(user: AuthenticatedUser, id: string, dto: UpdateRequestDto) {
     const actor = this.actor(user);
+    const notices: Notice[] = [];
     await this.prisma.$transaction(async (tx) => {
-      const request = await this.own(tx, id, actor);
-      if (request.status !== "draft" && request.status !== "returned") throw new ConflictException("Chỉ sửa được đơn nháp hoặc đơn bị trả lại.");
-      if (dto.version !== undefined && dto.version !== request.version) throw this.staleError();
+      const original = await this.own(tx, id, actor);
+      const revising = original.status === "pending" && isCalendarRequest(original.type);
+      if (!revising && original.status !== "draft" && original.status !== "returned") throw new ConflictException("Đơn này không còn sửa được.");
+      if ((revising || dto.version !== undefined) && dto.version !== original.version) throw this.staleError();
+      // Release the previous leave reservation before validating the replacement.
+      // A rejected edit rolls back the reservation, approval steps and request together.
+      const withdrawal = revising ? await this.engine.withdrawIn(tx, original, actor, "edit") : null;
+      const request = withdrawal?.request ?? original;
 
       const handler = this.registry.require(request.type);
       if (handler.internalOnly) throw new ForbiddenException(`${REQUEST_TYPE_LABEL[request.type as keyof typeof REQUEST_TYPE_LABEL] ?? "Đơn này"} được sửa ở module riêng của nó.`);
@@ -299,8 +306,14 @@ export class RequestsService {
       });
       if (result.count === 0) throw this.staleError();
       if (dto.followerIds) await this.setFollowers(tx, id, dto.followerIds, actor.employeeId, true);
-      await this.writeAudit(tx, "request.update", { ...request, version: request.version + 1 }, actor);
+      await this.writeAudit(tx, "request.update", { ...request, version: request.version + 1 }, actor,
+        withdrawal ? { previousRound: original.round, previousVersion: original.version } : {});
+      if (withdrawal) {
+        const edited = await tx.request.findUniqueOrThrow({ where: { id } });
+        notices.push(...withdrawal.notices, ...await this.submitIn(tx, edited, actor));
+      }
     });
+    if (notices.length) await this.engine.dispatch(notices, actor);
     return this.detail(user, id);
   }
 
@@ -540,6 +553,8 @@ export class RequestsService {
     const isRequester = me === request.requesterId;
     const attachments = await this.attachments.list(user, request);
     const editable = request.status === "draft" || request.status === "returned";
+    const pendingCalendar = request.status === "pending" && isCalendarRequest(request.type);
+    const canRevise = pendingCalendar && awaitingFirstReview(request, request.steps);
     const canSubmitOnBehalf = Boolean(
       me && !isRequester && request.status === "draft" && access.createdIt &&
       ON_BEHALF_TYPES.has(request.type as RequestType) &&
@@ -598,13 +613,14 @@ export class RequestsService {
         canMakeFinalDecision: finalDecisionAllowed,
         canForward: Boolean(myStep) && node?.approvalConfig?.allowForward !== false,
         canManageFollowers: isRequester,
-        canAttach: isRequester && editable,
-        canEdit: isRequester && editable && request.type !== "profile_change" && request.type !== "shift_assignment_plan" && request.type !== "labor_contract",
+        canAttach: isRequester && (editable || canRevise),
+        canEdit: isRequester && (editable || canRevise) && request.type !== "profile_change" && request.type !== "shift_assignment_plan" && request.type !== "labor_contract",
         canSubmit: isRequester && editable,
         canSubmitOnBehalf,
-        canRecall: isRequester && request.status === "pending" && !request.steps.some((step) => step.status === "active" && step.assignees.some((item) => item.status !== "pending")),
+        canRecall: isRequester && request.status === "pending" && (pendingCalendar ? canRevise :
+          !request.steps.some(step => step.status === "active" && step.assignees.some(item => item.status !== "pending"))),
         canCancel: presentation?.canCancel !== false && (
-          (isRequester && ["draft", "returned", "pending"].includes(request.status)) ||
+          (isRequester && (editable || (request.status === "pending" && (!pendingCalendar || canRevise)))) ||
           (access.canManage && !["rejected", "cancelled"].includes(request.status) && (request.type !== "profile_change" || request.status !== "approved"))
         ),
         myStepId: myStep?.id ?? null,

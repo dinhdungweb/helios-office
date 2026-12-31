@@ -1,4 +1,10 @@
+## 31/12/2026 · AT-24 / LV-05 / LV-06 · Quyền sửa trước duyệt
+
+Đã đăng nhập nhân viên BASIC trên Trial, tự trình 8 loại, kiểm tra hai bước bằng tài khoản được phân công, hoàn duyệt, so lại cả tháng và khóa tài khoản. Chrome HELIOSOFFICIAL ở 425 × 631 px mở và hủy 8 hộp trên production và QA. Trên QA, nhân viên sửa 8 đơn, quản lý duyệt, nhân viên kiểm tra lại quyền từng trang chi tiết. Liên kết cũ bị chặn sau duyệt. Xem [kịch bản, kết quả và phạm vi](test-reports/2026-12-31-at24-employee.md).
+
 ## 31/12/2026 · AT-24 / AT-22 / LV-19 / LV-33 · Tám loại đơn và lịch sau đổi ca
+
+Lúc 08h51 đã kiểm tra e8e2323 trên ba dịch vụ và năm tệp công khai. Trên Chrome, cả tám hộp nhận đúng ngày và không tràn ngang. Độ rộng từng ô ở hai kiểu đổi ca đã khớp Trial. Đã xóa riêng 45 và 1102 sau khi được cho phép, kiểm tra hai liên kết cũ và xác nhận bảng 553 vẫn 100%, ngày 10 giữ 0V và 29 giữ 0. Đã dọn hai tài khoản cùng hai cơ sở dữ liệu tạm ở local.
 
 Lúc 08h13 web, API và worker cùng chạy 1aa120f. Mở đủ tám hộp trên production, kiểm tra chọn và bỏ nhiều ca, chuyển ba lựa chọn đặc biệt, mở danh sách đồng nghiệp rồi hủy. Phiên quản lý có thêm lối tắt cấu hình làm xuất hiện thanh cuộn 11 px. Đo lại cả tám hộp trên Trial. Giữ lối tắt ở trang Đơn từ riêng, bỏ khỏi hộp trên lịch. Kiểm tra 36 trường hợp hiển thị theo điểm vào và quyền, gồm trường tùy chỉnh.
 

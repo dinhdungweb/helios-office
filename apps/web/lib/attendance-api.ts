@@ -39,6 +39,8 @@ export type AttendanceDayResult = {
   workUnits: number;
   paidLeaveUnits: number;
   leave?: Array<{ code: string; name: string; paid: boolean; units: number; symbol: string }>;
+  approvedRequestTypes?: string[];
+  approvedRequestRange?: { from: string; to: string } | null;
   shift?: { requiredMinutes: number | null; workUnits: number } | null;
   status: AttendanceDayStatus;
   flags: string[];

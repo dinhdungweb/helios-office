@@ -86,13 +86,16 @@ export function useRequestSave(type: string, request: RequestDetail | null | und
         finishBatch(staged.requests, submit);
         return;
       }
+      // PATCH replaces an untouched pending round on the server. A second submit
+      // would fail after the edit had already been committed.
+      const revising = saved?.status === "pending";
       const result = await saveRequestAction({
         type,
         requestId: saved?.id,
         version: saved?.version,
         payload,
         followerIds,
-        submit: submit && files.length === 0
+        submit: !revising && submit && files.length === 0
       });
       if (!result.ok) return setError(result.error);
       // Only a failed attachment/submit needs a resumable draft. Publishing
@@ -102,11 +105,11 @@ export function useRequestSave(type: string, request: RequestDetail | null | und
         if (uploadError) {
           setSaved(result.data);
           setFiles(files.slice(index));
-          return setError(`${file.name}: ${uploadError} Bản nháp đã được lưu.`);
+          return setError(`${file.name}: ${uploadError} ${revising ? "Đơn đã được cập nhật." : "Bản nháp đã được lưu."}`);
         }
       }
       setFiles([]);
-      if (submit && files.length) {
+      if (submit && files.length && !revising) {
         const submitted = await submitRequestAction(result.data.id);
         if (!submitted.ok) {
           setSaved(result.data);
@@ -270,9 +273,9 @@ export function RequestFormFooter({ saving, disabled, onDraft, request, error, a
           <Link className="secondary-button" href={request ? detailUrl(request.id) : backUrl as Route}>
             {attachments?.result ? "VỀ DANH SÁCH" : "HỦY BỎ"}
           </Link>
-          <button className="secondary-button" type="button" disabled={saving || Boolean(attachments?.result)} onClick={onDraft}>
+          {request?.status !== "pending" && <button className="secondary-button" type="button" disabled={saving || Boolean(attachments?.result)} onClick={onDraft}>
             LƯU NHÁP
-          </button>
+          </button>}
         </>}
       </footer>
     </>

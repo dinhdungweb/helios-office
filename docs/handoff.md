@@ -1,6 +1,10 @@
+## 31/12/2026 · AT-24 / LV-05 / LV-06 · Nhân viên tự trình tám đơn
+
+Xem [biên bản kiểm tra](test-reports/2026-12-31-at24-employee.md). Trial 13155 đã khóa, vẫn thuộc 1117, phiên nhân viên đã về trang đăng nhập. Đã hoàn duyệt cả tám đơn và lịch 1103. Bảng 556 đạt 100%, khớp cả 31 ô ban đầu. Không mở lại tài khoản. Chỉ xóa các bản ghi chờ khi có xác nhận riêng. Thay đổi không cần migration. Dùng đúng mã trên web, API và worker để xác nhận đã phát hành.
+
 ## 31/12/2026 · AT-24 / AT-22 / LV-19 / LV-33 · Đổi ca và chi tiết đơn
 
-Xem [đối chiếu tám đơn](test-reports/2026-12-31-at24-shift-change.md). Đã đo đủ hai bước của đơn đổi ca Trial 45 và hoàn duyệt cả đơn lẫn phân ca 1102. Bảng 553 đã về ban đầu. Hai bản ghi ở Chờ duyệt, chưa xóa vĩnh viễn. QA 13155 vẫn khóa. Đã xem nhóm 1117 từ phiên quản trị, chưa xác nhận đăng nhập lại BASIC trong lần này. Không dùng hồ sơ thật để thử duyệt trên production.
+Xem [đối chiếu tám đơn](test-reports/2026-12-31-at24-shift-change.md). Production e8e2323 đã kiểm tra lại tám hộp. Đã đo hai bước duyệt, hoàn duyệt rồi xóa riêng đơn Trial 45 và lịch 1102 sau khi có xác nhận. Bảng 553 đã về ban đầu. Không cần dọn lại. QA 13155 vẫn khóa. Đã xem nhóm 1117 từ phiên quản trị, chưa xác nhận đăng nhập lại BASIC trong lần này. Không dùng hồ sơ thật để thử duyệt trên production.
 
 ## 30/12/2026 · AT-24 / AT-22 · Tám loại đơn trên lịch nhân viên
 

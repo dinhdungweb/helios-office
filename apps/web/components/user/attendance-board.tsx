@@ -154,13 +154,15 @@ function buildAttendanceDays(month: string, results: AttendanceDayResult[], sche
     };
 
     const display = presentAttendanceDay(result, schedule, isFuture ? "future" : base.isToday ? "today" : "past");
+    const range = result?.approvedRequestRange;
+    const approvedTime = range ? `${clockLabel(range.from, timeFormat)} - ${clockLabel(range.to, timeFormat)}` : undefined;
     days.push({
       ...base,
       score: display.score,
       scoreTone: display.tone,
       symbols: display.symbols,
       description: [display.description, result && VIOLATIONS.has(result.status) ? violationCaption(result) : undefined].filter(Boolean).join(" · "),
-      time: display.leaveLabel ?? base.time ?? (result && !base.isToday && result.status !== "pending" && result.status !== "day_off" && result.status !== "holiday" ? "Chưa có giờ chấm" : shift && !isDayOffHoliday(schedule) ? shiftHours(shift) : undefined),
+      time: display.leaveLabel ?? base.time ?? approvedTime ?? (result && !base.isToday && result.status !== "pending" && result.status !== "day_off" && result.status !== "holiday" ? "Chưa có giờ chấm" : shift && !isDayOffHoliday(schedule) ? shiftHours(shift) : undefined),
       timeTone: display.leaveLabel ? (display.tone === "warning" ? "warning" : "success") : base.time ? display.timeTone : undefined,
       caption: shift?.name ?? display.description,
       captionTone: "muted"

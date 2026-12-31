@@ -12,6 +12,7 @@ import { RequestTypeRegistry, REQUEST_TYPE_LABEL, REQUEST_WORKFLOW_OBJECT, isReq
 import { pickRequestWorkflow, runFrom } from "./runner";
 import { WorkflowEmailService } from "./workflow-email.service";
 import { shiftConsentEmployee, shiftConsentNode, withShiftConsent } from "./shift-consent";
+import { awaitingFirstReview, isCalendarRequest } from "./attendance-revision";
 
 type Tx = Prisma.TransactionClient;
 
@@ -328,24 +329,37 @@ export class ApprovalEngineService {
 
   // LV-06: the requester takes a pending request back to draft while nobody acted on the current step.
   async recall(requestId: string, actor: EngineActor) {
-    const notices = await this.prisma.$transaction(async (tx) => {
+    const { notices } = await this.prisma.$transaction(async (tx) => {
       const request = await this.requestOf(tx, requestId);
-      if (request.requesterId !== actor.employeeId) throw new ForbiddenException("Chỉ người tạo đơn được rút đơn.");
-      if (request.status !== "pending") throw new ConflictException("Chỉ rút được đơn đang chờ duyệt.");
-      const open = await tx.approvalStep.findMany({ where: { requestId, status: "active" }, include: { assignees: true } });
-      if (open.some((step) => step.assignees.some((assignee) => assignee.status !== "pending"))) {
-        throw new ConflictException("Đã có người xử lý bước hiện tại, không rút được đơn.");
-      }
-      for (const step of open) await this.closeStep(tx, step.id, "cancelled", "cancelled");
-      const recalled = await this.transition(tx, request, { status: "draft" });
-      await tx.approvalAction.create({ data: { requestId, actorId: actor.employeeId, action: "recall" } });
-      const deferred: Notice[] = [];
-      await this.registry.get(request.type)?.onWithdrawn?.(recalled, this.context(tx, recalled, actor, deferred));
-      await this.writeAudit(tx, "request.recall", recalled, actor);
-      return [...deferred, ...(await this.followerNotices(tx, recalled, "request.recalled", "đã được rút"))];
+      return this.withdrawIn(tx, request, actor, "recall");
     });
     await this.dispatch(notices, actor);
     return this.prisma.request.findUniqueOrThrow({ where: { id: requestId } });
+  }
+
+  // During an edit, release the old reservation and supersede its approval tasks in
+  // the same transaction as validation and resubmission. No intermediate draft is published.
+  async withdrawIn(tx: Tx, request: Request, actor: EngineActor, purpose: "recall" | "edit") {
+    const requestId = request.id;
+    if (request.requesterId !== actor.employeeId) throw new ForbiddenException("Chỉ người tạo đơn được rút đơn.");
+    if (request.status !== "pending") throw new ConflictException("Chỉ rút được đơn đang chờ duyệt.");
+    const steps = await tx.approvalStep.findMany({ where: { requestId, round: request.round }, include: { assignees: true } });
+    const open = steps.filter(step => step.status === "active");
+    if (isCalendarRequest(request.type)) {
+      if (!awaitingFirstReview(request, steps)) throw new ConflictException("Đơn đã được xử lý, không thể sửa hoặc rút đơn.");
+    } else if (purpose === "edit" || open.some(step => step.assignees.some(person => person.status !== "pending"))) {
+      throw new ConflictException("Đã có người xử lý bước hiện tại, không rút được đơn.");
+    }
+    for (const step of open) await this.closeStep(tx, step.id, "cancelled", "cancelled");
+    const recalled = await this.transition(tx, request, { status: "draft" });
+    const notices: Notice[] = [];
+    await this.registry.get(request.type)?.onWithdrawn?.(recalled, this.context(tx, recalled, actor, notices));
+    if (purpose === "recall") {
+      await tx.approvalAction.create({ data: { requestId, actorId: actor.employeeId, action: "recall" } });
+      await this.writeAudit(tx, "request.recall", recalled, actor);
+      notices.push(...await this.followerNotices(tx, recalled, "request.recalled", "đã được rút"));
+    }
+    return { request: recalled, notices };
   }
 
   // AT-58: takes a pending, rejected or approved request back inside the caller's transaction, so it can be
@@ -379,6 +393,10 @@ export class ApprovalEngineService {
         await handler?.onCancelledAfterApproval?.(request, this.context(tx, request, actor, deferred));
       } else if (request.status === "draft" || request.status === "returned" || request.status === "pending") {
         if (!isRequester && !asManager) throw new ForbiddenException("Bạn không huỷ được đơn này.");
+        if (!asManager && request.status === "pending" && isCalendarRequest(request.type)) {
+          const steps = await tx.approvalStep.findMany({ where: { requestId, round: request.round }, include: { assignees: true } });
+          if (!awaitingFirstReview(request, steps)) throw new ConflictException("Đơn đã được xử lý, không thể huỷ đơn.");
+        }
         const open = await tx.approvalStep.findMany({ where: { requestId, status: "active" }, select: { id: true } });
         for (const step of open) await this.closeStep(tx, step.id, "cancelled", "cancelled");
         // A returned request already released what it held when it was returned.
