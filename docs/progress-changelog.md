@@ -1,5 +1,7 @@
 ## 31/12/2026 · AT-24 / LV-05 / LV-06 · Quyền sửa trước duyệt
 
+Đã thử thêm tám đơn hai bước bằng dữ liệu QA tách biệt. Hai trang danh sách và tám chi tiết cùng hiển thị Đang duyệt sau bước đầu. Tên Đơn checkin/out khớp giữa lịch, bộ lọc và danh sách. Đã xóa riêng tám đơn và lịch 1103 trên Trial theo xác nhận bổ sung. Hậu kiểm cả chín liên kết, nhóm 1117 và 31 ngày trên bảng 556 đạt yêu cầu.
+
 Đã đăng nhập nhân viên BASIC trên Trial, tự trình 8 loại, kiểm tra hai bước bằng tài khoản được phân công, hoàn duyệt, so lại cả tháng và khóa tài khoản. Chrome HELIOSOFFICIAL ở 425 × 631 px mở và hủy 8 hộp trên production và QA. Trên QA, nhân viên sửa 8 đơn, quản lý duyệt, nhân viên kiểm tra lại quyền từng trang chi tiết. Liên kết cũ bị chặn sau duyệt. Xem [kịch bản, kết quả và phạm vi](test-reports/2026-12-31-at24-employee.md).
 
 ## 31/12/2026 · AT-24 / AT-22 / LV-19 / LV-33 · Tám loại đơn và lịch sau đổi ca

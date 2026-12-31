@@ -41,7 +41,7 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
   leave: "Đơn xin nghỉ",
   absence: "Đơn vắng mặt",
   overtime: "Đơn làm thêm",
-  checkin_out: "Đơn giải trình chấm công",
+  checkin_out: "Đơn checkin/out",
   shift_change: "Đơn đổi ca",
   shift_extension: "Đơn tăng ca",
   shift_registration: "Đơn đăng ký ca",

@@ -1,6 +1,6 @@
 ## 31/12/2026 · AT-24 / LV-05 / LV-06 · Nhân viên tự trình tám đơn
 
-Xem [biên bản kiểm tra](test-reports/2026-12-31-at24-employee.md). Trial 13155 đã khóa, vẫn thuộc 1117, phiên nhân viên đã về trang đăng nhập. Đã hoàn duyệt cả tám đơn và lịch 1103. Bảng 556 đạt 100%, khớp cả 31 ô ban đầu. Không mở lại tài khoản. Chỉ xóa các bản ghi chờ khi có xác nhận riêng. Thay đổi không cần migration. Dùng đúng mã trên web, API và worker để xác nhận đã phát hành.
+Xem [biên bản kiểm tra](test-reports/2026-12-31-at24-employee.md). Trial 13155 đã khóa, vẫn thuộc 1117, phiên nhân viên đã về trang đăng nhập. Đã hoàn duyệt rồi xóa đúng tám đơn và lịch 1103 theo xác nhận riêng. Chín liên kết đều báo không còn bản ghi. Bảng 556 đạt 100%, khớp cả 31 ô ban đầu. Không cần mở lại tài khoản hay dọn thêm trên Trial. Thay đổi không cần migration.
 
 ## 31/12/2026 · AT-24 / AT-22 / LV-19 / LV-33 · Đổi ca và chi tiết đơn
 

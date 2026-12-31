@@ -481,7 +481,7 @@ export const REQUEST_TYPE_OPTIONS: Array<{ type: string; label: string }> = [
   { type: "leave", label: "Đơn xin nghỉ" },
   { type: "absence", label: "Đơn vắng mặt" },
   { type: "overtime", label: "Đơn làm thêm" },
-  { type: "checkin_out", label: "Đơn giải trình chấm công" },
+  { type: "checkin_out", label: "Đơn checkin/out" },
   { type: "shift_change", label: "Đơn đổi ca" },
   { type: "shift_extension", label: "Đơn tăng ca" },
   { type: "shift_registration", label: "Đơn đăng ký ca" },
