@@ -76,7 +76,8 @@
   color: var(--color-text-secondary);
   font-size: 12px;
 }
-.card[data-tone="empty"] {
+.card[data-tone="empty"],
+.card[data-tone="plain"] {
   color: #2f7dff;
   background: #cde0ff;
 }

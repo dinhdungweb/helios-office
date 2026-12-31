@@ -7,6 +7,7 @@ import { AttendanceRequestMenu, calendarRequestLabels } from "@/components/atten
 import { StatusBadge } from "@/components/user/request-status-badge";
 import type { AttendanceDayResult, MyScheduleDay } from "@/lib/attendance-api";
 import { clockLabel, type TimeFormat } from "@/lib/attendance-clock";
+import { punctuality } from "@/lib/attendance-day-punctuality";
 import { penaltyRows } from "@/lib/attendance-day-penalties";
 import type { AttendanceRequestOptions } from "@/lib/attendance-request-options";
 import type { DayPenalty } from "@/lib/attendance-template-types";
@@ -95,14 +96,15 @@ export function AttendanceDayPopup({ day, onClose, position, requestOptions, tim
   const { punches, requests } = detail?.ok ? detail.data : { punches: [], requests: [] };
   const holiday = schedule?.holiday;
 
-  const card = (label: string, time: string, violation: number, notes: [string, string]) => (
-    <article className={css.card} data-tone={!time ? "empty" : violation ? "danger" : "success"}>
+  const card = (label: string, time: string, side: "in" | "out", violation: number, notes: [string, string]) => {
+    const state = result && time ? punctuality(result, side) : "unknown";
+    return <article className={css.card} data-tone={!time ? "empty" : state === "violation" ? "danger" : state === "on_time" ? "success" : "plain"}>
       <span>{label}</span>
       <strong>{time ? short(time) : "__:__"}</strong>
-      {time ? <small>{violation ? `${notes[0]} ${violation}p` : notes[1]}</small> : null}
-      {time && !violation ? <CheckCircle size={20} weight="duotone" aria-hidden /> : null}
-    </article>
-  );
+      {state === "unknown" ? null : <small>{state === "violation" ? `${notes[0]} ${violation}p` : notes[1]}</small>}
+      {state === "on_time" ? <CheckCircle size={20} weight="duotone" aria-hidden /> : null}
+    </article>;
+  };
 
   return (
     <div className={css.layer} role="presentation">
@@ -116,8 +118,8 @@ export function AttendanceDayPopup({ day, onClose, position, requestOptions, tim
         </header>
         <div className={css.body}>
           <div className={css.cards}>
-            {card("Giờ vào", checkIn, late, ["Đến muộn", "Đến đúng giờ"])}
-            {card("Giờ ra", checkOut, early, ["Về sớm", "Về đúng giờ"])}
+            {card("Giờ vào", checkIn, "in", late, ["Đến muộn", "Đến đúng giờ"])}
+            {card("Giờ ra", checkOut, "out", early, ["Về sớm", "Về đúng giờ"])}
             <article className={css.card} data-tone="units">
               <span>{hours > 0 ? <><Clock size={14} aria-hidden /> {number(hours)}h</> : "-"}</span>
               <i aria-hidden />
