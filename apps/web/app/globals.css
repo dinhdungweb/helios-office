@@ -27188,68 +27188,28 @@ small {
 }
 
 /* AT-24: timesheet confirmation */
-.attendance-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-6);
-  margin-bottom: var(--space-7);
-  padding: var(--space-7) var(--space-8);
-  background: var(--color-info-soft);
-  border: 1px solid color-mix(in srgb, var(--color-info) 30%, transparent);
-  border-radius: var(--radius-md);
-}
-
-.attendance-confirm.is-done {
-  background: color-mix(in srgb, var(--color-success) 10%, var(--color-surface-muted));
-  border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
+.attendance-confirm-dialog {
+  width: min(480px, calc(100vw - 32px));
 }
 
 .attendance-confirm-text {
   display: grid;
-  gap: 4px;
-  min-width: 0;
-  flex: 1 1 360px;
+  gap: 6px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text-secondary);
 }
 
 .attendance-confirm-text strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  color: var(--color-text-primary);
 }
 
-.attendance-confirm-text span {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+.attendance-confirm-text .attendance-confirm-resolution {
+  color: var(--color-success);
 }
 
-.attendance-confirm-resolution {
-  color: var(--color-success) !important;
-}
-
-.attendance-confirm-pending {
-  color: #b45309 !important;
-}
-
-.attendance-confirm-actions {
-  display: flex;
-  gap: var(--space-5);
-}
-
-.attendance-confirm-feedback {
-  display: grid;
-  gap: var(--space-5);
-  flex: 1 1 100%;
-}
-
-.attendance-confirm-feedback textarea {
-  width: 100%;
-  resize: vertical;
-}
-
-.attendance-confirm-feedback .attendance-confirm-actions {
-  justify-content: flex-end;
+.attendance-confirm-text .attendance-confirm-pending {
+  color: #b45309;
 }
 
 .timesheet-confirm-summary {

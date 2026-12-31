@@ -1,5 +1,8 @@
 "use client";
 import { FormMonthPicker } from "@/components/ui/form-month-picker";
+import { AttendanceConfirmationButton, monthAnswerNotice, needsMonthAnswer } from "@/components/attendance/attendance-confirmation-button";
+import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
+import { StateBlock } from "@/components/ui/primitives";
 import { AttendanceRequestMenu } from "@/components/attendance/attendance-request-menu";
 import type { AttendanceRequestOptions } from "@/lib/attendance-request-options";
 import type {PersonalTemplateReport} from "@/lib/personal-attendance-templates";
@@ -8,7 +11,7 @@ import {PersonalTemplateStats} from "@/components/attendance/personal-template-s
 import { useEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { Route } from "next";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { AttendanceData, AttendanceDayResult, AttendanceDayStatus, MonthStandard, MyScheduleData, MyScheduleDay, MyScheduleShift } from "@/lib/attendance-api";
+import type { MyMonthConfirmation, AttendanceData, AttendanceDayResult, AttendanceDayStatus, MonthStandard, MyScheduleData, MyScheduleDay, MyScheduleShift } from "@/lib/attendance-api";
 import {
   CalendarCheck,
   CheckCircle,
@@ -627,7 +630,6 @@ export function DashboardAttendanceStats({ data, schedule, standard }: {
 // AT-09: personal monthly attendance calendar with each day's shift from the schedule. Pages key it
 // by month, so selection and the picker reset when the month changes.
 export function AttendanceBoard({
-  banner,
   device,
   requestOptions,
   data,
@@ -637,11 +639,14 @@ export function AttendanceBoard({
   advance = false,
   timeFormat = "24h",
   templateReport,
+  confirmation,
+  notices = [],
   className=""
 }: {
   className?:string;
   templateReport?:PersonalTemplateReport;
-  banner?: ReactNode;
+  confirmation?: MyMonthConfirmation | null;
+  notices?: PageNotice[];
   device?: ReactNode;
   requestOptions?: AttendanceRequestOptions | null;
   data: AttendanceData;
@@ -664,6 +669,17 @@ export function AttendanceBoard({
   const scheduleDays = schedule.source === "api" ? schedule.days : null;
   const attendanceDays = useMemo(() => templateReport?buildPersonalTemplateDays(templateReport,data.days,scheduleDays,timeFormat):buildAttendanceDays(month, data.days, scheduleDays, timeFormat), [data.days, month, scheduleDays, timeFormat,templateReport]);
   const detailDay = attendanceDays.find((day) => day.date === selectedDate) ?? null;
+
+  const [flash, setFlash] = useState<PageNotice | null>(null);
+  const formulaIssues = [...new Set(templateReport?.rows.flatMap((row) => row.formulaIssues) ?? [])];
+  const toasts: PageNotice[] = [
+    ...notices,
+    ...(data.source === "unavailable" && !data.blocked ? [{ id: "data", tone: "error" as const, title: "Chưa tải được dữ liệu chấm công", text: data.error }] : []),
+    ...(schedule.source === "unavailable" ? [{ id: "schedule", tone: "error" as const, title: "Chưa xem được lịch ca", text: schedule.error }] : []),
+    ...(formulaIssues.length ? [{ id: "formula", tone: "error" as const, title: "Kết quả còn lỗi công thức", text: formulaIssues.slice(0, 2).join(" ") + (formulaIssues.length > 2 ? ` Và ${formulaIssues.length - 2} lỗi khác.` : "") }] : []),
+    ...(confirmation && needsMonthAnswer(confirmation) ? [{ id: "confirmation", tone: "info" as const, text: monthAnswerNotice(confirmation) }] : []),
+    ...(flash ? [flash] : [])
+  ];
 
   function goToMonth(target: string) {
     const params = new URLSearchParams(searchParams.toString());
@@ -707,15 +723,12 @@ export function AttendanceBoard({
 
   return (
     <main className={`attendance-board-page ${className}`} aria-label="Bảng công">
-      {data.source === "unavailable" ? (
-        <div className="account-api-banner" role="status">
-          <strong>{data.blocked ? "Không xem được bảng chấm công tháng này" : "Chưa tải được dữ liệu chấm công"}</strong>
-          <span>{data.error}</span>
-        </div>
-      ) : null}
+      <PageToasts items={toasts} />
       <header className="attendance-board-toolbar">
         {moduleTabs}
 
+        <AttendanceConfirmationButton data={confirmation} onOpen={() => setSelectedDate(null)}
+          onSaved={text => setFlash({ id: "saved-" + Date.now(), tone: "success", text })}/>
         {device && <button className="attendance-device-toggle" type="button" aria-expanded={deviceOpen}
           onClick={() => { setSelectedDate(null); setDeviceOpen(open => !open); }}>
           <Clock size={16} aria-hidden/> Chấm công<span> GPS/Wi-Fi</span>
@@ -726,14 +739,7 @@ export function AttendanceBoard({
       </header>
       {deviceOpen && device}
 
-      {schedule.source === "unavailable" ? (
-        <div className="account-api-banner" role="status">
-          <strong>Chưa xem được lịch ca</strong>
-          <span>{schedule.error}</span>
-        </div>
-      ) : null}
-
-      {banner}
+      {data.blocked ? <StateBlock title="Không xem được bảng chấm công tháng này">{data.error}</StateBlock> : null}
 
       {data.blocked ? null : <section className={isNavigating ? "attendance-board-layout is-loading" : "attendance-board-layout"} aria-busy={isNavigating}>
         <div className="attendance-calendar-panel" aria-labelledby="attendance-calendar-title" ref={calendarPanelRef}>

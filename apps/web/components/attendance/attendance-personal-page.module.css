@@ -47,6 +47,7 @@
   color: var(--color-accent-primary);
   border-bottom-color: currentColor;
 }
+.page :global(.attendance-confirm-toggle),
 .page :global(.attendance-device-toggle),
 .page :global(.form-month-picker-trigger) {
   display: inline-flex;
@@ -61,9 +62,20 @@
   background: white;
   border: 0;
 }
+.page :global(.attendance-confirm-toggle),
 .page :global(.attendance-device-toggle) {
   padding: 0;
 }
+.page :global(.attendance-confirm-toggle .is-done) {
+  color: var(--attendance-success);
+}
+.page :global(.attendance-confirm-toggle) i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--attendance-danger);
+}
+.page :global(.attendance-confirm-toggle:hover),
 .page :global(.attendance-device-toggle:hover),
 .page :global(.attendance-device-toggle[aria-expanded="true"]) {
   color: var(--color-accent-primary);
@@ -466,9 +478,27 @@
   .page :global(.attendance-board-toolbar > .form-month-picker) {
     margin-block: 6px;
   }
+  .page :global(.attendance-confirm-toggle),
   .page :global(.attendance-device-toggle) {
     order: 1;
     margin-inline-start: auto;
+  }
+  .page :global(.attendance-confirm-toggle) ~ :global(.attendance-device-toggle) {
+    margin-inline-start: 0;
+  }
+  /* Three tools share the row of a phone. */
+  .page :global(.attendance-board-toolbar:has(> .attendance-confirm-toggle)) {
+    column-gap: 8px;
+  }
+  .page :global(.attendance-board-toolbar:has(> .attendance-confirm-toggle) > .form-month-picker) {
+    width: 104px;
+  }
+  .page :global(.attendance-board-toolbar:has(> .attendance-confirm-toggle)) :is(:global(.attendance-confirm-toggle), :global(.attendance-device-toggle), :global(.form-month-picker-trigger)) {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .page :global(.attendance-board-toolbar:has(> .attendance-confirm-toggle) > button) > svg {
+    display: none;
   }
   .page :global(.attendance-detail-header) {
     gap: 3px;
@@ -519,6 +549,7 @@
     border: 0;
     font-size: 15px;
   }
+  .page :global(.attendance-confirm-toggle),
   .page :global(.attendance-device-toggle) {
     height: 36px;
     padding: 0 12px;

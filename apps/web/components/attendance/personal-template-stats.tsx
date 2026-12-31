@@ -51,7 +51,6 @@ export function PersonalTemplateStats({ data, month, remainingUnits = null }: { 
     typeof value === "number" ? (unit === "₫" ? money(value) : number(value)) : (value ?? "—");
   const generated = (value: number | string | null) => value !== null && value !== 0 && value !== "";
   const visible = stats.filter((row) => (tab === "active" ? generated(row.value) : !generated(row.value)));
-  const issues = [...new Set(data.rows.flatMap((row) => row.formulaIssues))];
   return (
     <aside className="attendance-stats-panel" aria-labelledby="attendance-template-stats-title">
       <header className="attendance-stats-header">
@@ -111,14 +110,6 @@ export function PersonalTemplateStats({ data, month, remainingUnits = null }: { 
         ))}
       </dl>
       {data.lockedAt && <p className="attendance-detail-holiday">Bảng công đã chốt.</p>}
-      {issues.length > 0 && (
-        <div role="alert" className="account-api-banner">
-          <strong>Kết quả còn lỗi công thức</strong>
-          {issues.map((issue) => (
-            <span key={issue}>{issue}</span>
-          ))}
-        </div>
-      )}
     </aside>
   );
 }

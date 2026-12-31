@@ -3,7 +3,6 @@ import css from "./attendance-personal-page.module.css";
 import { UserFrame } from "@/components/user/user-frame";
 import { AttendanceBoard } from "@/components/user/attendance-board";
 import { StateBlock } from "@/components/ui/primitives";
-import { AttendanceConfirmationBanner } from "./attendance-confirmation-banner";
 import { MyDeviceCard } from "./my-device-card";
 import { PersonalTemplateTabs } from "./personal-template-tabs";
 import { getPersonalTemplateChoices, getPersonalTemplateReport } from "@/lib/personal-attendance-templates";
@@ -84,21 +83,8 @@ export async function AttendancePersonalPage({ month: requested, template: reque
         standard={report ? undefined : confirmation?.standard}
         advance={confirmation?.advanceWorkdays}
         timeFormat={confirmation?.timeFormat}
-        banner={
-          <>
-            {!choices.ok && (
-              <div className="account-api-banner" role="alert">
-                {choices.error}
-              </div>
-            )}
-            {failed && (
-              <div className="account-api-banner" role="alert">
-                {failed}
-              </div>
-            )}
-            <AttendanceConfirmationBanner data={confirmation} />
-          </>
-        }
+        confirmation={confirmation}
+        notices={[choices.ok ? null : choices.error, failed].flatMap((text) => (text ? [{ id: text, tone: "error" as const, text }] : []))}
       />
     </UserFrame>
   );
