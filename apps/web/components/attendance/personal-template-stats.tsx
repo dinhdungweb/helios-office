@@ -3,7 +3,8 @@ import { useState } from "react";
 import { CalendarCheck, Clock } from "@/lib/icons";
 import type { PersonalTemplateReport } from "@/lib/personal-attendance-templates";
 const number = (value: number | null) => (value === null ? "—" : String(Number(value.toFixed(4))));
-const money = (value: number) => (value < 0 ? "-" : "") + "₫" + Math.abs(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+// Fines are grouped by thousands, without a currency sign (owner request; 1Office prints ₫).
+const money = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 type Stat = { id: string; label: string; value: number | string | null; unit?: "₫" | null };
 export function PersonalTemplateStats({ data, month, remainingUnits = null }: { data: PersonalTemplateReport; month: string; remainingUnits?: number | null }) {
   const [tab, setTab] = useState("active");
