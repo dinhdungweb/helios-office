@@ -448,6 +448,16 @@ function formatDayMonth(value: string) {
   return `${day}/${month}`;
 }
 
+const isScheduledDay = (day: AttendanceDay) => Boolean(day.schedule?.employed && day.schedule.shift && !isDayOffHoliday(day.schedule));
+
+// Units of the shifts still scheduled after today; null once the month is over.
+function remainingScheduledUnits(days: AttendanceDay[], month: string) {
+  const today = vietnamDate(new Date());
+  return month < today.slice(0, 7) ? null : days
+    .filter((day) => !day.isEmpty && day.date && day.date > today && isScheduledDay(day))
+    .reduce((total, day) => total + day.schedule!.shift!.workUnits, 0);
+}
+
 function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, compact = false, advance = false }: { days: AttendanceDay[]; month: string; scheduleAvailable: boolean; groupStandard?: MonthStandard | null; compact?: boolean; advance?: boolean }) {
   const [activeStatTab, setActiveStatTab] = useState<"active" | "inactive">("active");
   const [year, monthNumber] = month.split("-").map(Number);
@@ -462,15 +472,13 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
   const workedHours = sum((result) => result.workedMinutes) / 60;
   const creditedHours = total("minutes") / 60;
   // Standard: the shifts scheduled this month, minus days off for a holiday.
-  const scheduled = monthDays.filter((day) => day.schedule?.employed && day.schedule.shift && !isDayOffHoliday(day.schedule));
+  const scheduled = monthDays.filter(isScheduledDay);
   // AT-25: a group rule set in Cài đặt → Công chuẩn replaces the schedule's figure.
   const standardUnits = groupStandard ? groupStandard.units : scheduled.reduce((total, day) => total + day.schedule!.shift!.workUnits, 0);
   const standardHours = groupStandard ? groupStandard.hours : scheduled.reduce((total, day) => total + day.schedule!.shift!.requiredMinutes / 60, 0);
   const standard = (value: number) => (groupStandard || scheduleAvailable ? round(value) : "--");
   // AT-47 Ứng trước ngày công: worked so far plus the shifts still scheduled after today.
-  const today = vietnamDate(new Date());
-  const remainingUnits = scheduled.filter((day) => day.date && day.date > today).reduce((total, day) => total + day.schedule!.shift!.workUnits, 0);
-  const showAdvance = advance && scheduleAvailable && month >= today.slice(0, 7);
+  const remainingUnits = advance && scheduleAvailable ? remainingScheduledUnits(days, month) : null;
   const hours = (pick: (result: AttendanceDayResult) => number | undefined) => round(sum((result) => pick(result) ?? 0) / 60);
   const count = (match: (result: AttendanceDayResult) => boolean) => String(results.filter(match).length);
   const overtimeMinutes = sum((result) => result.overtimeMinutes ?? 0);
@@ -479,7 +487,7 @@ function AttendanceStatsPanel({ days, month, scheduleAvailable, groupStandard, c
   // The 1Office list in its order. This board has no formulas: fines are 0 until a timesheet
   // template sets them, and "--" marks figures only a template can work out.
   const generatedStats: AttendanceStat[] = [
-    ...(showAdvance ? [{ label: "Công tạm tính đến cuối tháng", value: round(creditedUnits + remainingUnits) }] : []),
+    ...(remainingUnits !== null ? [{ label: "Công tạm tính đến cuối tháng", value: round(creditedUnits + remainingUnits) }] : []),
     { label: "Công làm việc", value: round(workUnits) },
     { label: "Giờ làm việc thực tính", value: round(workedHours) },
     { label: groupStandard ? `Số công chuẩn (${groupStandard.rule ?? "theo nhóm"})` : "Số công chuẩn (theo lịch ca)", value: standard(standardUnits) },
@@ -745,7 +753,7 @@ export function AttendanceBoard({
           {detailDay ? <AttendanceDetailDialog key={detailDay.date} requestOptions={requestOptions} day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} timeFormat={timeFormat} /> : null}
         </div>
 
-        {templateReport?<PersonalTemplateStats data={templateReport} month={month}/>:<AttendanceStatsPanel advance={advance} days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />}
+        {templateReport?<PersonalTemplateStats data={templateReport} month={month} remainingUnits={advance&&schedule.source==="api"?remainingScheduledUnits(attendanceDays,month):null}/>:<AttendanceStatsPanel advance={advance} days={attendanceDays} groupStandard={standard} month={month} scheduleAvailable={schedule.source === "api"} />}
       </section>}
     </main>
   );

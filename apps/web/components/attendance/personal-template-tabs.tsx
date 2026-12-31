@@ -6,8 +6,9 @@ type Props = { items: PersonalTemplateChoice[]; selected?: string; month: string
 
 export function PersonalTemplateTabs({ items, selected, month, shared }: Props) {
   const base = "/user/attendance?month=" + month;
+  // Like 1Office, only the boards the employee belongs to. HOFF's own board stands in when none applies.
   const links = [
-    { href: base, label: items.some(item => item.name.trim().toLocaleLowerCase("vi") === "bảng công toàn bộ công ty") ? "Theo lịch ca" : "Bảng công toàn bộ công ty", active: !selected && !shared },
+    ...(!items.length || (!selected && !shared) ? [{ href: base, label: "Theo lịch ca", active: !shared }] : []),
     ...items.map(item => ({ href: base + "&template=" + item.id, label: item.name, active: selected === item.id && !shared })),
     { href: base + "&view-list=1", label: "Danh sách", active: shared }
   ];

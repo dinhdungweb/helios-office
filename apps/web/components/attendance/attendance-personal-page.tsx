@@ -16,18 +16,27 @@ import {
   type MyScheduleData
 } from "@/lib/attendance-api";
 import { getMyDeviceData } from "@/lib/my-device";
-export async function AttendancePersonalPage({ month: requested, template }: { month?: string; template?: string }) {
+export async function AttendancePersonalPage({ month: requested, template: requestedTemplate }: { month?: string; template?: string }) {
   const month = resolveAttendanceMonth(requested);
-  const [choices, selected, globalData, initialSchedule, confirmation, device, requests] = await Promise.all([
-    getPersonalTemplateChoices(month),
-    template ? getPersonalTemplateReport(template, month) : Promise.resolve(null),
-    template ? Promise.resolve(null) : getMyAttendanceData(month),
+  const boards = getPersonalTemplateChoices(month).then(async (choices) => {
+    const items = choices.ok ? choices.data.items : [];
+    // 1Office opens the first board. A board that does not apply in this month gives way to it too.
+    const template = choices.ok && !items.some((item) => item.id === requestedTemplate) ? items[0]?.id : requestedTemplate;
+    const selected = template ? await getPersonalTemplateReport(template, month) : null;
+    // Only a board the employee picked may end in an error page; otherwise keep check-in reachable.
+    const failed = selected && !selected.ok && template !== requestedTemplate ? selected.error : null;
+    return failed || !template
+      ? { choices, items, template: undefined, selected: null, failed, globalData: await getMyAttendanceData(month) }
+      : { choices, items, template, selected, failed, globalData: null };
+  });
+  const [{ choices, items, template, selected, failed, globalData }, initialSchedule, confirmation, device, requests] = await Promise.all([
+    boards,
     getMyShiftSchedule(month),
     getMyMonthConfirmation(month),
     getMyDeviceData(),
     getAttendanceRequestOptions(month)
   ]);
-  const tabs = <PersonalTemplateTabs items={choices.ok ? choices.data.items : []} selected={template} month={month} />;
+  const tabs = <PersonalTemplateTabs items={items} selected={template} month={month} />;
   if (selected && !selected.ok)
     return (
       <UserFrame activeModule="attendance">
@@ -73,7 +82,7 @@ export async function AttendancePersonalPage({ month: requested, template }: { m
         templateReport={report}
         moduleTabs={tabs}
         standard={report ? undefined : confirmation?.standard}
-        advance={!report && confirmation?.advanceWorkdays}
+        advance={confirmation?.advanceWorkdays}
         timeFormat={confirmation?.timeFormat}
         banner={
           <>
@@ -82,11 +91,12 @@ export async function AttendancePersonalPage({ month: requested, template }: { m
                 {choices.error}
               </div>
             )}
-            {!report && (
-              <>
-                <AttendanceConfirmationBanner data={confirmation} />
-              </>
+            {failed && (
+              <div className="account-api-banner" role="alert">
+                {failed}
+              </div>
             )}
+            <AttendanceConfirmationBanner data={confirmation} />
           </>
         }
       />

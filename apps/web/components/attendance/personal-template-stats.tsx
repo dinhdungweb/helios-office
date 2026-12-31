@@ -5,7 +5,7 @@ import type { PersonalTemplateReport } from "@/lib/personal-attendance-templates
 const number = (value: number | null) => (value === null ? "—" : String(Number(value.toFixed(4))));
 const money = (value: number) => (value < 0 ? "-" : "") + "₫" + Math.abs(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
 type Stat = { id: string; label: string; value: number | string | null; unit?: "₫" | null };
-export function PersonalTemplateStats({ data, month }: { data: PersonalTemplateReport; month: string }) {
+export function PersonalTemplateStats({ data, month, remainingUnits = null }: { data: PersonalTemplateReport; month: string; remainingUnits?: number | null }) {
   const [tab, setTab] = useState("active");
   const [year, m] = month.split("-");
   const sum = (key: string) =>
@@ -43,7 +43,10 @@ export function PersonalTemplateStats({ data, month }: { data: PersonalTemplateR
     ] : []),
     { id: key, ...row }
   ]);
-  const stats = [...fixed, ...own];
+  const advance: Stat[] = remainingUnits !== null && units !== null
+    ? [{ id: "ADVANCE", label: "Công tạm tính đến cuối tháng", value: units + remainingUnits }]
+    : [];
+  const stats = [...advance, ...fixed, ...own];
   const shown = ({ value, unit }: Stat) =>
     typeof value === "number" ? (unit === "₫" ? money(value) : number(value)) : (value ?? "—");
   const generated = (value: number | string | null) => value !== null && value !== 0 && value !== "";
