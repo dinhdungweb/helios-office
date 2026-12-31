@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-11 / AT-27 · Chốt sau khi hết ca
+
+Không cần migration. Đã khôi phục bảng 553 trên Trial sau khi đo và dọn lịch 1105 cùng 10 lượt chấm thử. [Báo cáo](test-reports/2026-12-31-at11-after-shift.md) ghi rõ cách tính đầu/cuối, số lần quên chốt và tiền phạt. Không đổi công thức của doanh nghiệp. Trước khi tính lại kỳ cũ, rà kỳ khóa, chỉnh tay và phạm vi ảnh hưởng.
+
 ## 31/12/2026 · AT-11 / AT-13 / AT-24 · Chiều chấm công
 
 Không cần migration. HOFF lấy chiều gốc của chốt để xác định giờ vào và giờ ra. Trước khi hết ca, chốt Vào còn mở hiển thị Chưa hết ca. Khi tính lại dữ liệu cũ, đối chiếu nhật ký tại thời điểm chạy, kiểm tra khóa kỳ và sửa tay. Tài liệu quy tắc nằm ở [mục 6.2](design/attendance-engine.md).

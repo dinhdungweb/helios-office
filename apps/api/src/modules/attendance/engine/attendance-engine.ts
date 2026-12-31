@@ -564,11 +564,17 @@ export function calculateDay(input: DayInput): DayResult | null {
 
   // AT-30: a shift of several parts, counted part by part.
   const mid = shift.midShift ?? null;
-  const bounds = punchBounds(punches, directions, shiftInterval);
-  const completed = bounds.checkIn !== null && bounds.closedEnd !== null;
+  const recorded = punchBounds(punches, directions, shiftInterval);
+  const completed = recorded.checkIn !== null && recorded.closedEnd !== null;
   // Missing-punch fallbacks only apply once a recorded arrival is due to have an exit.
   const waitingForExit = !manualPunches && input.now != null && input.now < schedule.end &&
     punches.length > 0 && directions?.get(punches[punches.length - 1]) === "in";
+  // Trial 553: a re-entry keeps the shift open until its end. First/last
+  // then uses the last explicit Out, without changing the raw punch order.
+  const bounds = !waitingForExit && !manualPunches && policy.punchPairing === "first_last" &&
+    !mid?.punchRequired && recorded.checkOut === null && recorded.closedEnd !== null &&
+    directions?.get(recorded.closedEnd) === "out"
+    ? { ...recorded, checkOut: recorded.closedEnd } : recorded;
   const missingMode = waitingForExit ? "pending" : policy.missingPunchMode;
   if (shift.type === "fixed" && shift.parts && shift.parts.length > 1 && !manualPunches && (completed || mid?.punchRequired)) {
     const parts = shift.parts.map((part) => ({ start: schedule.start + part.start * MINUTE, end: schedule.start + part.end * MINUTE, workUnits: part.workUnits }));

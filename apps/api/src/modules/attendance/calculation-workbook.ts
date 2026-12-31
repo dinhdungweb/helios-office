@@ -106,6 +106,24 @@ export function calculationWorkbook(
   const rowsFor = (sheet: TemplateFormulaScope) =>
     sheet === "SHIFTS" ? shifted : trace.tables[sheet].map((r, i) => ({ ...r, i }));
   const custom = new Map(trace.rows.map((row) => [row.scope + "!" + row.key, row]));
+  // Trial 553 exports the shift inputs to four decimals. For unadjusted
+  // totals cache the sum of those cells, as a spreadsheet will on opening.
+  // Keep other credits, user formulas and payroll precision untouched.
+  const exportedTotals = new Map<string, { raw: number; exported: number }>();
+  for (const unit of ["WORKDAY", "WORKHOUR"]) {
+    if (trace.rows.some(row => row.key === unit || row.key.startsWith("CAL_" + unit))) continue;
+    for (const { date, values, extension } of shifted) {
+      const value = values[unit];
+      if (extension || typeof value !== "number") continue;
+      for (const scope of [date, "MONTH"]) {
+        const key = scope + "!" + unit;
+        const total = exportedTotals.get(key) ?? { raw: 0, exported: 0 };
+        total.raw += value;
+        total.exported += Number(value.toFixed(4));
+        exportedTotals.set(key, total);
+      }
+    }
+  }
   const add = (s: Sheet, key: string, label = key, expression?: string) => {
     const fields = columns.get(s)!;
     if (!validKey.test(key)) return;
@@ -296,8 +314,17 @@ export function calculationWorkbook(
         const digits = sheet === "DATES" && key === "WORKDAY_ON_REAL" ? 3
           : sheet === "SHIFTS" && ["REAL_WORKHOUR", "WORKHOUR_LIGHT", "WORKHOUR", "WORKDAY"].includes(key) ? 4
           : sheet === "DATES" && key === "REAL_WORKHOUR" ? 4 : null;
-        const value = !override && digits != null && typeof source === "number"
+        let value = !override && digits != null && typeof source === "number"
           ? Number(source.toFixed(digits)) : source;
+        if (!override && calculated && typeof source === "number" && exportedTotals.size) {
+          const unit = /^(?:CAL_)?(WORKDAY|WORKHOUR)(?:_SHIFT)?$/.exec(key)?.[1];
+          if (unit && sheet === "SHIFTS" && exportedTotals.has("MONTH!" + unit) && typeof values[unit] === "number") {
+            value = Number(values[unit].toFixed(4));
+          } else if (unit && (sheet === "DATES" || month)) {
+            const total = exportedTotals.get((month ? "MONTH" : date) + "!" + unit);
+            if (total && Math.abs(total.raw - source) < 1e-6) value = Number(total.exported.toFixed(4));
+          }
+        }
         if (
           parts &&
           calculated &&

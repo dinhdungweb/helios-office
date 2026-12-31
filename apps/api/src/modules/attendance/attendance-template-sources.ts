@@ -55,7 +55,9 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
     const fraction = units > 0 && totalUnits != null ? totalUnits / units : parts.length === 1 ? 1 : null;
     const partitioned = Object.fromEntries(Object.entries(leaveValues).map(([key, value]) => [key, value == null || fraction == null ? null : Number(value) * fraction]));
     const first = asDate(part.checkIn ?? (single ? day.checkIn : null)), last = asDate(part.checkOut ?? (single ? day.checkOut : null));
-    const missingIn = part.status === "missing_checkin", missingOut = part.status === "missing_checkout";
+    const absentWithoutPunches = part.status === "absent" && !first && !last;
+    const missingIn = absentWithoutPunches || part.status === "missing_checkin";
+    const missingOut = absentWithoutPunches || part.status === "missing_checkout";
     let inBreak:number|null=(part.breakWorkedMinutes??0)/60;
     if(part.breakWorkedMinutes==null&&shift&&shift.breakStartMinute!=null&&shift.breakEndMinute!=null&&day.overtimeMinutes>0){
       const begin=asDate(part.scheduledStart??(single?day.scheduledStart:null));

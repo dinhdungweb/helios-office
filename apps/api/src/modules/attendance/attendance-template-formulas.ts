@@ -290,7 +290,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     return { date: cell.date, values, columns, meal: { shift: sumMeal("SHIFTS"), overtime: sumMeal("OVERTIMES"), total: values.CAL_MEALDAY as number | null } };
   });
   const breakdown=["WORKDAY","WORKHOUR","WORKMINUTE"].flatMap(unit=>["SHIFT","HOLIDAY","MISSION","OVERTIME"].map(kind=>`CAL_${unit}_${kind}`));
-  for (const key of new Set([...outputs,...breakdown,"CAL_MEALDAY_SHIFT","CAL_MEALDAY_OVERTIME", ...rows.filter(row => row.scope === "MONTH").map(row => row.key)])) month[key] = read("MONTH", 0, key);
+  for (const key of new Set([...outputs,...breakdown,"CAL_MEALDAY_SHIFT","CAL_MEALDAY_OVERTIME","NO_CHECKINOUT", ...rows.filter(row => row.scope === "MONTH").map(row => row.key)])) month[key] = read("MONTH", 0, key);
   for(const kind of TEMPLATE_OT_KINDS)month["CAL_HOUR_OVERTIME_"+kind]=supplemental("MONTH",0,"CAL_HOUR_OVERTIME_"+kind);
   const columnTotals:Values={};
   for(const row of rows){

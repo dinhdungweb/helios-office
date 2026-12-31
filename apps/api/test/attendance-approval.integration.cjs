@@ -427,6 +427,38 @@ async function run() {
     console.log("AT-11: afternoon In and subsequent Out survived sync and replay");
   }
 
+  // AT-11, Trial 553. A device can sync the first In after the midday Out.
+  {
+    const date = "2026-10-28";
+    const sync = async (direction, time) => {
+      const entry = await p.attendanceRawLog.create({
+        data: { ...act, employeeCode: e.code, source: "web", direction, punchTime: new Date(date + "T" + time + ":00+07:00") },
+      });
+      await calc.recalculateForPunches([entry]);
+      return entry.punchTime;
+    };
+    const midday = await sync("out", "11:30");
+    const onlyExit = await detail(date);
+    assert.equal(onlyExit.status, "missing_checkin");
+    assert.equal(onlyExit.checkIn, null);
+    assert.deepEqual(onlyExit.checkOut, midday);
+    assert.deepEqual([onlyExit.workedMinutes, onlyExit.lateMinutes, onlyExit.earlyMinutes], [0, 0, 0]);
+    const first = await sync("in", "08:09");
+    await sync("in", "13:30");
+    const partial = await detail(date);
+    assert.deepEqual([partial.checkIn, partial.checkOut, partial.punchCount], [first, midday, 3]);
+    assert.deepEqual([partial.workedMinutes, partial.lateMinutes, partial.earlyMinutes], [201, 9, 270]);
+    assert.equal(partial.policySnapshot.shiftParts[0].checkOut, midday.toISOString());
+    assert.equal((await calcDay(date)).changed, 0);
+    const last = await sync("out", "16:49");
+    const complete = await detail(date);
+    assert.deepEqual([complete.checkIn, complete.checkOut, complete.punchCount], [first, last, 4]);
+    assert.deepEqual([complete.workedMinutes, complete.lateMinutes, complete.earlyMinutes], [460, 9, 11]);
+    assert.equal(complete.policySnapshot.shiftParts[0].checkOut, last.toISOString());
+    assert.equal((await calcDay(date)).changed, 0);
+    console.log("AT-11: one Out, re-entry and delayed final Out match Trial 553 after replay");
+  }
+
   // LV-39, Trial 549. No assigned shift. Verify the exact source minutes as
   // well as the month view after a raw punch change and a cancellation.
   const { loadCompensation, compensationPeriod } = require(base + "attendance/attendance-template-compensation");

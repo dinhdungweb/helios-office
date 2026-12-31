@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-11 / AT-27 · Thiếu chốt và vào lại sau khi đã ra
+
+Trên Chrome HELIOSOFFICIAL, đối chiếu bảng 553 trên 1Office Trial bằng hai lượt dữ liệu của cùng một nhân sự QA. Xem chốt gốc, tổng hợp, phạt và tệp tính công. Sau khi hết ca, HOFF lấy lượt Ra cuối đã ghi nhận ở chế độ đầu/cuối, giữ chốt Vào sau đó trong nhật ký. Tách cờ thiếu chốt khỏi số lần quên chốt. Đã dọn lịch và chốt thử, tính lại và so khớp 95 giá trị ban đầu. Kiểm thử API, PostgreSQL, tổng hợp theo công thức và đọc lại Excel. Không chỉnh UI. Xem [bảng đối chiếu](test-reports/2026-12-31-at11-after-shift.md).
+
 ## 31/12/2026 · AT-11 / AT-13 / AT-24 · Chiều chấm công
 
 Kiểm tra nhật ký gốc và kết quả trên production. Đã tái hiện chốt Vào 14h48 bị nhận thành Ra ở ca 08h30–18h và trường hợp Vào lại sau khi đã có Ra. Bộ tính giữ đúng chiều cho ca thường, ngày nghỉ, ca qua đêm và ca nhiều đoạn. Chốt máy không ghi chiều tiếp tục dùng quy tắc cũ. Khi nhân viên trở lại, giữ khoảng làm việc đã hoàn thành và chờ chốt ra cuối cùng. Không đổi bố cục giao diện. Kiểm thử bằng Jest và PostgreSQL tách biệt gồm đồng bộ, tính lại nhiều lần và ghi nhận giờ ra mới.

@@ -9,6 +9,7 @@ import { calculateEmployeeDays, outsidePunchMinutes, type CalcPolicy, type CalcS
 import type { Shift } from "@prisma/client";
 import { hasTemplateOvertime } from "../attendance-template-overtime-spans";
 import { templateSourceDay } from "../attendance-template-sources";
+import { clockDetails } from "../attendance-template-detail";
 import { compileTemplateFormulas, evaluateTemplateFormulas } from "../attendance-template-formulas";
 import type { CalculationTrace } from "../calculation-data";
 import { parsePunchTime } from "../attendance.service";
@@ -1359,6 +1360,149 @@ describe("AT-22 / LV-17 · Trial 553, 29 December, 08:00–09:00 paid absence", 
       expect(trace.read("MONTH", 0, "CAL_FINE_SOON")).toBe(amount);
       expect(trace.read("MONTH", 0, "CAL_FINE")).toBe(amount);
       expect(result.issues).toEqual([]);
+    }
+  });
+});
+
+describe("AT-11 / AT-27 · Trial 553, JGA after 17:00", () => {
+  type Punch = [string, "in" | "out"];
+  const date = "2026-12-25";
+  const catalog = new Map([["hc", shifts.get("hc") as CalcShift & Shift]]);
+  const reentry: Punch[] = [["08:09", "in"], ["11:30", "out"], ["13:30", "in"]];
+  const full: Punch[] = [...reentry, ["16:49", "out"]];
+  const calculate = (logs: Punch[], at = "17:00", extra: Partial<EmployeeDaysInput> = {}) => run({
+    from: date, to: date, now: +vn(date, at), shifts: catalog,
+    punches: logs.map(([time]) => vn(date, time)),
+    punchDirections: new Map(logs.map(([time, dir]) => [+vn(date, time), dir])), ...extra
+  })[0];
+  const report = (logs: Punch[], formulas: ReturnType<typeof compileTemplateFormulas> = [], reason = "") => {
+    const day = calculate(logs);
+    const values = clockDetails(logs.map(([TIME, DIRECTION]) => ({ TIME, DIRECTION, REASON: reason })), date, []);
+    const raw = { ...day.result!, policySnapshot: { shiftParts: day.shiftParts } };
+    const source = templateSourceDay(raw, date, catalog, [], values, TZ);
+    let trace!: CalculationTrace;
+    const sheet = evaluateTemplateFormulas(formulas, [{ date, source, values }], [date], undefined, {}, new Map(),
+      captured => { trace = captured; });
+    expect(sheet.issues).toEqual([]);
+    return { sheet, trace, day: day.result! };
+  };
+
+  it.each<{ logs: Punch[]; first: string; last: string; status: string }>([
+    { logs: [["08:09", "in"]], first: "08:09", last: "", status: "missing_checkout" },
+    { logs: [["14:48", "in"]], first: "14:48", last: "", status: "missing_checkout" },
+    { logs: [["16:49", "out"]], first: "", last: "16:49", status: "missing_checkin" },
+    { logs: [["09:00", "out"]], first: "", last: "09:00", status: "missing_checkin" },
+    { logs: [["08:09", "in"], ["11:03", "in"]], first: "08:09", last: "", status: "missing_checkout" },
+    { logs: [["16:49", "out"], ["16:57", "out"]], first: "", last: "16:57", status: "missing_checkin" },
+    { logs: [], first: "", last: "", status: "absent" }
+  ])("separates missing edges from counted violations for $logs", ({ logs, first, last, status }) => {
+    const { sheet, trace, day } = report(logs);
+    expect(day).toMatchObject({ status, workedMinutes: 0, workUnits: 0, lateMinutes: 0, earlyMinutes: 0 });
+    expect(day.checkIn).toEqual(first ? vn(date, first) : null);
+    expect(day.checkOut).toEqual(last ? vn(date, last) : null);
+    expect(["NO_CHECKIN", "NO_CHECKOUT", "NO_CHECKINOUT", "LEAVE_NOREASON", "NO_CHECKINOUT_NUMBER"]
+      .map(key => trace.read("SHIFTS", 0, key))).toEqual([+!first, +!last, 1, +!logs.length, 0]);
+    expect(trace.read("DATES", 0, "NO_CHECKINOUT")).toBe(0);
+    expect(sheet.figure("NO_CHECKINOUT")).toBe(0);
+    expect(sheet.figure("CAL_FINE")).toBe(0);
+  });
+
+  it("settles the last actual exit only at shift end and keeps the later raw arrival", () => {
+    expect(calculate(reentry, "16:59").result).toMatchObject({
+      status: "pending", checkOut: null, workedMinutes: 201, earlyMinutes: 0
+    });
+    const { day, trace } = report(reentry);
+    expect(day).toMatchObject({ checkIn: vn(date, "08:09"), checkOut: vn(date, "11:30"),
+      workedMinutes: 201, lateMinutes: 9, earlyMinutes: 270, status: "late_and_early" });
+    expect(day.flags).not.toContain("needs_explanation");
+    expect(trace.read("DATES", 0, "CHECK_END")).toBe(date + " 13:30:00");
+    expect(trace.read("SHIFTS", 0, "TIMECHECKOUT")).toBe("11:30:00");
+    expect(trace.read("SHIFTS", 0, "NO_CHECKINOUT")).toBe(0);
+    expect(trace.read("DATES", 0, "CAL_WORKDAY")).toBeCloseTo(201 / 480, 5);
+    expect(trace.read("MONTH", 0, "CAL_FINE")).toBe(0);
+  });
+
+  it("uses the first and last directed punches, or both intervals when pairing is required", () => {
+    const { day, trace } = report(full);
+    expect(day).toMatchObject({ checkIn: vn(date, "08:09"), checkOut: vn(date, "16:49"),
+      workedMinutes: 460, lateMinutes: 9, earlyMinutes: 11 });
+    expect(trace.read("MONTH", 0, "CAL_WORKDAY")).toBeCloseTo(0.9583, 4);
+    expect(trace.read("MONTH", 0, "CAL_FINE")).toBe(0);
+    expect(calculate(full, "17:01", { policy: { ...policy, punchPairing: "pairs" } }).result?.workedMinutes).toBe(400);
+    expect(calculate(reentry, "17:01", { policy: { ...policy, punchPairing: "pairs" } }).result)
+      .toMatchObject({ status: "missing_checkout", earlyMinutes: 0, checkOut: null });
+    expect(calculate(reentry, "17:01", { manual: new Map([[date, { checkOut: vn(date, "16:55"), checkIn: vn(date, "08:00") }]]) }).result)
+      .toMatchObject({ checkOut: vn(date, "16:55"), earlyMinutes: 5 });
+  });
+
+  it("keeps the actual checkout and the last raw event distinct in the calculation workbook", async () => {
+    const { trace } = report(reentry);
+    const book = new Workbook();
+    await book.xlsx.load(Uint8Array.from(await calculationWorkbook(trace)()).buffer);
+    const shiftsSheet = book.getWorksheet("SHIFTS")!;
+    const datesSheet = book.getWorksheet("DATES")!;
+    const month = book.getWorksheet("MONTH")!;
+    expect(["AM", "AN", "AF", "AG", "AP", "AR"].map(col => shiftsSheet.getCell(col + "2").value))
+      .toEqual(["08:09:00", "11:30:00", 201, 0.4188, 9, 270]);
+    expect(datesSheet.getCell("X2").value).toBe(date + " 13:30:00");
+    expect(datesSheet.getCell("AD2").result).toBe(0);
+    expect(month.getCell("B123").result).toBe(0);
+    expect(month.getCell("B125").result).toBe(0.4188);
+    expect(month.getCell("B149").result).toBe(0);
+    expect(trace.read("MONTH", 0, "CAL_WORKDAY")).toBe(0.41875);
+  });
+
+  it("caches the sum of the exported shift cells without rounding an override", async () => {
+    const cells = ["2026-12-24", date].map(workDate => {
+      const logs = reentry.map(([time]) => vn(workDate, time));
+      const day = run({
+        from: workDate, to: workDate, now: +vn(workDate, "17:01"), shifts: catalog, punches: logs,
+        punchDirections: new Map(logs.map((log, index) => [+log, reentry[index][1]]))
+      })[0];
+      const raw = { ...day.result!, policySnapshot: { shiftParts: day.shiftParts } };
+      return { date: workDate, source: templateSourceDay(raw, workDate, catalog, [], {}, TZ) };
+    });
+    const formulas = compileTemplateFormulas([{ key: "CAL_WORKHOUR", expression: "=3.123456", scope: "SHIFTS",
+      kind: "formula", label: "QA", description: "", personal: true, company: true, result: "number" }]);
+    let save!: ReturnType<typeof calculationWorkbook>;
+    const result = evaluateTemplateFormulas(formulas, cells, cells.map(cell => cell.date), undefined, {}, new Map(),
+      trace => { save = calculationWorkbook(trace); });
+    const book = new Workbook();
+    await book.xlsx.load(Uint8Array.from(await save()).buffer);
+    expect(result.month.CAL_WORKDAY).toBe(0.8375);
+    expect(book.getWorksheet("MONTH")!.getCell("B125").result).toBe(0.8376);
+    expect(book.getWorksheet("MONTH")!.getCell("B126").result).toBe(6.246912);
+  });
+
+  it("charges only the declared NO_FINGER reason and respects a configured shift counter", () => {
+    const formulas = compileTemplateFormulas([
+      { key: "CAL_FINE_NO_CHECKINOUT", expression: '=IF(CHECKINOUT_REASON="NO_FINGER",50000,0)' },
+      { key: "NO_CHECKINOUT_NUMBER", expression: '=IF(CHECKINOUT_REASON="NO_FINGER",1,0)' }
+    ].map(row => ({ ...row, scope: "SHIFTS", kind: "formula", label: row.key, description: "",
+      personal: true, company: true, result: "number" })));
+    const unconfirmed = report([["14:48", "in"]], formulas).sheet;
+    expect(unconfirmed.month.NO_CHECKINOUT).toBe(0);
+    expect(unconfirmed.figure("CAL_FINE")).toBe(0);
+    const declared = report([["14:48", "in"]], formulas, "NO_FINGER").sheet;
+    expect(declared.month.NO_CHECKINOUT).toBe(1);
+    expect(declared.figure("CAL_FINE")).toBe(50000);
+  });
+
+  it("honours configured fees and never turns an incomplete punch into an unexcused absence", () => {
+    const rows = compileTemplateFormulas([
+      ["SHIFTS", "CAL_FINE_LATE", "=LATE_MINUTE*2000"],
+      ["SHIFTS", "CAL_FINE_SOON", "=SOON_MINUTE*2000"],
+      ["SHIFTS", "CAL_FINE_LEAVE_NOREASON", "=LEAVE_NOREASON*200000"],
+      ["DATES", "NO_CHECKINOUT", "=SUMIFS(SHIFTS!NO_CHECKINOUT,SHIFTS!DATE,DATE,SHIFTS!LEAVE_NOREASON,0)"],
+      ["DATES", "CAL_FINE_NO_CHECKINOUT", "=NO_CHECKINOUT*50000"]
+    ].map(([scope, key, expression]) => ({
+      scope, key, expression, kind: "formula", label: key, description: "", personal: true, company: true, result: "number"
+    })));
+    for (const [logs, amount] of [[[], 200000], [[["14:48", "in"]], 50000], [[["09:00", "out"]], 50000],
+      [reentry, 558000], [full, 40000]] as [Punch[], number][]) {
+      const { sheet } = report(logs, rows);
+      expect(sheet.figure("CAL_FINE")).toBe(amount);
+      expect(sheet.figure("NO_CHECKINOUT")).toBe(Number(logs.length === 1));
     }
   });
 });
