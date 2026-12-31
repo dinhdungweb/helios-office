@@ -5,6 +5,7 @@ import { TwoFactorModule } from "../two-factor/two-factor.module";
 import { AccountAccessController } from "./account-access.controller";
 import { AccountActivityService } from "./account-activity.service";
 import { AccountAccessService } from "./account-access.service";
+import { AccountImportService } from "./account-import.service";
 import { AccountPasswordService } from "./account-password.service";
 import { AuthPasswordController } from "./auth-password.controller";
 import { AuthSessionsController } from "./auth-sessions.controller";
@@ -14,7 +15,7 @@ import { WebServiceGuard } from "./web-service.guard";
 @Module({
   imports: [AuthModule, AdminSettingsModule, TwoFactorModule],
   controllers: [AccountAccessController, AuthPasswordController, AuthSessionsController],
-  providers: [AccountAccessService, AccountActivityService, AccountPasswordService, LoginActivityService, WebServiceGuard],
+  providers: [AccountAccessService, AccountActivityService, AccountImportService, AccountPasswordService, LoginActivityService, WebServiceGuard],
   exports: [AccountAccessService]
 })
 export class AccountAccessModule {}

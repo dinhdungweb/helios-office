@@ -1,0 +1,106 @@
+.title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+.file.file {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  height: 64px;
+}
+.chosen {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 42px;
+  margin: 10px 0 0;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.chosen button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.group.group {
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: 20px;
+}
+.group b,
+.password b {
+  color: var(--color-danger);
+  font-weight: 400;
+}
+.options {
+  display: grid;
+  gap: 14px;
+  margin: 14px 0 18px;
+  padding: 0;
+  border: 0;
+}
+.options legend {
+  margin-bottom: 14px;
+  padding: 0;
+}
+.options label span {
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+.password.password {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 32px;
+}
+.password input[type="password"] {
+  text-align: left;
+}
+.password input:disabled {
+  background: var(--color-surface-strong);
+}
+.error {
+  color: var(--color-danger);
+}
+.error a {
+  text-decoration: underline;
+}
+.result.result {
+  min-width: 640px;
+}
+.result th:first-child {
+  width: 90px;
+}
+.result th:nth-child(2) {
+  width: 140px;
+}
+.fail {
+  border: 0;
+  cursor: pointer;
+}
+.errors {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: normal;
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-popover);
+}
+.errors > span {
+  display: block;
+}

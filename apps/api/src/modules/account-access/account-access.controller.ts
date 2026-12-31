@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { DataScopeService } from "../../common/data-scope/data-scope.service";
 import { CurrentUser } from "../auth/current-user.decorator";
@@ -16,6 +16,8 @@ import {
   UpdateUserAccountDto
 } from "./account-access.dto";
 import { AccountAccessService } from "./account-access.service";
+import { ImportAccountsDto } from "./account-import.dto";
+import { AccountImportService } from "./account-import.service";
 import { ResetAccountPasswordDto } from "./account-password.dto";
 import { AccountPasswordService } from "./account-password.service";
 import { AccountActivityService } from "./account-activity.service";
@@ -35,7 +37,8 @@ export class AccountAccessController {
     private readonly passwords: AccountPasswordService,
     private readonly loginActivity: LoginActivityService,
     private readonly twoFactor: TwoFactorService,
-    private readonly activity: AccountActivityService
+    private readonly activity: AccountActivityService,
+    private readonly imports: AccountImportService
   ) {}
 
   @Get("summary")
@@ -60,6 +63,19 @@ export class AccountAccessController {
   @ApiOkResponse({ description: "Create a user account and optionally bind it to an employee." })
   createAccount(@Body() body: CreateUserAccountDto, @CurrentUser() user: AuthenticatedUser) {
     return this.accountAccessService.createAccount(body, user.account?.employeeId ?? undefined);
+  }
+
+  @Post("accounts/import")
+  @HttpCode(200)
+  @ApiOkResponse({ description: "Activate up to 20 employees with chosen usernames; pass the returned job to add the next rows of the same file." })
+  importAccounts(@Body() body: ImportAccountsDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.imports.importRows(user, body);
+  }
+
+  @Get("accounts/import/:job")
+  @ApiOkResponse({ description: "Result of the caller's own import, row by row." })
+  findAccountImport(@Param("job", ParseUUIDPipe) job: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.imports.findImport(user, job);
   }
 
   @Get("accounts/:id")

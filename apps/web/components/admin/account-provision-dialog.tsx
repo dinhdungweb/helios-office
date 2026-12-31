@@ -23,7 +23,7 @@ function suggestUsername(employee?: AccountProvisionEmployee) {
   return ((words.pop() || "user") + words.map((word) => word[0]).join("")).slice(0, 60);
 }
 
-function getDefaultGroupId(groups: PermissionGroup[]) {
+export function defaultAccountGroupId(groups: PermissionGroup[]) {
   return groups.find((group) => group.id === "grp-employees")?.id ?? groups.find((group) => group.role === "user")?.id ?? "";
 }
 
@@ -35,7 +35,7 @@ function DialogForm({ employees, groups, permissions = [], onClose, onSuccess }:
   const [employeeId, setEmployeeId] = useState(employees[0]?.id ?? "");
   const employee = employees.find((item) => item.id === employeeId);
   const assignableGroups = groups.filter((group) => group.status === "active" && group.role === "user");
-  const [groupId, setGroupId] = useState(getDefaultGroupId(assignableGroups));
+  const [groupId, setGroupId] = useState(defaultAccountGroupId(assignableGroups));
   const group = assignableGroups.find(({ id }) => id === groupId);
   const [autoUsername, setAutoUsername] = useState(true);
   const [randomPassword, setRandomPassword] = useState(true);

@@ -378,6 +378,37 @@ export async function createAccount(
   });
 }
 
+export type AccountImportPart = {
+  job?: string;
+  permissionGroupId: string;
+  randomPassword: boolean;
+  sendInviteEmail: boolean;
+  password?: string;
+  rows: { username: string; employee: string }[];
+};
+
+export type AccountImportResult = {
+  job: string;
+  name: string;
+  started: string;
+  ended: string;
+  success: number;
+  total: number;
+  rows: { username: string; employee: string; errors: string[] }[];
+};
+
+export async function importAccounts(part: AccountImportPart) {
+  return requestJson<{ job: string }>("/account-access/accounts/import", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(part)
+  });
+}
+
+export async function getAccountImport(job: string) {
+  return requestJson<AccountImportResult>(`/account-access/accounts/import/${encodeURIComponent(job)}`);
+}
+
 export async function updateAccount(accountId: string, payload: AccountMutationPayload) {
   return requestJson<unknown>(`/account-access/accounts/${accountId}`, {
     method: "PATCH",

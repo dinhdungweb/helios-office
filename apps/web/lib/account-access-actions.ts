@@ -8,11 +8,13 @@ import {
   createAccount,
   createPermissionGroup,
   deletePermissionGroup,
+  importAccounts,
   resendAccountInvite,
   restorePermissionGroup,
   updateAccount,
   updateAccountPermissionOverrides,
   updatePermissionGroup,
+  type AccountImportPart,
   type AccountLifecycleStatus,
   type AccountMutationPayload,
   type AccountRole,
@@ -208,6 +210,18 @@ export async function createAccountAction(_state: AccountFormState, formData: Fo
       ok: false,
       error: error instanceof Error ? error.message : accountFormInitialError
     };
+  }
+}
+
+// One part of an Excel file; the caller passes the returned job with the next part.
+export async function importAccountsAction(part: AccountImportPart): Promise<{ ok: true; job: string } | { ok: false; error: string }> {
+  try {
+    const { job } = await importAccounts(part);
+    revalidatePath("/admin/settings/accounts");
+    revalidatePath("/apps/personnel-profile-profile");
+    return { ok: true, job };
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : accountFormInitialError };
   }
 }
 

@@ -10,7 +10,7 @@ import { matches, readCriteria } from "@/components/attendance/days-off-search";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { ListPagination } from "@/components/ui/list-pagination";
 import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
-import { CheckCircle, GearSix } from "@/lib/icons";
+import { CheckCircle, GearSix, UploadSimple } from "@/lib/icons";
 import type { AccountAccessData, AccountProvisionEmployee } from "@/lib/account-access-api";
 
 type ColumnKey = "code" | "name" | "department" | "title" | "email" | "createdAt";
@@ -84,6 +84,8 @@ export function UnprovisionedEmployeesBoard({ data, onSelecting }: {
         <ListPagination ariaLabel="Trang nhân sự chưa kích hoạt" currentPage={safePage} pageCount={pageCount} onPageChange={setPage} />
       </div>
       {chosen.length ? null : <ResponsiveToolbarActionMenu ariaLabel="Mở menu thao tác người dùng" actions={[{
+        key: "import", href: "/admin/settings/accounts/import", icon: <UploadSimple size={16} weight="duotone" aria-hidden="true" />, label: "Import"
+      }, {
         key: "settings", href: "/admin/settings/system", icon: <GearSix size={16} weight="duotone" aria-hidden="true" />, label: "Cài đặt"
       }]} />}
     </section>
