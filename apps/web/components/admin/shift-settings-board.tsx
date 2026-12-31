@@ -11,6 +11,7 @@ import { Export, Plus, Trash, X } from "@/lib/icons";
 import { shiftHours, overtimeUnits, mainShiftHours } from "@/lib/shift-duration";
 import { ShiftImportMenu } from "./shift-import-menu";
 import styles from "./shift-settings-board.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const LATE_MODE_LABELS = { full: "Tính toàn bộ phút", excess: "Chỉ tính phần vượt ngưỡng" } as const;
 const MISSING_LABELS = { pending: "0 công, chờ giải trình", half: "Nửa công", scheduled: "Lấy giờ chuẩn của ca" } as const;
@@ -637,13 +638,13 @@ export function ShiftSettingsBoard({ data }: { data: ShiftSettingsData }) {
           title={blocked ? "Ca mặc định hoặc đã phân công không thể xóa" : undefined}
           onClick={removeChosen}><Trash size={15} aria-hidden="true"/>Xóa</button> :
           <h2 id="shift-page-title" className={styles.tab}>Ca làm việc</h2>}
-        <div className={styles.tools}><button className={styles.tool} type="button" onClick={() => setEditing("new")}>
+        <ToolbarMenu className={styles.tools}><button className={styles.tool} type="button" onClick={() => setEditing("new")}>
           <Plus size={15} aria-hidden="true" />
           Tạo mới
         </button>
         <button type="button" className={styles.tool} disabled={!data.shifts.length} onClick={()=>void exportShiftRows(data).catch(()=>setMessage("Không thể xuất danh sách ca."))}>
           <Export size={15} aria-hidden="true"/>Export
-        </button><ShiftImportMenu/></div>
+        </button><ShiftImportMenu/></ToolbarMenu>
       </header>
       {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}
 

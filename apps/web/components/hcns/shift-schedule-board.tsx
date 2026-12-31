@@ -18,6 +18,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ListPagination } from "@/components/ui/list-pagination";
 import { StateBlock } from "@/components/ui/primitives";
 import { addCalendarDays, type ScheduleCell, type ScheduleData, type ScheduleShift } from "@/lib/shift-format";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 // Trial shows 50 people per page and restarts TT on each one.
 const PAGE_SIZE = 50;
@@ -135,7 +136,7 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
           {grid.progress !== undefined && <p>Tiến trình tính công: {grid.progress}%</p>}
           {departmentId && <p>{departments.find((department) => department.id === departmentId)?.name}</p>}
         </div>
-        <div className={planning.actions} role="group" aria-label="Thao tác phân ca">
+        <ToolbarMenu className={planning.actions} role="group" aria-label="Thao tác phân ca">
           <PlanningMenu className={styles.viewPicker} label="Xem theo" icon={<Eye size={15} aria-hidden="true" />}>
             <Link href={href(grid.from, view, "", "") as Route} aria-current={!templateId && !departmentId ? "page" : undefined}>Toàn công ty</Link>
             {templates.map(({ id, name }) => <Link key={id} href={href(grid.from, view, id, "") as Route} aria-current={templateId === id && !departmentId ? "page" : undefined}>{name}</Link>)}
@@ -147,7 +148,7 @@ export function ShiftScheduleBoard({ data, departmentId, view, q, canManage, tem
           <button className={ui.action} type="button" title="Xuất file bảng phân công" disabled={exporting} onClick={doExport}><Export size={15} />{exporting ? "Đang xuất..." : "Export"}</button>
           {exportError && <span role="alert">{exportError}</span>}
           {canManage && <Link className={ui.action} href="/user/attendance/settings/shifts"><GearSix size={15} />Cài đặt</Link>}
-        </div>
+        </ToolbarMenu>
       </div>
       <div className={machine.mobileSearch}>{search}</div>
       <div className={`${planning.pageNav} ${planning.recordTools} ${styles.recordBar}`}><span>Hiển thị {employees.length ? `${firstRow + 1} - ${firstRow + pageEmployees.length}` : "0"} / {employees.length} bản ghi</span>{pageCount > 1 && <ListPagination ariaLabel="Chọn trang phân ca" currentPage={page} pageCount={pageCount} onPageChange={goToPage} />}</div>

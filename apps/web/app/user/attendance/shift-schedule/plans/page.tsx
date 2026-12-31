@@ -22,6 +22,7 @@ import { readShiftPlanPreference, saveShiftPlanPreference } from "@/lib/shift-pl
 import { PLAN_KINDS, SHIFT_PLANS_PATH, SHIFT_SETUP_PERMISSION, canDeleteShiftPlan, canEditShiftPlan, isRejectedShiftPlan, planningHref, shiftPlanDecision, shiftPlanStatus, type PlanList } from "@/lib/shift-planning";
 import { fetchPlanning } from "@/lib/shift-planning-api";
 import { PLAN_SEARCH_DEFAULTS, planSearchFields } from "@/lib/shift-search-fields";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const SHORTCUTS = "attendance.shift-plans.shortcuts";
 // Trial leaves these out of the "Chưa Duyệt" tab.
@@ -98,7 +99,7 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
               <AttendanceListLayout reorder savePreference={saveShiftPlanPreference} columns={PLAN_COLUMNS.map(({ key, label, width, required, sort, defaultHidden }) => ({ key, label, width, required, sort, defaultHidden }))} path={SHIFT_PLANS_PATH} fallbackSort="createdAt" />
               <ShiftPlanViewMenu path={SHIFT_PLANS_PATH} query={query.toString()} view={view} />
             </>}
-            trailing={<div className={styles.actions} aria-label="Công cụ phiếu phân ca" role="group">
+            trailing={<ToolbarMenu className={styles.actions} aria-label="Công cụ phiếu phân ca" role="group">
               <ShiftShortcuts scope={SHORTCUTS} path={SHIFT_PLANS_PATH} />
               <PlanExport query={apiQuery.toString()} columnKeys={columns.map(({ key }) => key)} />
               <PlanningMenu label="Import" icon={<FileImport size={16} aria-hidden="true" />}>
@@ -106,7 +107,7 @@ export default async function ShiftPlansPage({ searchParams }: { searchParams: P
                 <Link href="/user/attendance/shift-schedule/plans/import?kind=mobile">Import phân ca lưu động theo ngày</Link>
               </PlanningMenu>
               <PlanningSettingsLink />
-            </div>} />
+            </ToolbarMenu>} />
           <ShiftPlanRows>
             <div className={styles.tableWrap} tabIndex={0} aria-label="Danh sách phiếu phân ca, có thể cuộn ngang">
               <table className={`${styles.table} ${styles.planTable}`} style={{ minWidth: width }}>

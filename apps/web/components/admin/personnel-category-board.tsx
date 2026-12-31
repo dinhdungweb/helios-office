@@ -12,6 +12,7 @@ import {exportCategory,PersonnelCategoryImportMenu} from "./personnel-category-i
 import {PersonnelCategoryHistoryDialog} from "./personnel-category-history";
 import {PersonnelCategoryTabs} from "./personnel-category-tabs";
 import css from "./minimum-wage-regions.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 // HR-24: Trial Cài đặt hồ sơ → Trình độ học vấn and Loại chứng chỉ, same actions as Lương tối thiểu vùng.
 type Kind="receives"|"degree"|"certificate";
@@ -86,9 +87,9 @@ export function PersonnelCategoryBoard({kind}:{kind:Kind}){
  };
  const columns=text.head.length+1,visibleSelected=data?.items.filter(item=>selected.has(item.id)).length??0;
  return <section className={css.panel} aria-label={text.noun} aria-busy={saving||!data&&!error}>
-  <div className={css.toolbar}><PersonnelCategoryTabs active={kind}/>{data?.canManage&&<div className={css.tools}>
+  <div className={css.toolbar}><PersonnelCategoryTabs active={kind}/>{data?.canManage&&<ToolbarMenu className={css.tools}>
   {kind==="receives"&&visibleSelected>0&&<button type="button" className="text-button" disabled={saving} onClick={()=>setDeleting(data.items.filter(row=>selected.has(row.id)))}><Trash size={16}/>Xóa ({visibleSelected})</button>}
-  <button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button><button type="button" className="text-button" disabled={exporting} onClick={()=>{setExporting(true);void exportCategory(kind,data.items).catch(()=>setError("Không xuất được danh sách.")).finally(()=>setExporting(false));}}><Export size={16}/>Export</button><PersonnelCategoryImportMenu kind={kind} className="text-button"/></div>}</div>
+  <button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button><button type="button" className="text-button" disabled={exporting} onClick={()=>{setExporting(true);void exportCategory(kind,data.items).catch(()=>setError("Không xuất được danh sách.")).finally(()=>setExporting(false));}}><Export size={16}/>Export</button><PersonnelCategoryImportMenu kind={kind} className="text-button"/></ToolbarMenu>}</div>
   {error&&<p role="alert" className={css.error}>{error}<button type="button" className="text-button" onClick={()=>void load()}>Thử lại</button></p>}
   {notice&&<p role="status" className="export-status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap}><table className={css.table}>

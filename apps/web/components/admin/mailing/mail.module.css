@@ -266,10 +266,11 @@
   gap: 24px;
   border-bottom: 0;
 }
-.tools > button {
+.tools > button,
+.tools > div > button {
   min-height: 32px;
 }
-.tools > button:last-child {
+.tools > div > button {
   font-size: 12px;
 }
 .tools svg {
@@ -2750,7 +2751,7 @@ tr:hover .more,
 .main[data-history="true"] .tabStrip a {white-space:nowrap;flex:none}
 .main[data-history="true"] .tools {gap:12px;padding:0 16px}
 .main[data-history="true"] .tools > span {margin-right:8px}
-.main[data-history="true"] .tools > .resendLink {padding:0 8px}
+.main[data-history="true"] .tools .resendLink {padding:0 8px}
 .historyControls {display:flex;position:relative;gap:11px;margin-right:0;flex:none}
 .historyControls > button {width:32px;height:32px;color:var(--muted);border-radius:6px}
 .historyControls > button:hover,.historyControls > button[aria-expanded="true"] {background:var(--wash)}

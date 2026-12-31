@@ -42,3 +42,5 @@
 
 .page>.settings{margin-top:0}
 .settings>p[role=status],.settings>p[role=alert]{padding:0 16px}
+
+@media(max-width:620px){.toolbarActions{flex:none;gap:4px}.filter>button{min-width:34px;min-height:34px;padding:0;justify-content:center;border:0;background:none}.filter>button>span{display:none}}

@@ -20,6 +20,7 @@ import styles from "./requests-board.module.css";
 import { RequestLabelFilter, RequestRowLabels } from "./request-labels";
 import { RequestListSearch } from "./request-list-search";
 import { StatusBadge } from "./request-status-badge";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 export type RequestWorkspaceTab = {
   key: RequestTabName; label: string; box: RequestBox; status?: string; group?: string;
@@ -225,7 +226,7 @@ export function RequestsBoard({ params, active, tabs, list, listError, canViewAl
               : <button type="button" className={styles.tool} disabled aria-label="Trang sau"><CaretRight size={16} /></button>}
           </>}
         </div>
-        {!selectedRows.length && <div className={styles.actions}>
+        {!selectedRows.length && <ToolbarMenu className={styles.actions}>
           <Menu label="Chọn năm" end trigger={<><CalendarBlank size={15} />{year}<CaretDown size={12} /></>}>
             {years.map((value) => <Link key={value} href={requestUrl(params, { year: String(value), page: undefined,
               request: undefined, tab: undefined })} prefetch={false} scroll={false} aria-current={value === year ? "true" : undefined}>{value}</Link>)}
@@ -240,7 +241,7 @@ export function RequestsBoard({ params, active, tabs, list, listError, canViewAl
           {canViewAll && <button type="button" className={styles.tool} disabled title="Helios chưa hỗ trợ nhập đơn hàng loạt"><FileImport size={15} /> Import</button>}
           <button type="button" className={styles.tool} onClick={() => download(false)} disabled={exporting || !list?.total}><Export size={15} />{exporting ? "Đang xuất…" : "Export"}</button>
           {settingsHref && <Link className={styles.tool} href={settingsHref as Route}><GearSix size={15} /> Cài đặt</Link>}
-        </div>}
+        </ToolbarMenu>}
       </section>
 
       {listError && <p className="requests-error" role="alert">{listError}</p>}

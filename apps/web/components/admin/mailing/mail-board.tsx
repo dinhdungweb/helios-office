@@ -44,6 +44,7 @@ import { HistoryControls, useHistoryLayout, mailColumns, HistoryPreview } from "
 import { historyUrl, readView, propertyUrl, sortFields, historyFields } from "./history-view";
 import { ListPagination } from "@/components/ui/list-pagination";
 import css from "./mail.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 function Navigation({ area }: { area: Area }) {
   return (
@@ -468,12 +469,13 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
           </>
         )}
         <i />
-        {history && data.admin && (
+        {data.admin && <ToolbarMenu>
+        {history && (
           <a href={resendPath} className={css.resendLink}>
             <GearSix size={14} /> Cài đặt
           </a>
         )}
-        {!history && data.admin && (
+        {!history && (
           <button
             disabled={!filtered.length}
             onClick={() =>
@@ -488,6 +490,7 @@ export function MailBoard({ area, mode, params, data, templates, history, page, 
             <FileDownload size={15} /> Export
           </button>
         )}
+        </ToolbarMenu>}
       </div>
       <div
         className={css.grid}

@@ -11,6 +11,7 @@ import {EmploymentReasonHistoryDialog} from "./employment-reason-history";
 import {Choice,FieldLabel,Targets,namesOf,person,reasonDate as date,yesNo,type Option} from "./request-reason-fields";
 import {RequestReasonTabs} from "./request-reason-tabs";
 import css from "./employment-reasons.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type Catalogs=LeaveReasonCatalog["catalogs"];
 const statuses:Option[]=[{value:"active",label:"Hoạt động"},{value:"archived",label:"Không hoạt động"}];
@@ -157,7 +158,7 @@ export function LeaveReasonsBoard({initial,initialError,search,canManageAbsence,
  const toggle=(id:string,checked:boolean)=>setSelected(previous=>{const next=new Set(previous);if(checked)next.add(id);else next.delete(id);return next;});
  const pick=(action:(type:LeaveReason)=>void)=>()=>{action(menu.menu!.row);menu.close();};
  return <section className={css.panel} aria-label="Lý do xin nghỉ" aria-busy={loading}>
-  <header className={css.toolbar}><RequestReasonTabs active="leave" absence={canManageAbsence} employment={canManageEmployment}/><button type="button" className="text-button" disabled={!data} onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button></header>
+  <header className={css.toolbar}><RequestReasonTabs active="leave" absence={canManageAbsence} employment={canManageEmployment}/><ToolbarMenu><button type="button" className="text-button" disabled={!data} onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button></ToolbarMenu></header>
   {error&&<p role="alert" className={css.error}>{error}<button type="button" className="text-button" disabled={loading} onClick={()=>startLoading(reload)}>Thử lại</button></p>}
   {notice&&<p className="export-status" role="status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap} tabIndex={0} aria-label="Bảng lý do xin nghỉ, cuộn ngang để xem đủ cột"><table className={`${css.table} ${css.singleLine}`}>

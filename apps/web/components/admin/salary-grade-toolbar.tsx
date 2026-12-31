@@ -6,6 +6,7 @@ import { Login, Logout, PlusCircle, Trash } from "@/lib/icons";
 import { exportGrades } from "@/lib/personnel-grade-actions";
 import catalog from "./minimum-wage-regions.module.css";
 import css from "./salary-grade-io.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 export const gradeBase = "/admin/settings/salary-grades";
 
@@ -44,7 +45,7 @@ export function GradeToolbar({ title, create, remove, selected = [], disabled }:
         : <nav className={catalog.tabs} aria-label="Ngạch bậc lương">
           <span className={catalog.tab} aria-current="page">Ngạch bậc lương</span>
         </nav>}
-      <div className={css.actions}>
+      <ToolbarMenu className={css.actions}>
         {create && <Button variant="text" disabled={locked} onClick={create}><PlusCircle size={16}/>Tạo mới</Button>}
         <div className={css.dropdown} onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -60,7 +61,7 @@ export function GradeToolbar({ title, create, remove, selected = [], disabled }:
           </nav>}
         </div>
         <Button variant="text" disabled={locked} onClick={download} title="Xuất toàn bộ ngạch bậc lương"><Logout size={16} aria-hidden="true"/>{pending ? "Đang xuất…" : "Export"}</Button>
-      </div>
+      </ToolbarMenu>
     </header>
     {error && <p className={catalog.error} role="alert">{error}</p>}
   </>;

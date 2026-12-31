@@ -14,6 +14,7 @@ import type { TwoFactorStatus } from "@/lib/two-factor-actions";
 import catalog from "./payroll-settings-catalog.module.css";
 import detail from "./payroll-detail.module.css";
 import styles from "./payroll-list.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const monthLabel = (month: string) => month.split("-").reverse().join("/");
 const reportUrl = (id: string) => `${payrollConsolidationsPath}?id=${encodeURIComponent(id)}` as const;
@@ -62,7 +63,7 @@ export function PayrollConsolidations({ data }: { data: ConsolidationScreen }) {
     <div className={styles.tabs}><span className={styles.listTab} aria-current="page">Tất cả ({data.reports.length})</span></div>
     <div className={styles.toolbar}>
       <span>{data.reports.length} bản ghi</span>
-      <div className={styles.actions}><button type="button" className={styles.toolbarButton} onClick={open}><Plus size={16} /> Tạo bảng tổng hợp</button></div>
+      <ToolbarMenu className={styles.actions}><button type="button" className={styles.toolbarButton} onClick={open}><Plus size={16} /> Tạo bảng tổng hợp</button></ToolbarMenu>
     </div>
     <div className={styles.tableArea}>
       {data.reports.length ? <ResponsiveTable label="Danh sách bảng lương tổng hợp">

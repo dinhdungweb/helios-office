@@ -18,6 +18,7 @@ import styles from "./automatic-attendance.module.css";
 import { MACHINE_ACTIONS, MachineActionConfiguration, useMachineActions } from "./attendance-machine-actions";
 import machine from "./attendance-machines.module.css";
 import sub from "./attendance-subreport.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const LIST_COLUMNS:readonly ListColumn[]=[{key:"code",label:"Mã NV",width:243,required:true,sort:"code"},{key:"name",label:"Họ và tên",width:304,required:true,sort:"fullName"},{key:"start",label:"Bắt đầu",width:153,sort:"startDate"},{key:"end",label:"Kết thúc",width:153,sort:"endDate"},{key:"department",label:"Phòng ban",width:346,sort:"department"},{key:"position",label:"Vị trí",width:336,sort:"position"},{key:"title",label:"Chức danh",width:244,sort:"jobTitle"}];
 type Draft = { key: number; employeeId: string; startDate: string; endDate: string };
@@ -127,7 +128,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
         {data.pageCount > 1 && <><div className={styles.pageSelect}><FormSelect floating ariaLabel="Trang danh sách tự động" menuLabel="Trang" placeholder="Trang" value={String(data.page)} options={Array.from({length:Math.max(1,data.pageCount)},(_,i)=>({value:String(i+1),label:`Trang: ${pad(i+1)} / ${pad(Math.max(1,data.pageCount))}`}))} onValueChange={page=>router.push(href(Number(page)))}/></div>
         {data.page>1?<Link href={href(data.page-1)} aria-label="Trang trước"><CaretLeft size={16}/></Link>:<span aria-hidden="true"><CaretLeft size={16}/></span>}{data.page<data.pageCount?<Link href={href(data.page+1)} aria-label="Trang sau"><CaretRight size={16}/></Link>:<span aria-hidden="true"><CaretRight size={16}/></span>}</>}
       </div>
-      {!selected.length && <div className={styles.actions}>
+      {!selected.length && <ToolbarMenu className={styles.actions}>
         <MachineExport automatic className={sub.toolButton} params={exportParams} selection={false} />
         {canManage&&<details ref={importMenu} name="automatic-tools" className={styles.importMenu} onClick={importAction}>
           <summary><FileImport size={16} aria-hidden="true"/>Import</summary>
@@ -137,7 +138,7 @@ export function AutomaticAttendanceBoard({ data, people, canManage, query, filte
           </div>
         </details>}
         <Link className={sub.toolButton} href="/user/attendance/settings/shifts"><GearSix size={16} aria-hidden="true"/>Cài đặt</Link>
-      </div>}
+      </ToolbarMenu>}
     </div>
     <div className={viewMode==="split"&&detail?styles.splitLayout:undefined}>{!data.items.length ? <div role="status" className={styles.noRecords}>Không tìm thấy kết quả nào</div> : <div className={`${sub.tableWrap} ${styles.listWrap}`}><table className={`${sub.table} ${styles.listTable}`}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả bản ghi trên trang" checked={data.items.length > 0 && selected.length === data.items.length} onChange={e => setSelected(e.target.checked ? data.items.map(row => row.id) : [])} /></th>{head("code")}{head("name")}{head("start")}{head("end")}{head("department")}{head("position")}{head("title")}</tr></thead>
       <tbody>{data.items.map(row => <tr key={row.id} aria-selected={detail?.id===row.id||undefined} className={styles.pickRow} onClick={event=>{if((event.target as HTMLElement).closest("input,button,a"))return;pickRow(row);}} onContextMenu={event=>{if(!canManage)return;event.preventDefault();showRowMenu(row,event.clientX,event.clientY);}}><td><input type="checkbox" aria-label={`Chọn ${row.employee.code} ${date(row.startDate)}`} checked={selected.includes(row.id)} onChange={e => setSelected(s => e.target.checked ? [...s,row.id] : s.filter(id => id !== row.id))} /></td><td hidden={view.isHidden("code")} title={row.employee.code}>{row.employee.code}</td><td hidden={view.isHidden("name")} title={row.employee.fullName} className={styles.nameCell}>{row.employee.fullName}

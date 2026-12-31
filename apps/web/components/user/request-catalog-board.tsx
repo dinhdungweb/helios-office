@@ -12,6 +12,7 @@ import { RequestCatalogDialog, type ReasonCatalogKind } from "./request-catalog-
 import { namesOf, person, reasonDate } from "./request-reason-fields";
 import { REQUEST_REASON_TABS, RequestReasonTabs } from "./request-reason-tabs";
 import css from "./employment-reasons.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type Column = [string, (row: RequestCatalogItem, targets: RequestCatalogTargets) => ReactNode];
 const yes = (value?: boolean) => value ? "Có" : "Không";
@@ -75,7 +76,7 @@ export function RequestCatalogBoard({ kind, initial, targets, initialError, sear
   const pick = (action: (row: RequestCatalogItem) => void) => () => { action(menu.menu!.row); menu.close(); };
 
   return <section className={css.panel} aria-label={label} aria-busy={loading}>
-    <header className={css.toolbar}><RequestReasonTabs active={kind} absence /><button type="button" className="text-button" disabled={!items} onClick={() => setEditing({})}><Plus size={16} />Tạo mới</button></header>
+    <header className={css.toolbar}><RequestReasonTabs active={kind} absence /><ToolbarMenu><button type="button" className="text-button" disabled={!items} onClick={() => setEditing({})}><Plus size={16} />Tạo mới</button></ToolbarMenu></header>
     {error && <p role="alert" className={css.error}>{error}<button type="button" className="text-button" disabled={loading} onClick={() => startLoading(reload)}>Thử lại</button></p>}
     {notice && <p className="export-status" role="status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={() => setNotice("")}><X size={14} /></button></p>}
     <div className={css.tableWrap} tabIndex={0} aria-label={`Bảng ${label.toLocaleLowerCase("vi")}, cuộn ngang để xem đủ cột`}>

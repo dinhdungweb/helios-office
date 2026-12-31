@@ -13,6 +13,7 @@ import { SHIFT_REGISTRATIONS_PATH, SHIFT_SETUP_PERMISSION, planningMonth, type P
 import { addCalendarDays, monthRange } from "@/lib/shift-format";
 import { fetchPlanning } from "@/lib/shift-planning-api";
 import { REGISTRATION_SEARCH_DEFAULTS, registrationSearchFields } from "@/lib/shift-search-fields";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const SHORTCUTS = "attendance.shift-registrations.shortcuts";
 
@@ -48,12 +49,12 @@ export default async function ShiftRegistrationsPage({ searchParams }: { searchP
           <div className={styles.toolbarTitle}>
             <h2 className={styles.periodTitle}>Bảng đăng ký ca từ {formatDate(from)} đến {formatDate(to)}</h2>
           </div>
-          <div className={styles.actions} aria-label="Công cụ bảng đăng ký" role="group">
+          <ToolbarMenu className={styles.actions} aria-label="Công cụ bảng đăng ký" role="group">
             <RegistrationMonth key={month} month={month} query={query.toString()} />
             <ShiftShortcuts scope={SHORTCUTS} path={SHIFT_REGISTRATIONS_PATH} />
             <RegistrationExport query={query.toString()} />
             {(admin || keys.has(SHIFT_SETUP_PERMISSION)) && <PlanningSettingsLink />}
-          </div>
+          </ToolbarMenu>
         </div>
         <div className={machine.mobileSearch}>{search}</div>
         <PlanningPagination data={data} path={SHIFT_REGISTRATIONS_PATH} query={query} />

@@ -21,6 +21,7 @@ import {
 import { canExpandReport, checkReportPage, displayBatch, remainingReportRows, reportWorkbookName, reportPeriod, reportGrid, scrollingReports, punctualityCell, punctualityWidths } from "@/lib/attendance-report-display";
 import css from "./attendance-reports.module.css";
 import { BoardTemplateMenu } from "./board-template-menu";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type CatalogItem = AttendanceReportCatalog["items"][number];
 
@@ -118,7 +119,7 @@ export function AttendanceReportList({ catalog, accountId }: { catalog: Attendan
       <MachinePreferences fields={reportFields} sortFields={sortFields} columns={columns} defaults={defaultFields}
         save={next => update(next, sort, direction)} sort={sort} direction={direction} change={change} />
       {count > 0 && <span aria-live="polite">{selected.length ? <>Đã chọn <b>{selected.length}</b> bản ghi</> : <>Hiển thị {count ? `1 - ${count}` : 0} / {count} bản ghi</>}</span>}
-      {catalog.canManage && <Link href="/user/attendance/settings/shifts" className={css.toolButton}><GearSix size={14} /> Cài đặt</Link>}
+      {catalog.canManage && <ToolbarMenu><Link href="/user/attendance/settings/shifts" className={css.toolButton}><GearSix size={14} /> Cài đặt</Link></ToolbarMenu>}
     </header>
     <div className={css.tableWrap}>
       {count > 0 && <table className={css.catalog}>

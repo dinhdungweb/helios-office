@@ -12,6 +12,7 @@ import {EmploymentReasonHistoryDialog} from "./employment-reason-history";
 import {deleteAbsenceReasonAction,getAbsenceHistoryAction,getAbsenceCatalogAction,saveAbsenceReasonAction,type AbsenceReasonInput} from "@/lib/request-actions";
 import {RequestReasonTabs} from "./request-reason-tabs";
 import css from "./employment-reasons.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type CatalogRow=EmploymentReason & Partial<AbsenceReasonInput>;
 const periodLabels={week:"Lần/Tuần",month:"Lần/Tháng",year:"Lần/Năm"};
@@ -64,7 +65,7 @@ export function EmploymentReasonsBoard({initial,initialError,search,absence=fals
  const labels=(ids:string[],catalog:{id:string;name:string}[])=>ids.map(id=>catalog.find(row=>row.id===id)?.name??"--").join(", ")||"--";
  const selectedCount=rows.filter(row=>selected.has(row.id)).length;
  return <section className={css.panel} aria-label={absence?"Lý do vắng mặt":"Lý do đơn thôi việc"} aria-busy={loading}>
-  <header className={css.toolbar}><RequestReasonTabs active={absence?"absence":"employment"} absence={canManageAbsence||absence}/>{data?.canManage&&<button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button>}</header>
+  <header className={css.toolbar}><RequestReasonTabs active={absence?"absence":"employment"} absence={canManageAbsence||absence}/>{data?.canManage&&<ToolbarMenu><button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button></ToolbarMenu>}</header>
   {error&&<p role="alert" className={css.error}>{error}<button type="button" className="text-button" disabled={loading} onClick={()=>startLoading(reload)}>Thử lại</button></p>}
   {notice&&<p className="export-status" role="status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap} tabIndex={0} aria-label={absence?"Bảng lý do vắng mặt":"Bảng lý do thôi việc, cuộn ngang để xem đủ cột"}><table className={css.table}><thead><tr><th><input type="checkbox" aria-label="Chọn tất cả lý do trên trang" checked={!!rows.length&&selectedCount===rows.length} ref={element=>{if(element)element.indeterminate=selectedCount>0&&selectedCount<rows.length;}} onChange={event=>setSelected(new Set(event.target.checked?rows.map(row=>row.id):[]))}/></th>{['Trạng thái','Lý do',...(absence?['Số lượng đơn tối đa','Yêu cầu chốt','Tính công']:[]),'Mô tả','Phòng ban áp dụng','Vị trí áp dụng','Người áp dụng','Người tạo','Ngày tạo','Người cập nhật','Ngày cập nhật'].map(label=><th key={label}>{label}</th>)}</tr></thead>

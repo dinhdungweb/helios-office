@@ -67,3 +67,11 @@
 .templateDialog .conditionHead small{margin-left:8px}
 .templateDialog .formField :global(.form-select){width:100%;min-width:0}
 @media(max-width:490px){.sourceFields{grid-template-columns:1fr;gap:18px}}
+
+/* Phones: one row of tabs that scrolls sideways. */
+@media (max-width: 620px) {
+  .bar { min-width: 0; gap: 16px; }
+  .menu { flex: none; }
+  .tabs { min-width: 0; overflow: auto hidden; scrollbar-width: none; }
+  .tabs a { white-space: nowrap; }
+}

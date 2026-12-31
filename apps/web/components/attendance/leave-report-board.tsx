@@ -42,6 +42,7 @@ import {
 } from "@/lib/leave-report-format";
 import { LeaveReportSearch } from "./leave-report-search";
 import styles from "./leave-reports.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 const number = (n: number) =>
   new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(n);
 const PATH = "/user/attendance/leave-balances";
@@ -435,7 +436,7 @@ export function LeaveReportBoard({
     <main className={styles.page} aria-label="Bảng tổng hợp phép">
       <header className={styles.toolbar}>
         <span>{heading}</span>
-        <div className={styles.toolbarActions}>
+        <ToolbarMenu className={styles.toolbarActions}>
           {!data.month && canAdjust ? (
             <details>
               <summary>
@@ -502,7 +503,7 @@ export function LeaveReportBoard({
               Cài đặt
             </Link>
           ) : null}
-        </div>
+        </ToolbarMenu>
       </header>
       <div className={styles.mobileSearch}>
         <LeaveReportSearch options={options} />

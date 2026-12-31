@@ -23,6 +23,7 @@ import type { JobLevelRecord, JobPositionRecord, JobTitleRecord, PositionTitleDa
 import type { PermissionGroup } from "@/lib/account-access-api";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import { Archive, ArchiveRestore, CaretDown, CaretRight, Export, FileText, PencilSimple, Plus, Trash, UploadSimple, X } from "@/lib/icons";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type CatalogKind = "position" | "title";
 type CatalogView = CatalogKind | "level";
@@ -459,7 +460,7 @@ function JobLevelCatalog({ data, query }: { data: PositionTitleData; query: stri
             </a>
           </div>
         )}
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setIsDialogOpen(true)}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Tạo mới
@@ -468,7 +469,7 @@ function JobLevelCatalog({ data, query }: { data: PositionTitleData; query: stri
             <Export size={16} weight="duotone" aria-hidden="true" />
             Export
           </button>
-        </div>
+        </ToolbarMenu>
       </header>
 
       {deleteMessage ? <p className="personnel-catalog-message is-error" role="alert">{deleteMessage}</p> : null}
@@ -692,7 +693,7 @@ export function PositionTitleSettingsBoard({
         ) : (
           <h2 id="personnel-catalog-title">Vị trí công việc</h2>
         )}
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setDialog({ mode: "create" })}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Tạo mới
@@ -709,7 +710,7 @@ export function PositionTitleSettingsBoard({
               </button>
             </>
           ) : null}
-        </div>
+        </ToolbarMenu>
       </header>
 
       {deleteMessage ? <p className="personnel-catalog-message is-error" role="alert">{deleteMessage}</p> : null}

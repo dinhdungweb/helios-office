@@ -7,6 +7,7 @@ import { ListPagination } from "@/components/ui/list-pagination";
 import { GearSix, Plus } from "@/lib/icons";
 import { RUN_STATUS_LABEL, formatShortDateTime, type WorkflowRunList, type WorkflowRunSummary } from "@/lib/workflows";
 import css from "./workflow.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const initials = (name?: string) => name?.split(" ").filter(Boolean).slice(-1)[0]?.[0]?.toUpperCase() ?? "?";
 
@@ -55,7 +56,7 @@ export function WorkflowRunListBoard({ data, view, query, error, admin = false }
       <ListPagination currentPage={page} pageCount={Math.ceil(total / size)} onPageChange={(next) => router.push(href({ page: next }))} />
       <span className={css.spacer} />
       <form action="/apps/work-process-process" role="search">{view !== "group" && <input type="hidden" name="view" value={view} />}<input className="form-input" type="search" name="q" defaultValue={query} placeholder="Tìm kiếm" aria-label="Tìm quy trình" /></form>
-      {admin && <Link className={css.toolLink} href={"/settings/work-task-settings-process_settings" as Route}><GearSix size={16} />Cài đặt</Link>}
+      {admin && <ToolbarMenu><Link className={css.toolLink} href={"/settings/work-task-settings-process_settings" as Route}><GearSix size={16} />Cài đặt</Link></ToolbarMenu>}
     </div>
     {error && <p className={css.error} role="alert">{error}</p>}
     <div className={css.card}>

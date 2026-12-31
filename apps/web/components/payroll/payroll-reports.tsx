@@ -21,6 +21,7 @@ import { payrollSettingsPath } from "@/lib/payroll-settings";
 import { payrollTaxAmount, payrollTaxPath } from "@/lib/payroll-tax";
 import { savePayrollReportViewers } from "@/lib/payroll-template-actions";
 import styles from "./payroll-reports.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const emptyHint = "Khi bỏ hết người xem, chỉ người quản lý bảng lương mới mở được báo cáo.";
 const listFields = [{ key: "title", label: "Tiêu đề", type: "char" }, { key: "viewers", label: "Người xem", type: "char" }];
@@ -50,8 +51,10 @@ export function PayrollReportList({ catalog, accountId }: { catalog: PayrollRepo
       <MachinePreferences fields={listFields} sortFields={listSorts} columns={columns} defaults={listDefaults}
         save={(next) => update(next, sort, direction)} sort={sort} direction={direction} change={change} />
       {items.length > 0 && <span aria-live="polite">{selected.length ? <>Đã chọn <b>{selected.length}</b> bản ghi</> : <>Hiển thị 1 - {items.length} / {items.length} bản ghi</>}</span>}
-      {canManage && <Link href={payrollConsolidationsPath as Route} className={css.toolButton}>Bảng lương tổng hợp</Link>}
-      {canManage && <Link href={payrollSettingsPath as Route} className={`${css.toolButton} ${styles.last}`}><GearSix size={14} aria-hidden="true" /> Cài đặt</Link>}
+      {canManage && <ToolbarMenu>
+      <Link href={payrollConsolidationsPath as Route} className={css.toolButton}>Bảng lương tổng hợp</Link>
+      <Link href={payrollSettingsPath as Route} className={`${css.toolButton} ${styles.last}`}><GearSix size={14} aria-hidden="true" /> Cài đặt</Link>
+      </ToolbarMenu>}
     </header>
     <div className={css.tableWrap}>
       {items.length ? <table className={css.catalog}>

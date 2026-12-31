@@ -471,6 +471,7 @@
 
 /* The top bar has no room for the search box here, so it gets its own row. */
 @media (max-width: 820px) {
+  .tabNav { scrollbar-width: none; }
   .phoneSearch {
     position: relative;
     z-index: 3;

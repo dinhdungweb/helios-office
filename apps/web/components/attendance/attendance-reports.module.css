@@ -21,7 +21,7 @@
   border-bottom: 1px solid var(--line);
 }
 .listHeader::before { content: ""; position: absolute; left: 0; top: 0; border: 6px solid transparent; border-top-color: var(--line); border-left-color: var(--line); }
-.listHeader > a { margin-left: auto; }
+.listHeader > :is(a, div) > a:first-child { margin-left: auto; }
 .listHeader b { color: var(--color-text-primary); }
 .reportHeader { min-height: 50px; justify-content: flex-end; }
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

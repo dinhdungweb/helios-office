@@ -11,6 +11,7 @@ import {createMinimumWageRegionsAction,deleteMinimumWageRegionAction,getMinimumW
 import {formatMinimumWageAmount} from "@/lib/minimum-wage-format";
 import {PersonnelCategoryHistoryDialog} from "./personnel-category-history";
 import css from "./minimum-wage-regions.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type EditorProps={item?:MinimumWageRegion;copyFrom?:MinimumWageRegion;onClose:()=>void;onSaved:()=>void};
 function RegionEditor({item,copyFrom,onClose,onSaved}:EditorProps){
@@ -59,7 +60,7 @@ export function MinimumWageRegionsBoard(){
  };
  const visibleSelected=data?.items.filter(item=>selected.has(item.id)).length??0;
  return <section className={css.panel} aria-label="Lương tối thiểu vùng" aria-busy={saving||!data&&!error}>
-  <div className={css.toolbar}><PersonnelCategoryTabs active="salary_areas"/>{data?.canManage&&<div className={css.tools}><button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button><button type="button" className="text-button" disabled={exporting} onClick={()=>{setExporting(true);void exportCategory("salary_areas",data.items).catch(()=>setError("Không xuất được danh sách lương tối thiểu vùng.")).finally(()=>setExporting(false));}}><Export size={16}/>Export</button><PersonnelCategoryImportMenu kind="salary_areas" className="text-button"/></div>}</div>
+  <div className={css.toolbar}><PersonnelCategoryTabs active="salary_areas"/>{data?.canManage&&<ToolbarMenu className={css.tools}><button type="button" className="text-button" onClick={()=>setEditing({})}><Plus size={16}/>Tạo mới</button><button type="button" className="text-button" disabled={exporting} onClick={()=>{setExporting(true);void exportCategory("salary_areas",data.items).catch(()=>setError("Không xuất được danh sách lương tối thiểu vùng.")).finally(()=>setExporting(false));}}><Export size={16}/>Export</button><PersonnelCategoryImportMenu kind="salary_areas" className="text-button"/></ToolbarMenu>}</div>
   {error&&<p role="alert" className={css.error}>{error}<button type="button" className="text-button" onClick={()=>void load()}>Thử lại</button></p>}
   {notice&&<p role="status" className="export-status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap}><table className={css.table}>

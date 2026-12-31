@@ -9,6 +9,7 @@ import { createWelfareBenefitAction, deleteWelfareBenefitsAction, type WelfareBe
 import type { WelfareBenefitData, WelfareBenefitRecord } from "@/lib/welfare-benefit-api";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import { Export, FileText, Plus, Trash, X } from "@/lib/icons";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type BenefitRow = {
   id: string;
@@ -235,7 +236,7 @@ export function WelfareBenefitSettingsBoard({ data, query = "" }: { data: Welfar
             <a aria-selected="false" href="/admin/settings/welfare-packages" role="tab">Gói phúc lợi</a>
           </div>
         )}
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setIsDialogOpen(true)}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Tạo mới
@@ -244,7 +245,7 @@ export function WelfareBenefitSettingsBoard({ data, query = "" }: { data: Welfar
             <Export size={16} weight="duotone" aria-hidden="true" />
             Export
           </button>
-        </div>
+        </ToolbarMenu>
       </header>
 
       {deleteMessage ? <p className="personnel-catalog-message is-error" role="alert">{deleteMessage}</p> : null}

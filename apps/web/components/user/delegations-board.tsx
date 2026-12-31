@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { cancelDelegationAction, createDelegationAction, endDelegationAction, searchDelegatesAction } from "@/lib/request-actions";
 import { DELEGABLE_REQUEST_TYPES, DELEGATION_STATE_LABEL, formatDate, type Delegation, type DelegationPerson } from "@/lib/request-format";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 function today() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -205,13 +206,13 @@ export function DelegationsBoard({
             </nav>
           ) : null}
         </div>
-        <div className="requests-toolbar-right">
+        <ToolbarMenu className="requests-toolbar-right">
           {me || canManage ? (
             <button className="primary-button" type="button" onClick={() => setCreating(true)} disabled={creating}>
               Tạo uỷ quyền
             </button>
           ) : null}
-        </div>
+        </ToolbarMenu>
       </header>
 
       {creating ? <CreateForm canManage={canManage} onDone={() => setCreating(false)} /> : null}

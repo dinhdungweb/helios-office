@@ -17,6 +17,7 @@ import { PlaceEditor, type Editor } from "./attendance-place-editor";
 import { PlaceImport } from "./attendance-place-import";
 import styles from "./shift-settings-board.module.css";
 import s from "./attendance-places.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type Data = Extract<AttendanceLocationData, { source: "api" }>;
 type Menu = { left: number; top: number; item?: Place; status?: boolean };
@@ -316,9 +317,9 @@ function PlaceBoard({ data, kind, view }: { data: Data; kind: PlaceKind; view: s
               </button>
             ))}
           </nav>
-          <div className={styles.tools}>
             <button
               className={styles.tool}
+              style={{ marginLeft: "auto" }}
               aria-label="Tìm kiếm"
               aria-expanded={search}
               onClick={() => {
@@ -329,12 +330,13 @@ function PlaceBoard({ data, kind, view }: { data: Data; kind: PlaceKind; view: s
             >
               <MagnifyingGlass size={15} />
             </button>
+          <ToolbarMenu className={styles.tools}>
             <button className={styles.tool} onClick={() => setEditor({ mode: "new" })} disabled={busy}>
               <PlusCircle size={15} />
               Tạo mới
             </button>
             {fileTools}
-          </div>
+          </ToolbarMenu>
         </header>
         {search ? (
           <input

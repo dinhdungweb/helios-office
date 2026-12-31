@@ -5,6 +5,7 @@ import { PayrollListControls, PayrollPagePicker, payrollListUrl, type ListColumn
 import styles from "./payroll-list.module.css";
 import { PayrollSelectionCount, PayrollSelectionSwitch } from "./payroll-cycle-selection";
 import { PayrollShortcutMenu } from "./payroll-cycle-shortcuts";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const pageSize = 50;
 
@@ -52,7 +53,7 @@ export function PayrollListLayout({ path, params, columns, info, actions, bulk, 
           {info.page < info.pages ? <a className="icon-button" href={href(info.page + 1)} aria-label="Trang sau"><CaretRight size={16} /></a> :
             <button type="button" className="icon-button" disabled aria-label="Trang sau"><CaretRight size={16} /></button>}
         </nav>
-        {actions && (bulk ? <PayrollSelectionSwitch selected={null}><div className={styles.actions}>{actions}</div></PayrollSelectionSwitch> : <div className={styles.actions}>{actions}</div>)}
+        {actions && (bulk ? <PayrollSelectionSwitch selected={null}><ToolbarMenu className={styles.actions}>{actions}</ToolbarMenu></PayrollSelectionSwitch> : <ToolbarMenu className={styles.actions}>{actions}</ToolbarMenu>)}
       </div>
       <div className={styles.tableArea}>{children}</div>
     </main>

@@ -17,6 +17,7 @@ import catalog from "./minimum-wage-regions.module.css";
 import grade from "./salary-grade-settings-board.module.css";
 import toolbar from "./salary-grade-io.module.css";
 import css from "./contract-catalog.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type Props = { kind: ContractCatalogKind; items: ContractCatalogItem[]; query?: string; error?: string };
 type Change =
@@ -85,10 +86,10 @@ export function ContractCatalogBoard({ kind, items, query = "", error }: Props) 
           <Trash size={16}/>Xóa
         </Button>
         : <nav className={catalog.tabs} aria-label={title}><span className={catalog.tab} aria-current="page">{title}</span></nav>}
-      <div className={toolbar.actions}>
+      <ToolbarMenu className={toolbar.actions}>
         <Button variant="text" disabled={pending || !!error} onClick={() => edit({})}><PlusCircle size={16}/>Tạo mới</Button>
         <CatalogTransfer kind={kind}/>
-      </div>
+      </ToolbarMenu>
     </header>
     {failure && <p role="alert" className="export-status is-error">{failure}
       <IconButton label="Đóng thông báo lỗi" onClick={() => setFailure("")}><X size={14}/></IconButton>

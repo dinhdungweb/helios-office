@@ -11,6 +11,7 @@ import { DaysOffModal, DaysOffExport, displayDate, RowActions, useDaysOffPage } 
 import { CompensationImport } from "./compensation-import";
 import ui from "./leave-reports.module.css";
 import s from "./days-off.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 type Numbers = {
   total: number;
   opening: number;
@@ -474,7 +475,7 @@ export function CompensationBoard({
     <main className={ui.page + " " + s.wrap}>
       <header className={ui.toolbar}>
         <strong>{title}</strong>
-        <div className={ui.toolbarActions}>
+        <ToolbarMenu className={ui.toolbarActions}>
           {person ? (
             <>
               <button disabled={pending} onClick={recalc}>
@@ -529,7 +530,7 @@ export function CompensationBoard({
             Xem theo {person || month ? "năm" : "tháng"}
           </Link>
           {!person && data.admin && settings}
-        </div>
+        </ToolbarMenu>
       </header>
       {person ? (
         <Detail data={data} previous={previous} />

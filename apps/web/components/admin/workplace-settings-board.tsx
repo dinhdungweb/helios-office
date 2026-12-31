@@ -9,6 +9,7 @@ import { createWorkplaceAction, deleteWorkplacesAction, type WorkplaceFormState 
 import type { WorkplaceData, WorkplaceDepartment, WorkplaceRecord } from "@/lib/workplace-api";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import { CaretDown, Export, FileText, MagnifyingGlass, Plus, Trash, UploadSimple } from "@/lib/icons";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const initialState: WorkplaceFormState = { ok: false };
 
@@ -248,7 +249,7 @@ export function WorkplaceSettingsBoard({ data, query = "" }: { data: WorkplaceDa
             </button>
           </div>
         ) : <h2 id="workplace-page-title">Nơi làm việc</h2>}
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setIsDialogOpen(true)}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Tạo mới
@@ -262,7 +263,7 @@ export function WorkplaceSettingsBoard({ data, query = "" }: { data: WorkplaceDa
             {isImporting ? "Đang import" : "Import"}
           </button>
           <input ref={fileInputRef} className="sr-only" type="file" accept=".csv,text/csv" onChange={importWorkplaces} />
-        </div>
+        </ToolbarMenu>
       </header>
 
       {deleteMessage ? <p className="personnel-catalog-message is-error" role="alert">{deleteMessage}</p> : null}

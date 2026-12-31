@@ -6,7 +6,7 @@
 .toolbar{display:flex;align-items:center;justify-content:space-between;min-height:50px;padding:0 16px;border-bottom:1px solid var(--color-border-subtle);gap:16px}
 .toolbar nav{display:flex;gap:20px;overflow:auto;align-items:center;min-height:50px;font-size:14px;color:var(--color-text-secondary)}
 .toolbar nav a{padding:16px 0 13px;white-space:nowrap}.toolbar nav .current{color:var(--color-accent-primary);border-bottom:2px solid var(--color-accent-primary)}
-.toolbar>button{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--color-text-secondary)}
+.toolbar>button,.toolbar>div>button{display:flex;flex:none;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--color-text-secondary)}
 .tableWrap{overflow:auto;flex:1;min-height:200px}.table{border-collapse:collapse;min-width:1600px;width:100%;font-size:14px;text-align:left}
 .table th{font-size:12px;font-weight:400;color:var(--color-text-secondary);height:44px;white-space:nowrap}.table td{height:55px}
 .table th,.table td{padding:8px 16px;border-bottom:1px solid var(--color-border-subtle)}.table input{width:18px;height:18px;accent-color:var(--color-accent-primary)}

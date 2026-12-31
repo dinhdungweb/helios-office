@@ -6,6 +6,7 @@ import { ModalDialog, StateBlock } from "@/components/ui/primitives";
 import { deleteStandardRuleAction, saveStandardRuleAction } from "@/lib/shift-actions";
 import { daysWithoutSundays, type StandardMode, type StandardRuleRecord, type StandardWorkdayData } from "@/lib/shift-format";
 import { Plus } from "@/lib/icons";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type Option = { id: string; name: string };
 
@@ -236,12 +237,12 @@ export function StandardWorkdayBoard({ data }: { data: StandardWorkdayData }) {
     <section className="personnel-catalog-panel shift-catalog-panel" aria-labelledby="standard-title">
       <header className="personnel-catalog-header">
         <h2 id="standard-title">Công chuẩn</h2>
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setEditing("new")}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Thêm nhóm
           </button>
-        </div>
+        </ToolbarMenu>
       </header>
       <p className="shift-catalog-hint">
         Số công chuẩn của tháng trên bảng chấm công, theo nhóm phòng ban × vị trí. Một người thuộc nhiều nhóm thì nhóm cụ thể hơn được dùng (phòng ban và vị trí → phòng ban → vị trí → tất cả).

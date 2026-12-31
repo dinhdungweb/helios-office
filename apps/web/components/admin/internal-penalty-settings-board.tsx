@@ -9,6 +9,7 @@ import { createInternalPenaltyAction, deleteInternalPenaltiesAction, type Intern
 import type { InternalPenaltyData, InternalPenaltyRecord } from "@/lib/internal-penalty-api";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import { Export, FileText, Plus, Trash, UploadSimple, X } from "@/lib/icons";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type PenaltyRow = {
   id: string;
@@ -284,7 +285,7 @@ export function InternalPenaltySettingsBoard({ data, query = "" }: { data: Inter
             </button>
           ) : null}
         </div>
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setIsDialogOpen(true)}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Tạo mới
@@ -298,7 +299,7 @@ export function InternalPenaltySettingsBoard({ data, query = "" }: { data: Inter
             {isImporting ? "Đang import" : "Import"}
           </button>
           <input ref={fileInputRef} className="sr-only" type="file" accept=".csv,text/csv" onChange={importPenalties} />
-        </div>
+        </ToolbarMenu>
       </header>
 
       {deleteMessage ? <p className="personnel-catalog-message is-error" role="alert">{deleteMessage}</p> : null}

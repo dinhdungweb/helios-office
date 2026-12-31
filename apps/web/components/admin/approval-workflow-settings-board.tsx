@@ -10,6 +10,7 @@ import { deleteApprovalWorkflowsAction, duplicateApprovalWorkflowAction, setAppr
 import type { ApprovalWorkflowData, ApprovalWorkflowRecord } from "@/lib/approval-workflow-api";
 import { REQUEST_WORKFLOW_OBJECT, REQUEST_WORKFLOW_TYPES } from "@/lib/approval-workflow-scope";
 import { Copy, DotsThree, FileText, PencilSimple, Plus, Trash, UserCircle } from "@/lib/icons";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const objectLabels: Record<string, string> = {
   [REQUEST_WORKFLOW_OBJECT]: "Đơn từ",
@@ -125,9 +126,11 @@ export function ApprovalWorkflowSettingsBoard({ data, query = "", payroll = fals
         ) : (
           <h2 id="approval-workflow-title"><Plus size={18} aria-hidden="true" /> Quy trình duyệt</h2>
         )}
+        <ToolbarMenu>
         <Link className="approval-workflow-create-link" href={`/admin/settings/approval-workflows/new${createObject ? `?object=${createObject}` : ""}`}>
           <Plus size={16} aria-hidden="true" /> Tạo mới
         </Link>
+        </ToolbarMenu>
       </header>
 
       {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}

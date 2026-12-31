@@ -12,6 +12,7 @@ import { displayDate, DaysOffExport, DaysOffModal, RowActions, useDaysOffPage } 
 import f from "./days-off-form.module.css";
 import ui from "./leave-reports.module.css";
 import s from "./days-off.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 type Day = HolidayList["rows"][number];
 const path = "/user/attendance/holidays";
 const types = {
@@ -327,7 +328,7 @@ export function HolidayListBoard({
     <main className={ui.page + " " + s.wrap}>
       <header className={ui.toolbar}>
         <span className={s.tab}>Tất cả ({rows.length})</span>
-        <div className={ui.toolbarActions}>
+        <ToolbarMenu className={ui.toolbarActions}>
           <DaysOffExport
             name="Danh sách ngày nghỉ"
             headers={headers}
@@ -339,7 +340,7 @@ export function HolidayListBoard({
               Cài đặt
             </Link>
           )}
-        </div>
+        </ToolbarMenu>
       </header>
       {pager}
       <div className={ui.tableMat}>

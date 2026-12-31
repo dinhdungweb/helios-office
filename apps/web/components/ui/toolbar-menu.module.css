@@ -1,0 +1,117 @@
+.trigger.trigger.trigger { display: none; }
+.plain { display: contents; }
+
+@media (max-width: 620px) {
+  /* The bar that holds the menu: one row, whatever it was before. */
+  :where(:has(> .trigger)) { position: relative; }
+  :has(> .trigger.trigger) {
+    flex-flow: row nowrap;
+    align-items: center;
+    gap: var(--space-5);
+    min-height: 46px;
+    padding: 0 var(--space-7);
+    overflow: visible;
+  }
+  :has(> .trigger.trigger) > :not(.trigger, .menu) { flex-shrink: 0; margin-block: 0; white-space: nowrap; }
+  /* Icons and paging keep their size. Only the record count, the title and the tabs give way. */
+  :has(> .trigger.trigger) > :is(div, h2, strong):has(+ .trigger) { flex: 1 1 auto; flex-wrap: nowrap; min-width: 0; padding-block: 0; }
+  :has(> .trigger.trigger) > div:has(+ .trigger) > :not(span, h2, p, nav, div) { flex-shrink: 0; }
+  :has(> .trigger.trigger) > span:not([aria-hidden]),
+  :has(> .trigger.trigger) > div:has(+ .trigger) > :is(span:not([aria-hidden]), h2, p) {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  :has(> .trigger.trigger) > nav:not([aria-label="Phân trang"]) {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: auto hidden;
+    scrollbar-width: none;
+  }
+
+  /* A search box takes the row above. */
+  :has(> .trigger.trigger):has(> form) { flex-wrap: wrap; padding-block: var(--space-6) 0; }
+  :has(> .trigger.trigger) > form { order: -1; flex: 1 0 100%; }
+  :has(> .trigger.trigger) > form input { width: 100%; }
+  :has(> .trigger.trigger):has(> form) > span:not([aria-hidden]) { flex: 1 1 40px; }
+
+  .trigger.trigger.trigger {
+    display: inline-grid;
+    flex: 0 0 34px;
+    place-items: center;
+    height: 34px;
+    margin: 0 0 0 auto;
+    padding: 0;
+    color: var(--color-text-secondary);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+  }
+  .trigger.trigger.trigger:is(:hover, [aria-expanded="true"]) { color: var(--color-text-primary); background: var(--color-surface-strong); }
+  .trigger.trigger.trigger:has(+ .menu:empty) { display: none; }
+
+  .menu.menu.menu {
+    position: absolute;
+    z-index: 90;
+    inset: calc(100% + var(--space-3)) var(--space-6) auto auto;
+    display: grid;
+    align-items: stretch;
+    justify-content: stretch;
+    gap: 0;
+    box-sizing: border-box;
+    width: min(260px, calc(100vw - 24px));
+    min-height: 0;
+    margin: 0;
+    padding: var(--space-4);
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-popover);
+    white-space: normal;
+  }
+  /* Closed is hidden, not removed: an action's dialog lives in here and must still show. */
+  .menu.menu.menu:not([data-open]) { visibility: hidden; }
+  .menu.menu :is(dialog, [role="dialog"]) { visibility: visible; }
+
+  .menu.menu > :not(dialog), .menu.menu > :not(dialog) > :is(button, a, details) { width: 100%; margin: 0; }
+  .menu.menu.menu > :is(a, button),
+  .menu.menu.menu > :not(dialog) > :is(a, button, summary),
+  .menu.menu.menu > :not(dialog) > details > summary,
+  .menu.menu.menu :global(.form-month-picker-trigger) {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-5);
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 38px;
+    height: auto;
+    padding: 0 var(--space-6);
+    color: var(--color-text-primary);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-sm);
+    line-height: var(--line-height-base);
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .menu.menu.menu > :is(a, button):hover,
+  .menu.menu.menu > * > :is(a, button, summary):hover { background: var(--color-surface-strong); }
+
+  /* A list inside an action opens in place, under it. */
+  .menu.menu.menu details[open] > :not(summary, form) {
+    position: static;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-height: 30vh;
+    padding: 0 0 0 var(--space-8);
+    border: 0;
+    box-shadow: none;
+    white-space: normal;
+  }
+}

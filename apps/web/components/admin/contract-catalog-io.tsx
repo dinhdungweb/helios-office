@@ -9,6 +9,7 @@ import { CatalogTransfer, ContractCatalogImport } from "./contract-catalog-trans
 import catalog from "./minimum-wage-regions.module.css";
 import css from "./salary-grade-io.module.css";
 import layout from "./contract-settings.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type Props = { kind: ContractCatalogKind; view: "import" | "history" | "detail"; id?: string };
 
@@ -33,7 +34,7 @@ export function ContractCatalogIO({ kind, view, id }: Props) {
     <section data-contract-catalog={kind} className={catalog.panel + " " + css.panel + " " + layout.contract} aria-label={title}>
       <header className={catalog.toolbar + " " + css.toolbar}>
         <h2>{title}</h2>
-        <div className={css.actions}><CatalogTransfer kind={kind}/></div>
+        <ToolbarMenu className={css.actions}><CatalogTransfer kind={kind}/></ToolbarMenu>
       </header>
       <div className={view === "detail" ? css.detail : css.content}>
         <CatalogContent kind={kind} view={view} id={id}/>

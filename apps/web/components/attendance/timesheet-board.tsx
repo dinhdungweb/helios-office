@@ -19,6 +19,7 @@ import { TimesheetSearch } from "./timesheet-controls";
 import { useAttendanceToolsMenu } from "./attendance-tools-menu";
 import styles from "./timesheet.module.css";
 import { TIMESHEET_IMPORTS, type TimesheetImportType } from "./timesheet-imports";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const TIMESHEET_IMPORT_MENU: TimesheetImportType[] = ["attendance-punches", "attendance-workdays", "attendance-punch-logs", "attendance-overtime-hours", "attendance-day-fields"];
 
@@ -359,7 +360,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
           </Link>
           <strong aria-current="page">Quản lý kỳ công tháng</strong>
         </nav>
-        <div className={styles.actions} role="group" aria-label="Thao tác kỳ công tháng">
+        <ToolbarMenu className={styles.actions} role="group" aria-label="Thao tác kỳ công tháng">
           <details className={styles.viewMenu} ref={viewMenuRef} onClick={viewMenuAction}>
             <summary><Eye size={15} aria-hidden="true" />Hiển thị</summary>
             <div style={{ left: 0, right: "auto" }}>
@@ -389,7 +390,7 @@ export function TimesheetBoard({ data, canConfirm, canEdit: canEditPermission, c
           <button className={styles.action} type="button" onClick={() => setHistoryOpen(true)}><Clock size={15} aria-hidden="true" />Lịch sử</button>
           {canConfirm && <Link className={styles.action} href="/user/attendance/timesheet/standard-workdays">Cài đặt công chuẩn</Link>}
           <Link className={styles.action} href="/user/attendance/settings/timekeeping"><GearSix size={15} aria-hidden="true" />Cài đặt</Link>
-        </div>
+        </ToolbarMenu>
         <div className={styles.mobileSearch}><TimesheetSearch month={sheet.month} department={departmentId} q={q} departments={data.departments} /></div>
       </div>
       <div className={styles.pagination} aria-label="Phân trang bảng chấm công">

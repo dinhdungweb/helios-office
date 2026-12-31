@@ -3906,22 +3906,6 @@
     justify-content: flex-end;
   }
 
-  .personnel-catalog-actions button {
-    justify-content: center;
-    width: 32px;
-    min-width: 32px;
-    min-height: 32px;
-    gap: 0;
-    overflow: hidden;
-    border-radius: var(--radius-sm);
-    font-size: 0;
-  }
-
-  .personnel-catalog-actions button:hover,
-  .personnel-catalog-actions button:focus-visible {
-    background: var(--color-surface-strong);
-  }
-
   .personnel-catalog-table {
     min-width: 980px;
   }
@@ -31793,4 +31777,16 @@ small {
   .leave-create-form .proposal-items-table tfoot tr { display: flex; align-items: center; justify-content: space-between; padding: var(--space-6) var(--space-7); }
   .leave-create-form .proposal-items-table tfoot :is(th, td) { width: auto; height: auto; padding: 0; border: 0; }
   .leave-create-form .proposal-items-table tfoot td:last-child { display: none; }
+}
+
+@media (max-width: 620px) {
+  .request-module-tabs { overflow: auto hidden; scrollbar-width: none; }
+  .request-module-tabs a { flex: none; white-space: nowrap; }
+}
+
+@media (max-width: 820px) {
+  .personnel-settings-topbar > span:empty { display: none; }
+}
+@media (max-width: 620px) {
+  .personnel-contract-list-strip { scrollbar-width: none; }
 }

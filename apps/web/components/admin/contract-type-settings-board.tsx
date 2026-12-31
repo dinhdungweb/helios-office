@@ -9,6 +9,7 @@ import { createContractTypesAction, deleteContractTypesAction } from "@/lib/cont
 import type { ContractType } from "@/lib/contracts";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import { Export, FileText, Plus, Trash, X } from "@/lib/icons";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 // CT-08 (Phase 4 task 5): contract types, laid out like the other personnel catalogs. The number of
 // months suggests a contract's end date; empty = open ended.
@@ -133,7 +134,7 @@ export function ContractTypeSettingsBoard({ types, error, query = "" }: { types:
             <a aria-selected="true" className="is-active" href="/admin/settings/contract-types" id="contract-type-title" role="tab">Loại hợp đồng</a>
           </div>
         )}
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setCreating(true)}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Tạo mới
@@ -142,7 +143,7 @@ export function ContractTypeSettingsBoard({ types, error, query = "" }: { types:
             <Export size={16} weight="duotone" aria-hidden="true" />
             Export
           </button>
-        </div>
+        </ToolbarMenu>
       </header>
 
       {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}

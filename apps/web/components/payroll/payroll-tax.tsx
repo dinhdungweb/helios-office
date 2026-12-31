@@ -10,6 +10,7 @@ import { Export, FormTemplate, FunnelSimple } from "@/lib/icons";
 import { payrollTaxAmount, payrollTaxColumns, payrollTaxFilterQuery, payrollTaxPath, type PayrollTaxFilter, type PayrollTaxReport } from "@/lib/payroll-tax";
 import list from "./payroll-list.module.css";
 import styles from "./payroll-tax.module.css";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 const views = [{ value: "year", label: "Năm" }, { value: "quarter", label: "Quý" }, { value: "month", label: "Tháng" }] as const;
 const monthOptions = Array.from({ length: 12 }, (_, index) => ({ value: String(index + 1), label: `Tháng ${index + 1}` }));
@@ -107,8 +108,10 @@ export function PayrollTax({ report, term }: { report: PayrollTaxReport; term: s
             <footer><Button type="submit" variant="primary">CẬP NHẬT</Button><Button onClick={() => { setOpen(false); trigger.current?.focus(); }}>HỦY BỎ</Button></footer>
           </form>}
         </div>
+        <ToolbarMenu>
         <button type="button" className={list.toolbarButton} disabled={exporting || !report.rows.length} onClick={() => download("export")}><Export size={15} aria-hidden="true" /> {exporting ? "Đang xuất…" : "Export"}</button>
         <button type="button" className={list.toolbarButton} disabled={exporting} onClick={() => download("form")}><FormTemplate size={15} aria-hidden="true" /> Biểu mẫu</button>
+        </ToolbarMenu>
       </div>
     </div>
     <div className={list.tableArea}>

@@ -9,6 +9,7 @@ import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import { Export, FileText, Plus, Trash, X } from "@/lib/icons";
 import { createSalaryComponentsAction, deleteSalaryComponentsAction } from "@/lib/salary-profile-actions";
 import { SALARY_KIND_LABEL, type SalaryComponent, type SalaryComponentKind } from "@/lib/salary-profiles";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 // PY-05 (minimal, Phase 4 task 4): salary and allowance items, laid out like the other personnel
 // catalogs (Chế độ phúc lợi…). Creating / editing needs permission.salary.manage (checked by the API).
@@ -134,7 +135,7 @@ export function SalaryComponentSettingsBoard({ components, error, query = "" }: 
             <a aria-selected="true" className="is-active" href="/admin/settings/salary-components" id="salary-component-title" role="tab">Thành phần lương</a>
           </div>
         )}
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setCreating(true)}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Tạo mới
@@ -143,7 +144,7 @@ export function SalaryComponentSettingsBoard({ components, error, query = "" }: 
             <Export size={16} weight="duotone" aria-hidden="true" />
             Export
           </button>
-        </div>
+        </ToolbarMenu>
       </header>
 
       {message ? <p className="personnel-catalog-message is-error" role="alert">{message}</p> : null}

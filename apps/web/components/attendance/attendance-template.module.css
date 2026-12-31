@@ -276,3 +276,8 @@
 .templatePickerMenu[data-report] .pickerOption svg:last-child {grid-column:3}
 .templatePickerMenu[data-report] .pickerOption span,.templatePickerMenu[data-report] .pickerOption small {grid-column:2; overflow-wrap:anywhere}
 .templatePickerMenu[data-report] .pickerOption small {font-style:italic}
+
+@media (max-width: 620px) {
+  .listTools .paging { gap: 10px; }
+  .paging > div { flex: none; min-width: 118px; }
+}

@@ -11,6 +11,7 @@ import { createWelfarePackageAction, deleteWelfarePackagesAction, type WelfarePa
 import type { WelfarePackageData, WelfarePackageRecord } from "@/lib/welfare-package-api";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 import { CalendarBlank, CaretDown, Export, FileText, Plus, Trash, X } from "@/lib/icons";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
 type PackageItemRow = {
   id: string;
@@ -298,7 +299,7 @@ export function WelfarePackageSettingsBoard({
             <a aria-selected="true" className="is-active" href="/admin/settings/welfare-packages" id="welfare-package-page-title" role="tab">Gói phúc lợi</a>
           </div>
         )}
-        <div className="personnel-catalog-actions">
+        <ToolbarMenu className="personnel-catalog-actions">
           <button type="button" onClick={() => setIsDialogOpen(true)}>
             <Plus size={16} weight="duotone" aria-hidden="true" />
             Tạo mới
@@ -307,7 +308,7 @@ export function WelfarePackageSettingsBoard({
             <Export size={16} weight="duotone" aria-hidden="true" />
             Export
           </button>
-        </div>
+        </ToolbarMenu>
       </header>
 
       {deleteMessage ? <p className="personnel-catalog-message is-error" role="alert">{deleteMessage}</p> : null}

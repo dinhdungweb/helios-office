@@ -848,3 +848,10 @@ button.rowLink {
 
 .menuGroup { display: grid; }
 .menuGroup + .menuGroup { margin-block-start: var(--space-3); padding-block-start: var(--space-3); border-block-start: 1px solid var(--color-border-subtle); }
+
+/* Phones: one row of tabs that scrolls sideways. An open ☰ menu must not be clipped by it. */
+@media (max-width: 620px) {
+  .cycleList .tabs { flex-wrap: nowrap; }
+  .cycleList .tabs:not(:has([open], [aria-expanded="true"])) { overflow: auto hidden; scrollbar-width: none; }
+  .cycleList .tabs > * { flex: none; white-space: nowrap; }
+}

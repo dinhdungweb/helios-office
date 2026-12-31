@@ -51,6 +51,7 @@ import {
   matchesActivity,
   type Layout,
 } from "@/lib/contract-template-list";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 // Trial divides the width remaining after an 8px resize handle.
 const initialSplit = 43.4547;
 const endpoint = "/api/contract-templates/";
@@ -1215,6 +1216,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
               </>
             )}
             <span />
+            <ToolbarMenu>
             <button onClick={(e) => anchor("filter", e.currentTarget)}>
               <i className={css.filterIcon} aria-hidden="true" />
               Lọc nhanh
@@ -1228,6 +1230,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
               <Export size={16} />
               Export
             </button>
+            </ToolbarMenu>
           </div>
           <section ref={grid} className={css.grid} aria-label="Bảng biểu mẫu" tabIndex={0}>
             <table>
