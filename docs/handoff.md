@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-22 / AT-11 / LV-17 · Vắng mặt không có chốt
+
+Đã đối chiếu [bảng 553 và ca QA 29/12](test-reports/2026-12-31-at22-absence-no-punch.md). Mẫu công ty làm tròn 0,125 thành 0,13. Giữ nguyên công thức lương và cấu hình phạt. Không cần migration. Đã hoàn duyệt đơn 344 và lịch 1104, bảng 553 đã về ban đầu.
+
 ## 31/12/2026 · AT-24 / LV-15 / LV-40 · Lịch công và quyền duyệt
 
 Xem [kiểm tra production](test-reports/2026-12-31-at24-production.md). Một bước duyệt theo quản lý trực tiếp trên HOFF, hai bước trên Trial. Không đổi quy trình. Không cần migration. Lý do dùng để thử làm theo chế độ đã gỡ. Không bật lại hoặc thay đổi tài khoản 13155 trên Trial.

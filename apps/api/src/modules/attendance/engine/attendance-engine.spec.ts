@@ -465,3 +465,45 @@ describe("AT-27 credited breaks and work regime",()=>{
       .toMatchObject({regimeMinutes:20,lateMinutes:0,workedMinutes:460});
   });
 });
+
+describe("LV-17 · paid absence with no punches", () => {
+  const window = (start: string, end: string) => ({ start: at(DAY, start), end: at(DAY, end), counted: true });
+
+  it.each([["08:00", "09:00"], ["10:00", "11:00"], ["16:00", "17:00"]])(
+    "credits only %s–%s without inferring a punch at either end", (start, end) => {
+      const result = day({ absences: [window(start, end)], policy: { ...POLICY, lateEarlyUnit: "second" } });
+      expect(result).toMatchObject({
+        checkIn: null, checkOut: null, workedMinutes: 60, lateMinutes: 0, earlyMinutes: 0,
+        lateSeconds: 0, earlySeconds: 0, status: "on_time", flags: ["absence"]
+      });
+    }
+  );
+
+  it("keeps disjoint windows, lunch and required mid-shift punches separate", () => {
+    const shift: EngineShift = {
+      ...OFFICE,
+      parts: [{ start: 0, end: 240, workUnits: 0.5 }, { start: 300, end: 540, workUnits: 0.5 }],
+      midShift: { punchRequired: true, overtimeMode: "reject", lateEarly: true, checkinWindowMinutes: null, checkoutWindowMinutes: null }
+    };
+    const absences = [window("09:00", "09:30"), window("11:45", "13:15")];
+    expect(day({ shift, absences })).toMatchObject({
+      workedMinutes: 60, workUnits: 0.13, status: "on_time", lateMinutes: 0, earlyMinutes: 0,
+      checkIn: null, checkOut: null
+    });
+  });
+
+  it("still requires punches when the approved reason requires them", () => {
+    expect(day({ absences: [{ ...window("08:00", "09:00"), requiresPunches: true }] })).toMatchObject({
+      status: "absent", workedMinutes: 0, flags: expect.arrayContaining(["absence_requires_punches"])
+    });
+  });
+
+  it("respects manual figures, corrected checkouts and single punches", () => {
+    const absences = [window("08:00", "09:00")];
+    expect(day({ absences, manual: { earlyMinutes: 7 } })).toMatchObject({ earlyMinutes: 7, workedMinutes: 60 });
+    expect(day({ absences, manual: { checkIn: at(DAY, "08:00"), checkOut: at(DAY, "09:00") } }))
+      .toMatchObject({ earlyMinutes: 420, status: "early_leave" });
+    expect(day({ absences, times: ["08:00"] })).toMatchObject({ status: "missing_checkout" });
+    expect(day({ absences, times: ["09:15", "17:00"] })).toMatchObject({ lateMinutes: 15, earlyMinutes: 0 });
+  });
+});

@@ -341,9 +341,12 @@ export function calculateDay(input: DayInput): DayResult | null {
   // Leave is applied before HR's manual figures, so a manual change still wins.
   let breakInterval: Interval | null = null;
   const overtimeMinutes = Math.max(0, Math.round(input.overtimeMinutes ?? 0));
-  const absences: AbsenceInterval[] = (input.absences ?? [])
+  const absences = (input.absences ?? [])
     .filter(item => !item.counted || !item.requiresPunches)
-    .map((item) => ({ start: item.start.getTime(), end: item.end.getTime(), counted: item.counted, holiday: item.sourceKind === "holiday" }))
+    .map((item) => ({
+      start: item.start.getTime(), end: item.end.getTime(), counted: item.counted,
+      holiday: item.sourceKind === "holiday", sourceKind: item.sourceKind
+    }))
     .filter((item) => item.end > item.start);
   // Time present, for the shift's fixed overtime windows.
   let presence: Interval[] = [];
@@ -507,19 +510,25 @@ export function calculateDay(input: DayInput): DayResult | null {
   const paidHoliday = countsAsHoliday && holiday!.paid && (holiday!.type === "company_off" || policy.holidayPaid);
   if (paidHoliday) base.paidLeaveUnits = shift.workUnits;
 
-  // AT-30: a shift of several parts, counted part by part.
   const manualPunches = !!manual && (manual.checkIn !== undefined || manual.checkOut !== undefined);
+  const credited = absences.filter(item => item.counted && overlap(item, shiftInterval) > 0);
+  const counted = credited.map(item => intersect(item, shiftInterval));
+  // LV-17: a paid absence alone grants its hours, but its edges are not
+  // attendance punches. Missions and hourly holidays have separate rules.
+  const absenceCreditOnly = credited.length > 0 && credited.every(item => !item.sourceKind)
+    && !input.automaticRecords && (manualPunches ? !manual?.checkIn && !manual?.checkOut : punches.length === 0);
+
+  // AT-30: a shift of several parts, counted part by part.
   const mid = shift.midShift ?? null;
   if (shift.type === "fixed" && shift.parts && shift.parts.length > 1 && !manualPunches && (punches.length > 1 || mid?.punchRequired)) {
     const parts = shift.parts.map((part) => ({ start: schedule.start + part.start * MINUTE, end: schedule.start + part.end * MINUTE, workUnits: part.workUnits }));
     breakInterval = { start: parts[0].end, end: parts[1].start };
-    const counted = absences.filter((item) => item.counted).map((item) => intersect(item, shiftInterval)).filter((item) => item.end > item.start);
     if (punches.length === 0 && counted.length === 0) {
       base.status = countsAsHoliday ? "holiday" : "absent";
       return finish(base);
     }
     if (isHoliday) flags.push("worked_on_holiday");
-    const outcome = calculateParts(base, parts, punches, absences, counted, schedule.startDate, policy, mid, input.automaticRecords);
+    const outcome = calculateParts(base, parts, punches, absences, counted, absenceCreditOnly, schedule.startDate, policy, mid, input.automaticRecords);
     lateRemainder = outcome.lateRemainder;
     earlyRemainder = outcome.earlyRemainder;
     presence = outcome.intervals;
@@ -555,7 +564,6 @@ export function calculateDay(input: DayInput): DayResult | null {
 
   // Time out on company business with no punch at all (out from the start to the end of the
   // window): the windows alone are the time worked.
-  const counted = absences.filter((item) => item.counted).map((item) => intersect(item, shiftInterval)).filter((item) => item.end > item.start);
   const absenceOnly = checkIn === null && checkOut === null && counted.length > 0;
   if (absenceOnly) {
     checkIn = Math.min(...counted.map((item) => item.start));
@@ -607,7 +615,7 @@ export function calculateDay(input: DayInput): DayResult | null {
   presence = workIntervals;
 
   // 5. Late arrival and early departure (fixed shifts only).
-  if (shift.type === "fixed") {
+  if (shift.type === "fixed" && !absenceCreditOnly) {
     // Measure uncovered scheduled time once. Leave, absence and lunch can overlap.
     const exclusions = unionIntervals([
       ...(breakInterval ? [breakInterval] : []),
@@ -687,6 +695,7 @@ function calculateParts(
   punches: number[],
   absences: AbsenceInterval[],
   counted: Interval[],
+  absenceCreditOnly: boolean,
   startDate: string,
   policy: EnginePolicy,
   mid: MidShiftSettings | null,
@@ -791,7 +800,7 @@ function calculateParts(
     const partWorked = pieces.reduce((sum, item) => sum + item.end - item.start, 0);
     if (partUnits[index] !== null) units += partUnits[index]!;
     else if (partWorked > 0) units += policy.workUnitMode === "presence" ? part.workUnits : part.workUnits * Math.min(1, partWorked / (part.end - part.start));
-    if (pieces.length === 0) return;
+    if (pieces.length === 0 || absenceCreditOnly) return;
     lateAt[index] = pieces[0].start - part.start;
     earlyAt[index] = part.end - pieces[pieces.length - 1].end;
   });

@@ -374,15 +374,31 @@ async function run() {
     await engine.cancel(fix.r.id, mgr, "QA", true);
     assert.deepEqual(await day(date), initial);
   }
+  // AT-22 / LV-17, Trial 553. A paid absence is the only source of time.
+  {
+    const date = "2026-12-29";
+    await cycle(
+      "absence",
+      { kind: "company", ranges: [{ date, fromTime: "08:00", toTime: "09:00" }], reason: "QA" },
+      [date],
+      ([approved], [initial]) => {
+        assert.equal(initial.status, "absent");
+        assert.deepEqual(approved, {
+          ...initial, status: "on_time", minutes: 60, units: 0.13, late: 0, early: 0,
+          checkIn: null, checkOut: null, punches: 0,
+        });
+      },
+    );
+  }
   assert.equal(await p.attendanceAdjustment.count({ where: { ...act, revokedAt: null } }), 0);
   assert.equal(queued, false);
-  assert.equal(await p.attendanceRecalcJob.count(), 28);
-  assert.equal(await p.attendanceRecalcJob.count({ where: { status: "done" } }), 28);
-  assert.equal(await p.request.count(), 26);
-  for (const [action, count] of Object.entries({ submit: 26, update: 8, resubmit: 8, approve: 14, cancel: 15, return: 1, reject: 9, recall: 1 })) {
+  assert.equal(await p.attendanceRecalcJob.count(), 30);
+  assert.equal(await p.attendanceRecalcJob.count({ where: { status: "done" } }), 30);
+  assert.equal(await p.request.count(), 27);
+  for (const [action, count] of Object.entries({ submit: 27, update: 8, resubmit: 8, approve: 15, cancel: 16, return: 1, reject: 9, recall: 1 })) {
     assert.equal(await p.auditLog.count({ where: { action: "request." + action } }), count, action);
   }
-  console.log("26 requests and 28 completed recalculations");
+  console.log("27 requests and 30 completed recalculations");
 
   // LV-39, Trial 549. No assigned shift. Verify the exact source minutes as
   // well as the month view after a raw punch change and a cancellation.

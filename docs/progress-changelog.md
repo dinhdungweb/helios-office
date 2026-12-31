@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-11 / AT-22 / LV-17 · Vắng mặt tính công khi trống hai chốt
+
+Trên Chrome HELIOSOFFICIAL, bảng Trial 553 ghi 0.125V, một giờ, 0 phút về sớm và 0 ₫ phạt cho đơn 344. Đã hoàn duyệt đơn và lịch 1104, tính lại và đối chiếu cả 95 cột. Bộ tính HOFF tách thời gian hưởng công theo đơn khỏi chốt dùng để đo muộn và sớm, kể cả ca chia đoạn. Hai chốt thật 08h và 09h vẫn ghi 420 phút về sớm. Xem [kiểm thử và phép đối chứng tiền phạt](test-reports/2026-12-31-at22-absence-no-punch.md).
+
 ## 31/12/2026 · CT-01 / MB-01 · Bộ lọc danh sách hợp đồng
 
 Trên Chrome, menu Loại hợp đồng của 1Office Trial ở màn hình lớn và 390 px có đường phân cách và biểu tượng × trước hai mục Bỏ sắp xếp và Bỏ chọn cột hiển thị. HOFF trước khi sửa đặt chữ vào cột biểu tượng 22 px, khiến hai dòng cao 63 và 105 px. Cả năm dòng nay cao 40 px, chữ thẳng hàng. Khi hai phần của menu xếp dọc, toàn bộ danh sách cuộn cùng nhau phía trên thanh điều hướng dưới.

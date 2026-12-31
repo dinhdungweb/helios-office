@@ -10,6 +10,7 @@ import type { Shift } from "@prisma/client";
 import { hasTemplateOvertime } from "../attendance-template-overtime-spans";
 import { templateSourceDay } from "../attendance-template-sources";
 import { compileTemplateFormulas, evaluateTemplateFormulas } from "../attendance-template-formulas";
+import type { CalculationTrace } from "../calculation-data";
 import { parsePunchTime } from "../attendance.service";
 
 const TZ = "Asia/Ho_Chi_Minh";
@@ -1314,5 +1315,50 @@ describe("AT-38 / LV-41 Trial 588, 21 December 2026", () => {
     expect(run({ ...shared, holidays })[0].result?.paidLeaveUnits).toBe(units);
     expect(dayMap(days, { ...shared, positionId: "different" }).get(date)?.paid).toBe(true);
     expect(dayMap(days, { ...shared, departmentId: "different" }).size).toBe(0);
+  });
+});
+
+describe("AT-22 / LV-17 · Trial 553, 29 December, 08:00–09:00 paid absence", () => {
+  const date = "2026-12-29";
+  const time = (clock: string) => vn(date, clock);
+  const absences = new Map([[date, [{ start: time("08:00"), end: time("09:00"), counted: true }]]]);
+  const base = { from: date, to: date, now: +time("18:00") };
+
+  it("returns to absent when the approval is withdrawn", () => {
+    expect(run(base)[0].result).toMatchObject({ status: "absent", workedMinutes: 0, workUnits: 0 });
+  });
+
+  it.each([
+    { punches: [], early: 0, events: 0, status: "on_time" },
+    { punches: [time("08:00"), time("09:00")], early: 420, events: 1, status: "early_leave" }
+  ])("distinguishes time credit from a real departure ($status) in the day and fine formulas", ({ punches, early, events, status }) => {
+    const day = run({ ...base, absences, punches })[0];
+    expect(day.punchCount).toBe(punches.length);
+    expect(day.result).toMatchObject({
+      status, checkIn: punches[0] ?? null, checkOut: punches[1] ?? null,
+      workedMinutes: 60, workUnits: 0.13, templateActual: { minutes: 60, units: 0.125 },
+      lateMinutes: 0, earlyMinutes: early, flags: expect.arrayContaining(["absence"])
+    });
+    expect(day.shiftParts).toMatchObject([{ status, lateMinutes: 0, earlyMinutes: early }]);
+    const raw = { ...day.result!, policySnapshot: { templateSourceVersion: 1, shiftParts: day.shiftParts } };
+    const source = templateSourceDay(raw, date, new Map([["hc", shifts.get("hc") as unknown as Shift]]), [], {}, TZ);
+    const fine = {
+      scope: "SHIFTS", key: "CAL_FINE_SOON", label: "QA", kind: "formula", expression: "=SOON_MINUTE*2000",
+      result: "number", personal: true, company: true, description: ""
+    } as const;
+    for (const rows of [[], [fine]]) {
+      let trace!: CalculationTrace;
+      const result = evaluateTemplateFormulas(compileTemplateFormulas(rows), [{ date, source }], [date],
+        undefined, {}, new Map(), value => { trace = value; });
+      const amount = rows.length ? early * 2000 : 0;
+      expect(trace.read("SHIFTS", 0, "SOON_MINUTE")).toBe(early);
+      expect(trace.read("DATES", 0, "CAL_WORKDAY")).toBe(0.125);
+      expect(trace.read("DATES", 0, "CAL_WORKHOUR")).toBe(1);
+      expect(trace.read("MONTH", 0, "SOON_MINUTE")).toBe(early);
+      expect(trace.read("MONTH", 0, "SOON")).toBe(events);
+      expect(trace.read("MONTH", 0, "CAL_FINE_SOON")).toBe(amount);
+      expect(trace.read("MONTH", 0, "CAL_FINE")).toBe(amount);
+      expect(result.issues).toEqual([]);
+    }
   });
 });
