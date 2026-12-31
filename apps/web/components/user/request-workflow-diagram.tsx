@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Bell, Check, Clock, EnvelopeSimple, FitToScreen, FlowArrow, Minus, Plus, X } from "@/lib/icons";
 import { initials, type RequestDetail, type RequestStep, type TimelineEntry, type WorkflowDiagram } from "@/lib/request-format";
 
@@ -32,9 +32,17 @@ const nodeHeight = 94;
 const margin = 32;
 const viewKey = "helios.request.workflow.compact";
 
-function arrange(nodes: DiagramNode[], edges: DiagramEdge[]) {
+// Phones read the flow from top to bottom; a row of steps would run off the screen.
+const narrowScreen = "(max-width: 620px)";
+function subscribeNarrow(notify: () => void) {
+  const query = window.matchMedia(narrowScreen);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
+}
+
+function arrange(nodes: DiagramNode[], edges: DiagramEdge[], vertical: boolean) {
   const positions = new Map<string, Point>();
-  if (nodes.length && nodes.every((node) => typeof node.x === "number" && typeof node.y === "number"
+  if (!vertical && nodes.length && nodes.every((node) => typeof node.x === "number" && typeof node.y === "number"
     && Math.abs(node.x) < 25_000 && Math.abs(node.y) < 25_000)) {
     const minX = Math.min(...nodes.map((node) => node.x!));
     const minY = Math.min(...nodes.map((node) => node.y!));
@@ -66,8 +74,16 @@ function arrange(nodes: DiagramNode[], edges: DiagramEdge[]) {
   for (const node of nodes) {
     const column = columns.get(node.id) ?? 0;
     const lane = lanes.get(column) ?? 0;
-    positions.set(node.id, { x: margin + column * 244, y: 92 + lane * 140 });
+    positions.set(node.id, vertical ? { x: 8 + lane * 184, y: 16 + column * 132 } : { x: margin + column * 244, y: 92 + lane * 140 });
     lanes.set(column, lane + 1);
+  }
+  if (vertical) {
+    // Center each row under the widest one.
+    const widest = Math.max(2, ...lanes.values());
+    for (const node of nodes) {
+      const column = columns.get(node.id) ?? 0;
+      positions.get(node.id)!.x += (widest - lanes.get(column)!) * 92;
+    }
   }
   return positions;
 }
@@ -130,8 +146,10 @@ export function RequestWorkflowDiagram({ request, timeline, renderSteps }: {
   const nodes = diagram?.nodes.filter((node) => !shownIds || shownIds.has(node.id)) ?? [];
   const nodeTypes = new Map(nodes.map(({ id, type }) => [id, type]));
   const edges = diagram?.edges.filter((edge) => nodeTypes.has(edge.source) && nodeTypes.has(edge.target)) ?? [];
-  const positions = arrange(nodes, edges);
-  const width = Math.max(320, ...Array.from(positions.values(), (point) => point.x + nodeWidth + margin));
+  const vertical = useSyncExternalStore(subscribeNarrow, () => window.matchMedia(narrowScreen).matches, () => false);
+  const positions = arrange(nodes, edges, vertical);
+  const inset = vertical ? 8 : margin;
+  const width = Math.max(320, ...Array.from(positions.values(), (point) => point.x + nodeWidth + inset));
   const height = Math.max(280, ...Array.from(positions.values(), (point) => point.y + nodeHeight + margin));
 
   function fit() {
@@ -174,19 +192,33 @@ export function RequestWorkflowDiagram({ request, timeline, renderSteps }: {
               {edges.map((edge, index) => {
                 const start = positions.get(edge.source)!;
                 const end = positions.get(edge.target)!;
+                const branch = edge.branch && (edge.branch === "success" ? "Thành công" : "Thất bại");
+                const active = reached.has(edge.target) && reached.has(edge.source);
+                if (vertical) {
+                  const ends = nodeTypes.get(edge.target);
+                  const x1 = start.x + nodeWidth / 2;
+                  const x2 = end.x + nodeWidth / 2;
+                  // The start pill and the result circle do not fill their boxes.
+                  const y1 = start.y + (nodeTypes.get(edge.source) === "start" ? 73 : nodeHeight);
+                  const y2 = end.y + (ends === "approved" || ends === "rejected" ? 19 : 0);
+                  const bend = Math.max(18, Math.abs(y2 - y1) / 2);
+                  return (
+                    <g key={index} className={active ? "is-reached" : undefined}>
+                      <path d={`M ${x1},${y1} C ${x1},${y1 + bend} ${x2},${y2 - bend} ${x2},${y2}`} markerEnd={`url(#${marker}-${active})`} />
+                      {branch && <text x={(x1 + x2) / 2} y={(y1 + y2) / 2}>{branch}</text>}
+                    </g>
+                  );
+                }
                 const x1 = start.x + nodeWidth;
                 const targetType = nodeTypes.get(edge.target);
                 const x2 = end.x + (targetType === "approved" || targetType === "rejected" ? (nodeWidth - 52) / 2 : 0);
                 const y1 = start.y + nodeHeight / 2;
                 const y2 = end.y + nodeHeight / 2;
                 const bend = Math.max(28, Math.abs(x2 - x1) / 2);
-                const active = reached.has(edge.target) && reached.has(edge.source);
                 return (
                   <g key={index} className={active ? "is-reached" : undefined}>
                     <path d={`M ${x1},${y1} C ${x1 + bend},${y1} ${x2 - bend},${y2} ${x2},${y2}`} markerEnd={`url(#${marker}-${active})`} />
-                    {edge.branch && <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 9}>
-                      {edge.branch === "success" ? "Thành công" : "Thất bại"}
-                    </text>}
+                    {branch && <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 9}>{branch}</text>}
                   </g>
                 );
               })}

@@ -526,3 +526,9 @@
     height: 36px;
   }
 }
+
+/* The panel already ends here, so the last week needs no line of its own. */
+.page :global(.attendance-calendar-grid .attendance-month-cell):nth-child(7n + 1):nth-last-child(-n + 7),
+.page :global(.attendance-calendar-grid .attendance-month-cell):nth-child(7n + 1):nth-last-child(-n + 7) ~ :global(.attendance-month-cell) {
+  border-bottom: 0;
+}

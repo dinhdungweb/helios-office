@@ -31761,3 +31761,36 @@ small {
   .leave-balances-table tbody td:last-child { order: -1; grid-column: 1 / -1; padding-bottom: var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }
   .leave-balances-table tbody td:last-child strong { color: var(--color-accent-primary); font-size: var(--font-size-xl); }
 }
+
+@media (max-width: 640px) {
+  /* Request forms: nothing to remove while there is one row, and no sideways scrolling. */
+  .leave-create-form .leave-row-remove:disabled { display: none; }
+  .leave-create-form .request-charge-row { grid-template-columns: minmax(0, 1fr) 108px; }
+  .leave-create-form .request-charge-row:has(.leave-row-remove:not(:disabled)) { grid-template-columns: minmax(0, 1fr) 92px 34px; }
+  .leave-create-form .request-charge-row > .leave-field { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .leave-create-form > .request-form-actionbar > :is(a, button) { justify-content: center; flex: 1 1 0; min-width: 0; padding-inline: var(--space-4); white-space: nowrap; }
+
+  .proposal-items-table { min-width: 0; }
+  .proposal-items-table, .proposal-items-table :is(tbody, tfoot) { display: block; }
+  .proposal-items-table thead { display: none; }
+  .proposal-items-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-7) var(--space-6);
+    padding: var(--space-7);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+  }
+  .proposal-items-table tbody tr + tr { margin-top: var(--space-6); }
+  .leave-create-form .proposal-items-table tbody td { display: grid; align-content: start; gap: var(--space-4); width: auto; height: auto; min-width: 0; padding: 0; border: 0; text-align: start; }
+  .leave-create-form .proposal-items-table tbody td::before { content: attr(data-label); color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+  .leave-create-form .proposal-items-table tbody td:is(:first-child, [data-label="Ghi chú"]) { grid-column: 1 / -1; }
+  .leave-create-form .proposal-items-table tbody td input { width: 100%; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); }
+  .leave-create-form .proposal-items-table tbody td:last-child { position: absolute; top: var(--space-3); right: var(--space-3); }
+  .leave-create-form .proposal-items-table tbody td:last-child::before { content: none; }
+  .leave-create-form .proposal-items-table tbody td:last-child button:disabled { display: none; }
+  .leave-create-form .proposal-items-table tfoot tr { display: flex; align-items: center; justify-content: space-between; padding: var(--space-6) var(--space-7); }
+  .leave-create-form .proposal-items-table tfoot :is(th, td) { width: auto; height: auto; padding: 0; border: 0; }
+  .leave-create-form .proposal-items-table tfoot td:last-child { display: none; }
+}

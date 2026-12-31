@@ -113,20 +113,20 @@ export function ProposalRequestCreateBoard({ request, loadError }: { request?: R
               <tbody>
                 {items.map((item, index) => (
                   <tr key={item.key}>
-                    <td>
+                    <td data-label="Hạng mục *">
                       <input value={item.name} onChange={(event) => update(item.key, { name: event.target.value })} maxLength={300} aria-label={`Tên hạng mục ${index + 1}`} />
                     </td>
-                    <td>
+                    <td data-label="Số lượng">
                       <input value={item.quantity} onChange={(event) => update(item.key, { quantity: event.target.value })} inputMode="decimal" aria-label={`Số lượng hạng mục ${index + 1}`} />
                     </td>
-                    <td>
+                    <td data-label="Đơn vị">
                       <input value={item.unit} onChange={(event) => update(item.key, { unit: event.target.value })} maxLength={30} aria-label={`Đơn vị hạng mục ${index + 1}`} />
                     </td>
-                    <td>
+                    <td data-label="Đơn giá (VND)">
                       <input value={item.unitPrice} onChange={(event) => update(item.key, { unitPrice: event.target.value })} inputMode="numeric" aria-label={`Đơn giá hạng mục ${index + 1}`} />
                     </td>
-                    <td>{formatMoney(amountOf(item))}</td>
-                    <td>
+                    <td data-label="Thành tiền">{formatMoney(amountOf(item))}</td>
+                    <td data-label="Ghi chú">
                       <input value={item.note} onChange={(event) => update(item.key, { note: event.target.value })} maxLength={1000} aria-label={`Ghi chú hạng mục ${index + 1}`} />
                     </td>
                     <td>
