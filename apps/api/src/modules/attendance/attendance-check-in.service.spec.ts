@@ -70,6 +70,23 @@ async function reason(promise: Promise<unknown>) {
 }
 
 describe("AttendanceCheckInService (AT-13, DV-06)", () => {
+  it("DV-08 keeps shift and BSSID checks while accepting a fresh DDNS IP on web", async () => {
+    const shop = {
+      ...network, type: "wifi", bssid: "02:00:00:00:08:01", ssid: "shop", ipRanges: [],
+      ddnsHost: "shop.example.com", ddnsCheckedAt: new Date(), ddnsAddresses: [web.ip]
+    };
+    const dto = { method: "wifi" as const, deviceId: approved.deviceId, bssid: shop.bssid };
+    const { service, prisma } = setup({ locations: [shop] });
+    await service.punch(me, "in", dto, web);
+    expect(prisma.attendanceRawLog.create.mock.calls[0][0].data).toMatchObject({ locationId: shop.id, verifyType: "ip" });
+    const away = { ...web, ip: "113.160.12.10" };
+    expect(await reason(setup({ locations: [shop] }).service.punch(me, "in", dto, away))).toMatch(/^outside_places/);
+    expect(await reason(setup({ locations: [shop], shift: { locationIds: ["other"] } }).service.punch(me, "in", dto, web))).toMatch(/^outside_places/);
+    const failed = setup({ locations: [{ ...shop, ddnsError: "Lỗi DNS", ddnsAddresses: [] }] });
+    await failed.service.punch(me, "in", dto, { ...away, source: "app" });
+    expect(failed.prisma.attendanceRawLog.create.mock.calls[0][0].data).toMatchObject({ locationId: shop.id, verifyType: "wifi" });
+  });
+
   it("records a punch inside a GPS place from an approved device, then recalculates", async () => {
     const { service, prisma, calculation, periods } = setup();
     const result = await service.punch(me, "in", { deviceId: "web-1234567890", latitude: 21.0287, longitude: 105.8543, accuracy: 12 }, web);

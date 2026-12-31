@@ -1,14 +1,20 @@
 import { Workbook } from "exceljs";
-import { headers, widths, cells, parsePlaceRow, mandatory, titles, type PlaceKind } from "./attendance-place-format";
+import { headers, widths, cells, ddnsLabel, parsePlaceRow, mandatory, titles, type PlaceKind } from "./attendance-place-format";
 import type { AttendanceLocationRecord, LocationTargets } from "./attendance-location-api";
 
 export async function placeWorkbook(kind: PlaceKind, rows: AttendanceLocationRecord[], targets: LocationTargets) {
   const book = new Workbook();
   const sheet = book.addWorksheet(titles[kind]);
-  sheet.columns = headers[kind].map((header, i) => ({ header, width: Math.ceil(widths[kind][i + 1] / 7) }));
+  const columns = headers[kind].map((header, i) => ({ header, width: Math.ceil(widths[kind][i + 1] / 7) }));
+  if (kind === "wifi") columns.push({ header: ddnsLabel, width: 36 });
+  sheet.columns = columns;
   sheet.getRow(1).font = { bold: true };
   sheet.views = [{ state: "frozen", ySplit: 1 }];
-  for (const row of rows) sheet.addRow(cells(row, targets, true));
+  for (const row of rows) {
+    const values = cells(row, targets, true);
+    if (kind === "wifi") values.push(row.ddnsHost ?? "");
+    sheet.addRow(values);
+  }
   return book.xlsx.writeBuffer();
 }
 
@@ -34,7 +40,10 @@ export function placeImportRows(
     throw new Error("Chọn từ 1 đến 500 hàng hợp lệ.");
   const cols = mapping.filter(Boolean);
   if (cols.length !== new Set(cols).size) throw new Error("Mỗi cột chỉ dùng cho một trường.");
-  for (const i of mandatory[kind]) if (!mapping[i]) throw new Error("Chọn cột cho " + headers[kind][i] + ".");
+  for (const i of mandatory[kind]) {
+    if (kind === "wifi" && i === 3 && mapping[8]) continue; // DDNS-only IP rows
+    if (!mapping[i]) throw new Error("Chọn cột cho " + headers[kind][i] + ".");
+  }
   return Array.from({ length: end - from + 1 }, (_, i) => {
     try {
       const row = sheet.getRow(from + i);

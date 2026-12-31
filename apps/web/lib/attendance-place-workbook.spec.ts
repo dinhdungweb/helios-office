@@ -27,6 +27,15 @@ const place: AttendanceLocationRecord = {
 };
 
 describe("DV-07 danh mục điểm chấm công", () => {
+  it("DV-08 round-trips the optional hostname separately from BSSIDs and dynamic addresses", async () => {
+    const shop = { ...place, ...placeDraft("wifi"), code: "DDNS", name: "Shop", ssid: "Shop", bssid: "02:00:00:00:08:01",
+      bssids: ["02:00:00:00:08:01"], ddnsHost: "shop.example.com", ddnsAddresses: ["113.160.12.9"] };
+    const sheet = await readPlaceWorkbook(new Uint8Array(await placeWorkbook("wifi", [shop], targets)).buffer);
+    expect(sheet.getCell("D2").text).toBe(shop.bssid);
+    expect(sheet.getCell("M2").text).toBe(shop.ddnsHost);
+    expect(placeImportRows(sheet, "wifi", targets, 2, 2, [...columns, 13])).toEqual([placeDraft("wifi", shop)]);
+  });
+
   it("preserves GPS column order, numeric coordinates, status, audience codes and text", async () => {
     const bytes = await placeWorkbook("gps", [place], targets);
     const sheet = await readPlaceWorkbook(new Uint8Array(bytes).buffer);
@@ -36,6 +45,12 @@ describe("DV-07 danh mục điểm chấm công", () => {
     expect(sheet.getCell("H2").formula).toBeUndefined();
     expect(sheet.getCell("D2").text).toBe("DVQA; QA3012");
     expect(placeImportRows(sheet, "gps", targets, 2, 2, columns)).toEqual([placeDraft("gps", place)]);
+  });
+  it("DV-08 can import a DDNS IP row without supplying a static address column", async () => {
+    const ip = { ...place, ...placeDraft("wifi"), type: "ip" as const, code: "WAN", name: "Shop", ssid: "Shop",
+      ddnsHost: "wan.example.com" };
+    const sheet = await readPlaceWorkbook(new Uint8Array(await placeWorkbook("wifi", [ip], targets)).buffer);
+    expect(placeImportRows(sheet, "wifi", targets, 2, 2, [1, 2, 3, 0, 5, 6, 7, 8, 13])).toEqual([placeDraft("wifi", ip)]);
   });
   it("keeps multiple MAC and IP addresses on different rows", async () => {
     const wifi: AttendanceLocationRecord = {

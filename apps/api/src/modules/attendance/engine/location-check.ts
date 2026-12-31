@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { freshDdnsCheck, publicDdnsAddress } from "../attendance-ddns";
 
 // Where a web/app check-in comes from, checked against the valid places (DV-07, AT-13):
 // a GPS point within a radius, a wifi network (SSID or BSSID, sent by the mobile app only; a
@@ -17,6 +18,10 @@ export type LocationRule = {
   employeeIds?: string[];
   departmentIds?: string[];
   ipRanges: string[];
+  ddnsHost?: string | null;
+  ddnsAddresses?: string[];
+  ddnsCheckedAt?: Date | null;
+  ddnsError?: string | null;
 };
 
 export type CheckInEvidence = {
@@ -107,7 +112,14 @@ export function matchLocations(locations: LocationRule[], evidence: CheckInEvide
       const macs = location.bssids?.length ? location.bssids : location.bssid ? [location.bssid] : [];
       if (macs.length ? macs.some(mac => sameText(mac, evidence.bssid?.replace(/-/g, ":"))) : sameText(location.ssid, evidence.ssid)) wifi = location;
     }
-    if (location.type === "ip" && !network && evidence.ip && location.ipRanges.some((range) => ipInRange(evidence.ip!, range))) network = location;
+    if (location.type !== "gps" && !network && evidence.ip) {
+      const ip = evidence.ip;
+      if (location.ddnsHost) {
+        // Never fall back to a previous tenant's WAN IP after reassignment or DNS failure.
+        if (!location.ddnsError && freshDdnsCheck(location.ddnsCheckedAt)
+          && location.ddnsAddresses?.some(address => publicDdnsAddress(address) && ipInRange(ip, address))) network = location;
+      } else if (location.type === "ip" && location.ipRanges.some(range => ipInRange(ip, range))) network = location;
+    }
   }
   return { gps, nearest, wifi, network };
 }

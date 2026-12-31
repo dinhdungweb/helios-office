@@ -7,7 +7,7 @@ import { AttendanceLocationMap } from "@/components/admin/attendance-location-ma
 import { PlusCircle, Target, GlobeHemisphereWest, HelpCircle, X } from "@/lib/icons";
 import { saveLocationAction, type LocationPayload } from "@/lib/attendance-location-actions";
 import type { AttendanceLocationData, AttendanceLocationRecord } from "@/lib/attendance-location-api";
-import { addresses, parseAddresses, placeDraft, titles, type PlaceKind } from "@/lib/attendance-place-format";
+import { addresses, ddnsLabel, parseAddresses, placeDraft, titles, type PlaceKind } from "@/lib/attendance-place-format";
 import styles from "./shift-settings-board.module.css";
 import s from "./attendance-places.module.css";
 
@@ -159,14 +159,16 @@ function PlaceLine({
       />
     </div>
   );
+  const automaticIp = p.type === "ip" && !!p.ddnsHost?.trim();
   const network = (
     <label className={s.field} data-name="network">
       <span>
-        BSSID/IP<b> *</b>
+        {automaticIp ? "IP nhập tay (tạm ngưng)" : <>BSSID/IP<b> *</b></>}
       </span>
       <input
         aria-label="BSSID/IP"
-        required
+        required={!automaticIp}
+        disabled={automaticIp}
         placeholder="BSSID/IP"
         value={row.address}
         title="Dùng dấu chấm phẩy để nhập nhiều địa chỉ"
@@ -180,6 +182,7 @@ function PlaceLine({
       className={s.helper}
       title="Lấy thông tin Wifi"
       aria-label="Lấy thông tin Wifi"
+      disabled={automaticIp}
       onClick={() => {
         if (p.type === "wifi") {
           setHint("Trình duyệt không đọc được BSSID. Nhập địa chỉ bộ phát hoặc chọn IP để lấy IP của mạng hiện tại.");
@@ -250,6 +253,28 @@ function PlaceLine({
           </button>
         ) : null}
       </div>
+      {!gps ? (
+        <div className={s.ddnsField}>
+          <label className={s.field}>
+            <span>{ddnsLabel} (tùy chọn)</span>
+            <input
+              aria-label={ddnsLabel}
+              aria-describedby={`ddns-help-${row.key}`}
+              value={p.ddnsHost ?? ""}
+              placeholder="cuahang.example.com"
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              maxLength={254}
+              onChange={(e) => patch({ ddnsHost: e.target.value || null })}
+            />
+          </label>
+          <p id={`ddns-help-${row.key}`}>
+            Dùng tên miền do router cửa hàng cập nhật. HOFF kiểm tra IP mỗi 5 phút.{" "}
+            {p.type === "wifi" ? "BSSID vẫn có hiệu lực." : "Xóa tên miền để dùng lại IP nhập tay."}
+          </p>
+        </div>
+      ) : null}
       {hint ? (
         <p className={s.error} role="status">
           {hint}
@@ -323,7 +348,8 @@ export function PlaceEditor({
           bssids: p.type === "wifi" ? list : [],
           bssid: p.type === "wifi" ? (list[0] ?? null) : null
         };
-        if (!p.code.trim() || !p.name.trim() || (p.type !== "gps" && (!p.ssid?.trim() || !list.length)))
+        const ddnsOnly = p.type === "ip" && p.ddnsHost?.trim();
+        if (!p.code.trim() || !p.name.trim() || (p.type !== "gps" && (!p.ssid?.trim() || (!list.length && !ddnsOnly))))
           throw new Error("Điền đủ các trường bắt buộc.");
         const result = await saveLocationAction(editing ? editor.record!.id : "", payload);
         if (!result.ok) throw new Error(result.error);

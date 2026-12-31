@@ -23,6 +23,7 @@ export type LocationPayload = {
   ssid: string | null;
   bssid: string | null;
   ipRanges: string[];
+  ddnsHost?: string | null;
   status: "active" | "inactive";
   note: string | null;
 };

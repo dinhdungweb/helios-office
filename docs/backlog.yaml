@@ -403,6 +403,14 @@ modules:
         status: done
         note: Cài đặt → Chấm công GPS/Wifi. Hai tab GPS và Wifi có tạo nhiều dòng, sửa, nhân bản, trạng thái, xóa, lịch sử, xuất và nhập Excel có đối chiếu cột. Người quản lý có quyền attendance.device.manage chọn đối tượng theo phạm vi. GPS theo nhân viên hoặc phòng ban, Wifi theo phòng ban. Hỗ trợ nhiều BSSID hoặc IP/CIDR. Web lấy IP, vị trí, bản đồ và cho nhập BSSID thủ công. Điểm gắn với ca hoặc công thức đang dùng được bảo vệ khi xóa.
 
+      - id: DV-08
+        title: Tự đồng bộ IP chấm công theo tên miền DDNS của từng địa điểm
+        api: ["GET /attendance-locations", "POST /attendance-locations", "PATCH /attendance-locations/:id", "POST /attendance-locations/import", "GET /attendance-locations/:id/history"]
+        ui: /user/attendance/settings/locations
+        status: done
+        depends: [DV-07, DV-06]
+        note: Trường tên miền DDNS tùy chọn dùng chung quyền DV-07. Phân giải khi bật, đổi tên miền hoặc kích hoạt lại. Worker kiểm tra 5 phút một lần và xử lý các dòng import. Chỉ nhận IP công cộng của lần tra thành công còn hạn. Giữ BSSID, ca và phạm vi, tạm ngưng IP nhập tay khi bật. Lịch sử và cảnh báo trên danh sách. Cần router cập nhật tên miền riêng của cửa hàng.
+
   # ---------------------------------------------------------------------------
   - code: HR
     name: Hồ sơ nhân sự & tổ chức

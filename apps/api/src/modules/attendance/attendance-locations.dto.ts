@@ -117,6 +117,12 @@ export class AttendanceLocationDto {
   @IsString({ each: true })
   ipRanges?: string[];
 
+  @ApiPropertyOptional({ example: "cuahang.example.com", nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(254, { message: "Tên miền DDNS quá dài." })
+  ddnsHost?: string | null;
+
   @ApiPropertyOptional({ enum: ["active", "inactive"] })
   @IsOptional()
   @IsIn(["active", "inactive"])

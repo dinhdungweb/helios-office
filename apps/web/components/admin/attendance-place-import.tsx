@@ -5,7 +5,7 @@ import { UploadSimple, PlusCircle, X } from "@/lib/icons";
 import { FormSelect } from "@/components/ui/form-controls";
 import { importLocationsAction, locationImportHistoryAction } from "@/lib/attendance-location-actions";
 import type { LocationTargets, LocationImportLog, LocationImportSummary } from "@/lib/attendance-location-api";
-import { headers, mandatory, type PlaceKind } from "@/lib/attendance-place-format";
+import { ddnsLabel, headers, mandatory, type PlaceKind } from "@/lib/attendance-place-format";
 import type { readPlaceWorkbook } from "@/lib/attendance-place-workbook";
 import s from "./attendance-places.module.css";
 
@@ -55,6 +55,7 @@ export function PlaceImport({ kind, targets, history, close, refresh }: Props) {
   const [summary, setSummary] = useState<LocationImportSummary>();
   const [logs, setLogs] = useState<LocationImportLog[]>();
   const fields = headers[kind].slice(0, 8);
+  if (kind === "wifi") fields.push(ddnsLabel);
   useEffect(() => {
     if (!history) return;
     let live = true;
@@ -231,7 +232,7 @@ export function PlaceImport({ kind, targets, history, close, refresh }: Props) {
                       placeholder="Trường dữ liệu"
                       value={p.field < 0 ? "" : String(p.field)}
                       options={fields.map((text, n) => ({
-                        label: text + (mandatory[kind].includes(n) ? " *" : ""),
+                        label: text + (mandatory[kind].includes(n) && !(kind === "wifi" && n === 3 && pairs.some(p => p.field === 8)) ? " *" : ""),
                         value: String(n)
                       }))}
                       onValueChange={(v) => patch({ field: v === "" ? -1 : Number(v) })}

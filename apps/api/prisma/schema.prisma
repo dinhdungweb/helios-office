@@ -1387,6 +1387,11 @@ model AttendanceLocation {
   departmentIds String[]              @default([])
   // IPv4 / IPv6 addresses or CIDR ranges.
   ipRanges     String[]               @default([])
+  // DV-08. A configured hostname supersedes manual IPs, never BSSIDs.
+  ddnsHost      String?
+  ddnsAddresses String[]              @default([])
+  ddnsCheckedAt DateTime?
+  ddnsError     String?
   // active | inactive
   status       String                 @default("active")
   note         String?

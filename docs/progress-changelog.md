@@ -1,3 +1,11 @@
+## 31/12/2026 · DV-08 · IP động cho từng điểm chấm công Wi-Fi
+
+Trên Chrome, quản trị viên [1Office Trial](https://trial.1office.vn/settings/timekeep-attendance-settings-gps_wifi_setting?name=personnel_wifi_settings) mở Địa chỉ chấm công Wifi → Tạo mới. Loại địa chỉ có BSSID và IP Adress. Không thấy trường DDNS trên biểu mẫu. HOFF bổ sung trường tên miền tùy chọn vào cùng luồng tạo, sửa, nhân bản và import. Tệp Excel xuất giữ nguyên các cột cũ, thêm Tên miền DDNS ở cột M.
+
+Trên cùng hồ sơ Chrome, đã kiểm tra HOFF local với tài khoản quản trị và cơ sở dữ liệu riêng. Tạo điểm có hai BSSID, thêm tên miền thử, đổi sang tên miền không tồn tại ở 390 px, kiểm tra cảnh báo, khôi phục và xem lịch sử. Thử điểm thứ hai dùng IP tĩnh, bật DDNS và xóa tên miền để dùng lại IP đã lưu. Giao diện và ca gắn điểm cũ giữ nguyên nếu không nhập tên miền.
+
+Đã chạy migration trên bản sao QA, mô phỏng IP cũ ở một điểm, chạy worker DDNS với DNS thực và kiểm tra hàm xác thực từ chối IP cũ, nhận IP mới. Hai lần tra cách nhau 300.046 giây. Tab đang mở cập nhật từ 13 giờ 38 đến 13 giờ 43. Lịch sử có một sự kiện tự đổi IP, không tạo bản ghi trùng khi kết quả giữ nguyên. Kiểm thử API gồm trường hợp sai ca, lỗi DNS, kết quả quá hạn, IP nội bộ, BSSID trên app và IP trên web. Chưa cấu hình router hay thử chấm công tại cửa hàng thực tế.
+
 ## 31/12/2026 · AT-11 / AT-22 / LV-17 · Vắng mặt tính công khi trống hai chốt
 
 Trên Chrome HELIOSOFFICIAL, bảng Trial 553 ghi 0.125V, một giờ, 0 phút về sớm và 0 ₫ phạt cho đơn 344. Đã hoàn duyệt đơn và lịch 1104, tính lại và đối chiếu cả 95 cột. Bộ tính HOFF tách thời gian hưởng công theo đơn khỏi chốt dùng để đo muộn và sớm, kể cả ca chia đoạn. Hai chốt thật 08h và 09h vẫn ghi 420 phút về sớm. Xem [kiểm thử và phép đối chứng tiền phạt](test-reports/2026-12-31-at22-absence-no-punch.md).

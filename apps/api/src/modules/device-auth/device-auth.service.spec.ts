@@ -51,6 +51,15 @@ function setup(options: { existing?: unknown; inUse?: number; max?: number; mine
 }
 
 describe("DeviceAuthService, employee side (DV-05)", () => {
+  it("DV-08 enables web IP punching for a BSSID-only directory with a DDNS hostname", async () => {
+    const { service, prisma } = setup();
+    prisma.deviceAuthPolicy.upsert.mockResolvedValue({ requireWifiForOffice: true, requireGpsForAttendance: false });
+    prisma.attendanceLocation.findMany.mockResolvedValue([{ type: "wifi", ddnsHost: "shop.example.com" }]);
+    expect((await service.myDevices(me)).rules.wifi).toMatchObject({ enabled: true, ip: true, bssid: true });
+    prisma.attendanceLocation.findMany.mockResolvedValue([{ type: "wifi", ddnsHost: null }]);
+    expect((await service.myDevices(me)).rules.wifi).toMatchObject({ enabled: true, ip: false, bssid: true });
+  });
+
   it("files a pending request with the employee's details and audits it", async () => {
     const { service, prisma } = setup();
     await service.submitMine(me, { deviceId: "web-1234567890", deviceName: " Laptop cá nhân " });

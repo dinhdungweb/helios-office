@@ -31,6 +31,11 @@ export type AttendanceLocationRecord = {
   ssid: string | null;
   bssid: string | null;
   ipRanges: string[];
+  ddnsHost?: string | null;
+  ddnsAddresses?: string[];
+  ddnsCheckedAt?: string | null;
+  ddnsError?: string | null;
+  ddnsStale?: boolean;
   status: "active" | "inactive";
   note: string | null;
 };

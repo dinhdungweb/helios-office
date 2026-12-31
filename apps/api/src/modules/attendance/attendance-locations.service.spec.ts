@@ -85,6 +85,40 @@ describe("AttendanceLocationsService (DV-07)", () => {
     return { service: new AttendanceLocationsService(prisma as never, { contextFields: () => ({}) } as never), prisma };
   }
 
+  it("DV-08 only accepts a hostname on network points and defers DNS on batch import", async () => {
+    const { service, prisma } = setup();
+    const point = { type: "ip" as const, name: "Shop", code: "QA08", ssid: "QA", ddnsHost: " SHOP.Example.com. " };
+    const result = await service.importBatch({ kind: "wifi", firstRow: 2, fileName: "wifi.xlsx", rows: [
+      point, { ...point, code: "QA09", ddnsAddresses: ["113.160.12.9"] }, { ...point, code: "QA10", ddnsHost: "http://example.com" }
+    ] }, "a1", { employees: [], departments: [] });
+    expect(result.created).toBe(1);
+    expect(prisma.attendanceLocation.create.mock.calls[0][0].data).toMatchObject({
+      ddnsHost: "shop.example.com", ddnsCheckedAt: null, ddnsAddresses: [], ipRanges: []
+    });
+    await expect(service.create({ ...point, type: "gps", latitude: 21, longitude: 105 })).rejects.toThrow(/DDNS/);
+    await expect(service.create({ ...point, type: "wifi" })).rejects.toThrow(/BSSID/);
+  });
+
+  it("DV-08 keeps the hostname on legacy edits and explicitly clears dynamic IPs on removal", async () => {
+    const row = { id: "s", name: "Shop", number: 1, code: "QA08", type: "wifi" as const, ssid: "QA", status: "active" as const,
+      bssid: "02:00:00:00:08:01", bssids: ["02:00:00:00:08:01"], ddnsHost: "shop.example.com", ddnsAddresses: ["113.160.12.9"] };
+    const { service } = setup([row]);
+    const edit = { name: "Shop", type: row.type, ssid: row.ssid, bssid: row.bssid };
+    expect(await service.update(row.id, edit)).toMatchObject({ ddnsHost: row.ddnsHost, bssids: row.bssids, ddnsAddresses: row.ddnsAddresses });
+    expect(await service.update(row.id, { ...edit, ddnsHost: null })).toMatchObject({ ddnsHost: null, ddnsAddresses: [], bssids: row.bssids });
+  });
+
+  it("DV-08 hides empty address lists in history but reports actual IP removal", async () => {
+    const { service, prisma } = setup([{ id: "s", name: "Shop", number: 1, code: "QA08" }]);
+    prisma.auditLog.findMany.mockResolvedValue([
+      { action: "attendance_location.ddns", beforeValue: { ddnsAddresses: ["113.160.12.9"] }, afterValue: { ddnsAddresses: [], ddnsError: "Lỗi" } },
+      { action: "attendance_location.create", beforeValue: null, afterValue: { ddnsAddresses: [], name: "Shop" } }
+    ]);
+    const [failure, initial] = await service.history("s");
+    expect(failure.changes.map(row => row.field)).toEqual(["ddnsAddresses", "ddnsError"]);
+    expect(initial.changes.map(row => row.field)).toEqual(["name"]);
+  });
+
   it("imports only valid in-scope rows, preserving worksheet numbers and an account-specific audit",async()=>{
     const {service,prisma}=setup();
     const row={type:"gps",code:"QA1",name:"GPS QA",latitude:21,longitude:105,radiusMeters:130};

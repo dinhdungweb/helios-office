@@ -1,3 +1,9 @@
+## 31/12/2026 · DV-08 · DDNS cho địa điểm Wi-Fi
+
+Nhánh `feat/DV-08-attendance-ddns` đã kiểm tra local. Xem [nhật ký](progress-changelog.md). Chưa triển khai production. Khi phát hành cần áp dụng migration `20261231063000_dv08_location_ddns` và cập nhật API, worker, web cùng phiên bản. Không cần tạo lại địa điểm hoặc gắn lại ca.
+
+Mỗi router phải tự cập nhật một tên miền riêng trỏ trực tiếp đến IP công cộng dùng để ra Internet. Không dùng tên miền qua proxy/CDN, địa chỉ dùng chung nhiều cửa hàng hoặc tên miền có thể hết hạn ngoài kiểm soát. Vào Chấm công GPS/Wifi → Địa chỉ chấm công Wifi → Sửa, nhập Tên miền DDNS và kiểm tra IP hiển thị so với IP thực tế tại cửa hàng. HOFF chỉ tra DNS, không giữ mật khẩu nhà cung cấp. Worker tra mỗi 5 phút, thời điểm thấy thay đổi phụ thuộc cả router và bộ nhớ đệm DNS. Tra lỗi hoặc quá 10 phút không có kết quả mới thì ngừng xác thực IP tại điểm đó. BSSID vẫn có hiệu lực. Muốn dùng lại IP nhập tay, kiểm tra giá trị đã lưu và xóa tên miền. Chưa nhận tên miền thật của bốn điểm ca HC.
+
 ## 31/12/2026 · AT-22 / AT-11 / LV-17 · Vắng mặt không có chốt
 
 Đã đối chiếu [bảng 553 và ca QA 29/12](test-reports/2026-12-31-at22-absence-no-punch.md). Mẫu công ty làm tròn 0,125 thành 0,13. Giữ nguyên công thức lương và cấu hình phạt. Không cần migration. Đã hoàn duyệt đơn 344 và lịch 1104, bảng 553 đã về ban đầu.

@@ -31,6 +31,9 @@ const names: Record<string, string> = {
   bssid: "BSSID",
   bssids: "BSSID",
   ipRanges: "Địa chỉ IP",
+  ddnsHost: "Tên miền DDNS",
+  ddnsAddresses: "IP đồng bộ",
+  ddnsError: "Lỗi DDNS",
   latitude: "Vĩ độ",
   longitude: "Kinh độ",
   radiusMeters: "Bán kính (m)",
@@ -51,6 +54,22 @@ function activityText(field: string, value: unknown, data: Data): string {
     return data.targets[key].find((t) => t.id === value)?.name ?? "Ngoài danh sách";
   }
   return String(value);
+}
+
+function DdnsStatus({ item }: { item: Place }) {
+  const active = item.status === "active";
+  const issue = active && (item.ddnsError || (item.ddnsStale && "Quá hạn đồng bộ. Kiểm tra tiến trình nền."));
+  const checked = item.ddnsCheckedAt && new Date(item.ddnsCheckedAt).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short"
+  });
+  return (
+    <div className={s.ddnsStatus}>
+      <span>DDNS · {item.ddnsHost}</span>
+      {issue ? <span className={s.ddnsError} role="alert">{issue} IP tạm ngưng.</span> :
+        <span>{active ? item.ddnsAddresses?.join("; ") || "Chờ đồng bộ" : "Tạm dừng"}</span>}
+      {checked ? <span>Kiểm tra lúc {checked}</span> : null}
+    </div>
+  );
 }
 
 function PlacePopup({ popup, close, refresh, data }: { popup: Popup; close: () => void; refresh: () => void; data: Data }) {
@@ -114,7 +133,7 @@ function PlacePopup({ popup, close, refresh, data }: { popup: Popup; close: () =
         ) : history?.length ? (
           history.map((entry) => (
             <section className={s.activity} key={entry.id}>
-              <strong>{entry.actor}</strong> · {entry.action.endsWith(".create") ? "Tạo mới" : "Cập nhật"} ·{" "}
+              <strong>{entry.actor}</strong> · {entry.action.endsWith(".create") ? "Tạo mới" : entry.action.endsWith(".ddns") ? "Đồng bộ DDNS" : "Cập nhật"} ·{" "}
               {new Date(entry.createdAt).toLocaleString("vi-VN")}
               {entry.changes
                 .filter((c) => c.field !== "bssid" || !entry.changes.some((x) => x.field === "bssids"))
@@ -161,6 +180,19 @@ function PlaceBoard({ data, kind, view }: { data: Data; kind: PlaceKind; view: s
   const [popup, setPopup] = useState<Popup>();
   const [editor, setEditor] = useState<Editor>();
   const area = useRef<HTMLDivElement>(null);
+  const watchDdns = kind === "wifi" && !view && data.locations.some(item => item.status === "active" && item.ddnsHost);
+  useEffect(() => {
+    if (!watchDdns) return;
+    const refreshVisible = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    const timer = window.setInterval(refreshVisible, 60_000);
+    document.addEventListener("visibilitychange", refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisible);
+    };
+  }, [router, watchDdns]);
   const switchTo = (tab: PlaceKind, next = "") =>
     router.push(`/user/attendance/settings/locations?tab=${tab}${next ? "&view=" + next : ""}`, { scroll: false });
   const refresh = () => {
@@ -172,7 +204,7 @@ function PlaceBoard({ data, kind, view }: { data: Data; kind: PlaceKind; view: s
     return data.locations
       .filter((p) => (p.type === "gps") === (kind === "gps"))
       .map((item) => ({ item, values: cells(item, data.targets) }))
-      .filter((row) => !q || row.values.join(" ").toLocaleLowerCase("vi").includes(q));
+      .filter(({ item, values }) => !q || [...values, item.ddnsHost, ...(item.ddnsAddresses ?? [])].join(" ").toLocaleLowerCase("vi").includes(q));
   }, [kind, query, data]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / limit));
   const safePage = Math.min(page, pageCount);
@@ -434,11 +466,16 @@ function PlaceBoard({ data, kind, view }: { data: Data; kind: PlaceKind; view: s
                     </button>
                   </td>
                   {values.map((value, i) => (
-                    <td key={headers[kind][i]} title={String(value)}>
+                    <td key={headers[kind][i]} title={kind === "wifi" && i === 3 && item.ddnsHost ? item.ddnsHost : String(value)}>
                       {i === (kind === "gps" ? 1 : 0) ? (
                         <button type="button" className={s.name} onClick={() => setEditor({ mode: "edit", record: item })}>
                           {value || item.name}
                         </button>
+                      ) : kind === "wifi" && i === 3 && item.ddnsHost ? (
+                        <>
+                          {item.type === "wifi" ? value : null}
+                          <DdnsStatus item={item} />
+                        </>
                       ) : (
                         value
                       )}

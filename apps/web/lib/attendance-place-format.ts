@@ -3,6 +3,7 @@ import type { LocationPayload } from "./attendance-location-actions";
 
 export type PlaceKind = "gps" | "wifi";
 export const titles = { gps: "Địa điểm chấm công GPS", wifi: "Địa chỉ chấm công Wifi" };
+export const ddnsLabel = "Tên miền DDNS";
 export const headers = {
   gps: [
     "Mã địa điểm",
@@ -81,6 +82,7 @@ export function placeDraft(kind: PlaceKind, record?: Place): LocationPayload {
     departmentIds: record?.departmentIds ?? [],
     employeeIds: record?.employeeIds ?? [],
     ipRanges: record?.ipRanges ?? [],
+    ddnsHost: record?.ddnsHost ?? null,
     note: record?.note ?? null,
     status: record?.status ?? "active"
   };
@@ -117,6 +119,7 @@ export function parsePlaceRow(kind: PlaceKind, values: string[], targets: Locati
     p.radiusMeters = numeric(6) ?? 0;
   } else {
     p.ssid = v(0);
+    p.ddnsHost = v(8) || null;
     if (["ip", "ip address", "ip adress"].includes(clean(v(2)))) {
       p.type = "ip";
       p.ipRanges = parseAddresses(v(3));

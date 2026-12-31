@@ -227,7 +227,7 @@ export class AttendanceCheckInService {
       } else {
         if (match.wifi) return { method, id: match.wifi.id, name: match.wifi.name, kind: "wifi", distance: null };
         if (match.network) return { method, id: match.network.id, name: match.network.name, kind: "ip", distance: null };
-        reasons.push(context.source === "web" ? (candidates.some(p=>p.type==="ip") ? "không ở trong mạng văn phòng" : "trình duyệt cần địa chỉ IP văn phòng, không đọc được BSSID") : "không kết nối wifi văn phòng");
+        reasons.push(context.source === "web" ? (candidates.some(p=>p.type==="ip" || p.ddnsHost) ? "không ở trong mạng văn phòng" : "trình duyệt cần địa chỉ IP văn phòng, không đọc được BSSID") : "không kết nối wifi văn phòng");
       }
     }
     if (!anyPlace) refuse("no_places", "Chưa có điểm chấm công phù hợp. Liên hệ HR.");

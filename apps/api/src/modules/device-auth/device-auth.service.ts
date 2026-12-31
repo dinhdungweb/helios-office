@@ -130,7 +130,7 @@ export class DeviceAuthService {
       this.prisma.deviceAuthRequest.findMany({ where: { employeeId }, orderBy: { submittedAt: "desc" } }),
       this.findPolicy(),
       this.prisma.employee.findUnique({where:{id:employeeId},select:{departmentId:true,attendanceMode:true}}),
-      this.prisma.attendanceLocation.findMany({where:{status:"active"},select:{type:true},distinct:["type"]})
+      this.prisma.attendanceLocation.findMany({where:{status:"active"},select:{type:true,ddnsHost:true},distinct:["type","ddnsHost"]})
     ]);
     const available = new Set(places.map(p=>p.type));
     const enabled = person && person.attendanceMode !== "device_only";
@@ -148,7 +148,7 @@ export class DeviceAuthService {
         machineOnly: person?.attendanceMode === "device_only",
         gps: { enabled: effective.requireGpsForAttendance, photo: policy.gpsRequirePhoto, device: effective.gpsRequireApprovedDevice },
         wifi: { enabled: effective.requireWifiForOffice, photo: policy.wifiRequirePhoto, device: policy.wifiRequireApprovedDevice,
-          ip: available.has("ip"), bssid: available.has("wifi") }
+          ip: available.has("ip") || places.some(p=>!!p.ddnsHost), bssid: available.has("wifi") }
       },
       devices: requests.map((request) => ({
         id: request.id,
