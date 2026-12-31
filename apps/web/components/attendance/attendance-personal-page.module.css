@@ -275,12 +275,6 @@
 .page :global(.attendance-day-score--info) {
   color: var(--attendance-info);
 }
-.page :global(.attendance-key) > summary {
-  padding: 8px 12px;
-  color: var(--muted);
-  cursor: pointer;
-  font-size: 12px;
-}
 
 /* Statistics */
 .page :global(.attendance-stats-header) {

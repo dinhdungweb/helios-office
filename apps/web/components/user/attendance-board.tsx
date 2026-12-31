@@ -713,18 +713,6 @@ export function AttendanceBoard({
               <AttendanceDayCell day={day} isSelected={Boolean(day.date) && day.date === selectedDate} key={day.date ?? `empty-${index}`} onSelect={handleSelectDay} />
             ))}
           </div>
-          <details className="attendance-key"><summary>Chú thích</summary><div className="attendance-calendar-legend">
-            <span><strong className="attendance-day-score--warning">4<sup>V</sup></strong> Vắng / thiếu chấm</span>
-            <span><strong className="attendance-day-score--danger">8</strong> Đi muộn / về sớm</span>
-            <span><strong className="attendance-day-score--success">P</strong> Nghỉ phép có lương</span>
-            <span><strong className="attendance-day-score--warning">KL</strong> Nghỉ không lương</span>
-            <span><strong className="attendance-day-score--success">ONL</strong> Đơn làm online đã duyệt</span>
-            <span><strong>N</strong> Không có ca</span>
-            <span><strong className="attendance-day-score--danger">L</strong> Nghỉ lễ</span>
-            <span><strong className="attendance-day-score--info">0</strong> Hôm nay, chưa chấm</span>
-            <span><strong>0</strong> Chưa tới ngày</span>
-            <span><strong className="attendance-day-score--success">CT</strong> Công tác</span>
-          </div></details>
           {detailDay ? <AttendanceDetailDialog key={detailDay.date} requestOptions={requestOptions} day={detailDay} onClose={() => setSelectedDate(null)} position={detailPosition} timeFormat={timeFormat} /> : null}
         </div>
 

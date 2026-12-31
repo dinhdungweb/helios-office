@@ -26384,22 +26384,6 @@ small {
   opacity: 0.6;
 }
 
-.attendance-calendar-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-4) var(--space-8);
-  padding: var(--space-6) var(--space-7);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-}
-
-.attendance-calendar-legend strong {
-  display: inline-block;
-  min-width: 14px;
-  margin-right: 4px;
-  text-align: center;
-}
-
 .attendance-detail-shift-card {
   display: flex;
   align-items: center;
