@@ -96,6 +96,22 @@ describe("AttendanceService reads (AT-02, AT-03)", () => {
     expect(day).not.toHaveProperty("payload");
   });
 
+  it("shows an approved unscheduled leave marker only for its own dates without returning private fields", async () => {
+    const { service, prisma } = setup();
+    prisma.attendanceDay.findMany.mockResolvedValue([{ ...storedDay, status: "day_off", shift: null }]);
+    prisma.request.findMany.mockResolvedValue([{ payload: {
+      leaveTypeCode: "annual", leaveTypeName: "Nghỉ phép", paid: true, reason: "private",
+      days: [{ date: "2026-10-19", units: 0, minutes: 0 }]
+    } }]);
+    const [day] = await service.findMyDays(user(), { from: "2026-10-19", to: "2026-10-19" });
+    expect(prisma.request.findMany).toHaveBeenCalledWith({
+      where: { requesterId: "emp-1", type: "leave", status: "approved", quantity: 0, fromDate: { lte: storedDay.workDate }, toDate: { gte: storedDay.workDate } },
+      select: { payload: true }
+    });
+    expect(day.leave).toEqual([{ code: "annual", name: "Nghỉ phép", paid: true, units: 0, symbol: "XN" }]);
+    expect(day.paidLeaveUnits).toBe(0);
+  });
+
   it("shows only the active adjustments of my approved calendar requests, once per type", async () => {
     const { service, prisma } = setup();
     prisma.attendanceAdjustment.findMany.mockImplementation(async ({ where }) => where.type === "leave" ? [] :

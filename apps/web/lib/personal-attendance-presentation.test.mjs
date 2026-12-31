@@ -20,6 +20,27 @@ test("personal day markers follow approved requests, without inferring requests 
   const regime = display({ status: "day_off", workedMinutes: 0, approvedRequestTypes: ["work_regime"] });
   assert.deepEqual([regime.score, regime.symbols], ["0", ["CĐ"]]);
 });
+test("approved extra hours show separately when no regular hours were earned", () => {
+  for (const [type, label] of [["overtime", "+"], ["shift_extension", "T"]]) {
+    const extra = { approvedRequestTypes: [type], overtimeMinutes: 120 };
+    const noPunches = result({ ...extra, status: "absent", workedMinutes: 0, workUnits: 0 });
+    const day = presentAttendanceDay(noPunches, schedule, "past");
+    assert.deepEqual([day.score, day.symbols, day.tone], ["2", [label], "warning"]);
+    assert.equal(attendanceCredit(noPunches, schedule).minutes, 0);
+    assert.equal(display(extra).score, "8");
+    assert.equal(display({ ...extra, status: "absent", workedMinutes: 0, overtimeMinutes: 0 }).score, "0");
+  }
+});
+test("shift change without punches, partial absence, and leave with no shift", () => {
+  const changed = display({ approvedRequestTypes: ["shift_change"], status: "absent", workedMinutes: 0 });
+  assert.deepEqual([changed.score, changed.symbols], ["×", ["ĐC"]]);
+  const short = { approvedRequestTypes: ["absence"], status: "early_leave", workedMinutes: 60, earlyMinutes: 420, punchCount: 0 };
+  const covered = display(short);
+  assert.deepEqual([covered.score, covered.tone, covered.symbols, covered.timeTone], ["1", "warning", ["V"], undefined]);
+  assert.equal(display({ ...short, punchCount: 2 }).tone, "danger");
+  const off = display({ status: "day_off", workedMinutes: 0, workUnits: 0, leave: [leave("XN", true, 0)] });
+  assert.deepEqual([off.score, off.symbols, off.leaveLabel], ["0", ["XN"], "Xin nghỉ"]);
+});
 test("paid leave and online use actual credited hours and approved metadata", () => {
   for (const symbol of ["P", "ONL"]) {
     const d = display({ status: "leave", workedMinutes: 0, workUnits: 0, paidLeaveUnits: 1, leave: [leave(symbol, true)] });

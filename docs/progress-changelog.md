@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-22 / AT-24 / LV-15 / LV-40 · Tám loại đơn trên production
+
+Đã thử bằng ba tài khoản nhóm Nhân viên, 8 đơn và 5 trường hợp đối chứng. Kiểm tra thêm ngày nghỉ không có ca, trạng thái lịch sau duyệt và phân quyền qua API. Mở lại trên Chrome cả hai lịch, đơn QA 1196 và tùy chọn chặn của Trial. Xem [bảng kết quả theo từng loại](test-reports/2026-12-31-at24-production.md).
+
 ## 31/12/2026 · AT-24 / LV-05 / LV-06 · Quyền sửa trước duyệt
 
 Đã thử thêm tám đơn hai bước bằng dữ liệu QA tách biệt. Hai trang danh sách và tám chi tiết cùng hiển thị Đang duyệt sau bước đầu. Tên Đơn checkin/out khớp giữa lịch, bộ lọc và danh sách. Đã xóa riêng tám đơn và lịch 1103 trên Trial theo xác nhận bổ sung. Hậu kiểm cả chín liên kết, nhóm 1117 và 31 ngày trên bảng 556 đạt yêu cầu.

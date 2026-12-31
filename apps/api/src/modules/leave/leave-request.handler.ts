@@ -46,6 +46,29 @@ export function leavePayloadOf(request: Pick<Request, "payload">): LeavePayload 
 }
 
 const dayReason = { holiday: "ngày nghỉ lễ", day_off: "ngày nghỉ tuần", unassigned: "ngày chưa phân ca" };
+
+// An explicit shift selection has a calendar duration even on an unscheduled
+// date (Trial 1196). Keep its boundaries for the detail grid, but never invent
+// a shift, reserve a balance or write a paid adjustment for that date.
+function unscheduledDays(ranges: LeaveRange[], shiftOn: LeaveShiftLookup, minUnit: MinUnit): LeaveDay[] {
+  if (!shiftOn.freeReason || ranges.some(r => !r.fromHalf || !r.toHalf || r.fromTime || r.toTime)) return [];
+  const dates = new Map<string, LeaveDay>();
+  for (const range of ranges) {
+    for (let date = range.fromDate; date <= range.toDate; date = addDays(date, 1)) {
+      if (shiftOn(date) || !shiftOn.freeReason(date)) return [];
+      if (dates.has(date)) throw new BadRequestException(`Ngày ${date} bị chọn trùng ở hai khoảng thời gian.`);
+      const half = date === range.fromDate && range.fromHalf === "second" ? "second" :
+        date === range.toDate && range.toHalf === "first" ? "first" : undefined;
+      if (half && minUnit === "day") throw new BadRequestException(`Loại nghỉ này chỉ nghỉ cả ngày (ngày ${date} đang chọn một phần ngày).`);
+      dates.set(date, { date, units: 0, minutes: 0, ...(half ? { half } : {}) });
+    }
+  }
+  return [...dates.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function withoutScheduledTime(payload: LeavePayload) {
+  return payload.days.length > 0 && payload.days.every(d => d.units === 0 && d.minutes === 0);
+}
 // LV-40: "Không cho phép tạo đơn xin nghỉ vào ngày chưa phân ca / ngày nghỉ tuần hoặc nghỉ lễ".
 export function blockedLeaveDay(ranges: Pick<LeaveRange, "fromDate" | "toDate">[], shiftOn: LeaveShiftLookup, rules: { blockUnassigned: boolean; blockDayOff: boolean }) {
   if (!shiftOn.freeReason || (!rules.blockUnassigned && !rules.blockDayOff)) return null;
@@ -115,7 +138,10 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
     const countedShiftOn = rules.actualDays ? actualDayShifts(shiftOn) : shiftOn;
     const computed = leaveUnits(dto.ranges, countedShiftOn, minUnit, rounding?.leaveRoundingDecimals ?? 2);
     if (computed.errors.length > 0) throw new BadRequestException(computed.errors[0]);
-    if (computed.total <= 0) throw new BadRequestException("Khoảng thời gian đã chọn không có ngày làm việc nào.");
+    if (!computed.days.length && !rules.actualDays) computed.days = unscheduledDays(dto.ranges, shiftOn, minUnit);
+    if (!computed.days.length || (computed.total <= 0 && computed.days.some(day => day.minutes > 0))) {
+      throw new BadRequestException("Khoảng thời gian đã chọn không có ngày làm việc nào.");
+    }
     if (leaveType.maxDaysPerRequest !== null && computed.total > Number(leaveType.maxDaysPerRequest)) {
       throw new BadRequestException(`${leaveType.name} tối đa ${Number(leaveType.maxDaysPerRequest)} ngày mỗi đơn.`);
     }
@@ -131,7 +157,7 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
       }
     }
     await assertLeaveTypeRules(tx, leaveType, { employeeId: requesterId, days: computed.days, firstDate: from, requestId: context.requestId }, this.balances);
-    if (leaveType.deductsBalance) await this.assertBalance(tx, requesterId, leaveType.id, leaveType.name, computed.days);
+    if (leaveType.deductsBalance && computed.total > 0) await this.assertBalance(tx, requesterId, leaveType.id, leaveType.name, computed.days);
 
     const payload: LeavePayload = {
       leaveTypeCode: leaveType.code,
@@ -188,10 +214,25 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
     return leavePayloadOf(request).days.map((day) => day.date);
   }
 
+  private async verifyUnscheduled(request: Request, context: HandlerContext, payload: LeavePayload) {
+    const { payload: current } = await this.prepare(
+      { leaveTypeCode: payload.leaveTypeCode, ranges: payload.ranges },
+      { ...context, requestId: request.id }
+    );
+    if (!withoutScheduledTime(current)) {
+      throw new BadRequestException("Lịch ca đã thay đổi. Hãy cập nhật đơn nghỉ trước khi duyệt.");
+    }
+  }
+
   // Reserve the days so two pending requests cannot overspend (§7.2).
   async onSubmitted(request: Request, context: HandlerContext) {
     const payload = leavePayloadOf(request);
     const leaveType = await context.tx.leaveType.findUniqueOrThrow({ where: { code: payload.leaveTypeCode } });
+    if (withoutScheduledTime(payload)) {
+      await this.verifyUnscheduled(request, context, payload);
+      await assertLeaveDocument(context.tx, leaveType, request.id);
+      return;
+    }
     // Drafts are not counted, so two of them may pass on their own. Check again now that this one counts.
     const firstDate = [...payload.ranges.map((range) => range.fromDate), ...payload.days.map((day) => day.date)].sort()[0];
     await assertLeaveTypeRules(context.tx, leaveType, { employeeId: request.requesterId, days: payload.days, firstDate, requestId: request.id }, this.balances);
@@ -209,8 +250,13 @@ export class LeaveRequestHandler implements RequestTypeHandler<LeavePayload>, On
 
   // AT-22: the leave goes on the timesheet as one adjustment per day, then those days are recalculated.
   async onApproved(request: Request, context: HandlerContext) {
-    await this.move(context, request, "pending", "used", "use");
     const payload = leavePayloadOf(request);
+    if (withoutScheduledTime(payload)) {
+      await this.verifyUnscheduled(request, context, payload);
+      this.recalculateLater(request, context);
+      return;
+    }
+    await this.move(context, request, "pending", "used", "use");
     const policy = await context.tx.attendancePolicy.findUnique({ where: { id: "default" }, select: { timezone: true } });
     const timeZone = policy?.timezone ?? "Asia/Ho_Chi_Minh";
     await context.tx.attendanceAdjustment.createMany({

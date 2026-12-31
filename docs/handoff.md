@@ -1,3 +1,7 @@
+## 31/12/2026 · AT-24 / LV-15 / LV-40 · Lịch công và quyền duyệt
+
+Xem [kiểm tra production](test-reports/2026-12-31-at24-production.md). Một bước duyệt theo quản lý trực tiếp trên HOFF, hai bước trên Trial. Không đổi quy trình. Không cần migration. Lý do dùng để thử làm theo chế độ đã gỡ. Không bật lại hoặc thay đổi tài khoản 13155 trên Trial.
+
 ## 31/12/2026 · AT-24 / LV-05 / LV-06 · Nhân viên tự trình tám đơn
 
 Xem [biên bản kiểm tra](test-reports/2026-12-31-at24-employee.md). Trial 13155 đã khóa, vẫn thuộc 1117, phiên nhân viên đã về trang đăng nhập. Đã hoàn duyệt rồi xóa đúng tám đơn và lịch 1103 theo xác nhận riêng. Chín liên kết đều báo không còn bản ghi. Bảng 556 đạt 100%, khớp cả 31 ô ban đầu. Không cần mở lại tài khoản hay dọn thêm trên Trial. Thay đổi không cần migration.

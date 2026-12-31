@@ -15,14 +15,30 @@ function symbolOf(code: string, name: string, paid: boolean, symbol: string) {
   return symbol;
 }
 
-/** Only the employee's active, approved request adjustments; never return private reasons or request payload. */
+/** Only the employee's own approvals. A leave request with no scheduled hours has no payroll adjustment. */
 export async function loadPersonalAttendanceLeave(prisma: PrismaService, employeeId: string, from: Date, to: Date) {
-  const adjustments = await prisma.attendanceAdjustment.findMany({
-    where: { employeeId, workDate: { gte: from, lte: to }, type: "leave", revokedAt: null, sourceRequestId: { not: null } },
-    select: { workDate: true, workUnits: true, paid: true, sourceRequestId: true },
-  });
+  const [adjustments, unscheduled] = await Promise.all([
+    prisma.attendanceAdjustment.findMany({
+      where: { employeeId, workDate: { gte: from, lte: to }, type: "leave", revokedAt: null, sourceRequestId: { not: null } },
+      select: { workDate: true, workUnits: true, paid: true, sourceRequestId: true },
+    }),
+    prisma.request.findMany({
+      where: { requesterId: employeeId, type: "leave", status: "approved", quantity: 0, fromDate: { lte: to }, toDate: { gte: from } },
+      select: { payload: true }
+    })
+  ]);
   const ids = [...new Set(adjustments.flatMap(a => a.sourceRequestId ? [a.sourceRequestId] : []))];
   const byDay = new Map<string, PersonalAttendanceLeave[]>();
+  const first = from.toISOString().slice(0, 10), last = to.toISOString().slice(0, 10);
+  for (const request of unscheduled) {
+    const payload = requestFields(request.payload);
+    if (!Array.isArray(payload.days) || typeof payload.leaveTypeCode !== "string") continue;
+    for (const day of payload.days) {
+      if (typeof day?.date !== "string" || day.date < first || day.date > last || day.units !== 0 || day.minutes !== 0) continue;
+      const name = typeof payload.leaveTypeName === "string" ? payload.leaveTypeName : "Xin nghỉ";
+      byDay.set(day.date, [{ code: payload.leaveTypeCode, name, paid: payload.paid === true, units: 0, symbol: "XN" }]);
+    }
+  }
   if (!ids.length) return byDay;
   const requests = await prisma.request.findMany({
     where: { id: { in: ids }, requesterId: employeeId, status: "approved", type: "leave" },
@@ -40,7 +56,7 @@ export async function loadPersonalAttendanceLeave(prisma: PrismaService, employe
     const name = typeof payload.leaveTypeName === "string" && payload.leaveTypeName ? payload.leaveTypeName : paid ? "Nghỉ có lương" : "Nghỉ không lương";
     const date = adjustment.workDate.toISOString().slice(0, 10);
     const entries = byDay.get(date) ?? [];
-    const existing = entries.find(entry => entry.code === code && entry.paid === paid);
+    const existing = entries.find(entry => entry.code === code && entry.paid === paid && entry.units > 0);
     if (existing) existing.units = Math.round((existing.units + units) * 100) / 100;
     else entries.push({ code, name, paid, units, symbol: symbolOf(code, name, paid, leaveSymbol(types.get(code) ?? { code })) });
     byDay.set(date, entries);

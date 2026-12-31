@@ -108,6 +108,40 @@ describe("LV-40 leave settings", () => {
     return (await handler.prepare({ leaveTypeCode: "annual", ...input }, context)).payload;
   };
 
+  it("retains an explicit half-day on a free date, with no reserved leave or payroll adjustment", async () => {
+    const { handler, db, context, asRequest, deferred } = setup();
+    const day = "2026-12-05";
+    const input = { leaveTypeCode: "annual", ranges: [range(day, day, { fromHalf: "second", toHalf: "second" })] };
+    const { payload, summary } = await handler.prepare(input, context);
+    expect(summary).toMatchObject({ quantity: 0, fromDate: new Date(day), toDate: new Date(day) });
+    expect(payload.days).toEqual([{ date: day, half: "second", minutes: 0, units: 0 }]);
+    expect(payload.ranges[0]).toMatchObject(input.ranges[0]);
+    await handler.onSubmitted(asRequest(payload), context);
+    await handler.onApproved(asRequest(payload), context);
+    expect(db.transactions).toHaveLength(0);
+    expect(db.adjustments).toHaveLength(0);
+    expect(deferred).toHaveLength(1);
+    expect((await prepare({ actualDays: true }, input)).days[0].units).toBe(0.5);
+  });
+
+  it("rechecks free-day restrictions and the schedule before accepting zero-unit leave", async () => {
+    const { handler, db, context, asRequest, give } = setup();
+    const d = "2026-12-06";
+    const selection = range(d, d, { fromHalf: "first", toHalf: "first" });
+    const input = { leaveTypeCode: "annual", ranges: [selection] };
+    await give(1);
+    const { payload } = await handler.prepare(input, context);
+    await expect(handler.prepare({ ...input, ranges: [selection, selection] }, context)).rejects.toThrow("trùng");
+    db.rules = { leave: { blockDayOff: true } };
+    await expect(handler.onSubmitted(asRequest(payload), context)).rejects.toThrow("ngày nghỉ tuần");
+    await expect(handler.onApproved(asRequest(payload), context)).rejects.toThrow("ngày nghỉ tuần");
+    db.rules = { leave: { actualDays: true } };
+    await expect(handler.onApproved(asRequest(payload), context)).rejects.toThrow("Lịch ca đã thay đổi");
+    expect(db.adjustments).toHaveLength(0);
+    await expect(prepare({}, { ...input, leaveTypeCode: "marriage" })).rejects.toThrow("chỉ nghỉ cả ngày");
+    await expect(prepare({ blockUnassigned: true }, { ranges: [range("2026-12-05", "2026-12-05", { fromHalf: "second", toHalf: "second" })] })).rejects.toThrow("chưa phân ca");
+  });
+
   it("counts calendar days, and marks the timesheet so days without a shift count", async () => {
     const { db, handler, context, give, asRequest } = setup();
     db.rules = { leave: { actualDays: true } };

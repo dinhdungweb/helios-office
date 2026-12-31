@@ -76,10 +76,20 @@ export function presentAttendanceDay(result: AttendanceDayResult | undefined, sc
   const missing = result.status === "absent" || result.status === "missing_checkin" || result.status === "missing_checkout";
   const absence = (result.flags.includes("absence") || approved.has("absence")) && !mission;
   const incompleteToday = temporal === "today" && missing && result.status !== "absent";
-  const credited = hours(credit.minutes);
+  // An approved extra shift can earn hours even when there is no regular
+  // attendance. The calendar score must not add those hours to ordinary pay.
+  const extra = (approved.has("overtime") || approved.has("shift_extension")) ? result.overtimeMinutes ?? 0 : 0;
+  if (missing && !incompleteToday && credit.minutes === 0 && extra > 0) {
+    return plain(hours(extra), "warning", symbols, "Giờ làm thêm đã duyệt, thiếu chấm công ca chính");
+  }
+  if (approved.has("shift_change") && result.status === "absent" && !result.checkIn && !result.checkOut && !credit.minutes) {
+    return plain("×", "warning", symbols, "Đã đổi ca, chưa có giờ chấm");
+  }
   if ((absence || (missing && !approved.has("checkin_out"))) && !incompleteToday) symbols.push("V");
   const required = result.shift?.requiredMinutes ?? shift?.requiredMinutes;
-  const tone = incompleteToday ? "info" : late ? "danger" : missing || (absence && (required == null || credit.minutes < required)) ? "warning" : "success";
+  const partialAbsence = absence && (required == null || credit.minutes < required);
+  const showLate = late && !incompleteToday && !(partialAbsence && approved.has("absence") && !result.checkIn && !result.checkOut && !result.punchCount);
+  const tone = incompleteToday ? "info" : showLate ? "danger" : missing || partialAbsence ? "warning" : "success";
   const description = names || (mission ? "Công tác" : undefined) || (missing && !incompleteToday ? "Vắng hoặc thiếu lượt chấm" : undefined);
-  return { score: credited, tone, symbols: [...new Set(symbols)], timeTone: late && !incompleteToday ? "danger" : undefined, leaveLabel, description };
+  return { score: hours(credit.minutes), tone, symbols: [...new Set(symbols)], timeTone: showLate ? "danger" : undefined, leaveLabel, description };
 }
