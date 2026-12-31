@@ -69,7 +69,7 @@ export function DaysOffSearch({ fields, q = "", storage }: { fields: Field[]; q?
   return (
     <>
       <form role="search" className={"user-top-search " + f.search}>
-        {["year", "month"].map(
+        {["year", "month", "tab"].map(
           (k) => params.has(k) && <input key={k} type="hidden" name={k} value={params.get(k) ?? ""} />,
         )}
         <input key={q} type="search" aria-label="Tìm kiếm" placeholder="Tìm kiếm" name="q" defaultValue={q} />

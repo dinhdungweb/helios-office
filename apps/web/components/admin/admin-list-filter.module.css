@@ -1,0 +1,46 @@
+.wrap button {
+  position: relative;
+}
+.dot {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 6px;
+  height: 6px;
+  background: var(--color-danger);
+  border-radius: 50%;
+}
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.sort:hover,
+.sort span {
+  color: var(--color-accent-primary);
+}
+
+/* A phone has no room beside the menu: the open panel goes under it. */
+@media (max-width: 640px) {
+  .wrap .popover {
+    grid-template-columns: min(320px, calc(100vw - 32px));
+    max-height: calc(100dvh - 180px);
+    overflow-y: auto;
+  }
+  .wrap .popover > * {
+    width: 100%;
+    border-left: 1px solid var(--color-border-subtle);
+    border-radius: 0;
+  }
+}
+
+/* Six short columns fit without the width the account table needs. */
+table.table.table {
+  min-width: 920px;
+}

@@ -1,25 +1,21 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AdminListFilter, type ListSort } from "./admin-list-filter";
+import { matches, readCriteria } from "@/components/attendance/days-off-search";
 import { UnprovisionedEmployeesBoard } from "./unprovisioned-employees-board";
 import { BulkAccountGroupChangeDialog } from "@/components/admin/bulk-account-group-change-dialog";
 import { ResponsiveToolbarActionMenu } from "@/components/admin/responsive-toolbar-action-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { ListPagination } from "@/components/ui/list-pagination";
 import {
-  CaretRight,
-  DotsThree,
   EnvelopeSimple,
   Export,
   GearSix,
   Key,
-  List,
   Lock,
-  MagnifyingGlass,
-  SlidersHorizontal,
-  Star,
-  TextAlignLeft,
-  X
+  Star
 } from "@/lib/icons";
 import type {
   AccountAccessData,
@@ -30,8 +26,6 @@ import type {
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
 
 type UserListFilter = AccountLifecycleStatus | "unprovisioned" | "device";
-type FilterPanel = "sort" | "columns" | null;
-type SortDirection = "asc" | "desc";
 type UserColumnKey =
   | "account"
   | "group"
@@ -293,107 +287,16 @@ function getSortValue(columnKey: UserColumnKey, account: ManagedUserAccount, gro
   }
 }
 
-function ColumnToggle({
-  column,
-  isVisible,
-  onToggle,
-  showHandle
-}: {
-  column: UserColumn;
-  isVisible: boolean;
-  onToggle: () => void;
-  showHandle?: boolean;
-}) {
-  return (
-    <label className="admin-user-column-toggle">
-      <span className="admin-user-column-handle" aria-hidden="true">
-        {showHandle ? <DotsThree size={15} weight="duotone" /> : null}
-      </span>
-      <span>{column.label}</span>
-      <input type="checkbox" checked={isVisible} onChange={onToggle} />
-      <span className="admin-user-column-switch" aria-hidden="true" />
-    </label>
-  );
-}
-
-function ColumnVisibilityPanel({
-  query,
-  setQuery,
-  visibleColumnKeys,
-  onClose,
-  onReset,
-  onToggle
-}: {
-  query: string;
-  setQuery: (value: string) => void;
-  visibleColumnKeys: Set<UserColumnKey>;
-  onClose: () => void;
-  onReset: () => void;
-  onToggle: (columnKey: UserColumnKey) => void;
-}) {
-  const normalizedQuery = query.trim().toLowerCase();
-  const matchesQuery = (column: UserColumn) => column.label.toLowerCase().includes(normalizedQuery);
-  const visibleColumns = userColumns.filter((column) => visibleColumnKeys.has(column.key) && matchesQuery(column));
-  const hiddenColumns = userColumns.filter((column) => !visibleColumnKeys.has(column.key) && matchesQuery(column));
-
-  return (
-    <section className="admin-user-column-panel" aria-label="Trường hiển thị">
-      <header>
-        <h3>Trường hiển thị</h3>
-        <button className="icon-button" type="button" aria-label="Đóng trường hiển thị" onClick={onClose}>
-          <X size={18} weight="duotone" aria-hidden="true" />
-        </button>
-      </header>
-
-      <label className="admin-user-column-search">
-        <span className="sr-only">Tìm kiếm trường</span>
-        <input value={query} type="search" placeholder="Tìm kiếm trường" onChange={(event) => setQuery(event.target.value)} />
-        <MagnifyingGlass size={18} weight="duotone" aria-hidden="true" />
-      </label>
-
-      <div className="admin-user-column-list">
-        {visibleColumns.map((column) => (
-          <ColumnToggle
-            column={column}
-            isVisible
-            key={column.key}
-            showHandle
-            onToggle={() => onToggle(column.key)}
-          />
-        ))}
-
-        <h4>Đang ẩn</h4>
-        {hiddenColumns.map((column) => (
-          <ColumnToggle
-            column={column}
-            isVisible={false}
-            key={column.key}
-            onToggle={() => onToggle(column.key)}
-          />
-        ))}
-        {visibleColumns.length + hiddenColumns.length === 0 ? (
-          <p className="admin-user-column-empty">Không có trường phù hợp.</p>
-        ) : null}
-      </div>
-
-      <footer>
-        <button type="button" onClick={onReset}>
-          Mặc định
-        </button>
-      </footer>
-    </section>
-  );
-}
-
 export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
-  const [activeFilter, setActiveFilter] = useState<UserListFilter>("active");
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [activeFilterPanel, setActiveFilterPanel] = useState<FilterPanel>(null);
-  const [columnQuery, setColumnQuery] = useState("");
-  const [sortColumnKey, setSortColumnKey] = useState<UserColumnKey | null>(null);
-  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
+  const params = useSearchParams();
+  const query = params.get("q") ?? "";
+  const filter = params.get("filter") ?? "";
+  const activeFilter = tabOrder.find((tab) => tab.key === params.get("tab"))?.key ?? "active";
+  const [activating, setActivating] = useState(false);
+  // Each tab is a list of its own, so its search does not follow to the next.
+  const openTab = (key: UserListFilter) => window.history.pushState(null, "", key === "active" ? window.location.pathname : `?tab=${key}`);
+  const [sort, setSort] = useState<ListSort<UserColumnKey>>(null);
   const [currentPage, setCurrentPage] = useState(1);
-  const filterRef = useRef<HTMLDivElement | null>(null);
   const [selectedAccountIds, setSelectedAccountIds] = useState<Set<string>>(() => new Set());
   const [visibleColumnKeys, setVisibleColumnKeys] = useState<Set<UserColumnKey>>(
     () => new Set(defaultVisibleColumnKeys)
@@ -401,22 +304,28 @@ export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
   const groupsById = useMemo(() => new Map(data.groups.map((group) => [group.id, group])), [data.groups]);
   const userAccounts = useMemo(() => data.accounts.filter((account) => !isSystemAdminAccount(account)), [data.accounts]);
   const filteredAccounts = useMemo(
-    () => userAccounts.filter((account) => matchesFilter(account, activeFilter)),
-    [activeFilter, userAccounts]
+    () => {
+      const criteria = readCriteria(filter);
+      return userAccounts.filter((account) => matchesFilter(account, activeFilter) && matches(criteria, {
+        department: account.department, group: groupNameFor(account, groupsById),
+        search: [getAccountName(account), account.employeeCode, account.name, account.department, account.title, account.contact.email].filter(Boolean).join(" ")
+      }, query));
+    },
+    [activeFilter, filter, groupsById, query, userAccounts]
   );
   const sortedAccounts = useMemo(() => {
-    if (!sortColumnKey) {
+    if (!sort) {
       return filteredAccounts;
     }
 
     return [...filteredAccounts].sort((left, right) => {
-      const leftValue = getSortValue(sortColumnKey, left, groupsById);
-      const rightValue = getSortValue(sortColumnKey, right, groupsById);
+      const leftValue = getSortValue(sort.key, left, groupsById);
+      const rightValue = getSortValue(sort.key, right, groupsById);
       const result = leftValue.localeCompare(rightValue, "vi", { numeric: true, sensitivity: "base" });
 
-      return sortDirection === "asc" ? result : -result;
+      return sort?.direction === "asc" ? result : -result;
     });
-  }, [filteredAccounts, groupsById, sortColumnKey, sortDirection]);
+  }, [filteredAccounts, groupsById, sort]);
   const pageCount = Math.max(1, Math.ceil(Math.max(filteredAccounts.length, 1) / 50));
   const safePage = Math.min(currentPage, pageCount);
   const pageStartIndex = (safePage - 1) * 50;
@@ -453,76 +362,13 @@ export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
       ]
     });
   };
-  const chooseSortColumn = (columnKey: UserColumnKey) => {
-    if (sortColumnKey === columnKey) {
-      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"));
-      return;
-    }
-
-    setSortColumnKey(columnKey);
-    setSortDirection("asc");
-  };
-  const clearSort = () => {
-    setSortColumnKey(null);
-    setSortDirection("asc");
-    setVisibleColumnKeys(new Set(defaultVisibleColumnKeys));
-    setColumnQuery("");
-    setActiveFilterPanel(null);
-    setIsFilterOpen(false);
-  };
-
   useEffect(() => {
     setCurrentPage(1);
-  }, [activeFilter, sortColumnKey, sortDirection]);
+  }, [activeFilter, sort, query, filter]);
 
   useEffect(() => {
     setCurrentPage((page) => Math.min(Math.max(page, 1), pageCount));
   }, [pageCount]);
-
-  useEffect(() => {
-    if (!isFilterOpen) {
-      return;
-    }
-
-    const closeFilter = () => {
-      setIsFilterOpen(false);
-      setActiveFilterPanel(null);
-    };
-
-    const onPointerDown = (event: PointerEvent) => {
-      if (!filterRef.current?.contains(event.target as Node)) {
-        closeFilter();
-      }
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeFilter();
-      }
-    };
-
-    document.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isFilterOpen]);
-
-  const toggleColumn = (columnKey: UserColumnKey) => {
-    setVisibleColumnKeys((current) => {
-      const next = new Set(current);
-
-      if (next.has(columnKey)) {
-        next.delete(columnKey);
-      } else {
-        next.add(columnKey);
-      }
-
-      return next.size > 0 ? next : current;
-    });
-  };
 
   const toggleAllVisibleAccounts = () => {
     setSelectedAccountIds((current) => {
@@ -585,14 +431,14 @@ export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
             <span>Export</span>
           </button>
         </section>
-      ) : (
+      ) : activating ? null : (
         <nav className="admin-user-status-tabs" aria-label="Trạng thái người dùng">
           {tabOrder.map((tab) => (
             <button
               className={activeFilter === tab.key ? "is-active" : undefined}
               key={tab.key}
               type="button"
-              onClick={() => { setActiveFilter(tab.key); clearSelectedAccounts(); }}
+              onClick={() => { openTab(tab.key); clearSelectedAccounts(); }}
             >
               {tab.label} ({tab.key === "unprovisioned" ? data.availableEmployees.length : getTabCount(userAccounts, tab.key)})
             </button>
@@ -600,111 +446,11 @@ export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
         </nav>
       )}
 
-      {activeFilter === "unprovisioned" ? <UnprovisionedEmployeesBoard data={data} /> : <>
+      {activeFilter === "unprovisioned" ? <UnprovisionedEmployeesBoard key={query + filter} data={data} onSelecting={setActivating} /> : <>
       <section className="admin-user-toolbar has-responsive-actions" aria-label="Công cụ danh sách người dùng">
         <div className="admin-user-toolbar-left">
-          <div className="admin-user-filter-wrap" ref={filterRef}>
-            <button
-              className={isFilterOpen ? "admin-user-filter-trigger is-active" : "admin-user-filter-trigger"}
-              type="button"
-              aria-label="Bộ lọc danh sách"
-              aria-expanded={isFilterOpen}
-              onClick={() => {
-                setIsFilterOpen((current) => !current);
-                setActiveFilterPanel(null);
-              }}
-            >
-              <SlidersHorizontal size={19} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-            {isFilterOpen ? (
-              <div
-                className={
-                  activeFilterPanel === "columns"
-                    ? "admin-user-filter-popover has-column-panel"
-                    : activeFilterPanel
-                      ? "admin-user-filter-popover has-submenu"
-                      : "admin-user-filter-popover"
-                }
-                role="menu"
-                aria-label="Bộ lọc danh sách người dùng"
-              >
-                <div className="admin-user-filter-menu">
-                  <button
-                    className={activeFilterPanel === "sort" ? "is-active" : undefined}
-                    type="button"
-                    role="menuitem"
-                    aria-expanded={activeFilterPanel === "sort"}
-                    onMouseEnter={() => setActiveFilterPanel("sort")}
-                    onFocus={() => setActiveFilterPanel("sort")}
-                    onClick={() => setActiveFilterPanel("sort")}
-                  >
-                    <TextAlignLeft size={17} weight="duotone" aria-hidden="true" />
-                    <span>Sắp xếp danh sách</span>
-                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
-                  </button>
-                  <button
-                    className={activeFilterPanel === "columns" ? "is-active" : undefined}
-                    type="button"
-                    role="menuitem"
-                    aria-expanded={activeFilterPanel === "columns"}
-                    onMouseEnter={() => setActiveFilterPanel("columns")}
-                    onFocus={() => setActiveFilterPanel("columns")}
-                    onClick={() => setActiveFilterPanel("columns")}
-                  >
-                    <List size={17} weight="duotone" aria-hidden="true" />
-                    <span>Chọn cột hiển thị</span>
-                    <CaretRight size={15} weight="duotone" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onMouseEnter={() => setActiveFilterPanel(null)}
-                    onFocus={() => setActiveFilterPanel(null)}
-                    onClick={clearSort}
-                  >
-                    <X size={17} weight="duotone" aria-hidden="true" />
-                    <span>Bỏ sắp xếp</span>
-                  </button>
-                </div>
-
-                {activeFilterPanel === "sort" ? (
-                  <div className="admin-user-submenu" role="group" aria-label="Chọn cột sắp xếp">
-                    {sortColumns.map((column) => (
-                      <button
-                        className={sortColumnKey === column.key ? "is-selected" : undefined}
-                        type="button"
-                        key={column.key}
-                        onClick={() => chooseSortColumn(column.key)}
-                      >
-                        <span>{column.label}</span>
-                        {sortColumnKey === column.key ? (
-                          <CaretRight
-                            className={sortDirection === "desc" ? "is-desc" : undefined}
-                            size={15}
-                            weight="duotone"
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                {activeFilterPanel === "columns" ? (
-                  <ColumnVisibilityPanel
-                    query={columnQuery}
-                    setQuery={setColumnQuery}
-                    visibleColumnKeys={visibleColumnKeys}
-                    onClose={() => setActiveFilterPanel(null)}
-                    onReset={() => {
-                      setVisibleColumnKeys(new Set(defaultVisibleColumnKeys));
-                      setColumnQuery("");
-                    }}
-                    onToggle={toggleColumn}
-                  />
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+          <AdminListFilter label="Bộ lọc danh sách người dùng" columns={userColumns} sortColumns={sortColumns} sort={sort} onSort={setSort}
+            visible={visibleColumnKeys} defaultVisible={defaultVisibleColumnKeys} onVisible={setVisibleColumnKeys} />
           {hasSelectedAccounts ? (
             <span>
               Đã chọn <strong>{selectedAccountCount}</strong> bản ghi
@@ -762,16 +508,16 @@ export function AdminUserListBoard({ data }: { data: AccountAccessData }) {
                   scope="col"
                   key={column.key}
                   aria-sort={
-                    column.key === sortColumnKey
-                      ? sortDirection === "asc"
+                    column.key === sort?.key
+                      ? sort?.direction === "asc"
                         ? "ascending"
                         : "descending"
                       : undefined
                   }
                 >
                   {column.label}
-                  {column.key === sortColumnKey ? (
-                    <span aria-hidden="true">{sortDirection === "asc" ? " ↑" : " ↓"}</span>
+                  {column.key === sort?.key ? (
+                    <span aria-hidden="true">{sort?.direction === "asc" ? " ↑" : " ↓"}</span>
                   ) : null}
                 </th>
               ))}

@@ -217,7 +217,7 @@ modules:
         title: Danh sách và chi tiết tài khoản
         api: ["GET /account-access/accounts", "GET /account-access/accounts/:id", "GET /account-access/unprovisioned-employees", "GET /account-access/accounts/:id/activity", "GET /account-access/accounts/:id/activity/:auditId/permissions"]
         status: done
-        note: "28/12 Lịch sử hoạt động ở trang chi tiết đọc nhật ký thật theo Trial (câu chữ, 10 dòng và Xem thêm, IP, trình duyệt, Phân quyền: Chi tiết), bỏ dữ liệu mẫu. Web chuyển tiếp IP và trình duyệt của người dùng cho các thao tác tài khoản; các phân hệ khác vẫn ghi IP nội bộ. Danh sách điện thoại xác thực chỉ hiện thiết bị thật của đúng mã nhân sự, không có thì ẩn khung như Trial; bỏ bảng token giả, bảng thật làm cùng MB-02."
+        note: "28/12 Lịch sử hoạt động ở trang chi tiết đọc nhật ký thật theo Trial (câu chữ, 10 dòng và Xem thêm, IP, trình duyệt, Phân quyền: Chi tiết), bỏ dữ liệu mẫu. Web chuyển tiếp IP và trình duyệt của người dùng cho các thao tác tài khoản; các phân hệ khác vẫn ghi IP nội bộ. Danh sách điện thoại xác thực chỉ hiện thiết bị thật của đúng mã nhân sự, không có thì ẩn khung như Trial; bỏ bảng token giả, bảng thật làm cùng MB-02. 31/12 Danh sách người dùng theo Trial: tìm kiếm thật ở thanh trên cùng (từ khóa, Phòng ban, Chức vụ hoặc Nhóm), bỏ ô tìm kiếm trong thanh công cụ của tab Chưa kích hoạt; tab này có sắp xếp, chọn cột, chọn nhiều dòng rồi Kích hoạt, cột Chức vụ chỉ hiện chức vụ, tab đang mở lưu trên URL. Chưa có Import kích hoạt nhiều người từ Excel."
       - id: AU-05
         title: Tạo và sửa tài khoản
         api: ["POST /account-access/accounts", "PATCH /account-access/accounts/:id"]

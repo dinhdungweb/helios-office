@@ -98,11 +98,11 @@ export class AccountAccessService {
   async findUnprovisionedEmployees() {
     const employees = await this.prisma.employee.findMany({
       where: { userAccountId: null, status: { not: "resigned" } },
-      select: { id: true, code: true, fullName: true, title: true, workEmail: true, profileData: true, createdAt: true, department: { select: { name: true } } },
+      select: { id: true, code: true, fullName: true, title: true, jobTitle: { select: { name: true } }, workEmail: true, profileData: true, createdAt: true, department: { select: { name: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }]
     });
-    return employees.map(({ fullName, department, workEmail, profileData, ...employee }) => ({
-      ...employee, name: fullName, department: department.name, email: profileContact({ workEmail, profileData }).email
+    return employees.map(({ fullName, department, workEmail, profileData, jobTitle, ...employee }) => ({
+      ...employee, title: jobTitle?.name ?? employee.title, name: fullName, department: department.name, email: profileContact({ workEmail, profileData }).email
     }));
   }
 

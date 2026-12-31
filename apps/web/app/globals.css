@@ -5485,6 +5485,11 @@
   color: var(--color-accent-primary);
 }
 
+/* The row clips an outline drawn outside the tab. */
+.admin-user-status-tabs button:focus-visible {
+  outline-offset: -2px;
+}
+
 .admin-user-status-tabs button.is-active::after {
   position: absolute;
   right: 0;
