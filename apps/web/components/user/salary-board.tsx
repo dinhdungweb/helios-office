@@ -1,3 +1,4 @@
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 import Link from "next/link";
 import { PayrollTemplateAccess } from "@/components/payroll/payroll-template-access";
 import { PayslipFeedback } from "@/components/payroll/payslip-feedback";
@@ -37,15 +38,19 @@ export async function SalaryBoard({ cycle, year }: { cycle?: string; year?: stri
       <header className="salary-board-toolbar">
         <div className="salary-board-tabs"><span className="is-active">Của bạn</span></div>
         <div className="toolbar-actions">
-          {canManagePayroll(account) && <Link className="secondary-button" href={payrollTemplatePath}>Loại bảng lương</Link>}
-          {canViewPayrollCycles(account) && <Link className="secondary-button" href={payrollCyclePath}>Kỳ lương</Link>}
-          <form action="/user/payroll">
-            <label className="sr-only" htmlFor="payslip-year">Chọn năm</label>
-            <select id="payslip-year" className="salary-year-select" name="year" defaultValue={activeYear}>
-              {years.map((value) => <option key={value}>{value}</option>)}
-            </select>
-            <button type="submit" className="secondary-button">Xem</button>
-          </form>
+          <div className="salary-board-year">
+            <form action="/user/payroll">
+              <label className="sr-only" htmlFor="payslip-year">Chọn năm</label>
+              <select id="payslip-year" className="salary-year-select" name="year" defaultValue={activeYear}>
+                {years.map((value) => <option key={value}>{value}</option>)}
+              </select>
+              <button type="submit" className="secondary-button">Xem</button>
+            </form>
+          </div>
+          <ToolbarMenu>
+            {canManagePayroll(account) && <Link className="secondary-button" href={payrollTemplatePath}>Loại bảng lương</Link>}
+            {canViewPayrollCycles(account) && <Link className="secondary-button" href={payrollCyclePath}>Kỳ lương</Link>}
+          </ToolbarMenu>
         </div>
       </header>
       <section className="salary-board-layout">

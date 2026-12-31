@@ -31,7 +31,7 @@ export async function AttendancePersonalPage({ month: requested, template }: { m
   if (selected && !selected.ok)
     return (
       <UserFrame activeModule="attendance">
-        <main className="attendance-board-page">
+        <main className={"attendance-board-page " + css.page}>
           <header className="attendance-board-toolbar">{tabs}</header>
           <StateBlock tone="error" title={selected.error} />
         </main>

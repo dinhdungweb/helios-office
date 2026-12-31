@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ModalDialog } from "@/components/ui/primitives";
 import { FormMonthPicker } from "@/components/ui/form-month-picker";
 import { LeaveEditHistory } from "./leave-edit-history";
+import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 import { Clock, PencilSimple, Reload } from "@/lib/icons";
 import { recalculateLeaveAction } from "@/lib/leave-report-actions";
 import type { LeaveReportRow } from "@/lib/leave-report-format";
@@ -371,6 +372,7 @@ export function PersonalLeave({
     <main className={css.page}>
       <header className={css.toolbar}>
         <span>Chi tiết nghỉ phép của nhân sự</span>
+        <ToolbarMenu>
         <button
               disabled={!canAdjust}
               onClick={() => {
@@ -390,6 +392,7 @@ export function PersonalLeave({
                 <Clock size={16} /> Lịch sử
               </button>
             )}
+        </ToolbarMenu>
       </header>
       {canAdjust && activity && <LeaveEditHistory key={e.id} employee={e} close={() => setActivity(false)} />}
       <nav aria-label="Chi tiết nghỉ phép" className={css.tabs}>

@@ -20645,6 +20645,16 @@ small {
   gap: var(--space-8);
 }
 
+.salary-board-year {
+  order: 1;
+}
+
+.salary-board-year form {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
 .salary-board-tabs button {
   min-height: 36px;
   padding: 0;
@@ -31709,8 +31719,12 @@ small {
 
   .attendance-stat-tabs { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr); }
   .attendance-stat-tabs button { padding: 0 var(--space-3); font-size: var(--font-size-md); white-space: nowrap; }
-  .salary-board-page .salary-board-toolbar { flex-direction: row; align-items: center; }
-  .salary-board-page .toolbar-actions form { display: flex; align-items: center; gap: var(--space-5); }
+  /* As on the lists: the tabs, then the tools on a row of their own. */
+  .salary-board-page .salary-board-toolbar { align-items: stretch; gap: 0; margin: calc(-1 * var(--space-7)) calc(-1 * var(--space-7)) 0; background: var(--color-surface-muted); border-bottom: 1px solid var(--color-border-subtle); }
+  .salary-board-page .salary-board-tabs { height: 48px; padding: 0 var(--space-7); border-bottom: 1px solid var(--color-border-subtle); }
+  .salary-board-page .salary-board-tabs > .is-active { display: flex; align-items: center; height: 100%; box-sizing: border-box; color: var(--color-accent-primary); border-bottom: 2px solid currentColor; font-weight: 500; white-space: nowrap; }
+  .salary-board-page .toolbar-actions { min-height: 46px; padding: 0 var(--space-7); }
+  .salary-board-page .salary-board-year { order: 0; }
   .salary-board-page .salary-year-select { background: var(--color-surface-muted); border-color: var(--color-border-subtle); }
   .salary-board-page .salary-month-grid { min-width: 0; grid-template-columns: minmax(0, 1fr); border-left: 0; }
   .salary-board-page .salary-month-cell { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--space-6); min-height: 0; padding: var(--space-6) var(--space-7); border-right: 0; }

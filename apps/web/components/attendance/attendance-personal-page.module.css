@@ -449,18 +449,26 @@
     margin: 0 10px 10px;
   }
   .page :global(.attendance-board-toolbar) {
-    padding: 6px 10px 0;
+    padding: 0 var(--space-7);
     flex-wrap: wrap;
-    gap: 6px 12px;
+    gap: 0 12px;
   }
-  .page :global(.form-month-picker.is-compact) {
-    margin-inline-start: auto;
-  }
+  /* As on the lists: the tabs, then the tools on a row of their own. */
   .page :global(.attendance-board-tabs) {
+    flex: 1 0 100%;
+    box-sizing: border-box;
+    height: 48px;
+    margin-inline: calc(-1 * var(--space-7));
+    padding-inline: var(--space-7);
+    border-bottom: 1px solid var(--line);
+    scrollbar-width: none;
+  }
+  .page :global(.attendance-board-toolbar > .form-month-picker) {
+    margin-block: 6px;
+  }
+  .page :global(.attendance-device-toggle) {
     order: 1;
-    flex-basis: 100%;
-    height: 40px;
-    gap: 16px;
+    margin-inline-start: auto;
   }
   .page :global(.attendance-detail-header) {
     gap: 3px;

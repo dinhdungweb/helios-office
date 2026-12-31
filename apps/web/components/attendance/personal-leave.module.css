@@ -239,17 +239,12 @@
   .card dl {
     grid-template-columns: 1fr;
   }
-  .toolbar {
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-block: 8px;
+  /* As on the lists: the tabs, then the tools on a row of their own. */
+  .tabs {
+    order: -1;
   }
   .content {
     padding: 10px;
   }
 }
 
-@media (max-width: 650px) {
-  .toolbar { flex-wrap: wrap; gap: 12px; padding-block: 12px; }
-  .toolbar > span { flex-basis: 100%; }
-}

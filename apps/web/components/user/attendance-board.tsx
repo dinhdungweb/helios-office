@@ -677,12 +677,6 @@ export function AttendanceBoard({
           <span>{data.error}</span>
         </div>
       ) : null}
-      {schedule.source === "unavailable" ? (
-        <div className="account-api-banner" role="status">
-          <strong>Chưa xem được lịch ca</strong>
-          <span>{schedule.error}</span>
-        </div>
-      ) : null}
       <header className="attendance-board-toolbar">
         {moduleTabs}
 
@@ -695,6 +689,13 @@ export function AttendanceBoard({
           onChange={value => goToMonth(value.slice(3) + "-" + value.slice(0, 2))}/>
       </header>
       {deviceOpen && device}
+
+      {schedule.source === "unavailable" ? (
+        <div className="account-api-banner" role="status">
+          <strong>Chưa xem được lịch ca</strong>
+          <span>{schedule.error}</span>
+        </div>
+      ) : null}
 
       {banner}
 
