@@ -2,19 +2,42 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import "./check-in-method.css";
+import css from "./check-in-dialog.module.css";
 import { CheckInCamera } from "@/components/attendance/check-in-camera";
 import { checkInAction, type CheckInPosition } from "@/lib/my-device-actions";
 import type { CheckInRules, MyPunch } from "@/lib/my-device";
-import { Clock } from "@/lib/icons";
 
 const TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const DAY = new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
 const SHORT = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", hour12: false });
 
+const SOURCE = { machine: "Máy chấm công", web: "Trên web", app: "Trên app", hand: "Chấm bằng tay" } as const;
+
 function punchLabel(punch: MyPunch) {
-  const kind = punch.direction === "in" ? "Vào" : punch.direction === "out" ? "Ra" : "Chấm";
-  const where = punch.source === "machine" ? `Máy ${punch.device ?? ""}`.trim() : [punch.place, punch.source === "hand" ? "Chấm bằng tay" : punch.source === "app" ? "app" : "web"].filter(Boolean).join(" · ");
-  return { kind, time: SHORT.format(new Date(punch.punchTime)), where };
+  return {
+    kind: punch.direction === "in" ? "Vào" : punch.direction === "out" ? "Ra" : "Chấm",
+    time: SHORT.format(new Date(punch.punchTime)),
+    place: (punch.source === "machine" ? punch.device : punch.place) || SOURCE[punch.source],
+    source: SOURCE[punch.source]
+  };
+}
+
+// Newest first: the last punch is the one people open the dialog to check.
+export function PunchList({ punches }: { punches: MyPunch[] }) {
+  return <section className={css.today} aria-label="Lượt chấm hôm nay">
+    <h3>Lượt chấm hôm nay{punches.length ? ` (${punches.length})` : ""}</h3>
+    {punches.length ? <ol tabIndex={0} aria-label="Các lượt chấm, mới nhất trước">
+      {[...punches].reverse().map((item) => {
+        const label = punchLabel(item);
+        return <li key={item.id}>
+          <strong>{label.time}</strong>
+          <span className={`${css.kind} ${item.direction === "in" ? css.in : item.direction === "out" ? css.out : ""}`}>{label.kind}</span>
+          <span className={css.place}>{label.place}{label.place === label.source ? null : <small>{label.source}</small>}</span>
+          {item.photoFileId ? <a href={`/api/files/${item.photoFileId}`} rel="noreferrer" target="_blank">Ảnh</a> : null}
+        </li>;
+      })}
+    </ol> : <p>Chưa có lượt chấm nào.</p>}
+  </section>;
 }
 
 // The browser's position, or null when it is refused or too slow (the office network may still do).
@@ -110,51 +133,37 @@ export function CheckInPanel({ rules, punches, approved = false, onNotice }: { r
     router.refresh();
   };
 
+  const lastLabel = last ? punchLabel(last) : null;
+  const direction = suggestOut ? "out" : "in";
+  const other = suggestOut ? "in" : "out";
+  const verb = { in: "Chấm công vào", out: "Chấm công ra" };
+  const conditions = [
+    method === "gps" ? "Bạn cần đứng trong phạm vi GPS của công ty và cho phép trình duyệt lấy vị trí."
+      : appOnly ? "Cần kết nối đúng Wifi của công ty." : "Thiết bị cần kết nối mạng của văn phòng.",
+    (policy?.photo ?? rules.requirePhoto) ? "Có chụp ảnh khi chấm." : null
+  ].filter(Boolean).join(" ");
+
   return (
-    <div className="check-in-panel">
-      <div className="check-in-clock">
-        <Clock size={18} weight="duotone" aria-hidden="true" />
+    <div className={css.panel}>
+      <div className={css.now}>
         <strong suppressHydrationWarning>{now ? TIME.format(now) : "--:--:--"}</strong>
+        <span suppressHydrationWarning>{now ? DAY.format(now).replace(/^./, (first) => first.toLocaleUpperCase("vi")) : ""}</span>
+        <p className={last?.direction === "in" ? css.working : undefined}>
+          {!lastLabel ? "Hôm nay bạn chưa chấm công" : last?.direction === "in" ? `Đã chấm vào lúc ${lastLabel.time}`
+            : last?.direction === "out" ? `Đã chấm ra lúc ${lastLabel.time}` : `Lượt chấm gần nhất lúc ${lastLabel.time}`}
+        </p>
       </div>
-      <div className="check-in-today">
-        <span>Hôm nay</span>
-        {punches.length === 0 ? (
-          <em>Chưa chấm công</em>
-        ) : (
-          <ol>
-            {punches.map((item) => {
-              const label = punchLabel(item);
-              return (
-                <li key={item.id} className={item.direction === "out" ? "is-out" : "is-in"} title={label.where}>
-                  {label.kind} <strong>{label.time}</strong>
-                  {label.where ? <small>{label.where}</small> : null}
-                  {item.photoFileId ? (
-                    <a className="check-in-photo-link" href={`/api/files/${item.photoFileId}`} rel="noreferrer" target="_blank">
-                      Ảnh
-                    </a>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </div>
-      <div className="dv-check-method" role="group" aria-label="Chấm công GPS/Wifi">
-        {(["gps","wifi"] as const).map(key => (key==="gps"?rules.requireGps:rules.requireOfficeNetwork) ?
-          <button key={key} type="button" aria-pressed={method===key} disabled={busy!==null || camera!==null}
-            onClick={()=>{setChosen(key);setMessage(null)}}>Chấm công {key==="gps"?"GPS":"Wifi"}</button> : null)}
-      </div>
-      {hint ? <p role="status" className="check-in-message">{hint}</p>:null}
-      <div className="check-in-buttons">
-        <button className={suggestOut ? "secondary-button" : "primary-button"} disabled={busy !== null || !!hint} type="button" onClick={() => start("in")}>
-          {busy === "in" ? "Đang chấm..." : "Chấm công vào"}
-        </button>
-        <button className={suggestOut ? "primary-button" : "secondary-button"} disabled={busy !== null || !!hint} type="button" onClick={() => start("out")}>
-          {busy === "out" ? "Đang chấm..." : "Chấm công ra"}
-        </button>
+      {rules.requireGps && rules.requireOfficeNetwork ? <div className={css.method} role="group" aria-label="Cách chấm công">
+        {(["gps", "wifi"] as const).map((key) => <button key={key} type="button" aria-pressed={method === key} disabled={busy !== null || camera !== null}
+          onClick={() => { setChosen(key); setMessage(null); }}>{key === "gps" ? "Chấm công GPS" : "Chấm công Wifi"}</button>)}
+      </div> : null}
+      <p className={hint ? css.warning : css.condition} role={hint ? "status" : undefined}>{hint ?? conditions}</p>
+      <div className={css.buttons}>
+        <button className="primary-button" disabled={busy !== null || !!hint} type="button" onClick={() => start(direction)}>{busy === direction ? "Đang chấm..." : verb[direction]}</button>
+        <button className="secondary-button" disabled={busy !== null || !!hint} type="button" onClick={() => start(other)}>{busy === other ? "Đang chấm..." : verb[other]}</button>
       </div>
       {message ? (
-        <p className={`check-in-message is-${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>
+        <p className={message.tone === "error" ? css.error : css.condition} role={message.tone === "error" ? "alert" : "status"}>
           {message.text}
           {message.hint ? <small>{message.hint}</small> : null}
         </p>
@@ -170,16 +179,6 @@ export function CheckInPanel({ rules, punches, approved = false, onNotice }: { r
           }}
         />
       ) : null}
-      <p className="check-in-rules">
-        {[
-          (policy?.device ?? rules.requireApprovedDevice) ? "thiết bị đã duyệt" : null,
-          (policy?.photo ?? rules.requirePhoto) ? "chụp ảnh" : null,
-          method==="gps" ? "trong phạm vi GPS" : appOnly ? "đúng bộ phát Wifi" : "trong mạng văn phòng (IP)"
-        ]
-          .filter(Boolean)
-          .join(", ")
-          .replace(/^./, (first) => `Điều kiện: ${first}`) || "Chấm công ở bất kỳ đâu."}
-      </p>
     </div>
   );
 }

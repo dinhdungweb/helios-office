@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { CheckInPanel } from "@/components/attendance/check-in-panel";
+import { CheckInPanel, PunchList } from "@/components/attendance/check-in-panel";
 import { ModalDialog } from "@/components/ui/primitives";
 import { registerThisDeviceAction, withdrawDeviceAction } from "@/lib/my-device-actions";
+import css from "./check-in-dialog.module.css";
 import type { MyDevice, MyDeviceData, MyDeviceStatus } from "@/lib/my-device";
 
 const STATUS: Record<MyDeviceStatus, { label: string; tone: string }> = {
@@ -136,29 +137,32 @@ export type CheckInNotice = { tone: "success" | "error"; text: string };
 // Check-in opens from the toolbar. A recorded punch closes it and is announced on the page.
 export function CheckInDialog({ data, onClose, onNotice }: { data: MyDeviceData; onClose: () => void; onNotice: (notice: CheckInNotice) => void }) {
   const ref = useModal();
+  const content = useRef<HTMLDivElement>(null);
+  // Start on the content: a focused close button looks like the thing to press.
+  useEffect(() => { content.current?.focus(); }, []);
   return (
-    <ModalDialog className="check-in-dialog" ref={ref} title="Chấm công" onCancel={onClose} onCloseRequest={onClose}>
-      <div className="account-dialog-form">
+    <ModalDialog className={css.dialog} ref={ref} title="Chấm công" onCancel={onClose} onCloseRequest={onClose}>
+      <div className={css.content} ref={content} tabIndex={-1}>
         <MyDeviceCard data={data} onNotice={(notice) => { onNotice(notice); if (notice.tone === "success") onClose(); }} />
       </div>
     </ModalDialog>
   );
 }
 
-// DV-05 and AT-13: this browser's approval for check-in and the check-in buttons, in the check-in
-// dialog. Check-in shows once the device is approved, or always when the policy needs no device.
+// DV-05 and AT-13: the check-in buttons and today's punches. This browser's approval is mentioned only
+// when it matters: something to do, something to wait for, or a reason check-in is not available.
 function MyDeviceCard({ data, onNotice }: { data: MyDeviceData; onNotice: (notice: CheckInNotice) => void }) {
   const [dialog, setDialog] = useState<"register" | "list" | null>(null);
   if (data.source === "unavailable") return null;
   const current = data.current;
   const canCheckIn = data.rules.enabled && (current?.status === "approved" || !data.rules.requireApprovedDevice);
 
-  let message: ReactNode;
+  let message: ReactNode = null;
   let action: ReactNode = null;
   if (!data.rules.enabled) {
     message = data.rules.machineOnly ? "Hồ sơ của bạn chỉ cho phép chấm công bằng máy." : "Chưa có điểm GPS hoặc mạng văn phòng đang dùng. Vui lòng liên hệ HR.";
-  } else if (!current && !data.rules.deviceMayBeRequired) {
-    message = "Công ty không yêu cầu duyệt thiết bị này.";
+  } else if (!data.rules.deviceMayBeRequired || current?.status === "approved") {
+    message = null;
   } else if (!current && !data.rules.requireApprovedDevice) {
     message = "Chấm công bằng một số cách cần thiết bị đã duyệt. Bạn vẫn chấm được các cách còn lại, hoặc gửi yêu cầu để HR duyệt.";
     action = (
@@ -175,8 +179,6 @@ function MyDeviceCard({ data, onNotice }: { data: MyDeviceData; onNotice: (notic
     );
   } else if (current.status === "pending") {
     message = `Đã gửi lúc ${vnDateTime(current.submittedAt)}, đang chờ HR duyệt.`;
-  } else if (current.status === "approved") {
-    message = "Bạn có thể chấm công vào / ra trên trình duyệt này.";
   } else if (current.status === "rejected") {
     message = `HR đã từ chối${current.note ? `: ${current.note}` : "."}`;
     action = (
@@ -189,24 +191,20 @@ function MyDeviceCard({ data, onNotice }: { data: MyDeviceData; onNotice: (notic
   }
 
   return (
-    <section className="my-device-card" aria-label="Thiết bị chấm công">
-      <div className="my-device-main">
-        <div className="my-device-title">
-          <span>Thiết bị này</span>
+    <>
+      {message ? <section className={css.device} aria-label="Thiết bị chấm công">
+        {data.rules.enabled ? <div>
           <strong>{current?.deviceName ?? data.suggestedName}</strong>
           {current ? <span className={`my-device-status ${STATUS[current.status].tone}`}>{STATUS[current.status].label}</span> : <span className="my-device-status is-none">Chưa đăng ký</span>}
-        </div>
+        </div> : null}
         <p>{message}</p>
-      </div>
-      <div className="my-device-actions">
         {action}
-        <button className="my-device-link" type="button" onClick={() => setDialog("list")}>
-          Thiết bị của tôi ({data.devices.length})
-        </button>
-      </div>
-      {canCheckIn ? <CheckInPanel punches={data.punches} rules={data.rules} approved={current?.status==="approved"} onNotice={onNotice} /> : null}
+      </section> : null}
+      {canCheckIn ? <CheckInPanel punches={data.punches} rules={data.rules} approved={current?.status === "approved"} onNotice={onNotice} /> : null}
+      <PunchList punches={data.punches} />
+      {data.devices.length || data.rules.deviceMayBeRequired ? <button className={css.devices} type="button" onClick={() => setDialog("list")}>Thiết bị của tôi ({data.devices.length})</button> : null}
       {dialog === "register" ? <RegisterDialog resend={Boolean(current)} suggestedName={current?.deviceName ?? data.suggestedName} onClose={() => setDialog(null)} /> : null}
       {dialog === "list" ? <DevicesDialog devices={data.devices} maxDevices={data.maxDevices} onClose={() => setDialog(null)} /> : null}
-    </section>
+    </>
   );
 }
