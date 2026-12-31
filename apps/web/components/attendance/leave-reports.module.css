@@ -593,7 +593,7 @@
     max-height: calc(100dvh - 24px);
   }
   .notice {
-    bottom: 90px;
+    bottom: calc(var(--space-7) + var(--mobile-nav-offset));
   }
 }
 .page :focus-visible,
@@ -794,7 +794,7 @@
 }
 @media (max-width: 900px) {
   .importFooter {
-    bottom: 78px;
+    bottom: var(--mobile-nav-offset);
   }
   .importShell {
     padding-bottom: 78px;

@@ -104,7 +104,7 @@
  .table .more { opacity: 1; }
  .toolbar { gap: 10px; padding-block: 6px; }
  .pageEditor { margin: 12px; padding: 20px 12px 90px; }
- .pageEditor > .editorFooter { left: 0; bottom: 78px; }
+ .pageEditor > .editorFooter { left: 0; bottom: var(--mobile-nav-offset); }
  .pair, .locationPair { grid-template-columns: 1fr; gap: 20px; }
  .searchWrap { display: none; }
  .mobileSearch { display: block; padding: 10px 12px; background: var(--color-surface-muted); }
@@ -288,7 +288,7 @@
 .importPage :global(.form-menu-option) { width: 100%; }
 .editor .placeholderField:has(> input:placeholder-shown) > span { top: -8px; font-size: 12px; }
 .editor .placeholderField input::placeholder { color: var(--color-text-secondary); }
-@media (max-width: 900px) { .importFooter { bottom: 78px; } .importShell { padding-bottom: 78px; } }
+@media (max-width: 900px) { .importFooter { bottom: var(--mobile-nav-offset); } .importShell { padding-bottom: 78px; } }
 /* AT-32: số đo Máy chấm công Trial — header đậm 500, ô 8px 16px, cột trạng thái/ngày canh giữa, badge xanh 1Office. */
 .table th { font-weight: 500; }
 /* AT-32. Keep the measured proportions only while the Trial default columns are visible. */

@@ -36,7 +36,7 @@
 .footer { position: fixed; z-index: 40; left: 83px; right: 0; bottom: 0; padding: 12px 18px; display: flex; align-items: center; gap: 10px; background: var(--color-surface-muted); border-top: 1px solid var(--color-border-subtle); }
 .footer a { text-decoration: none; }
 .form :focus-visible { outline: 2px solid var(--color-accent-primary); outline-offset: 2px; }
-@media (max-width: 700px) { .page { padding: 12px; } .form { padding: 24px 12px 80px; } .footer { left: 0; bottom: 78px; } .datePair { grid-template-columns: 1fr; gap: 20px; } }
+@media (max-width: 700px) { .page { padding: 12px; } .form { padding: 24px 12px 80px; } .footer { left: 0; bottom: var(--mobile-nav-offset); } .datePair { grid-template-columns: 1fr; gap: 20px; } }
 
 .tableShell:has(.groupTable) { width: 550px; max-width: 100%; }
 .field:has(> input:placeholder-shown) > span { top: 14px; font-size: 14px; }

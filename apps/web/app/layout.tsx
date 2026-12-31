@@ -50,7 +50,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#f3f4f6",
   width: "device-width",
-  initialScale: 1
+  initialScale: 1,
+  // Lets the bottom menu reach the physical edge of phones with a home indicator.
+  viewportFit: "cover"
 };
 
 export default async function RootLayout({
