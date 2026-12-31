@@ -556,6 +556,8 @@ model Department {
   updatedAt           DateTime         @updatedAt
 
   // HR-09: departmentType and businessUnit hold catalog ids. Deleting a catalog row empties them, as on 1Office.
+  // The database has no foreign keys for these two (automatic releases take additive changes only, CORE-31):
+  // DepartmentCatalogService empties the values itself. Leave the constraints out of generated migrations.
   departmentTypeItem  DepartmentCatalog? @relation("DepartmentTypeItem", fields: [departmentType], references: [id], onDelete: SetNull)
   businessUnitItem    DepartmentCatalog? @relation("BusinessUnitItem", fields: [businessUnit], references: [id], onDelete: SetNull)
 

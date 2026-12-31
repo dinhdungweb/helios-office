@@ -8,9 +8,10 @@ import { QueueService, QueueUnavailableError } from "../../common/queue/queue.se
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { EmployeeFieldsService } from "../employee-fields/employee-fields.service";
 import type { DepartmentCatalogDto, UpdateDepartmentCatalogDto } from "./department-catalog.dto";
-import { catalogId } from "./department-import";
+import { BUSINESS_UNITS, catalogId, DEPARTMENT_TYPES } from "./department-import";
 
 const ENTITY = "DepartmentCatalog";
+const KINDS = [{ kind: "businessUnit", labels: BUSINESS_UNITS }, { kind: "departmentType", labels: DEPARTMENT_TYPES }] as const;
 export type EmployeeSyncJobData = { requestId: string; actorId: string | null; actorAccountId: string };
 
 // HR-09: "Khối nghiệp vụ" and "Loại phòng ban". Names may repeat, as on 1Office.
@@ -22,6 +23,31 @@ export class DepartmentCatalogService {
     private readonly fields: EmployeeFieldsService,
     private readonly queue: QueueService
   ) {}
+
+  // The release pipeline accepts additive DDL only, so main.ts calls this before the API listens. The built-in ones are
+  // added once: a later restart must not bring back a row that was deleted. A value that a department
+  // holds without a row gets one named after itself; departments are never rewritten.
+  async install() {
+    await this.prisma.$transaction(async (tx) => {
+      const { count: first } = await tx.auditLog.createMany({
+        data: [{ id: "hr09-install-department-catalogs-v1", action: "department_catalog.install", entityType: ENTITY, entityId: "hr09-built-in" }],
+        skipDuplicates: true
+      });
+      if (first) {
+        const now = Date.now();
+        await tx.departmentCatalog.createMany({
+          data: KINDS.flatMap(({ kind, labels }) => Object.entries(labels).map(([id, name], index, all) => ({ id, kind, name, createdAt: new Date(now - (all.length - index) * 1000) }))),
+          skipDuplicates: true
+        });
+      }
+      const known = new Set((await tx.departmentCatalog.findMany({ select: { id: true } })).map(({ id }) => id));
+      const departments = await tx.department.findMany({ select: { businessUnit: true, departmentType: true } });
+      const missing = KINDS.flatMap(({ kind }) => [...new Set(departments.map((department) => department[kind]))]
+        .filter((id): id is string => Boolean(id?.trim()) && !known.has(id!))
+        .map((id) => ({ id, kind, name: id })));
+      if (missing.length) await tx.departmentCatalog.createMany({ data: missing, skipDuplicates: true });
+    });
+  }
 
   async list() {
     const used = { where: { status: "active" as const }, select: { name: true }, orderBy: { code: "asc" as const } };
@@ -68,7 +94,7 @@ export class DepartmentCatalogService {
     });
   }
 
-  // The foreign keys empty the value on the departments that use a deleted row.
+  // Departments that use a deleted row are left with an empty value.
   async remove(user: AuthenticatedUser, ids: string[]) {
     const who = this.who(user);
     return this.prisma.$transaction(async (tx) => {
@@ -79,7 +105,10 @@ export class DepartmentCatalogService {
           data: { ...who, action: "department_catalog.delete", entityType: ENTITY, entityId: row.id, beforeValue: json({ ...row, departmentIds: [...unitOf, ...typeOf].map(({ id }) => id) }) }
         });
       }
-      const { count } = await tx.departmentCatalog.deleteMany({ where: { id: { in: rows.map(({ id }) => id) } } });
+      const found = rows.map(({ id }) => id);
+      await tx.department.updateMany({ where: { businessUnit: { in: found } }, data: { businessUnit: null } });
+      await tx.department.updateMany({ where: { departmentType: { in: found } }, data: { departmentType: null } });
+      const { count } = await tx.departmentCatalog.deleteMany({ where: { id: { in: found } } });
       return { deleted: count };
     });
   }

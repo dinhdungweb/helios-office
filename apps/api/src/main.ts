@@ -7,6 +7,7 @@ import { PrismaService } from "./common/prisma/prisma.service";
 import { DEFAULT_REDIS_URL } from "./common/queue/queue.constants";
 import { RedisIoAdapter } from "./common/realtime/redis-io.adapter";
 import { ensureCompanyAttendanceTemplate } from "./modules/attendance/attendance-template-bootstrap";
+import { DepartmentCatalogService } from "./modules/employees/department-catalog.service";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
@@ -29,6 +30,7 @@ async function bootstrap() {
   SwaggerModule.setup("docs", app, document);
 
   await ensureCompanyAttendanceTemplate(app.get(PrismaService));
+  await app.get(DepartmentCatalogService, { strict: false }).install();
   await app.listen(port);
 }
 
