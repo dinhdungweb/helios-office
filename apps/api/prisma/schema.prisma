@@ -541,6 +541,8 @@ model Department {
   businessUnit        String?
   description         String?
   isManagementUnit    Boolean          @default(false)
+  // Place among the departments with the same parent; ties follow the code. Set by Up and Down.
+  sortOrder           Int              @default(0)
   status              DepartmentStatus @default(active)
   archivedAt          DateTime?
   parent              Department?      @relation("DepartmentTree", fields: [parentId], references: [id])

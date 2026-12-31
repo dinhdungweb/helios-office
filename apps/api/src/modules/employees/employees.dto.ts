@@ -527,6 +527,22 @@ export class UpdateDepartmentDto {
   isManagementUnit?: boolean;
 }
 
+export class RestoreDepartmentDto {
+  @ApiPropertyOptional({ description: "Replaces the code; empty keeps the current one." })
+  @IsOptional() @IsString() @MaxLength(100)
+  code?: string;
+
+  @ApiPropertyOptional({ nullable: true, description: "New parent; null makes it top level, omitted keeps the current one." })
+  @IsOptional() @IsString() @MaxLength(100)
+  parentId?: string | null;
+}
+
+export class MoveDepartmentDto {
+  @ApiProperty({ enum: ["up", "down"] })
+  @IsIn(["up", "down"])
+  direction!: "up" | "down";
+}
+
 export class CreateJobPositionDto {
   @ApiProperty({ example: "POS-HR" })
   @IsString()

@@ -1,3 +1,4 @@
+import { DEPARTMENT_ORDER, violatesUnique } from "./department-structure.service";
 import {applyReceipts,receiptKey} from "./receipt-config";
 import {validateEmployeeMinimumWageRegion,lockEmployeeMinimumWageRegion} from "./employee-minimum-wage-region";
 import {EMPLOYMENT_FACT_RELATIONS,employmentSnapshot} from "./employee-employment-facts";
@@ -726,7 +727,7 @@ export class EmployeesService {
     const departments = await this.prisma.department.findMany({
       where: includeArchived ? undefined : { status: DepartmentStatus.active },
       include: departmentInclude,
-      orderBy: [{ status: "asc" }, { code: "asc" }]
+      orderBy: [{ status: "asc" }, ...DEPARTMENT_ORDER]
     });
 
     // "Người đóng": the account of each closed department's latest archive entry.
@@ -812,12 +813,12 @@ export class EmployeesService {
         return this.resolveDepartment(department);
       } catch (error) {
         if (this.isUniqueConstraintError(error, "code")) {
-          if (dto.code?.trim()) throw new ConflictException("Mã phòng ban đã tồn tại.");
+          if (dto.code?.trim()) throw new ConflictException("Mã đã tồn tại");
           continue;
         }
 
         if (this.isUniqueConstraintError(error)) {
-          throw new ConflictException(`Department "${dto.name}" already exists`);
+          throw new ConflictException("Tên phòng ban đã tồn tại trong cùng phòng ban cha.");
         }
 
         throw error;
@@ -838,7 +839,7 @@ export class EmployeesService {
     }
 
     if (before.status === DepartmentStatus.archived) {
-      throw new ConflictException("Archived departments cannot be updated");
+      throw new ConflictException("Phòng ban đã đóng, hãy khôi phục trước khi sửa.");
     }
 
     if (dto.code !== undefined && !dto.code?.trim()) throw new BadRequestException("Mã phòng ban không hợp lệ.");
@@ -873,108 +874,13 @@ export class EmployeesService {
 
       return this.resolveDepartment(department);
     } catch (error) {
-      if (this.isUniqueConstraintError(error, "code")) throw new ConflictException("Mã phòng ban đã tồn tại.");
+      if (this.isUniqueConstraintError(error, "code")) throw new ConflictException("Mã đã tồn tại");
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictException(`Department "${dto.name}" already exists`);
+        throw new ConflictException("Tên phòng ban đã tồn tại trong cùng phòng ban cha.");
       }
 
       throw error;
     }
-  }
-
-  async archiveDepartment(id: string, actorId?: string) {
-    const before = await this.prisma.department.findUnique({
-      where: { id },
-      include: departmentInclude
-    });
-
-    if (!before) {
-      throw new NotFoundException(`Department ${id} was not found`);
-    }
-
-    if (before.status === DepartmentStatus.archived) {
-      return this.resolveDepartment(before);
-    }
-
-    if (before._count.employees > 0 || before._count.children > 0) {
-      throw new ConflictException("Move employees and child departments before archiving this department");
-    }
-
-    const department = await this.prisma.department.update({
-      where: { id },
-      data: {
-        status: DepartmentStatus.archived,
-        archivedAt: new Date()
-      },
-      include: departmentInclude
-    });
-
-    await this.writeEmployeeAudit("department.archive", "Department", department.id, before, department, actorId);
-
-    return this.resolveDepartment(department);
-  }
-
-  async restoreDepartment(id: string, actorId?: string) {
-    const before = await this.prisma.department.findUnique({
-      where: { id },
-      include: departmentInclude
-    });
-
-    if (!before) {
-      throw new NotFoundException(`Department ${id} was not found`);
-    }
-
-    if (before.status === DepartmentStatus.active) {
-      return this.resolveDepartment(before);
-    }
-
-    if (before.parentId) {
-      const parent = await this.prisma.department.findUnique({
-        where: { id: before.parentId },
-        select: { status: true }
-      });
-
-      if (parent?.status === DepartmentStatus.archived) {
-        throw new ConflictException("Restore the parent department before restoring this department");
-      }
-    }
-
-    const department = await this.prisma.department.update({
-      where: { id },
-      data: {
-        status: DepartmentStatus.active,
-        archivedAt: null
-      },
-      include: departmentInclude
-    });
-
-    await this.writeEmployeeAudit("department.restore", "Department", department.id, before, department, actorId);
-
-    return this.resolveDepartment(department);
-  }
-
-  async deleteDepartment(id: string, actorId?: string) {
-    const before = await this.prisma.department.findUnique({
-      where: { id },
-      include: departmentInclude
-    });
-
-    if (!before) {
-      throw new NotFoundException(`Department ${id} was not found`);
-    }
-
-    if (before.status !== DepartmentStatus.archived) {
-      throw new ConflictException("Archive the department before permanently deleting it");
-    }
-
-    if (before._count.employees > 0 || before._count.children > 0) {
-      throw new ConflictException("Move employees and child departments before deleting this department");
-    }
-
-    await this.prisma.department.delete({ where: { id } });
-    await this.writeEmployeeAudit("department.delete", "Department", id, before, null, actorId);
-
-    return { id, deleted: true };
   }
 
   async findJobPositions(includeArchived = false) {
@@ -2086,13 +1992,7 @@ export class EmployeesService {
       return true;
     }
 
-    const target = error.meta?.target;
-
-    if (Array.isArray(target)) {
-      return target.includes(field);
-    }
-
-    return typeof target === "string" ? target.includes(field) : false;
+    return violatesUnique(error, field);
   }
 
   private async assertDepartmentParent(parentId: string | null | undefined, currentDepartmentId?: string) {
@@ -2101,7 +2001,7 @@ export class EmployeesService {
     }
 
     if (currentDepartmentId && parentId === currentDepartmentId) {
-      throw new ConflictException("A department cannot be its own parent");
+      throw new ConflictException("Phòng ban không thể thuộc chính nó.");
     }
 
     const parent = await this.prisma.department.findUnique({
@@ -2117,11 +2017,11 @@ export class EmployeesService {
     }
 
     if (parent.status === DepartmentStatus.archived) {
-      throw new ConflictException("Archived departments cannot be used as parent departments");
+      throw new ConflictException("Phòng ban cha không còn hoạt động, hãy chọn phòng ban khác.");
     }
 
     if (currentDepartmentId && (await this.isDepartmentDescendant(parentId, currentDepartmentId))) {
-      throw new ConflictException("A department cannot be moved under one of its child departments");
+      throw new ConflictException("Không thể chuyển phòng ban vào phòng ban con của chính nó.");
     }
   }
 

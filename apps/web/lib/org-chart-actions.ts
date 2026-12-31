@@ -71,9 +71,10 @@ async function mutateDepartment(path: string, method: "DELETE" | "POST" | "PATCH
   });
 
   if (!response.ok) {
+    const body = response.status === 409 ? await response.json().catch(() => null) : null;
     return {
       ok: false,
-      error: friendlyDepartmentError(response.status)
+      error: typeof body?.message === "string" ? body.message : friendlyDepartmentError(response.status)
     };
   }
 
@@ -81,38 +82,6 @@ async function mutateDepartment(path: string, method: "DELETE" | "POST" | "PATCH
   revalidatePath("/apps/personnel-profile-profile/add");
 
   return { ok: true };
-}
-
-async function mutateDepartments(
-  ids: string[],
-  operation: "archive" | "delete"
-): Promise<DepartmentFormState> {
-  const results = await Promise.all(
-    ids.map(async (id) => {
-      const result = await mutateDepartment(
-        `/departments/${encodeURIComponent(id)}${operation === "archive" ? "/archive" : ""}`,
-        operation === "archive" ? "POST" : "DELETE"
-      );
-
-      return { id, ...result };
-    })
-  );
-  const failed = results.filter((result) => !result.ok);
-  const successCount = results.length - failed.length;
-
-  if (failed.length > 0) {
-    return {
-      ok: false,
-      error: `${successCount}/${results.length} phòng ban đã xử lý. ${failed.length} phòng ban không thể ${operation === "archive" ? "đóng vì còn nhân sự hoặc phòng ban con" : "xóa vì chưa đóng hoặc còn dữ liệu liên kết"}.`
-    };
-  }
-
-  return {
-    ok: true,
-    message: operation === "archive"
-      ? `Đã đóng ${successCount} phòng ban.`
-      : `Đã xóa ${successCount} phòng ban.`
-  };
 }
 
 export async function createDepartmentAction(
@@ -181,22 +150,6 @@ export async function archiveDepartmentAction(formData: FormData) {
 export async function restoreDepartmentAction(formData: FormData) {
   const id = readRequiredString(formData, "id");
   await mutateDepartment(`/departments/${encodeURIComponent(id)}/restore`, "POST");
-}
-
-export async function bulkArchiveDepartmentsAction(
-  _state: DepartmentFormState,
-  formData: FormData
-): Promise<DepartmentFormState> {
-  const ids = formData.getAll("departmentIds").filter((value): value is string => typeof value === "string");
-  return ids.length > 0 ? mutateDepartments(ids, "archive") : { ok: false, error: "Chưa chọn phòng ban cần đóng." };
-}
-
-export async function bulkDeleteDepartmentsAction(
-  _state: DepartmentFormState,
-  formData: FormData
-): Promise<DepartmentFormState> {
-  const ids = formData.getAll("departmentIds").filter((value): value is string => typeof value === "string");
-  return ids.length > 0 ? mutateDepartments(ids, "delete") : { ok: false, error: "Chưa chọn phòng ban cần xóa." };
 }
 
 export async function loadSupervisorGroups() {

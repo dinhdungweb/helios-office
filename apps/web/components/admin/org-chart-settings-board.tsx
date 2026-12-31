@@ -59,7 +59,7 @@ function buildDepartmentTree(departments: DepartmentRecord[]) {
   return roots;
 }
 
-function buildDepartmentOptions(departments: DepartmentRecord[], excludedId?: string) {
+export function buildDepartmentOptions(departments: DepartmentRecord[], excludedId?: string) {
   return [
     { label: "Không có cấp cha", value: "none" },
     ...departments
@@ -199,15 +199,17 @@ export function DepartmentDialog({
   }, [onClose, state.ok]);
 
   if (mode === "create" || directory) {
+    // A department on a create form is the one being copied.
+    const editing = mode === "edit" ? department : undefined;
     return (
       <ModalDialog
         className={department ? "org-department-dialog org-department-dialog--quick org-department-editor" : "org-department-dialog org-department-dialog--quick"}
         onCloseRequest={onClose}
         ref={dialogRef}
-        title={department ? "Sửa phòng ban" : "Tạo mới phòng ban, chi nhánh"}
+        title={editing ? "Sửa phòng ban" : "Tạo mới phòng ban"}
       >
         <form className="account-dialog-form org-department-form" action={formAction} autoComplete="off">
-          {department && <input type="hidden" name="id" value={department.id} />}
+          {editing && <input type="hidden" name="id" value={editing.id} />}
           <div className="account-dialog-grid org-department-form-grid">
             <FormField className="org-floating-field" label={<>Cấu trúc quyền <b aria-hidden="true">*</b></>}>
               <FormSelect
@@ -225,7 +227,7 @@ export function DepartmentDialog({
               />
             </FormField>
             <FormField label="Mã">
-              <FormInput name="code" defaultValue={department?.code ?? ""} maxLength={100} required={!!department} placeholder="Nhập mã phòng ban" autoComplete="off" />
+              <FormInput name="code" defaultValue={department?.code ?? ""} maxLength={100} required={!!editing} placeholder="Nhập mã phòng ban" autoComplete="off" />
             </FormField>
             <FormField label={<>Tên phòng ban <b aria-hidden="true">*</b></>} wide>
               <FormInput name="name" defaultValue={department?.name ?? ""} required minLength={2} placeholder="Nhập tên phòng ban" autoComplete="off" />
@@ -238,7 +240,7 @@ export function DepartmentDialog({
                 menuLabel="Danh sách phòng ban cấp cha"
                 name="parentId"
                 defaultValue={department?.parentId ?? ""}
-                options={buildDepartmentOptions(departments,department?.id)}
+                options={buildDepartmentOptions(departments,editing?.id)}
                 placeholder="Chọn phòng ban"
               />
             </FormField>
@@ -260,7 +262,7 @@ export function DepartmentDialog({
               <FormTextarea name="description" defaultValue={department?.description ?? ""} rows={2} placeholder="Mô tả" autoComplete="off" />
             </FormField>
           </div>
-          {state.error ? <p className="account-dialog-error">{state.error}</p> : null}
+          {state.error ? <p className="account-dialog-error" role="alert">{state.error}</p> : null}
           <div className="account-dialog-actions org-department-actions">
             <button className="secondary-button" type="button" onClick={onClose}>
               HỦY BỎ

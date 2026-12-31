@@ -17,6 +17,8 @@ import {
   ArrowRight02Icon,
   ArrowTurnBackwardIcon,
   ArrowUp01Icon,
+  ArrowUp02Icon,
+  ArrowDown02Icon,
   ArrowUpRight01Icon,
   AppleIcon,
   Archive02Icon,
@@ -163,6 +165,8 @@ export const ProductBox = createIcon([
 ]);
 export const PlusCircle = createIcon(AddCircleIcon);
 export const ArrowRight = createIcon(ArrowRight02Icon);
+export const ArrowUp = createIcon(ArrowUp02Icon);
+export const ArrowDown = createIcon(ArrowDown02Icon);
 export const ArrowBack = createIcon(ArrowTurnBackwardIcon);
 export const ArrowSquareOut = createIcon(ArrowUpRight01Icon);
 export const Apple = createIcon(AppleIcon);

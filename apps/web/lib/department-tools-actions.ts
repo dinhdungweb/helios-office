@@ -70,3 +70,34 @@ export async function deleteDepartmentCatalogsAction(ids: string[]) {
 export async function syncDepartmentEmployeesAction() {
   return request<{ fields: number }>("/departments/sync-employees", {});
 }
+
+const refresh = () => {
+  revalidatePath("/admin/settings/org-chart");
+  revalidatePath("/apps/personnel-profile-profile/add");
+};
+
+export async function moveDepartmentAction(id: string, direction: "up" | "down") {
+  const result = await request<{ moved: boolean }>(`/departments/${encodeURIComponent(id)}/move`, { direction });
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function restoreDepartmentRowAction(id: string, values: { code: string; parentId: string | null }) {
+  const result = await request<unknown>(`/departments/${encodeURIComponent(id)}/restore`, values);
+  if (result.ok) refresh();
+  return result.ok ? { ok: true as const } : result;
+}
+
+// One at a time: a selection can hold a department and the one above it.
+export async function closeOrDeleteDepartmentsAction(ids: string[], mode: "archive" | "delete") {
+  let done = 0;
+  const errors: string[] = [];
+  for (const id of ids) {
+    const path = "/departments/" + encodeURIComponent(id);
+    const result = mode === "archive" ? await request<unknown>(path + "/archive", {}) : await request<unknown>(path, undefined, "DELETE");
+    if (result.ok) done += 1;
+    else errors.push(result.error);
+  }
+  if (done) refresh();
+  return { done, errors };
+}

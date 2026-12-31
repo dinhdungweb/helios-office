@@ -31179,6 +31179,13 @@ small {
   gap: 14px;
 }
 .org-directory-edit svg { color: var(--color-text-secondary); }
+.payroll-template-row-menu button.org-directory-edit:disabled { opacity: .45; cursor: not-allowed; }
+.payroll-template-row-menu:has(.org-directory-edit) > hr {
+  width: 100%;
+  margin: 6px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
 .org-department-form .org-supervisor-picker > svg {
   position: absolute;
   top: 15px;

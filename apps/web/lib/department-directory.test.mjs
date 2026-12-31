@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogOptions, directoryRows, rootLetter } from "./department-directory.ts";
+import { catalogOptions, copyOfDepartment, directoryRows, rootLetter } from "./department-directory.ts";
 
 const department = (id, name, parentId = null, more = {}) => ({ id, name, parentId, ...more });
 
@@ -21,4 +21,11 @@ test("a form offers active choices, oldest first, and keeps the stopped one a de
   const catalogs = [item("new"), item("stopped", false), item("type", true, "departmentType"), item("old")];
   assert.deepEqual(catalogOptions(catalogs, "businessUnit"), [{ value: "old", label: "Tên old" }, { value: "new", label: "Tên new" }]);
   assert.deepEqual(catalogOptions(catalogs, "businessUnit", "stopped").map(({ value }) => value), ["old", "stopped", "new"]);
+});
+
+test("a copy keeps a typed code, drops a numbered one and takes the head as supervisor", () => {
+  const source = { ...department("a", "Kho"), code: "KHO", supervisorIds: [], supervisorsConfigured: false, headId: "e1" };
+  assert.deepEqual([copyOfDepartment(source).code, copyOfDepartment({ ...source, code: "DEP-012" }).code], ["KHO", ""]);
+  assert.deepEqual(copyOfDepartment(source).supervisorIds, ["e1"]);
+  assert.deepEqual(copyOfDepartment({ ...source, supervisorsConfigured: true }).supervisorIds, []);
 });

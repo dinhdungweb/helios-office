@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -11,15 +11,15 @@ import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-
 import { DepartmentCatalogPanel } from "@/components/admin/department-catalog-panel";
 import { DepartmentConfirmDialog } from "@/components/admin/department-catalog-dialog";
 import { DepartmentDialog } from "@/components/admin/org-chart-settings-board";
-import { DepartmentBulkConfirmDialog } from "@/components/admin/department-bulk-confirm-dialog";
+import { DepartmentRestoreDialog } from "@/components/admin/department-restore-dialog";
 import { DepartmentHistoryDrawer } from "@/components/admin/department-history-drawer";
 import { ResponsiveToolbarActionMenu, type ResponsiveToolbarAction } from "@/components/admin/responsive-toolbar-action-menu";
 import { ContractExportMenu, type ExportSelection, type ExportSource } from "@/components/user/contract-export-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
-import { Clock, Export, GearSix, Network, PencilSimple, Refresh, UploadSimple } from "@/lib/icons";
-import { syncDepartmentEmployeesAction } from "@/lib/department-tools-actions";
-import { directoryRows, PERMISSION_STRUCTURES, type DirectoryRow } from "@/lib/department-directory";
+import { ArrowBack, ArrowDown, ArrowUp, Clock, Copy, Export, GearSix, Lock, Network, PencilSimple, Refresh, Trash, UploadSimple } from "@/lib/icons";
+import { closeOrDeleteDepartmentsAction, moveDepartmentAction, syncDepartmentEmployeesAction } from "@/lib/department-tools-actions";
+import { copyOfDepartment, directoryRows, PERMISSION_STRUCTURES, type DirectoryRow } from "@/lib/department-directory";
 import type { CatalogKind, DepartmentRecord, OrgChartData } from "@/lib/org-chart-api";
 import filterCss from "@/components/admin/admin-list-filter.module.css";
 import css from "@/components/admin/department-tools.module.css";
@@ -84,6 +84,11 @@ const exportSources: Record<Tab, ExportSource> = {
   departments: departmentExport, inactive: departmentExport,
   business: exportSource("department-units", "Khối nghiệp vụ", unitExportFields), types: exportSource("department-types", "Loại phòng ban", typeExportFields)
 };
+// 1Office shows the same words for one row and for a selection.
+const CONFIRM_NOTES = {
+  archive: "Phòng ban sẽ được chuyển sang trạng thái không hoạt động và có thể khôi phục. Bạn có chắc chắn muốn đóng bản ghi này?",
+  delete: "Phòng ban sẽ bị xóa vĩnh viễn và không thể khôi phục. Bạn có chắc chắn muốn xóa bản ghi này?"
+};
 const SYNC_NOTE = "Tính lại các trường tùy biến 'Tự lấy theo phòng ban của nhân sự' trên hồ sơ của toàn bộ nhân sự theo cơ cấu phòng ban hiện tại. Nên dùng sau khi thay đổi cơ cấu phòng ban. Tác vụ chạy nền, có thể mất vài phút. Bạn có muốn tiếp tục?";
 
 function removeQueryParam(pathname: string, params: URLSearchParams, key: string) {
@@ -104,6 +109,10 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
   const [visible, setVisible] = useState({ departments: new Set(tabColumns.departments.shown), inactive: new Set(tabColumns.inactive.shown) });
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [editing, setEditing] = useState<DirectoryRow | null>(null);
+  const [copying, setCopying] = useState<DepartmentRecord | null>(null);
+  const [restoring, setRestoring] = useState<DepartmentRecord | null>(null);
+  const [confirming, setConfirming] = useState<{ mode: "archive" | "delete"; ids: string[] } | null>(null);
+  const [changing, startChange] = useTransition();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [exporting, setExporting] = useState<ExportSelection | null>(null);
   const [importMenu, setImportMenu] = useState<{ x: number; y: number } | null>(null);
@@ -160,10 +169,22 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
   useEffect(() => { setSelected(new Set()); }, [tab, query, filter]);
 
   const say = useCallback((tone: PageNotice["tone"], text: string) => setNotice({ id: crypto.randomUUID(), tone, text }), []);
-  const completeBulkAction = useCallback((message: string) => {
-    setSelected(new Set());
-    say("success", message);
-  }, [say]);
+  const closeOrDelete = ({ mode, ids }: { mode: "archive" | "delete"; ids: string[] }) => startChange(async () => {
+    const { done, errors } = await closeOrDeleteDepartmentsAction(ids, mode);
+    setConfirming(null);
+    if (done) setSelected(new Set());
+    const success = mode === "archive" ? `Đã đóng ${done} phòng ban` : `Xóa thành công ${done} bản ghi`;
+    if (errors.length) say("error", [done ? success + "." : "", ...new Set(errors)].filter(Boolean).join(" "));
+    else say("success", success);
+    router.refresh();
+  });
+  const move = (id: string, direction: "up" | "down") => startChange(async () => {
+    const result = await moveDepartmentAction(id, direction);
+    if (!result.ok) return say("error", result.error);
+    // A sorted column would hide the new order.
+    setSort(null);
+    router.refresh();
+  });
   const closeCreateDialog = () => {
     router.replace(removeQueryParam(pathname, searchParams, "create") as Route, { scroll: false });
     router.refresh();
@@ -229,8 +250,12 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
             <Export size={16} weight="duotone" aria-hidden="true" />
             <span>Export</span>
           </button>
-          {tab === "departments" ? <DepartmentBulkConfirmDialog departmentIds={chosen} mode="archive" onSuccess={completeBulkAction} /> : null}
-          <DepartmentBulkConfirmDialog departmentIds={chosen} mode="delete" onSuccess={completeBulkAction} />
+          {tab === "departments" ? <button type="button" onClick={() => setConfirming({ mode: "archive", ids: chosen })}>
+            <Lock size={16} weight="duotone" aria-hidden="true" /><span>Đóng</span>
+          </button> : null}
+          <button type="button" onClick={() => setConfirming({ mode: "delete", ids: chosen })}>
+            <Trash size={16} weight="duotone" aria-hidden="true" /><span>Xóa</span>
+          </button>
         </section>
       ) : tabList}
 
@@ -269,7 +294,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
             {rows.map((department) => {
               const editable = tab === "departments";
               return <tr key={department.id}
-                onContextMenu={editable ? (event) => context.open(event, department, true) : undefined}
+                onContextMenu={(event) => context.open(event, department, true)}
                 onDoubleClick={editable ? (event) => {
                   if (!(event.target as HTMLElement).closest("label, input, button")) setEditing(department);
                 } : undefined}
@@ -310,11 +335,15 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
         <Link href={"/admin/settings/org-chart/import?history=1" as Route}>Xem lịch sử import phòng ban, chi nhánh</Link>
       </RowActions> : null}
       <PayrollRowMenu controller={context} label="Thao tác phòng ban">
-        {context.menu && <button className="org-directory-edit" type="button" onClick={() => {
-          setEditing(context.menu?.row ?? null);
-          context.close();
-        }}><PencilSimple size={16} aria-hidden="true" />Sửa</button>}
+        {context.menu ? <DepartmentRowActions department={context.menu.row} closed={tab === "inactive"} busy={changing}
+          pick={(run) => () => { context.close(); run(); }} onMove={move} onEdit={setEditing} onRestore={setRestoring}
+          onCopy={(department) => setCopying(copyOfDepartment(department))} onConfirm={(mode, id) => setConfirming({ mode, ids: [id] })} /> : null}
       </PayrollRowMenu>
+      {confirming ? <DepartmentConfirmDialog pending={changing} onClose={() => setConfirming(null)} onConfirm={() => closeOrDelete(confirming)}>{CONFIRM_NOTES[confirming.mode]}</DepartmentConfirmDialog> : null}
+      {restoring ? <DepartmentRestoreDialog key={restoring.id} department={restoring} departments={data.departments} onClose={() => setRestoring(null)}
+        onRestored={() => { setRestoring(null); say("success", "Khôi phục phòng ban thành công"); router.refresh(); }} /> : null}
+      {copying ? <DepartmentDialog key={"copy-" + copying.id} department={copying} departments={data.departments} catalogs={data.catalogs} employees={data.employees}
+        mode="create" directory onClose={() => { setCopying(null); router.refresh(); }} /> : null}
       {editing && <DepartmentDialog
         key={editing.id}
         department={editing}
@@ -336,6 +365,41 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
       ) : null}
     </main>
   );
+}
+
+// Right-click menu of 1Office's admin-department; a closed department has Khôi phục and Xóa only.
+function DepartmentRowActions({ department, closed, busy, pick, onMove, onEdit, onCopy, onRestore, onConfirm }: {
+  department: DirectoryRow;
+  closed: boolean;
+  busy: boolean;
+  pick: (run: () => void) => () => void;
+  onMove: (id: string, direction: "up" | "down") => void;
+  onEdit: (department: DirectoryRow) => void;
+  onCopy: (department: DirectoryRow) => void;
+  onRestore: (department: DirectoryRow) => void;
+  onConfirm: (mode: "archive" | "delete", id: string) => void;
+}) {
+  // The company itself holds the whole tree, so it cannot be closed or deleted.
+  const fixed = department.permissionStructure === "company";
+  const item = (label: string, icon: ReactNode, run: () => void, disabled = false) =>
+    <button className="org-directory-edit" type="button" disabled={disabled} onClick={pick(run)}>{icon}{label}</button>;
+  const icon = { size: 16, "aria-hidden": true } as const;
+  const remove = item("Xóa", <Trash {...icon} />, () => onConfirm("delete", department.id), fixed || busy);
+
+  if (closed) return <>
+    {item("Khôi phục", <ArrowBack {...icon} />, () => onRestore(department))}
+    <hr />
+    {remove}
+  </>;
+  return <>
+    {item("Up", <ArrowUp {...icon} />, () => onMove(department.id, "up"), busy)}
+    {item("Down", <ArrowDown {...icon} />, () => onMove(department.id, "down"), busy)}
+    <hr />
+    {item("Đóng", <Lock {...icon} />, () => onConfirm("archive", department.id), fixed || busy)}
+    {item("Sửa", <PencilSimple {...icon} />, () => onEdit(department))}
+    {remove}
+    {item("Nhân bản", <Copy {...icon} />, () => onCopy(department))}
+  </>;
 }
 
 function ShownCount({ count }: { count: number }) {

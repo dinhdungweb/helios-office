@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import { ImportExportRegistry } from "../../common/import-export/import-export.registry";
 import type { CellValue, ExportHandler } from "../../common/import-export/import-export.types";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { DEPARTMENT_ORDER } from "./department-structure.service";
 import { PERMISSION_STRUCTURES } from "./department-import";
 
 // The rows ticked and the columns picked in "Chọn trường", shared by the exports of the Phòng ban page.
@@ -61,7 +62,7 @@ export class DepartmentExportHandler implements ExportHandler<Params>, OnModuleI
   }
 
   async rows({ status, ids }: Params) {
-    const all = await this.prisma.department.findMany({ include: { parent: named, businessUnitItem: named, departmentTypeItem: named }, orderBy: { code: "asc" } });
+    const all = await this.prisma.department.findMany({ include: { parent: named, businessUnitItem: named, departmentTypeItem: named }, orderBy: DEPARTMENT_ORDER });
     const parentOf = new Map(all.map(({ id, parentId }) => [id, parentId]));
     const level = (id: string) => {
       const seen = new Set<string>();

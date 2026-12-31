@@ -37,3 +37,12 @@ export function directoryRows(departments: DepartmentRecord[]): DirectoryRow[] {
   (children.get(null) ?? []).forEach((department, index) => append(department, 0, rootLetter(index)));
   return rows;
 }
+
+// Nhân bản fills a new form with every field, as on 1Office. A code this app numbered by itself (DEP-001)
+// is left empty so the copy gets the next one; a code someone typed is copied and must be changed.
+export function copyOfDepartment(department: DepartmentRecord): DepartmentRecord {
+  return {
+    ...department, code: /^DEP-\d+$/i.test(department.code) ? "" : department.code,
+    ...(!department.supervisorsConfigured && department.headId ? { supervisorIds: [department.headId], supervisorsConfigured: true } : {})
+  };
+}

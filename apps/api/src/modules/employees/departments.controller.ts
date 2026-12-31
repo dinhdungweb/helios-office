@@ -9,7 +9,8 @@ import { DepartmentImportDto } from "./department-import.dto";
 import { DeleteDepartmentCatalogsDto, DepartmentCatalogDto, UpdateDepartmentCatalogDto } from "./department-catalog.dto";
 import { DepartmentCatalogService } from "./department-catalog.service";
 import { DepartmentToolsService } from "./department-tools.service";
-import { CreateDepartmentDto, UpdateDepartmentDto } from "./employees.dto";
+import { DepartmentStructureService } from "./department-structure.service";
+import { CreateDepartmentDto, MoveDepartmentDto, RestoreDepartmentDto, UpdateDepartmentDto } from "./employees.dto";
 import { EmployeesService } from "./employees.service";
 
 function checkSupervisorGroups(body: CreateDepartmentDto | UpdateDepartmentDto, user: AuthenticatedUser) {
@@ -26,7 +27,7 @@ function checkSupervisorGroups(body: CreateDepartmentDto | UpdateDepartmentDto, 
 @ApiBearerAuth()
 @Controller("departments")
 export class DepartmentsController {
-  constructor(private readonly employeesService: EmployeesService, private readonly tools: DepartmentToolsService, private readonly catalogs: DepartmentCatalogService) {}
+  constructor(private readonly employeesService: EmployeesService, private readonly tools: DepartmentToolsService, private readonly catalogs: DepartmentCatalogService, private readonly structure: DepartmentStructureService) {}
 
   @Get()
   @ApiOkResponse({ description: "Company departments and headcount." })
@@ -96,21 +97,27 @@ export class DepartmentsController {
     return this.employeesService.updateDepartment(id, body, user.account?.employeeId ?? undefined);
   }
 
+  @Post(":id/move")
+  @ApiOkResponse({ description: "Swap a department with the one above or below it under the same parent." })
+  move(@Param("id") id: string, @Body() body: MoveDepartmentDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.structure.move(user, id, body.direction);
+  }
+
   @Post(":id/archive")
-  @ApiOkResponse({ description: "Archive an empty department without deleting history." })
+  @ApiOkResponse({ description: "Close a department without employees; the departments below move up one level." })
   archive(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.employeesService.archiveDepartment(id, user.account?.employeeId ?? undefined);
+    return this.structure.archive(user, id);
   }
 
   @Post(":id/restore")
-  @ApiOkResponse({ description: "Restore an archived department." })
-  restore(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.employeesService.restoreDepartment(id, user.account?.employeeId ?? undefined);
+  @ApiOkResponse({ description: "Reopen a closed department, optionally with another code or parent." })
+  restore(@Param("id") id: string, @Body() body: RestoreDepartmentDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.structure.restore(user, id, body ?? {});
   }
 
   @Delete(":id")
-  @ApiOkResponse({ description: "Permanently delete an archived empty department." })
+  @ApiOkResponse({ description: "Permanently delete a department without employees; the departments below move up one level." })
   remove(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
-    return this.employeesService.deleteDepartment(id, user.account?.employeeId ?? undefined);
+    return this.structure.remove(user, id);
   }
 }

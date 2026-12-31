@@ -13,7 +13,7 @@ const words = {
   departmentType: { create: "Tạo mới loại phòng ban", edit: "Sửa loại phòng ban", quick: "Loại phòng ban", name: "Tiêu đề", quickName: "Loại phòng ban" }
 } satisfies Record<CatalogKind, Record<string, string>>;
 
-function useModal() {
+export function useModal() {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
