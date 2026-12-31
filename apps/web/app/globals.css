@@ -20903,9 +20903,7 @@ small {
 .request-detail-actions button,
 .request-detail-panel-header,
 .request-detail-panel-actions,
-.request-detail-approver,
-.request-comment-box,
-.request-comment-box button {
+.request-detail-approver {
   display: flex;
   align-items: center;
 }
@@ -21220,54 +21218,6 @@ small {
   display: block;
   margin-top: var(--space-6);
   color: var(--color-text-secondary);
-}
-
-.request-discussion-empty {
-  display: grid;
-  min-height: 96px;
-  place-items: center;
-  gap: var(--space-6);
-  padding: var(--space-8);
-  color: var(--color-text-secondary);
-}
-
-.request-comment-box {
-  gap: var(--space-6);
-  min-height: 48px;
-  margin: 0 var(--space-8) var(--space-8);
-  padding: 0 var(--space-6);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-xl);
-}
-
-.request-comment-box input {
-  min-width: 0;
-  flex: 1;
-  height: 42px;
-  color: var(--color-text-primary);
-  background: transparent;
-  border: 0;
-  outline: 0;
-}
-
-.request-comment-box input::placeholder {
-  color: var(--color-text-subtle);
-}
-
-.request-comment-box button {
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  color: var(--color-text-secondary);
-  background: transparent;
-  border: 0;
-  border-radius: var(--radius-xl);
-}
-
-.request-comment-box button:hover,
-.request-comment-box button:focus-visible {
-  color: var(--color-text-primary);
-  background: var(--color-surface-strong);
 }
 
 .request-workflow {
@@ -28839,11 +28789,6 @@ small {
 }
 
 .request-activity-reason,
-.request-comment-body {
-  display: block;
-  white-space: pre-wrap;
-}
-
 .request-detail-missing {
   display: grid;
   justify-items: start;

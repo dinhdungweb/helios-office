@@ -130,7 +130,8 @@ export type TimelineEntry =
       data: Record<string, unknown> | null;
       at: string;
     }
-  | { kind: "comment"; id: string; author: Person | null; body: string; at: string };
+  | { kind: "comment"; id: string; author: Person | null; body: string; bodyHtml?: string | null;
+      attachments?: RequestDetail["attachments"]; at: string };
 
 export type LeaveType = {
   id: string;

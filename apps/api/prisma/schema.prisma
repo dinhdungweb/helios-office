@@ -1918,6 +1918,7 @@ model RequestComment {
   request   Request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
   authorId  String
   body      String
+  bodyHtml  String?
   createdAt DateTime @default(now())
 
   @@index([requestId, createdAt])

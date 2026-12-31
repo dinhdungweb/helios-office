@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useAttendanceRequest } from "./attendance-request-context";
-import { useRequestNavigation } from "./request-navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { CaretDown, Plus, X } from "@/lib/icons";
 import { readRequestRelationsAction, requestFormFieldsAction, searchRequestRelationsAction } from "@/lib/request-actions";
@@ -169,27 +168,7 @@ export function RequestExtrasFields({
 }
 
 export function RequestExtrasDetail({ details }: { details: StoredRequestExtras }) {
-  const { detailUrl } = useRequestNavigation();
-  const [related, setRelated] = useState<RequestRelatedItem[]>([]);
-  useEffect(() => {
-    if (!details.relatedRequestIds.length) return;
-    let active = true;
-    readRequestRelationsAction(details.relatedRequestIds).then((items) => { if (active) setRelated(items); });
-    return () => { active = false; };
-  }, [details.relatedRequestIds]);
-  return (
-    <>
-      {details.fields.map(({ key, label, value }) => (
-        <div className="request-field request-field--full" key={key}><dt>{label}</dt><dd>{value}</dd></div>
-      ))}
-      {related.length > 0 && (
-        <div className="request-field request-field--full">
-          <dt>Đối tượng liên quan</dt>
-          <dd><ul>{related.map((item) => (
-            <li key={item.id}><Link href={detailUrl(item.id)}>{item.code} · {item.title}</Link></li>
-          ))}</ul></dd>
-        </div>
-      )}
-    </>
-  );
+  return details.fields.map(({ key, label, value }) => (
+    <div className="request-field request-field--full" key={key}><dt>{label}</dt><dd>{value}</dd></div>
+  ));
 }

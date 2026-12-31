@@ -364,8 +364,13 @@
   min-height: 53px;
 }
 
+/* An embedded detail scrolls in its own pane. Full pages scroll below the workspace header. */
+.detailFrame:not(.embedded) :global(.request-detail-tabs) {
+  top: var(--request-topbar-height, 62px);
+}
+
 .detailFrame :global(.request-detail-tabs nav button.is-active) {
-  color: #c54d0b;
+  color: var(--color-accent-primary);
   border-bottom-color: currentColor;
 }
 
@@ -384,6 +389,17 @@
 .detailFrame :global(.request-detail-panel) {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.detailFrame :global(.request-detail-layout[hidden]) { display: none; }
+@media (max-width: 620px) {
+  .detailFrame :global(.request-detail-actions) { margin-inline-start: 0; gap: var(--space-4); }
+  .detailFrame :global(.request-detail-tabs):has(.detailLink:only-child) {
+    flex-direction: row;
+    align-items: center;
+    padding-block: 0;
+  }
+  .detailFrame .detailLink:only-child { justify-content: center; width: 36px; height: 36px; }
 }
 
 .detailFrame[data-calendar-detail] :global(.request-detail-panel) { border: 0; }

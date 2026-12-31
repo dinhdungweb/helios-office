@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
+  CaretDown,
+  CaretUp,
   FitToScreen,
   LinkSimple,
   ListBullets,
@@ -52,7 +54,7 @@ export function AppendixDescription({
 }
 
 export function ContractDescriptionEditor({
-  initialHtml, initialText, keywords, onChange, className = "", collapseOnEscape = false
+  initialHtml, initialText, keywords, onChange, className = "", collapseOnEscape = false, inline
 }: {
   initialHtml?: string | null;
   initialText?: string | null;
@@ -60,6 +62,15 @@ export function ContractDescriptionEditor({
   onChange: (value: string) => void;
   className?: string;
   collapseOnEscape?: boolean;
+  inline?: {
+    className: string;
+    label: string;
+    placeholder: string;
+    toolbarLabel: string;
+    attachment: ReactNode;
+    InsertMenu: ComponentType<{ insert: (value: string) => void }>;
+    submit: ReactNode;
+  };
 }) {
   const recognition = useRef<LocalSpeech | null>(null);
   const [dictation, setDictation] = useState<"off" | "ready" | "active" | "failed">("off");
@@ -113,7 +124,33 @@ export function ContractDescriptionEditor({
   const body = useRef<HTMLDivElement>(null);
   const [expanded, expand] = useState(false);
   const [full, maximize] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const isInline = Boolean(inline);
+  useEffect(() => {
+    if (isInline && expanded && !full) root.current?.scrollIntoView({ block: "nearest" });
+  }, [isInline, expanded, full]);
   const [menu, show] = useState("");
+  const choices = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = choices.current;
+    const anchor = panel?.previousElementSibling;
+    const toolbar = panel?.closest('[role="toolbar"]');
+    if (!isInline || !menu || !panel || !anchor || !toolbar) return;
+    const place = () => {
+      const bar = toolbar.getBoundingClientRect();
+      const button = anchor.getBoundingClientRect();
+      const popup = panel.getBoundingClientRect();
+      const x = button.left + button.width / 2 - bar.left - popup.width / 2;
+      panel.style.left = Math.max(0, Math.min(x, bar.width - popup.width)) + "px";
+      const below = button.bottom + popup.height <= window.innerHeight - (full ? 24 : 86);
+      const y = below ? button.bottom : button.top - popup.height;
+      panel.style.top = y - bar.top + "px";
+      panel.scrollIntoView({ block: "nearest" });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [isInline, menu, full]);
   const [active, mark] = useState<string[]>([]);
   const [link, setLink] = useState("");
   const saved = useRef<Range | null>(null);
@@ -192,7 +229,7 @@ export function ContractDescriptionEditor({
           {icon}
         </button>
         {menu === label && (
-          <div className={ui.choices}>
+          <div ref={choices} className={ui.choices}>
             {options?.map((v) => (
               <button key={v} type="button" title={v} onMouseDown={(e) => e.preventDefault()} onClick={() => pick(v)}>
                 {v.startsWith("#") ? <span style={{ backgroundColor: v }} /> : v}
@@ -226,8 +263,33 @@ export function ContractDescriptionEditor({
       </div>
     );
   }
+  const field = (
+    <div
+      ref={body}
+      className={ui.rich}
+      role="textbox"
+      aria-label={inline?.label ?? "Mô tả"}
+      aria-placeholder={inline?.placeholder}
+      aria-multiline="true"
+      contentEditable
+      suppressContentEditableWarning
+      onFocus={() => {
+        if (inline) return;
+        expand(true);
+        requestAnimationFrame(() => body.current?.parentElement?.scrollIntoView({ block: "nearest" }));
+      }}
+      onMouseDown={() => show("")}
+      onInput={update}
+      onPaste={(e) => {
+        e.preventDefault();
+        document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+      }}
+      onDrop={(e) => e.preventDefault()}
+    />
+  );
   return (
     <div
+      ref={root}
       data-expanded={expanded}
       data-full={full}
       className={[className, ui.description, expanded ? ui.expanded : "", full ? ui.full : ""].join(" ")}
@@ -257,9 +319,9 @@ export function ContractDescriptionEditor({
         }
       }}
     >
-      <span>Mô tả</span>
+      {!inline && <span>Mô tả</span>}
       {expanded && (
-        <div className={ui.formatBar} role="toolbar" aria-label="Định dạng mô tả">
+        <div className={ui.formatBar} role="toolbar" aria-label={inline?.toolbarLabel ?? "Định dạng mô tả"}>
           {tool("Chuyển giọng nói thành văn bản", <Microphone size={15} />, dictation === "off" ? "" : "voice")}
           {tool("Cỡ chữ", "T↕", "fontSize", ["10", "13", "16", "18", "24", "32", "48"])}
           {tool("Phông chữ", "Aa", "fontName", ["Arial", "Times New Roman", "Georgia", "Verdana", "Courier New"])}
@@ -290,26 +352,23 @@ export function ContractDescriptionEditor({
           Không nhận được giọng nói. Hãy kiểm tra quyền micrô và thử lại.
         </div>
       )}
-      <div
-        ref={body}
-        className={ui.rich}
-        role="textbox"
-        aria-label="Mô tả"
-        aria-multiline="true"
-        contentEditable
-        suppressContentEditableWarning
-        onFocus={() => {
-          expand(true);
-          requestAnimationFrame(() => body.current?.parentElement?.scrollIntoView({ block: "nearest" }));
-        }}
-        onMouseDown={() => show("")}
-        onInput={update}
-        onPaste={(e) => {
-          e.preventDefault();
-          document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
-        }}
-        onDrop={(e) => e.preventDefault()}
-      />
+      {inline ? (
+        <div className={inline.className}>
+          <button type="button" aria-label={inline.toolbarLabel} title={inline.toolbarLabel}
+            aria-expanded={expanded} onMouseDown={event => event.preventDefault()}
+            onClick={() => {
+              show("");
+              maximize(false);
+              expand(!expanded);
+            }}>
+            {expanded ? <CaretDown size={15} /> : <CaretUp size={15} />}
+          </button>
+          {field}
+          {inline.attachment}
+          <inline.InsertMenu insert={value => apply("insertText", value)} />
+          {inline.submit}
+        </div>
+      ) : field}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { requestParticipantsAction } from "@/lib/request-actions";
 type Option = { id: string; fullName: string; code?: string };
 type Common = { label: string; exclude?: string[]; existing?: Option[]; disabled?: boolean };
 type Props = Common & (
-  | { multiple: true; variant?: "compact"; value: string[]; onChange: (value: string[]) => void }
+  | { multiple: true; variant?: "compact" | "dialog"; value: string[]; onChange: (value: string[]) => void }
   | { multiple?: false; value: string; onChange: (value: string) => void }
 );
 
@@ -30,7 +30,7 @@ export function RequestPeopleSelect(props: Props) {
     return () => { active = false; };
   }, []);
   const options = new Map([...(props.existing ?? []), ...people].map((person) => [person.id, person]));
-  if (props.multiple && props.variant === "compact") {
+  if (props.multiple && props.variant) {
     return <CompactFollowers {...props} options={[...options.values()].filter((person) => !props.exclude?.includes(person.id))} loading={loading} error={error} />;
   }
   return (
@@ -55,7 +55,8 @@ export function RequestPeopleSelect(props: Props) {
   );
 }
 
-function CompactFollowers({ label, value, onChange, disabled, options, loading, error }: {
+function CompactFollowers({ label, value, onChange, disabled, options, loading, error, variant }: {
+  variant?: "compact" | "dialog";
   label: string;
   value: string[];
   onChange: (value: string[]) => void;
@@ -69,6 +70,7 @@ function CompactFollowers({ label, value, onChange, disabled, options, loading, 
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const inDialog = variant === "dialog";
   const search = query.trim().toLocaleLowerCase("vi");
   const matches = options.filter(({ fullName, code }) => `${fullName} ${code ?? ""}`.toLocaleLowerCase("vi").includes(search));
 
@@ -91,18 +93,20 @@ function CompactFollowers({ label, value, onChange, disabled, options, loading, 
           trigger.current?.focus();
         }
       }}>
-      <span>{label}</span>
-      <button type="button" ref={trigger} className="leave-control" disabled={disabled || loading || Boolean(error)} aria-label={label}
-        aria-expanded={open} aria-controls={menuId} onClick={() => { setOpen((current) => !current); setQuery(""); }}>
-        <span>{loading ? "Đang tải…" : value.length ? `Đã chọn ${value.length} người` : "Chọn người theo dõi"}</span>
-        <CaretDown size={16} aria-hidden="true" />
-      </button>
-      <div className="request-followers-options" id={menuId} hidden={!open}>
+      {!inDialog && <>
+        <span>{label}</span>
+        <button type="button" ref={trigger} className="leave-control" disabled={disabled || loading || Boolean(error)} aria-label={label}
+          aria-expanded={open} aria-controls={menuId} onClick={() => { setOpen((current) => !current); setQuery(""); }}>
+          <span>{loading ? "Đang tải…" : value.length ? `Đã chọn ${value.length} người` : "Chọn người theo dõi"}</span>
+          <CaretDown size={16} aria-hidden="true" />
+        </button>
+      </>}
+      <div className="request-followers-options" id={menuId} hidden={!inDialog && !open}>
         <div className="request-followers-search">
           <MagnifyingGlass size={16} aria-hidden="true" />
           <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm theo tên hoặc mã" aria-label="Tìm người theo dõi" />
         </div>
-        {matches.length ? matches.map((person) => (
+        {loading ? <p role="status">Đang tải…</p> : error ? null : matches.length ? matches.map((person) => (
           <label key={person.id} className="request-followers-option">
             <input type="checkbox" checked={value.includes(person.id)} disabled={disabled} onChange={(event) =>
               onChange(event.target.checked ? [...value, person.id] : value.filter((id) => id !== person.id))

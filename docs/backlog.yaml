@@ -1414,7 +1414,7 @@ modules:
         title: Bình luận trên đơn
         api: ["GET /requests/:id/comments", "POST /requests/:id/comments"]
         status: done
-        note: "Thử trình duyệt: người duyệt bình luận, hiện trong lịch sử"
+        note: "Thảo luận trên trang chi tiết và khung xem đơn, tách khỏi lịch sử hoạt động. Giữ nội dung và tệp đang soạn khi sửa người theo dõi, đổi tab hoặc gửi lỗi. Có định dạng, emoji và tệp theo quyền xem đơn. Đã thử trên Chrome desktop và khung điện thoại."
       - id: LV-08
         title: Đính kèm file vào đơn
         api: ["POST /requests/:id/attachments"]
@@ -1568,7 +1568,7 @@ modules:
         phase: 9
         status: done
         depends: [LV-02, LV-04]
-        note: "Chọn đơn của người lập. Chi tiết chỉ tải bản ghi liên kết khi người xem có quyền xem bản ghi đó. Công việc, dự án và dữ liệu CRM thuộc phạm vi phân hệ tương ứng."
+        note: "Chọn đơn của người lập. Tab Liên quan bên cạnh Thảo luận chỉ tải bản ghi liên kết khi người xem có quyền xem bản ghi đó. Công việc, dự án và dữ liệu CRM thuộc phạm vi phân hệ tương ứng."
       - id: LV-33
         title: Đổi ca giữa hai ngày hoặc với đồng nghiệp
         phase: 9
@@ -1740,7 +1740,7 @@ modules:
         title: Người theo dõi đơn
         api: ["PATCH /requests/:id/followers", "GET /requests/participants"]
         status: done
-        note: "Người tạo sửa người theo dõi do mình chọn, giữ người do workflow hoặc node chỉ định. Đã thử quyền xem và gỡ người theo dõi trên Chrome."
+        note: "Chủ đơn thêm người từ thanh thao tác khi danh sách trống, sửa bằng bút ở tiêu đề khi có người theo dõi. Tìm theo tên hoặc mã, giữ người do quy trình hoặc bước duyệt chỉ định. Đã thử thêm, hủy và gỡ trên Chrome desktop và khung điện thoại."
       - id: AP-21
         title: Nhắc và xử lý quá hạn theo overdueAction
         status: done

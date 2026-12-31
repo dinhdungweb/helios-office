@@ -1,3 +1,9 @@
+## 31/12/2026 · LV-04 / LV-07 / LV-32 / AP-20 · Chi tiết đơn từ
+
+Trước khi chạy API mới, áp dụng migration `20261231101500_lv07_discussion_format` thêm `RequestComment.bodyHtml` cho thảo luận có định dạng. Đã thử trên bản sao local. Tệp bình luận dùng quyền xem của đơn và tách khỏi danh sách tệp đã trình duyệt. Bản nháp được giữ trong màn hình của từng đơn, không lưu vào bộ nhớ trình duyệt khi rời trang.
+
+Trial không hiện thẻ người theo dõi trống ở đơn vắng mặt. HOFF giữ nghiệp vụ AP-20 cho chủ đơn qua thanh thao tác và nút sửa trên thẻ có dữ liệu. Phạm vi đối chiếu và cách kiểm tra lại nằm trong [nhật ký](progress-changelog.md#31122026--lv-04--lv-07--lv-32--ap-20--chi-tiết-đơn-từ).
+
 ## 31/12/2026 · AT-11 / AT-27 · Chốt sau khi hết ca
 
 Không cần migration. Đã khôi phục bảng 553 trên Trial sau khi đo và dọn lịch 1105 cùng 10 lượt chấm thử. [Báo cáo](test-reports/2026-12-31-at11-after-shift.md) ghi rõ cách tính đầu/cuối, số lần quên chốt và tiền phạt. Không đổi công thức của doanh nghiệp. Trước khi tính lại kỳ cũ, rà kỳ khóa, chỉnh tay và phạm vi ảnh hưởng.

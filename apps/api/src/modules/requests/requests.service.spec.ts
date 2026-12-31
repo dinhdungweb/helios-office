@@ -49,6 +49,8 @@ function setup(options: { grants?: string[]; request?: Record<string, unknown> }
       updateMany: jest.fn().mockResolvedValue({ count: 1 })
     },
     requestFollower: { createMany: jest.fn(), deleteMany: jest.fn() },
+    requestComment: { create: jest.fn(({ data }) => data), findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+    storedFile: { create: jest.fn(), update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findMany: jest.fn().mockResolvedValue([]) },
     employee: { count: jest.fn(async ({ where }) => where.id.in.length), findMany: jest.fn().mockResolvedValue([]) },
     approvalAction: { create: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     auditLog: { create: jest.fn() },
@@ -76,8 +78,9 @@ function setup(options: { grants?: string[]; request?: Record<string, unknown> }
     conditionRecord: () => ({})
   };
   registry.register(handler as never);
-  const service = new RequestsService(prisma as never, { contextFields: () => ({}) } as never, dataScope as never, engine as never, registry, { list: jest.fn().mockResolvedValue([]) } as never);
-  return { service, prisma, tx, engine, handler, dataScope };
+  const storage = { bucket: "test", put: jest.fn().mockResolvedValue({ etag: "test" }) };
+  const service = new RequestsService(prisma as never, { contextFields: () => ({}) } as never, dataScope as never, engine as never, registry, { list: jest.fn().mockResolvedValue([]) } as never, storage as never);
+  return { service, prisma, tx, engine, handler, dataScope, storage };
 }
 
 describe("RequestsService", () => {
@@ -467,5 +470,86 @@ describe("LV-38 general request settings", () => {
     await expect(withRules({ types, blockLateEdit: true }, returned).service.update(user("staff"), "req-1", { payload: {} })).rejects.toThrow("muộn nhất");
     await expect(withRules({ types }, returned).service.submit(user("staff"), "req-1")).resolves.toBeDefined();
     await expect(withRules({ types }, { status: "draft", fromDate: day("2020-01-10") }).service.submit(user("staff"), "req-1")).rejects.toThrow("muộn nhất");
+  });
+});
+
+describe("LV-07 · request discussion", () => {
+  const upload = { originalname: "ảnh.png", size: 3, mimetype: "image/png", buffer: Buffer.from("png") } as Express.Multer.File;
+
+  it("keeps legacy comments literal and derives text from safe, formatted markup", async () => {
+    const { service } = setup({ request: { status: "pending" } });
+    await expect(service.addComment(user("staff"), "req-1", "  <i>cũ</i>  ")).resolves.toMatchObject({
+      body: "<i>cũ</i>", bodyHtml: null
+    });
+    const saved = await service.addComment(user("staff"), "req-1", "ignored",
+      '<b>Đã xem</b><div><i>Đồng ý</i><script>bad()</script><a href="javascript:bad()" onclick="bad()">!</a></div>');
+    expect(saved.body).toContain("Đồng ý!");
+    expect(saved.bodyHtml).toContain("<b>Đã xem</b>");
+    expect(saved.bodyHtml).not.toMatch(/script|onclick|bad/);
+    await expect(service.addComment(user("staff"), "req-1", " ", "<div><br></div>")).rejects.toThrow(BadRequestException);
+    await expect(service.addComment(user("staff"), "req-1", "a".repeat(5001))).rejects.toThrow(BadRequestException);
+  });
+
+  it("publishes a file-only discussion on an approved request without changing its submitted files", async () => {
+    const { service, tx, storage } = setup({ request: { status: "approved" } });
+    const created = await service.addComment(user("staff"), "req-1", "", undefined, [upload]);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+    const staged = tx.storedFile.create.mock.calls[0][0].data;
+    expect(staged).toMatchObject({ ownerType: "RequestComment", ownerId: created.id, purpose: "request_comment_attachment",
+      fileName: "ảnh.png", status: "pending" });
+    expect(staged.uploadedById).toBeUndefined();
+    expect(tx.storedFile.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: "ready", uploadedById: "acc-staff" } }));
+    expect(tx.request.updateMany).not.toHaveBeenCalled();
+    expect(tx.auditLog.create.mock.calls[0][0].data.afterValue).toMatchObject({ commentId: created.id, fileIds: [staged.id] });
+    tx.requestComment.findMany.mockResolvedValue([created]);
+    tx.storedFile.findMany.mockResolvedValue([{ id: staged.id, ownerId: created.id, fileName: "ảnh.png", size: 3 }]);
+    const [comment] = await service.comments(user("staff"), "req-1");
+    expect(comment.attachments).toEqual([{ id: staged.id, fileName: "ảnh.png", size: 3 }]);
+    expect(tx.storedFile.findMany.mock.calls[0][0].where).toMatchObject({
+      purpose: "request_comment_attachment", status: "ready", ownerId: { in: [created.id] }
+    });
+  });
+
+  it("denies new comments for drafts, outsiders and workflows locked after approval before uploading anything", async () => {
+    const { service, tx, storage } = setup({ request: { status: "approved", workflowVersion: { settings: { allowDiscussionAfterApproved: false } } } });
+    await expect(service.addComment(user("staff"), "req-1", "test", undefined, [upload])).rejects.toThrow(ForbiddenException);
+    await expect(service.addComment(user("other"), "req-1", "test", undefined, [upload])).rejects.toThrow(NotFoundException);
+    await expect(setup().service.addComment(user("staff"), "req-1", "test")).rejects.toThrow(ForbiddenException);
+    expect(storage.put).not.toHaveBeenCalled();
+    expect(tx.requestComment.create).not.toHaveBeenCalled();
+  });
+
+  it("checks access to the parent request when reading a comment file, including removed followers", async () => {
+    const { service, prisma } = setup();
+    prisma.requestComment.findUnique.mockResolvedValue({ request: stored({ status: "approved" }) });
+    await expect(service.canReadComment(user("staff"), "c")).resolves.toBe(true);
+    prisma.requestFollower.count.mockResolvedValueOnce(1);
+    await expect(service.canReadComment(user("peer"), "c")).resolves.toBe(true);
+    await expect(service.canReadComment(user("peer"), "c")).resolves.toBe(false);
+    prisma.requestComment.findUnique.mockResolvedValueOnce(null);
+    await expect(service.canReadComment(user("staff"), "deleted")).resolves.toBe(false);
+  });
+
+  it("does not publish a file when the author loses access while uploading", async () => {
+    const { service, tx, prisma, storage } = setup({ request: { status: "approved" } });
+    prisma.requestFollower.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    await expect(service.addComment(user("peer"), "req-1", "QA", undefined, [upload])).rejects.toThrow(NotFoundException);
+    expect(storage.put).toHaveBeenCalledTimes(1);
+    expect(tx.requestComment.create).not.toHaveBeenCalled();
+    expect(tx.storedFile.updateMany).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it("validates the entire selection before staging and leaves failed uploads unpublished", async () => {
+    const { service, tx, storage } = setup({ request: { status: "pending" } });
+    const send = (files: Express.Multer.File[]) => service.addComment(user("staff"), "req-1", "file", undefined, files);
+    await expect(send([upload, { ...upload, mimetype: "text/html" }])).rejects.toThrow(BadRequestException);
+    await expect(send([upload, { ...upload, size: 10 * 1024 * 1024 }])).rejects.toThrow(BadRequestException);
+    await expect(send(Array(6).fill(upload))).rejects.toThrow(BadRequestException);
+    expect(storage.put).not.toHaveBeenCalled();
+    storage.put.mockRejectedValueOnce(new Error("storage unavailable"));
+    await expect(send([upload])).rejects.toThrow("storage unavailable");
+    expect(tx.requestComment.create).not.toHaveBeenCalled();
+    expect(tx.storedFile.updateMany).not.toHaveBeenCalled();
   });
 });

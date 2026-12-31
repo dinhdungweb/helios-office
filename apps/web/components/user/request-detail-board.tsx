@@ -1,6 +1,8 @@
 "use client";
 
 import { RequestWorkflowDiagram } from "./request-workflow-diagram";
+import { RequestDiscussion } from "./request-discussion";
+import { RequestFollowersDialog, RequestFollowersList } from "./request-followers";
 import { RequestPeopleSelect } from "./request-people-select";
 import { RequestDescriptionText } from "./request-description";
 import { RequestExtrasDetail } from "./request-extras";
@@ -16,8 +18,8 @@ import { StatusBadge } from "./request-status-badge";
 import styles from "./requests-board.module.css";
 import { requestCreateUrl, requestDetailUrl, requestsPath } from "@/lib/request-workspace";
 import { RequestTypeDetailTable, typeFact } from "@/components/user/request-type-detail";
-import { ArrowSquareOut, CheckCircle, Clock, FileText, FlowArrow, PaperPlaneTilt, PencilSimple, Trash, WarningCircle, X } from "@/lib/icons";
-import { cancelRequestAction, commentRequestAction, decideRequestAction, finalRequestDecisionAction, forwardApprovalAction, updateRequestFollowersAction, recallRequestAction, submitRequestAction, submitRequestsOnBehalfAction, type ActionResult } from "@/lib/request-actions";
+import { ArrowSquareOut, CheckCircle, Clock, FlowArrow, PaperPlaneTilt, Users, PencilSimple, Trash, WarningCircle, X } from "@/lib/icons";
+import { cancelRequestAction, decideRequestAction, finalRequestDecisionAction, forwardApprovalAction, recallRequestAction, submitRequestAction, submitRequestsOnBehalfAction, type ActionResult } from "@/lib/request-actions";
 import {
   ACTION_LABEL,
   formatDate,
@@ -84,26 +86,7 @@ function Avatar({ name, tone = "photo" }: { name: string | null | undefined; ton
 }
 
 function TimelineItem({ entry }: { entry: TimelineEntry }) {
-  if (entry.kind === "comment") {
-    return (
-      <li className="request-activity-item request-activity-item--comment">
-        <span className="request-activity-marker">
-          <FileText size={16} weight="duotone" aria-hidden="true" />
-        </span>
-        <article>
-          <div>
-            <strong>{entry.author?.fullName ?? "Ai đó"}</strong> <span>đã thảo luận</span>
-          </div>
-          <p className="request-comment-body">{entry.body}</p>
-          <p>
-            <Clock size={13} weight="duotone" aria-hidden="true" />
-            {formatDateTime(entry.at)}
-          </p>
-        </article>
-        <Avatar name={entry.author?.fullName} tone="blue" />
-      </li>
-    );
-  }
+  if (entry.kind === "comment") return null;
   const label = ACTION_LABEL[entry.action] ?? entry.action;
   const negative = entry.action === "reject" || entry.action === "cancel" || entry.action === "error";
   return (
@@ -183,13 +166,11 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
   const [pending, setPending] = useState<PendingAction>(null);
   const [overtimeDecision,setOvertimeDecision]=useState<"step"|"final"|null>(null);
   const [reason, setReason] = useState("");
-  const [comment, setComment] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [working, startWorking] = useTransition();
   const { permissions } = request;
   const [forwardTo, setForwardTo] = useState("");
   const [editingFollowers, setEditingFollowers] = useState(false);
-  const [followerIds, setFollowerIds] = useState<string[]>([]);
   const [attachment, setAttachment] = useState<File | null>(null);
   const assigned = request.steps.find((step) => step.id === permissions.myStepId)?.assignees.map((person) => person.id) ?? [];
   const payload = request.payload;
@@ -204,7 +185,6 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
       if (!result.ok) return setError(result.error);
       setPending(null);
       setReason("");
-      setComment("");
       router.refresh();
     });
   };
@@ -218,7 +198,8 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
     run(() => decideRequestAction({ stepId: permissions.myStepId!, action: pending!, reason: text, version: request.version, requestId: request.id }));
   };
 
-  const canAct = permissions.canMakeFinalDecision || permissions.myStepId || permissions.canEdit || permissions.canSubmit || permissions.canSubmitOnBehalf || permissions.canRecall || permissions.canCancel;
+  const canAddFollowers = permissions.canManageFollowers && request.followers.length === 0;
+  const canAct = canAddFollowers || permissions.canMakeFinalDecision || permissions.myStepId || permissions.canEdit || permissions.canSubmit || permissions.canSubmitOnBehalf || permissions.canRecall || permissions.canCancel;
 
   return (
     <section className={`request-detail-page ${styles.detailFrame}${embedded ? ` ${styles.embedded}` : ""}`} data-calendar-detail={calendarRequest && !embedded && tab === "detail" || undefined} aria-label={`Chi tiết ${request.title} ${request.code}`}>
@@ -294,6 +275,12 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
                 Huỷ đơn
               </button>
             ) : null}
+            {canAddFollowers && (
+              <button type="button" onClick={() => setEditingFollowers(true)} disabled={working}
+                aria-haspopup="dialog" aria-label="Thêm người theo dõi" title="Thêm người theo dõi">
+                <Users size={16} aria-hidden="true" /> Người theo dõi
+              </button>
+            )}
             {closeUrl && <Link className={styles.detailLink} href={closeUrl} scroll={false} aria-label="Đóng chi tiết đơn" title="Về danh sách đơn">
               <X size={17} aria-hidden="true" />
             </Link>}
@@ -301,6 +288,9 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
         ) : null}
       </header>
 
+      {editingFollowers && permissions.canManageFollowers && (
+        <RequestFollowersDialog request={request} onClose={() => setEditingFollowers(false)} />
+      )}
       {overtimeDecision&&<RequestOvertimeApproval request={request} final={overtimeDecision === "final"} onClose={()=>setOvertimeDecision(null)} onDone={()=>{setOvertimeDecision(null);router.refresh();}}/>}
       {pending ? (
         <div className="request-reason-box" role="group" aria-label="Nhập lý do">
@@ -348,8 +338,9 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
 
       {tab === "workflow" ? (
         <RequestWorkflowDiagram request={request} timeline={timeline} renderSteps={(steps, showRounds) => <StepList steps={steps} showRounds={showRounds} />} />
-      ) : (
-        <div className="request-detail-layout">
+      ) : null}
+      {/* Keep the draft, selection and local files mounted while inspecting the approval workflow. */}
+      <div className="request-detail-layout" hidden={tab !== "detail"}>
           <div className="request-detail-main">
             <Panel title="Thông tin chung">
               {calendarRequest ? <RequestOvertimeSummary request={request} onWorkflow={()=>setTab("workflow")}/> : <dl className="request-general-grid">
@@ -440,34 +431,28 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
 
             {calendarRequest && <>
               {hasDetailGrid && <Panel title="Chi tiết"><RequestTypeDetailTable request={request}/></Panel>}
-              {payload.formExtras&&<Panel title="Trường tùy chỉnh"><dl className="request-general-grid"><RequestExtrasDetail details={payload.formExtras}/></dl></Panel>}
+              {payload.formExtras && payload.formExtras.fields.length > 0 && (
+                <Panel title="Trường tùy chỉnh">
+                  <dl className="request-general-grid"><RequestExtrasDetail details={payload.formExtras} /></dl>
+                </Panel>
+              )}
             </>}
 
-            {(!calendarRequest||request.followers.length>0||permissions.canManageFollowers)&&<Panel title="Người theo dõi">
-              {request.followers.length ? <ul>{request.followers.map((person) => <li key={person.id}>{person.fullName}</li>)}</ul> : <p className="request-detail-panel-empty">Chưa có người theo dõi.</p>}
-              {permissions.canManageFollowers && (editingFollowers ? (
-                <>
-                  <RequestPeopleSelect
-                    label="Người theo dõi do bạn chọn"
-                    multiple value={followerIds} onChange={setFollowerIds}
-                    existing={request.followers}
-                    exclude={request.followers.filter((person) => person.source !== "requester_choice").map((person) => person.id)}
-                    disabled={working}
-                  />
-                  <button className="secondary-button" type="button" disabled={working} onClick={() => run(async () => {
-                    const result = await updateRequestFollowersAction(request.id, followerIds, request.version);
-                    if (result.ok) setEditingFollowers(false);
-                    return result;
-                  })}>Lưu người theo dõi</button>
-                  <button className="secondary-button" type="button" disabled={working} onClick={() => setEditingFollowers(false)}>Hủy</button>
-                </>
-              ) : (
-                <button className="secondary-button" type="button" onClick={() => {
-                  setFollowerIds(request.followers.filter((person) => person.source === "requester_choice").map((person) => person.id));
-                  setEditingFollowers(true);
-                }}>Sửa người theo dõi</button>
-              ))}
-            </Panel>}
+            {request.followers.length > 0 && (
+              <Panel title="Người theo dõi" action={
+                <div className="request-detail-panel-actions">
+                  {permissions.canManageFollowers && (
+                    <button type="button" className="icon-button" aria-label="Sửa người theo dõi"
+                      aria-haspopup="dialog" title="Sửa người theo dõi" disabled={working} onClick={() => setEditingFollowers(true)}>
+                      <PencilSimple size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                  <CollapseButton label="Người theo dõi" />
+                </div>
+              }>
+                <RequestFollowersList followers={request.followers} />
+              </Panel>
+            )}
 
             <Panel title={calendarRequest?"Đính kèm":"File đính kèm"}>
               {request.attachments.length ? <ul>{request.attachments.map((file) => (
@@ -509,26 +494,9 @@ export function RequestDetailBoard({ request, timeline, initialTab = "detail", e
               </ol>
             </Panel>
 
-            {permissions.canComment ? (
-              <Panel title="Thảo luận">
-                <form
-                  className="request-comment-box"
-                  aria-label="Viết thảo luận"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (comment.trim()) run(() => commentRequestAction(request.id, comment.trim()));
-                  }}
-                >
-                  <input value={comment} onChange={(event) => setComment(event.target.value)} placeholder="Viết thảo luận..." maxLength={5000} aria-label="Nội dung thảo luận" />
-                  <button type="submit" aria-label="Gửi thảo luận" disabled={working || !comment.trim()}>
-                    <PaperPlaneTilt size={18} weight="duotone" aria-hidden="true" />
-                  </button>
-                </form>
-              </Panel>
-            ) : null}
+            <RequestDiscussion request={request} timeline={timeline} />
           </aside>
-        </div>
-      )}
+      </div>
     </section>
   );
 }

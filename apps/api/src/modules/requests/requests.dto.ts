@@ -197,11 +197,17 @@ export class ReturnDto {
 }
 
 export class CommentDto {
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsString()
-  @MinLength(1)
   @MaxLength(5000)
-  body!: string;
+  body?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(50000)
+  bodyHtml?: string;
 }
 
 export class FinalRequestDecisionDto {

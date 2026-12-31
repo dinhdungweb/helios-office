@@ -28,6 +28,7 @@ export const FILE_PURPOSES = {
   contract_generated_salary: { kind: "document", ownerType: "Contract" },
   shift_plan_attachment: { kind: "document", ownerType: "UserAccount" },
   request_attachment: { kind: "document", ownerType: "Request" },
+  request_comment_attachment: { kind: "document", ownerType: "RequestComment" },
   payroll_cycle_attachment: { kind: "document", ownerType: "PayrollCycle" },
   payroll_product_photo: { kind: "image", ownerType: "PayrollProduct" },
   // Owned by the employee checking in: the photo is taken before the punch exists (AT-14).
