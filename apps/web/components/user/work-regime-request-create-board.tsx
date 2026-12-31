@@ -32,7 +32,8 @@ export function WorkRegimeRequestCreateBoard({ reasons, canManage, request, load
   request?: RequestDetail | null;
   loadError?: string;
 }) {
-  const selectedDate = useAttendanceRequest()?.date ?? today();
+  const calendar = useAttendanceRequest();
+  const selectedDate = calendar?.date ?? today();
   const initial = request?.payload as Partial<FormValues> | undefined;
   const [form, setForm] = useState<FormValues>(() => ({
     reasonCode: initial?.reasonCode ?? "", flexible: initial?.flexible ?? false,
@@ -101,7 +102,7 @@ export function WorkRegimeRequestCreateBoard({ reasons, canManage, request, load
           )}
           {selected && <p className="request-limit-note">Tối đa {selected.total} phút mỗi ngày · Đi muộn {selected.late} phút · Về sớm {selected.early} phút</p>}
           <RequestTextArea required={descriptionRequired} value={form.reason} onValueChange={(reason) => set({ reason })} />
-          {canManage && <Link className="request-settings-link" href={{ pathname: "/user/requests/settings/work-regime-reasons" }}>Cài đặt lý do và thời lượng</Link>}
+          {canManage && !calendar && <Link className="request-settings-link" href={{ pathname: "/user/requests/settings/work-regime-reasons" }}>Cài đặt lý do và thời lượng</Link>}
         </section>
         <RequestFormFooter attachments={attachments} saving={saving} disabled={reasons.length === 0} onDraft={() => send(false)} request={request} error={error} />
       </form>

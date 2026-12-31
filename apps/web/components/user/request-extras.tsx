@@ -100,7 +100,7 @@ export function RequestExtrasFields({
           })}
         </section>
       )}
-      {extras.canManage && (
+      {extras.canManage && !calendar && (
         <Link className="request-settings-link" href={{ pathname: "/user/requests/settings/form-fields", query: { type: extras.type } }}>Cấu hình trường đơn</Link>
       )}
       {showRelations && <section className="leave-create-section leave-create-section--compact" aria-labelledby={labelId}>

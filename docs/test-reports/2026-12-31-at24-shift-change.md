@@ -32,3 +32,9 @@ Nhân viên và người được phân công đều đọc được chi tiết.
 HOFF dùng quy tắc Phân ca hiện có. Nghỉ tuần, Nghỉ thường/Hủy ca và Tự động lấy ca được chọn riêng cho cả ngày. Ngày nhiều ca chỉ thay ca đã chọn, cấm trùng giờ, việc hoán đổi với đồng nghiệp giới hạn một cặp và cần chính người đó xác nhận. Trên QA ngày 24 và 25 sau duyệt thành ngày nghỉ, ngày 28 tự động không có chốt nên không có công. Chưa có phép đối chiếu tính từng tổ hợp này trên Trial.
 
 Đã kiểm tra API, TypeScript, ESLint, kiểm thử web và kịch bản PostgreSQL `apps/api/test/attendance-approval.integration.cjs` gồm 26 đơn và 28 lượt tính lại. Không cần migration.
+
+## Hậu kiểm production
+
+Lúc 08h13 đã xác minh 1aa120f trên web, API và worker. Hai tệp JS và CSS chứa bộ chọn ca tại tên miền công khai khớp từng byte với bản dựng. Chrome 1920 × 791 px mở và hủy tám hộp, ngày đã chọn đúng ở cả tám. Thân biểu mẫu không tràn ngang, nút Cập nhật cách phải 8 px. Trên ngày 29/12 đã chọn hai ca, bỏ một, chuyển sang nghỉ rồi bỏ chọn. Kiểm tra độc lập ba lựa chọn đặc biệt và danh sách đồng nghiệp. Không gửi đơn production.
+
+Khác biệt còn thấy khi dùng quyền quản lý là liên kết cấu hình trường đơn cao 21 px cộng khoảng cách 20 px. Nó làm xuất hiện thanh cuộn dọc rộng 11 px và thu hẹp hàng năm ô còn 268, 268, 160, 228, 198 px. Đã mở lại cả tám hộp trên Trial, không có các liên kết quản trị này. Bản sửa tiếp theo chỉ hiển thị lối tắt cấu hình ở trang tạo đơn riêng khi có quyền. Đã kết xuất 36 trường hợp trong React cho hai điểm vào và hai mức quyền, bao gồm trường bắt buộc có giá trị và liên kết lý do làm theo chế độ. Không thay đổi API, quyền hay nội dung trường đơn.

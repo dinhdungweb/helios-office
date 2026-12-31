@@ -1,5 +1,7 @@
 ## 31/12/2026 · AT-24 / AT-22 / LV-19 / LV-33 · Tám loại đơn và lịch sau đổi ca
 
+Lúc 08h13 web, API và worker cùng chạy 1aa120f. Mở đủ tám hộp trên production, kiểm tra chọn và bỏ nhiều ca, chuyển ba lựa chọn đặc biệt, mở danh sách đồng nghiệp rồi hủy. Phiên quản lý có thêm lối tắt cấu hình làm xuất hiện thanh cuộn 11 px. Đo lại cả tám hộp trên Trial. Giữ lối tắt ở trang Đơn từ riêng, bỏ khỏi hộp trên lịch. Kiểm tra 36 trường hợp hiển thị theo điểm vào và quyền, gồm trường tùy chỉnh.
+
 Chrome HELIOSOFFICIAL đã mở và hủy đủ tám hộp từ lịch production, đối chiếu chi tiết của tám đơn QA trên Trial. Thử lịch tạm 1102, đơn 45 từ [JGA] sang BACKOFFICE và hoàn duyệt. Tách các số đo cấu hình, quyền và tính công theo môi trường trong [báo cáo](test-reports/2026-12-31-at24-shift-change.md).
 
 HOFF QA kiểm tra bằng nhân viên và quản lý. Bổ sung nhãn người duyệt, bước duyệt, hộp xem xét trước quyết định, bảng đổi ca có người đổi và giờ lưu lúc lập đơn. Hỗ trợ chọn nhiều ca đích hoặc một lựa chọn cho cả ngày. Kiểm tra lại lịch và tư cách đồng nghiệp trước khi ghi. Không đổi quy trình hoặc tạo đơn trên nhân sự production.
