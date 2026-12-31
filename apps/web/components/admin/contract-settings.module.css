@@ -1,4 +1,4 @@
-/* Trial keeps the same navigation rail at every width. */
+/* Trial keeps the same navigation rail down to tablets. Phones use the shared drawer. */
 .contract {
   /* The two Inter Tight builds have different advances for "CẬP NHẬT". */
   --contract-update-width: 99.390625px;
@@ -49,7 +49,7 @@
 :global(.personnel-settings-workspace):has(.contract) :global(.user-profile-menu-wrap) { margin-left: var(--space-8); }
 :global(.personnel-settings-workspace):has(.contract) :global(.avatar-button) { width: 32px; height: 32px; }
 
-@media (max-width: 900px) {
+@media (min-width: 701px) and (max-width: 900px) {
   :global(.personnel-settings-shell):has(:global(.personnel-settings-main) > .contract) {
     grid-template-columns: 230px minmax(0, 1fr);
   }
@@ -77,6 +77,16 @@
 }
 
 @media (max-width: 700px) {
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar) {
+    gap: var(--space-7);
+    padding-inline: var(--space-7);
+  }
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar)::before { display: none; }
+  :global(.personnel-settings-shell) :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar h1) { margin: 0; }
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-top-actions) { margin: 0; padding: 0; }
+  :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-top-actions) > :is(:global(.icon-button), :global(.personnel-settings-brand)) { display: none; }
+  :global(.personnel-settings-workspace):has(.contract) :global(.user-profile-menu-wrap) { margin-left: 0; }
+  section.contract { margin-top: 0; }
   :global(.personnel-settings-main) > .contract > header {
     flex-wrap: nowrap;
     gap: 0;

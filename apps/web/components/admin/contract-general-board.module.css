@@ -197,7 +197,10 @@
   }
   .disclosure svg { align-self: start; margin-top: var(--space-3); }
   .toolbar .history { white-space: nowrap; }
-  .code .row:has(input:not([type="checkbox"])) { grid-template-columns: minmax(20px, 1fr) 171px; }
+  .code { padding-left: 0; }
+  .code .row:has(input:not([type="checkbox"])) { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .code .row:nth-child(2) { min-height: 0; }
+  .toolbar { margin-bottom: var(--space-6); }
   .row { overflow-wrap: anywhere; }
   .footer { overflow-x: auto; scrollbar-width: none; }
 }
