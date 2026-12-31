@@ -68,7 +68,7 @@
 .pair b { color: var(--color-danger,#e12c2c); }
 .pair > button { margin-top: var(--space-5); margin-left: -6px; color: var(--color-text-primary); }
 .mapping > button { color: var(--color-text-secondary); }
-.footer { position: sticky; bottom: 16px; z-index: 5; border-top: 1px solid var(--color-border-subtle);
+.footer { position: sticky; bottom: max(16px, var(--mobile-nav-offset)); z-index: 5; border-top: 1px solid var(--color-border-subtle);
   margin: 0 -16px; box-shadow: 0 16px var(--color-app-background); padding: 12px 16px; background: var(--color-surface-muted); display: flex; gap: 10px; }
 .footer button {
   text-transform: uppercase; font-weight: var(--font-weight-regular);

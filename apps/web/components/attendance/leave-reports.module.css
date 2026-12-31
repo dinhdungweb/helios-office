@@ -796,9 +796,6 @@
   .importFooter {
     bottom: var(--mobile-nav-offset);
   }
-  .importShell {
-    padding-bottom: 78px;
-  }
   .importMapping,
   .importLabels {
     grid-template-columns: minmax(0, 1fr) 88px;

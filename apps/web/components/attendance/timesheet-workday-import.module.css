@@ -15,7 +15,7 @@
 .error { color: var(--color-danger) !important; }
 .done { color: var(--color-success) !important; }
 .issues { margin: 0; padding-left: 18px; color: var(--color-danger); font-size: 13px; max-height: 240px; overflow: auto; }
-.footer { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 24px; border-top: 1px solid var(--color-border-subtle); background: var(--color-surface-muted); }
+.footer { position: sticky; bottom: var(--mobile-nav-offset); display: flex; gap: 10px; padding: 12px 24px; border-top: 1px solid var(--color-border-subtle); background: var(--color-surface-muted); }
 .submit { border: 0; border-radius: var(--radius-xs); background: var(--color-accent-primary); color: #fff; padding: 8px 18px; font-weight: 500; cursor: pointer; }
 .submit:disabled { opacity: .6; cursor: not-allowed; }
 .cancel { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-xs); color: var(--color-text-primary); padding: 8px 18px; font-weight: 500; text-decoration: none; }

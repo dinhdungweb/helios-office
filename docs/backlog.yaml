@@ -2623,7 +2623,7 @@ modules:
       - id: MB-01
         title: Bottom nav và layout responsive
         status: done
-        note: "31/12 menu dưới cùng trên điện thoại nằm sát đáy, tràn hai bên, chừa vạch Home của iPhone. Các thanh nút ở đáy canh theo chiều cao menu qua biến --mobile-nav-offset."
+        note: "31/12 menu dưới cùng trên điện thoại nằm sát đáy, tràn hai bên, chừa vạch Home của iPhone. Các thanh nút ở đáy canh theo chiều cao menu qua biến --mobile-nav-offset. Rà 50 trang ở 390px: thanh Cập nhật/Hủy bỏ, footer Import và menu con tràn hai bên, nằm liền trên menu. Phân hệ Quy trình, Tự động và Cảnh báo có menu dưới thay thanh bên."
       - id: MB-02
         title: Đăng ký web push
         api: ["POST /push-subscriptions", "DELETE /push-subscriptions/:id"]

@@ -191,7 +191,7 @@
 .footer {
   position: sticky;
   z-index: 2;
-  bottom: 0;
+  bottom: var(--mobile-nav-offset);
   justify-content: flex-start;
   padding: var(--space-5) var(--space-8);
   border-top: 1px solid var(--color-border-subtle);

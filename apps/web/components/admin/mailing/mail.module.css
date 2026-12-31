@@ -2828,6 +2828,7 @@ tr:hover .more,
   overflow-x:clip;
 }
 :global(.user-workspace):has(.main[data-history="true"]) {grid-column:2;overflow:visible}
+:global(.user-shell):has(.main[data-history="true"]) {--mobile-nav-offset:0px}
 :global(.user-shell):has(.main[data-history="true"]) .rail {display:flex}
 :global(.user-shell):has(.main[data-history="true"]) :is(:global(.user-mobile-launcher),:global(.user-mobile-nav)) {display:none}
 :global(.user-shell):has(.main[data-history="true"]) :global(.user-topbar) {padding:0 16px;gap:15px}

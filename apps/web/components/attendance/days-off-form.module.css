@@ -98,7 +98,7 @@
 .config footer,
 .editor footer {
   position: sticky;
-  bottom: 0;
+  bottom: var(--mobile-nav-offset);
   background: white;
   z-index: 3;
   display: flex;

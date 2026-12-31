@@ -173,7 +173,7 @@
 .toast {
   position: fixed;
   z-index: 1510;
-  bottom: var(--space-8);
+  bottom: calc(var(--space-8) + var(--mobile-nav-offset));
   right: var(--space-8);
   max-width: min(420px, 90vw);
   padding: var(--space-8);

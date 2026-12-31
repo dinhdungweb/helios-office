@@ -597,7 +597,7 @@
 .notice {
   position: fixed;
   right: 20px;
-  bottom: 24px;
+  bottom: calc(24px + var(--mobile-nav-offset));
   z-index: 1200;
   background: white;
   padding: 14px;
@@ -1178,6 +1178,9 @@
 }
 :global(.user-shell):has(.root) > :global(.user-rail) {
   display: grid;
+}
+:global(.user-shell):has(.root) {
+  --mobile-nav-offset: 0px;
 }
 :global(.user-shell):has(.root) > :global(.user-mobile-nav),
 :global(.user-topbar):has(+ .root) :global(.user-mobile-launcher) {

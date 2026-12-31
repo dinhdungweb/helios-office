@@ -26,7 +26,7 @@ export async function WorkflowAdminShell({
   const account = (await getCurrentSessionUserOrSignOut())?.account;
   const alerts = warningAccess(account);
   const navigation = (
-    <aside className={css.sidebar} data-warning={warning || undefined} aria-label="Tự động">
+    <aside className={css.sidebar} data-mobile-nav data-warning={warning || undefined} aria-label="Tự động">
       {warning && (
         <div className={css.launcher}>
           <AppLauncher destinations={getLauncherDestinations(account)} />

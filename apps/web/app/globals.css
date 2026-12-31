@@ -2208,7 +2208,7 @@
 .approval-workflow-form-actions {
   position: sticky;
   z-index: 3;
-  bottom: 0;
+  bottom: var(--mobile-nav-offset);
   display: flex;
   gap: var(--space-6);
   margin-top: auto;
@@ -2698,7 +2698,7 @@
 
 .system-settings-submit-bar {
   position: sticky;
-  bottom: 0;
+  bottom: var(--mobile-nav-offset);
   z-index: 20;
   display: flex;
   align-items: center;
@@ -9370,12 +9370,9 @@
   }
 
   .admin-user-edit-actions {
-    right: var(--space-7);
-    bottom: calc(var(--space-7) + var(--mobile-nav-offset));
-    left: var(--space-7);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-popover);
+    right: 0;
+    bottom: var(--mobile-nav-offset);
+    left: 0;
   }
 
   .admin-user-edit-actions .primary-button,
@@ -9658,12 +9655,9 @@
   }
 
   .group-create-footer {
-    right: var(--space-7);
-    bottom: calc(var(--space-7) + var(--mobile-nav-offset));
-    left: var(--space-7);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-popover);
+    right: 0;
+    bottom: var(--mobile-nav-offset);
+    left: 0;
   }
 
   .group-create-footer .primary-button,
@@ -10011,12 +10005,9 @@
   }
 
   .currency-create-footer {
-    right: var(--space-7);
-    bottom: calc(var(--space-7) + var(--mobile-nav-offset));
-    left: var(--space-7);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-popover);
+    right: 0;
+    bottom: var(--mobile-nav-offset);
+    left: 0;
   }
 
   .currency-create-footer .primary-button,
@@ -13081,13 +13072,9 @@
   }
 
   .personnel-create-actionbar {
-    right: var(--space-7);
-    bottom: calc(var(--space-7) + var(--mobile-nav-offset));
-    left: var(--space-7);
-    min-height: 56px;
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-popover);
+    right: 0;
+    bottom: var(--mobile-nav-offset);
+    left: 0;
   }
 
   .personnel-create-actionbar .primary-button,
@@ -16315,7 +16302,11 @@
   }
 
   .employee-create-actions {
-    bottom: calc(var(--space-7) + var(--mobile-nav-offset));
+    bottom: var(--mobile-nav-offset);
+    margin-right: calc(var(--space-7) * -1);
+    margin-left: calc(var(--space-7) * -1);
+    border-width: 1px 0 0;
+    border-radius: 0;
     flex-direction: row;
   }
 
@@ -16574,6 +16565,11 @@ input:disabled {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* Keep hidden labels inside scrolling tables from widening the whole page. */
+:where(th, td):where(:has(> .sr-only)) {
+  position: relative;
 }
 
 .requests-table-shell,
@@ -24968,8 +24964,14 @@ small {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  :root {
+  :root:has(.user-mobile-nav, .bottom-nav, [data-mobile-nav]) {
     --mobile-nav-offset: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  /* Dialogs cover the bottom menu, so their own footers stay on the edge. */
+  dialog,
+  [role="dialog"] {
+    --mobile-nav-offset: 0px;
   }
 
   .office-shell {
@@ -25237,16 +25239,14 @@ small {
   }
 
   .leave-create-actionbar {
-    right: var(--space-7);
-    bottom: calc(var(--space-7) + var(--mobile-nav-offset));
-    left: var(--space-7);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-md);
+    right: 0;
+    bottom: var(--mobile-nav-offset);
+    left: 0;
   }
 
   .leave-create-form > .leave-create-actionbar {
-    right: var(--space-7);
-    left: var(--space-7);
+    right: 0;
+    left: 0;
   }
 
   .employee-profile-tabs {
@@ -25995,7 +25995,7 @@ small {
 .export-status {
   position: fixed;
   right: 24px;
-  bottom: 24px;
+  bottom: calc(24px + var(--mobile-nav-offset));
   z-index: 60;
   display: flex;
   align-items: center;
@@ -26201,7 +26201,7 @@ small {
 
 .shift-schedule-actions {
   position: sticky;
-  bottom: 12px;
+  bottom: calc(12px + var(--mobile-nav-offset));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
