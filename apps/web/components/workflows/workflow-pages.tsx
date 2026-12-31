@@ -31,9 +31,9 @@ export function WorkflowErrorPanel({ title, error }: { title: string; error: str
 
 // Trial's Công việc app sidebar; only Quy trình exists in Helios so far (TK group).
 export function WorkProcessFrame({ children, title, create = true, designer = false }: { children: ReactNode; title: ReactNode; create?: boolean; designer?: boolean }) {
-  const navigation = <aside className={css.sidebar} data-mobile-nav aria-label="Công việc">
+  const navigation = <aside className={css.sidebar} data-mobile-nav data-single={!designer || undefined} aria-label="Công việc">
     <a href="/apps/work-process-process" aria-current="page"><ClipboardText size={22} />Quy trình</a>
     {designer ? <a href="/workflow"><FlowArrow size={22} />Tự động</a> : null}
   </aside>;
-  return <UserFrame activeModule="home" title={title} moduleNavigation={navigation} quickCreateAction={create ? <WorkflowRunCreateLink /> : false}>{children}</UserFrame>;
+  return <UserFrame activeModule="home" title={title} moduleNavigation={navigation} personalMobileNavigation={!designer} quickCreateAction={create ? <WorkflowRunCreateLink /> : false}>{children}</UserFrame>;
 }

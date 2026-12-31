@@ -62,6 +62,8 @@ type PersonalModule = {
 };
 
 type UserPersonalNavigationProps = {
+  /** Only the phone bottom menu, for modules whose own menu has a single entry. */
+  mobileOnly?: boolean;
   activeModule?: string;
   accountId: string;
   isAdmin: boolean;
@@ -795,6 +797,7 @@ export function UserPersonalNavigation({
   isAdmin,
   launcherDestinations,
   permissionKeys,
+  mobileOnly = false,
   variant = "user"
 }: UserPersonalNavigationProps) {
   const pathname = usePathname();
@@ -921,7 +924,7 @@ export function UserPersonalNavigation({
 
   return (
     <>
-      <aside className={config.railClassName ? `user-rail ${config.railClassName}` : "user-rail"} aria-label={config.railLabel}>
+      {!mobileOnly && <aside className={config.railClassName ? `user-rail ${config.railClassName}` : "user-rail"} aria-label={config.railLabel}>
         <div className="user-rail-launcher">
           <AppLauncher destinations={launcherDestinations} />
         </div>
@@ -943,7 +946,7 @@ export function UserPersonalNavigation({
           <Megaphone size={18} weight="duotone" aria-hidden="true" />
           <span>AI Support</span>
         </a>
-      </aside>
+      </aside>}
 
       <nav className="user-mobile-nav" aria-label={`${config.railLabel} trên mobile`} style={mobileStyle}>
         {mobileModules.map(renderMobileLink)}

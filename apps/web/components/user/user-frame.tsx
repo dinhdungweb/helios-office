@@ -44,6 +44,8 @@ type UserFrameProps = {
   activeModule: UserModuleKey;
   children: ReactNode;
   moduleNavigation?: ReactNode;
+  /** The module menu has nothing to switch to, so phones keep the personal bottom menu. */
+  personalMobileNavigation?: boolean;
   moduleQuickCreateKeys?: string[];
   quickCreateAction?: ReactNode;
   sidebarItem?: "timesheet" | "schedule" | "devices" | "leave" | "reports" | "alerts";
@@ -150,7 +152,7 @@ function UserTopbar({
       ) : null)}
 
       <nav className="user-top-actions" aria-label="Truy cập nhanh">
-        {activeModule==="attendance"?<MachineBookmarks/>:<button className="icon-button" type="button" aria-label="Bài đã lưu">
+        {activeModule==="attendance"?<MachineBookmarks/>:<button className="icon-button user-top-optional" type="button" aria-label="Bài đã lưu">
           <BookmarkSimple size={18} weight="duotone" aria-hidden="true" />
         </button>}
         <a
@@ -160,7 +162,7 @@ function UserTopbar({
         >
           <House size={18} weight="duotone" aria-hidden="true" />
         </a>
-        <button className="icon-button has-badge" type="button" aria-label="Tin nhắn, 1 chưa đọc">
+        <button className="icon-button has-badge user-top-optional" type="button" aria-label="Tin nhắn, 1 chưa đọc">
           <ChatCircle size={18} weight="duotone" aria-hidden="true" />
           <span aria-hidden="true">1</span>
         </button>
@@ -180,7 +182,7 @@ function UserTopbar({
   );
 }
 
-export async function UserFrame({ activeModule, children, moduleNavigation, moduleQuickCreateKeys, quickCreateAction, sidebarItem, search, showSearch, title, requestBackHref }: UserFrameProps) {
+export async function UserFrame({ activeModule, children, moduleNavigation, personalMobileNavigation, moduleQuickCreateKeys, quickCreateAction, sidebarItem, search, showSearch, title, requestBackHref }: UserFrameProps) {
   const isAdminFrame = activeModule === "admin";
   const isHcnsFrame = activeModule === "hcns" || activeModule.startsWith("hcns-");
   const sidebarVariant = isAdminFrame ? "admin" : isHcnsFrame ? "hcns" : "user";
@@ -199,11 +201,15 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
     (activeModule === "payroll" && moduleNavigation ? "payroll" : "personal");
   const quickCreateFallbackMenuKeys = getQuickCreateMenuKeys(quickCreateContext, sessionUser?.account, moduleQuickCreateKeys);
 
+  const moduleSidebar = !moduleNavigation && sidebarGroup && activeSidebarItem
+    ? getModuleSidebar(sidebarGroup, sessionUser?.account ?? null, launcherDestinations) : undefined;
+  const personalMobile = !viewer.isAdmin && (moduleSidebar ? moduleSidebar.items.filter((item) => item.href).length <= 1 : Boolean(personalMobileNavigation));
+
   return (
     <RequestNavigationProvider backUrl={requestBackHref ?? (sidebarGroup || isAdminFrame ? requestsPath : personalRequestsPath)}>
     <div className="user-shell" data-module={activeModule}>
-      {moduleNavigation ?? (sidebarGroup && activeSidebarItem ? (
-        <ModuleSidebar active={activeSidebarItem} config={getModuleSidebar(sidebarGroup, sessionUser?.account ?? null, launcherDestinations)}
+      {moduleNavigation ?? (moduleSidebar && activeSidebarItem ? (
+        <ModuleSidebar active={activeSidebarItem} config={moduleSidebar} mobile={!personalMobile}
           launcher={launcherDestinations} />
       ) : (
         <UserPersonalNavigation
@@ -215,6 +221,14 @@ export async function UserFrame({ activeModule, children, moduleNavigation, modu
           variant={sidebarVariant}
         />
       ))}
+      {personalMobile && <UserPersonalNavigation
+        activeModule={personalMobileNavigation ? undefined : activeModule}
+        accountId={viewer.id}
+        isAdmin={false}
+        launcherDestinations={launcherDestinations}
+        mobileOnly
+        permissionKeys={viewer.permissionKeys}
+      />}
 
       <div className="user-workspace">
         <UserTopbar

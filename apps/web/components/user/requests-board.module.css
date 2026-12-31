@@ -464,3 +464,54 @@
   .tableScroll { max-height: max(200px, calc(100dvh - 260px)); }
   .detailFrame :global(.request-general-grid) { grid-template-columns: minmax(0, 1fr); }
 }
+
+.phoneOnly { display: none; }
+
+/* MB-01: on phones each request is a card. The whole card opens the request. */
+@media (max-width: 580px) {
+  .tableFrame { padding: var(--space-6); }
+  .tableScroll { overflow: visible; max-height: none; background: none; }
+  .table, .table tbody { display: grid; gap: var(--space-5); }
+  .table { min-width: 0 !important; }
+  .table :is(colgroup, thead) { display: none; }
+  .table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: 20px 32px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-6);
+    padding: var(--space-7);
+    background: var(--color-surface-muted);
+    border: 1px solid var(--request-line);
+    border-radius: var(--radius-sm);
+  }
+  .table tbody tr > td {
+    display: none;
+    grid-column: 3 / -1;
+    padding: 0;
+    height: auto;
+    border: 0;
+    text-align: start;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-secondary);
+  }
+  .table tbody tr > td:first-child { display: block; grid-area: 1 / 1 / 3 / 2; }
+  .table tbody tr > td[data-column="creator"] { display: block; grid-area: 1 / 2 / 3 / 3; padding: 0; }
+  .table tbody tr > td[data-column="name"] { display: block; grid-area: 1 / 3 / 2 / 4; color: var(--color-text-primary); font-size: var(--font-size-md); font-weight: var(--font-weight-strong); }
+  .table tbody tr > td[data-column="status"] { display: block; grid-area: 1 / 4 / 2 / 5; padding: 0; }
+  .table tbody tr > td[data-column="type"] { display: block; grid-area: 2 / 3 / 3 / 4; }
+  .table tbody tr > td[data-column="workflow"] { display: block; grid-area: 2 / 4 / 3 / 5; text-align: end; }
+  .table tbody tr > td:is([data-column="reason"], [data-column="created"], [data-column="dates"], [data-column="quantity"], [data-column="approvers"], [data-column="deadline"], [data-column="approverOpinion"], [data-column="code"], [data-column="title"]) {
+    display: grid;
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: var(--space-5);
+    color: var(--color-text-primary);
+  }
+  .table tbody tr > td:is([data-column="reason"], [data-column="created"], [data-column="dates"], [data-column="quantity"], [data-column="approvers"], [data-column="deadline"], [data-column="approverOpinion"], [data-column="code"], [data-column="title"])::before {
+    content: attr(data-label);
+    color: var(--color-text-secondary);
+  }
+  .table td[data-column="name"] .rowLink::after { content: ""; position: absolute; inset: 0; }
+  .table td:first-child input, .table td[data-column="workflow"] a { position: relative; z-index: 1; }
+  .table tbody tr > td.empty { display: block; grid-column: 1 / -1; padding: var(--space-8) 0; text-align: center; }
+}

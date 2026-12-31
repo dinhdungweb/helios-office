@@ -265,7 +265,9 @@ export function RequestsBoard({ params, active, tabs, list, listError, canViewAl
                     const checked = event.currentTarget.checked;
                     setSelected((ids) => checked ? [...ids, row.id] : ids.filter((id) => id !== row.id));
                   }} /></td>
-                {columns.map((column) => <td key={column.id} data-column={column.id}><RequestCell row={row} column={column} open={open} /></td>)}
+                {columns.map((column) => <td key={column.id} data-column={column.id} data-label={column.label}><RequestCell row={row} column={column} open={open} /></td>)}
+                {!columns.some(({ id }) => id === "dates") && <td className={styles.phoneOnly} data-column="dates" data-label="Chi tiết ngày">
+                  {requestColumns.find(({ id }) => id === "dates")?.value(row) || "—"}</td>}
               </tr>)}
               {!items.length && !listError && <tr><td className={styles.empty} colSpan={columns.length + 1}>
                 {params.box === "to_approve" ? "Không có đơn nào đang chờ bạn duyệt." :

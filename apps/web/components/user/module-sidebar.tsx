@@ -20,11 +20,12 @@ async function loadPreference(scope: string): Promise<unknown> {
   return null;
 }
 
-export async function ModuleSidebar({ active, className, config, launcher }: {
+export async function ModuleSidebar({ active, className, config, launcher, mobile }: {
   active: string;
   className?: string;
   config: ModuleSidebarConfig;
   launcher: LauncherDestinations;
+  mobile?: boolean;
 }) {
   const showWarnings=config.scope==="hcns.sidebar" && config.items.some(i=>i.key==="contracts");
   const [preference,menu]=await Promise.all([loadPreference(config.scope),showWarnings?warningMenu():null]);
@@ -33,5 +34,5 @@ export async function ModuleSidebar({ active, className, config, launcher }: {
     const children=menu.data.map(r=>({label:r.title,href:("/personnel/warnings?wid="+encodeURIComponent(r.id)) as Route}));
     config={...config,items:config.items.flatMap(item=>item.key!=="alerts"?[item]:children.length?[{...item,children}]:[])};
   }
-  return <ModuleSidebarMenu key={config.scope} active={active} className={className} config={config} launcher={launcher} saved={saved} />;
+  return <ModuleSidebarMenu key={config.scope} active={active} className={className} config={config} launcher={launcher} mobile={mobile} saved={saved} />;
 }

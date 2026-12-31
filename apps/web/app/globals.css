@@ -31721,3 +31721,61 @@ small {
 .org-department-editor .form-field:has(+ .form-field textarea) { margin-bottom: 11px; }
 .org-department-editor .account-dialog-header .icon-button { color: var(--color-accent-primary); }
 .org-department-editor.org-department-dialog--quick { border: 0; }
+
+/* MB-01: staff pages on phones */
+.security-card-body .login-submit {
+  background: var(--color-accent-primary);
+  box-shadow: none;
+}
+.security-card-body .login-submit:hover,
+.security-card-body .login-submit:focus-visible {
+  background: var(--color-accent-primary-hover, var(--color-accent-primary));
+}
+@media (max-width: 820px) {
+  /* Today's punches come first. The panels keep their order after that. */
+  .user-dashboard--personal .user-dashboard-column { display: contents; }
+  .user-dashboard--personal .user-attendance-panel { order: -1; }
+  .user-dashboard--personal .attendance-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-6); padding: var(--space-7); }
+  .user-dashboard--personal .attendance-card { min-height: 92px; padding: var(--space-7); }
+  .user-dashboard--personal .attendance-card { position: relative; }
+  .user-dashboard--personal .attendance-card > svg { position: absolute; top: var(--space-7); right: var(--space-7); }
+  .user-dashboard--personal .attendance-card small { white-space: nowrap; }
+  .user-dashboard--personal .attendance-total { grid-column: 1 / -1; min-height: 0; padding: var(--space-6) var(--space-7); display: flex; align-items: center; justify-content: space-between; }
+
+  .salary-board-page .salary-board-toolbar { flex-direction: row; align-items: center; }
+  .salary-board-page .toolbar-actions form { display: flex; align-items: center; gap: var(--space-5); }
+  .salary-board-page .salary-year-select { background: var(--color-surface-muted); border-color: var(--color-border-subtle); }
+  .salary-board-page .salary-month-grid { min-width: 0; grid-template-columns: minmax(0, 1fr); border-left: 0; }
+  .salary-board-page .salary-month-cell { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: center; gap: var(--space-6); min-height: 0; padding: var(--space-6) var(--space-7); border-right: 0; }
+  .salary-board-page .salary-month-cell h3 { text-align: start; }
+  .salary-board-page .salary-month-card { position: static; box-sizing: border-box; width: 100%; }
+}
+@media (max-width: 620px) {
+  /* Neither button does anything yet, and the page title needs the room. */
+  .user-topbar .user-top-optional { display: none; }
+}
+@media (max-width: 580px) {
+  /* Request details: label and value share a line. */
+  .request-general-grid { gap: var(--space-7); padding: var(--space-7); }
+  .request-field-column { gap: var(--space-7); }
+  .request-field:not(.request-field--full) { grid-template-columns: 112px minmax(0, 1fr); align-items: start; gap: var(--space-5); }
+
+  /* Leave balance: one card per type, with what is left first. */
+  .leave-balances-table, .leave-balances-table tbody { display: grid; gap: var(--space-5); background: none; }
+  .leave-balances-table thead { display: none; }
+  .leave-balances-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-8);
+    padding: var(--space-7);
+    background: var(--color-surface-muted);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-sm);
+  }
+  .leave-balances-table tbody td { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); width: auto; height: auto; min-width: 0; padding: 0; border: 0; }
+  .leave-balances-table tbody td::before { content: attr(data-label); color: var(--color-text-secondary); }
+  .leave-balances-table tbody td:first-child { order: -2; grid-column: 1 / -1; justify-content: flex-start; padding: 0; text-align: start; font-weight: var(--font-weight-strong); }
+  .leave-balances-table tbody td:first-child::before { content: none; }
+  .leave-balances-table tbody td:last-child { order: -1; grid-column: 1 / -1; padding-bottom: var(--space-5); border-bottom: 1px solid var(--color-border-subtle); }
+  .leave-balances-table tbody td:last-child strong { color: var(--color-accent-primary); font-size: var(--font-size-xl); }
+}

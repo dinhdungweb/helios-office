@@ -28,17 +28,17 @@ function BalanceTable({ balances }: { balances: LeaveBalance[] }) {
       <tbody>
         {balances.map((balance) => (
           <tr key={balance.leaveType.id}>
-            <td>{balance.leaveType.name}</td>
-            <td>{n(balance.entitled)}</td>
-            <td>
+            <td data-label="Loại nghỉ">{balance.leaveType.name}</td>
+            <td data-label="Được cộng">{n(balance.entitled)}</td>
+            <td data-label="Phép tồn">
               {n(balance.carriedOver)}
               {balance.carryOverExpiresAt && balance.carriedOver > 0 ? <small> (hạn {formatDate(balance.carryOverExpiresAt)})</small> : null}
             </td>
-            <td>{n(balance.adjusted)}</td>
-            <td>{n(balance.used)}</td>
-            <td>{n(balance.pending)}</td>
-            <td>{n(balance.expired)}</td>
-            <td>
+            <td data-label="Điều chỉnh">{n(balance.adjusted)}</td>
+            <td data-label="Đã dùng">{n(balance.used)}</td>
+            <td data-label="Đang chờ duyệt">{n(balance.pending)}</td>
+            <td data-label="Hết hạn">{n(balance.expired)}</td>
+            <td data-label="Còn lại">
               <strong>{n(balance.available)}</strong>
             </td>
           </tr>

@@ -74,11 +74,12 @@ function SidebarSubmenu({ item, selected, mobile, className, content }: { item: 
   </div>;
 }
 
-export function ModuleSidebarMenu({ active, className, config, launcher, saved }: {
+export function ModuleSidebarMenu({ active, className, config, launcher, mobile = true, saved }: {
   active: string;
   className?: string;
   config: ModuleSidebarConfig;
   launcher: LauncherDestinations;
+  mobile?: boolean;
   saved: ModuleSidebarPreference;
 }) {
   const [committed, setCommitted] = useState<ModuleSidebarPreference>();
@@ -148,12 +149,12 @@ export function ModuleSidebarMenu({ active, className, config, launcher, saved }
         <span className="user-ai-link" aria-disabled="true" title="AI Support chưa triển khai"><UserCircle size={18} aria-hidden="true" /><span>AI Support</span></span>
       </aside>
 
-      <nav className={`user-mobile-nav ${styles.mobileRail}`} aria-label={`Điều hướng ${config.name} trên thiết bị di động`}>
+      {mobile && <nav className={`user-mobile-nav ${styles.mobileRail}`} aria-label={`Điều hướng ${config.name} trên thiết bị di động`}>
         {visible.filter((item) => item.href).map((item) => <SidebarLink key={item.key} item={item} mobile selected={item.key === active} />)}
         <button className="user-mobile-nav-link user-mobile-nav-button" type="button" aria-label={customizeLabel} onClick={openCustomizer}>
           <MagicWand size={18} aria-hidden="true" /><span>Tùy chỉnh</span>
         </button>
-      </nav>
+      </nav>}
 
       <ModalDialog className={styles.dialog} ref={dialog} title={customizeLabel} onCloseRequest={closeCustomizer}
         onCancel={(event) => { event.preventDefault(); closeCustomizer(); }}>

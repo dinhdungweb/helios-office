@@ -264,7 +264,7 @@ async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
 
   return (
     <UserFrame activeModule="home">
-      <main className="user-dashboard" aria-label="Trang chủ cá nhân">
+      <main className="user-dashboard user-dashboard--personal" aria-label="Trang chủ cá nhân">
         <section className="user-dashboard-column" aria-label="Công việc cá nhân">
           {emptyPanels.map((panel) => (
             <EmptyWorkPanel key={panel.title} panel={panel} />
