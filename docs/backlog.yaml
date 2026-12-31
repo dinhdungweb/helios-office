@@ -468,7 +468,12 @@ modules:
           - "POST /departments/:id/archive"
           - "POST /departments/:id/restore"
           - "DELETE /departments/:id"
+          - "GET /departments/history"
+          - "GET /departments/import-history"
+          - "POST /departments/import"
+        ui: /admin/settings/org-chart
         status: done
+        note: Danh sách phòng ban theo 1Office gồm cây đủ phòng ban, sắp xếp, tìm kiếm nâng cao, bốn tab, Lịch sử, Export chọn trường và Import Excel có lịch sử. Chưa làm Đồng bộ nhân sự vì cần tùy chọn trường tùy biến lấy theo phòng ban (HR-35). Khối nghiệp vụ và Loại phòng ban chưa phải danh mục tự quản lý.
       - id: HR-10
         title: Vị trí công việc CRUD + lưu trữ/khôi phục
         api:

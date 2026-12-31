@@ -725,7 +725,19 @@ export class EmployeesService {
       orderBy: [{ status: "asc" }, { code: "asc" }]
     });
 
-    return Promise.all(departments.map((department) => this.resolveDepartment(department)));
+    // "Người đóng": the account of each closed department's latest archive entry.
+    const closed = departments.filter(({ status }) => status === DepartmentStatus.archived).map(({ id }) => id);
+    const closings = closed.length ? await this.prisma.auditLog.findMany({
+      where: { entityType: "Department", action: "department.archive", entityId: { in: closed } },
+      orderBy: { createdAt: "asc" },
+      select: { entityId: true, actorAccount: { select: { displayName: true } }, employee: { select: { fullName: true } } }
+    }) : [];
+    const closers = new Map(closings.map(({ entityId, actorAccount, employee }) => [entityId, actorAccount?.displayName ?? employee?.fullName ?? null]));
+
+    return Promise.all(departments.map(async (department) => ({
+      ...await this.resolveDepartment(department),
+      archivedByName: closers.get(department.id) ?? null
+    })));
   }
 
   private async departmentSupervisors(ids?: string[]) {

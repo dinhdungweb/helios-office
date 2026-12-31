@@ -1,10 +1,12 @@
-import { ForbiddenException, Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from "@nestjs/common";
+import { ForbiddenException, Body, Controller, DefaultValuePipe, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
+import { DepartmentImportDto } from "./department-import.dto";
+import { DepartmentToolsService } from "./department-tools.service";
 import { CreateDepartmentDto, UpdateDepartmentDto } from "./employees.dto";
 import { EmployeesService } from "./employees.service";
 
@@ -22,12 +24,30 @@ function checkSupervisorGroups(body: CreateDepartmentDto | UpdateDepartmentDto, 
 @ApiBearerAuth()
 @Controller("departments")
 export class DepartmentsController {
-  constructor(private readonly employeesService: EmployeesService) {}
+  constructor(private readonly employeesService: EmployeesService, private readonly tools: DepartmentToolsService) {}
 
   @Get()
   @ApiOkResponse({ description: "Company departments and headcount." })
   findAll(@Query("includeArchived") includeArchived?: string) {
     return this.employeesService.findDepartments(includeArchived === "true");
+  }
+
+  @Get("history")
+  @ApiOkResponse({ description: "Creations, edits, closings and deletions of departments, newest first." })
+  history(@Query("page", new DefaultValuePipe(1), ParseIntPipe) page: number) {
+    return this.tools.history(Math.min(Math.max(page, 1), 10_000));
+  }
+
+  @Get("import-history")
+  @ApiOkResponse({ description: "Excel imports of departments, or the rows of one with ?job=." })
+  importHistory(@Query("job") job?: string) {
+    return this.tools.importHistory(job || undefined);
+  }
+
+  @Post("import")
+  @ApiOkResponse({ description: "Create departments from the mapped columns of an Excel file." })
+  importDepartments(@Body() body: DepartmentImportDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.tools.importDepartments(user, body);
   }
 
   @Post()

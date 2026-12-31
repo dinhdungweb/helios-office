@@ -1,11 +1,14 @@
 import { DepartmentCanvasBoard } from "@/components/admin/department-canvas-board";
 import { DepartmentDirectoryBoard } from "@/components/admin/department-directory-board";
+import { DaysOffSearch } from "@/components/attendance/days-off-search";
 import { UserFrame } from "@/components/user/user-frame";
+import { catalogOptions, PERMISSION_STRUCTURES } from "@/lib/department-directory";
 import { getOrgChartData } from "@/lib/org-chart-api";
 
 type OrgChartSettingsPageProps = {
   searchParams?: Promise<{
     view?: string | string[];
+    q?: string | string[];
   }>;
 };
 
@@ -18,8 +21,19 @@ export default async function OrgChartSettingsPage({ searchParams }: OrgChartSet
   const isChartView = firstParam(params?.view) === "chart";
   const data = await getOrgChartData();
 
+  const labels = (key: "businessUnit" | "departmentType") => catalogOptions(data.departments, key).map(({ label }) => label);
+  // The chart shows the whole company, so only the list has the search box.
+  const search = isChartView ? undefined : <DaysOffSearch storage="departments" q={firstParam(params?.q)} fields={[
+    { key: "managementUnit", title: "Đơn vị quản lý", options: ["Có", "Không"] },
+    { key: "end", title: "Ngày tạo" },
+    { key: "parent", title: "Phòng ban cha", options: data.departments.map(({ parentName }) => parentName ?? "") },
+    { key: "businessUnit", title: "Khối nghiệp vụ", options: labels("businessUnit") },
+    { key: "departmentType", title: "Loại phòng ban", options: labels("departmentType") },
+    { key: "permissionStructure", title: "Cấu trúc quyền", options: Object.values(PERMISSION_STRUCTURES) }
+  ]} />;
+
   return (
-    <UserFrame activeModule="admin" showSearch title="Danh sách phòng ban">
+    <UserFrame activeModule="admin" search={search} title="Danh sách phòng ban">
       {isChartView ? <DepartmentCanvasBoard data={data} /> : <DepartmentDirectoryBoard data={data} />}
     </UserFrame>
   );

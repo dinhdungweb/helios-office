@@ -3,6 +3,7 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Columns, Export, ListBullets, Minus, Network, Plus, SquaresFour, UploadSimple, Users } from "@/lib/icons";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
+import { catalogOptions } from "@/lib/department-directory";
 import type { DepartmentRecord, OrgChartData } from "@/lib/org-chart-api";
 
 type DepartmentCanvasTab = "departments" | "business" | "types" | "inactive";
@@ -196,8 +197,8 @@ export function DepartmentCanvasBoard({ data }: { data: OrgChartData }) {
   const scaledHeight = layout.height * scale;
   const tabs: Array<{ count: number; key: DepartmentCanvasTab; label: string }> = [
     { key: "departments", label: "Phòng ban, chi nhánh", count: activeDepartments.length },
-    { key: "business", label: "Khối nghiệp vụ", count: 0 },
-    { key: "types", label: "Loại phòng ban", count: 2 },
+    { key: "business", label: "Khối nghiệp vụ", count: catalogOptions(activeDepartments, "businessUnit").length },
+    { key: "types", label: "Loại phòng ban", count: catalogOptions(activeDepartments, "departmentType").length },
     { key: "inactive", label: "Phòng ban không hoạt động", count: inactiveDepartments.length }
   ];
   const exportDepartments = activeTab === "inactive" ? inactiveDepartments : activeDepartments;
@@ -233,10 +234,10 @@ export function DepartmentCanvasBoard({ data }: { data: OrgChartData }) {
           <Export size={16} weight="duotone" aria-hidden="true" />
           <span>Export</span>
         </button>
-        <button type="button">
+        <a href="/admin/settings/org-chart/import">
           <UploadSimple size={16} weight="duotone" aria-hidden="true" />
           <span>Import</span>
-        </button>
+        </a>
       </section>
 
       <nav className="department-directory-tabs" aria-label="Nhóm sơ đồ phòng ban">

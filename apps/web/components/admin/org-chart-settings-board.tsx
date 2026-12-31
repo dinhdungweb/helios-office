@@ -28,6 +28,7 @@ import {
   updateDepartmentAction,
   type DepartmentFormState
 } from "@/lib/org-chart-actions";
+import { catalogOptions } from "@/lib/department-directory";
 import type { DepartmentRecord, OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
 import { organizationCatalog, organizationChangeLogs } from "@/lib/mock-data";
 
@@ -164,10 +165,6 @@ function OrgSummary({ departments }: { departments: DepartmentRecord[] }) {
   );
 }
 
-function retainingOption(value: string | null | undefined, options: {label:string;value:string}[]) {
-  return value && !options.some(o => o.value === value) ? [...options,{value,label:value}] : options;
-}
-
 export function DepartmentDialog({
   directory = false,
   department,
@@ -253,12 +250,7 @@ export function DepartmentDialog({
                 menuLabel="Danh sách khối nghiệp vụ"
                 name="businessUnit"
                 defaultValue={department?.businessUnit ?? ""}
-                options={retainingOption(department?.businessUnit,[
-                  { label: "Khối kinh doanh", value: "business" },
-                  { label: "Khối vận hành", value: "operations" },
-                  { label: "Khối kế toán", value: "accounting" },
-                  { label: "Khối nhân sự", value: "people" }
-                ])}
+                options={catalogOptions(departments, "businessUnit")}
                 placeholder="Khối nghiệp vụ"
               />
             </FormField>
@@ -272,12 +264,7 @@ export function DepartmentDialog({
                 menuLabel="Danh sách loại phòng ban"
                 name="departmentType"
                 defaultValue={department?.departmentType ?? ""}
-                options={retainingOption(department?.departmentType,[
-                  { label: "Phòng ban", value: "department" },
-                  { label: "Chi nhánh", value: "branch" },
-                  { label: "Nhóm", value: "team" },
-                  { label: "Khối", value: "division" }
-                ])}
+                options={catalogOptions(departments, "departmentType")}
                 placeholder="Loại phòng ban"
               />
             </FormField>

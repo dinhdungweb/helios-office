@@ -27,6 +27,8 @@ export type DepartmentRecord = {
   isManagementUnit: boolean;
   status: DepartmentStatus;
   archivedAt?: string | null;
+  archivedByName?: string | null;
+  createdAt?: string | null;
   headcount: number;
   childCount: number;
 };
@@ -63,6 +65,8 @@ type ApiDepartment = {
   isManagementUnit?: boolean;
   status?: DepartmentStatus;
   archivedAt?: string | null;
+  archivedByName?: string | null;
+  createdAt?: string | null;
   headcount?: number;
   childCount?: number;
 };
@@ -114,6 +118,8 @@ function normalizeDepartment(department: ApiDepartment): DepartmentRecord {
     isManagementUnit: department.isManagementUnit ?? false,
     status: department.status ?? "active",
     archivedAt: department.archivedAt ?? null,
+    archivedByName: department.archivedByName ?? null,
+    createdAt: department.createdAt ?? null,
     headcount: department.headcount ?? 0,
     childCount: department.childCount ?? 0
   };

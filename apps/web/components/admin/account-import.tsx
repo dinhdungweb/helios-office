@@ -170,7 +170,7 @@ export function AccountImportResult({ result }: { result: ImportResult }) {
 }
 
 // The list opens over the table, which scrolls and would cut it off.
-function RowErrors({ row, errors }: { row: number; errors: string[] }) {
+export function RowErrors({ row, errors }: { row: number; errors: string[] }) {
   const id = `import-errors-${row}`;
   const place = (button: HTMLButtonElement) => {
     const tip = document.getElementById(id);

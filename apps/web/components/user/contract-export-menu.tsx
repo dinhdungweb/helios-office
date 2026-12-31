@@ -11,26 +11,45 @@ import { getContractExportFields, getRecentExports, startExportAction, type Cont
 import { downloadContractFile } from "@/lib/download-contract-file";
 import css from "./contract-export-menu.module.css";
 
-const preference = "/api/user-preferences/contracts.export-fields";
 const progressUrl = (job: string) => ("/apps/report-exports-exports/inbox?ids=" + encodeURIComponent(job)) as Route;
+export type ExportSource = {
+  type: string;
+  label: string;
+  historyLabel: string;
+  historyHref: Route;
+  progressHref: (job: string) => Route;
+  preference: string;
+  allParams: Record<string, string>;
+  // Contracts always name their rows; other lists export everything when nothing is chosen.
+  needsIds: boolean;
+  loadFields: typeof getContractExportFields;
+  fieldParam: (keys: string[]) => string;
+};
+const contractSource: ExportSource = {
+  type: "contracts", label: "hợp đồng", historyLabel: "Lịch sử export Hợp đồng lao động",
+  historyHref: "/apps/personnel-contract-contract/export-histories" as Route, progressHref: progressUrl,
+  preference: "/api/user-preferences/contracts.export-fields", allParams: { allFields: "1" }, needsIds: true,
+  loadFields: getContractExportFields, fieldParam: JSON.stringify
+};
 export type ExportSelection = { left: number; top: number; params: Record<string, string> };
-type Props = { selection: ExportSelection; close: () => void; onCreated: (id: string) => void };
+type Props = { selection: ExportSelection; close: () => void; onCreated?: (id: string) => void; source?: ExportSource };
 
-export function ContractExportMenu({ selection, close, onCreated }: Props) {
+export function ContractExportMenu({ selection, close, onCreated, source = contractSource }: Props) {
+  const blocked = source.needsIds && !selection.params.ids;
   const [picking, pick] = useState(false);
   const [job, setJob] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   function created(id: string) {
     setJob(id);
-    onCreated(id);
+    onCreated?.(id);
   }
   async function exportAll() {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const result = await startExportAction("contracts", { ...selection.params, allFields: "1" });
+      const result = await startExportAction(source.type, { ...selection.params, ...source.allParams });
       if (result.ok) created(result.data.id);
       else setError(result.error);
     } catch {
@@ -68,16 +87,16 @@ export function ContractExportMenu({ selection, close, onCreated }: Props) {
     };
   }, [picking, job, busy]);
 
-  if (job) return <ExportProgressDialog href={progressUrl(job)} close={close} />;
-  if (picking) return <FieldDialog params={selection.params} close={close} onCreated={created} />;
+  if (job) return <ExportProgressDialog href={source.progressHref(job)} close={close} />;
+  if (picking) return <FieldDialog source={source} params={selection.params} close={close} onCreated={created} />;
   return createPortal(
-    <div className={css.menu} role="menu" aria-label="Export hợp đồng" ref={menu} style={{
+    <div className={css.menu} role="menu" aria-label={"Export " + source.label} ref={menu} style={{
       left: Math.max(8, Math.min(selection.left, window.innerWidth - 249)),
       top: Math.max(8, Math.min(selection.top, window.innerHeight - 164))
     }}>
-      <button role="menuitem" disabled={busy || !selection.params.ids} onClick={() => void exportAll()}>{busy ? "Đang xuất..." : "Xuất tất cả"}</button>
-      <button role="menuitem" disabled={busy || !selection.params.ids} onClick={() => pick(true)}>Chọn trường để export</button>
-      <Link role="menuitem" href={"/apps/personnel-contract-contract/export-histories" as Route} onClick={close}>Lịch sử export Hợp đồng lao động</Link>
+      <button role="menuitem" disabled={busy || blocked} onClick={() => void exportAll()}>{busy ? "Đang xuất..." : "Xuất tất cả"}</button>
+      <button role="menuitem" disabled={busy || blocked} onClick={() => pick(true)}>Chọn trường để export</button>
+      <Link role="menuitem" href={source.historyHref} onClick={close}>{source.historyLabel}</Link>
       {error && <span role="alert">{error}</span>}
     </div>, document.body
   );
@@ -99,7 +118,7 @@ export function ExportProgressDialog({ href, close, message = "Quá trình xuấ
   );
 }
 
-function FieldDialog({ params, close, onCreated }: { params: ExportSelection["params"]; close: () => void; onCreated: Props["onCreated"] }) {
+function FieldDialog({ source, params, close, onCreated }: { source: ExportSource; params: ExportSelection["params"]; close: () => void; onCreated: (id: string) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -119,8 +138,8 @@ function FieldDialog({ params, close, onCreated }: { params: ExportSelection["pa
     const el = dialog.current!;
     el.showModal();
     let active = true;
-    const saved = fetch(preference, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
-    void Promise.all([getContractExportFields(), saved]).then(([result, pref]) => {
+    const saved = fetch(source.preference, { cache: "no-store" }).then(r => r.ok ? r.json() : null).catch(() => null);
+    void Promise.all([source.loadFields(), saved]).then(([result, pref]) => {
       if (!active) return;
       if (!result.ok) return warn(result.error);
       setFields(result.data);
@@ -128,9 +147,9 @@ function FieldDialog({ params, close, onCreated }: { params: ExportSelection["pa
         const allowed = new Set(result.data.map(f => f.key));
         choose([...new Set<string>(pref.value)].filter(key => allowed.has(key)));
       }
-    }).catch(() => { if (active) warn("Không đọc được danh sách trường hợp đồng."); });
+    }).catch(() => { if (active) warn(`Không đọc được danh sách trường ${source.label}.`); });
     return () => { active = false; el.close(); };
-  }, []);
+  }, [source]);
 
   useEffect(() => {
     if (!open || !box.current) return;
@@ -171,9 +190,9 @@ function FieldDialog({ params, close, onCreated }: { params: ExportSelection["pa
     hide();
     warn("");
     try {
-      const result = await startExportAction("contracts", { ...params, fields: JSON.stringify(keys) });
+      const result = await startExportAction(source.type, { ...params, fields: source.fieldParam(keys) });
       if (!result.ok) return warn(result.error);
-      void fetch(preference, {
+      void fetch(source.preference, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ value: keys }), keepalive: true
       }).catch(() => undefined);
       onCreated(result.data.id);

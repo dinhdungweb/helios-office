@@ -40,7 +40,7 @@ it("AT-26 rejects unknown or repeated principals before writing",async()=>{
 
 it("requires account management to select a permission group as department supervisor",()=>{
   const {service,update}=departmentFixture();
-  const controller=new DepartmentsController(service);
+  const controller=new DepartmentsController(service, {} as never);
   expect(()=>controller.update("d",{supervisorIds:["@permission:role"]},{account:{adminRole:"user",effectivePermissionKeys:["employees.department.manage"]}} as never)).toThrow(ForbiddenException);
   expect(update).not.toHaveBeenCalled();
 });

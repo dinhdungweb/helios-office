@@ -4,6 +4,7 @@ import { EmployeeRecordsModule } from "../employee-records/employee-records.modu
 import { SalaryProfilesModule } from "../salary-profiles/salary-profiles.module";
 import { ProfileImportWriter } from "./profile-import-writer";
 import { Module } from "@nestjs/common";
+import { DepartmentExportHandler } from "./department-export.handler";
 import { EmployeeExportHandler } from "./employee-export.handler";
 import { EmployeeImportController } from "./employee-import.controller";
 import { EmployeeImportHandler } from "./employee-import.handler";
@@ -16,6 +17,6 @@ import { EmployeeMappedImportHandler } from "./employee-mapped-import.handler";
 @Module({
   imports: [ContractsModule, EmployeeRecordsModule, SalaryProfilesModule],
   controllers: [EmployeeImportController, EmployeeMappedImportController],
-  providers: [ProfileImageImport, ProfileImportWriter, EmployeeExportHandler, EmployeeImportHandler, JobPositionImportHandler, EmployeeMappedImportHandler]
+  providers: [ProfileImageImport, ProfileImportWriter, DepartmentExportHandler, EmployeeExportHandler, EmployeeImportHandler, JobPositionImportHandler, EmployeeMappedImportHandler]
 })
 export class EmployeeTransferModule {}

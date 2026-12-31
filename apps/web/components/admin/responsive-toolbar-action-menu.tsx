@@ -8,7 +8,8 @@ export type ResponsiveToolbarAction = {
   icon: ReactNode;
   key: string;
   label: string;
-  onClick?: () => void;
+  // The clicked button, so a menu can open beside it.
+  onClick?: (anchor: HTMLElement) => void;
 };
 
 type ResponsiveToolbarActionMenuProps = {
@@ -51,8 +52,8 @@ export function ResponsiveToolbarActionMenu({
     };
   }, [isOpen]);
 
-  const runAction = (action: ResponsiveToolbarAction) => {
-    action.onClick?.();
+  const runAction = (action: ResponsiveToolbarAction, anchor: HTMLElement) => {
+    action.onClick?.(anchor);
     setIsOpen(false);
   };
 
@@ -66,7 +67,7 @@ export function ResponsiveToolbarActionMenu({
               <span>{action.label}</span>
             </a>
           ) : (
-            <button type="button" key={action.key} onClick={() => action.onClick?.()}>
+            <button type="button" key={action.key} onClick={(event) => action.onClick?.(event.currentTarget)}>
               {action.icon}
               <span>{action.label}</span>
             </button>
@@ -90,12 +91,12 @@ export function ResponsiveToolbarActionMenu({
           <div className="admin-toolbar-mobile-action-menu" role="menu">
             {actions.map((action) =>
               action.href ? (
-                <a href={action.href} key={action.key} role="menuitem" onClick={() => runAction(action)}>
+                <a href={action.href} key={action.key} role="menuitem" onClick={(event) => runAction(action, event.currentTarget)}>
                   {action.icon}
                   <span>{action.label}</span>
                 </a>
               ) : (
-                <button type="button" key={action.key} role="menuitem" onClick={() => runAction(action)}>
+                <button type="button" key={action.key} role="menuitem" onClick={(event) => runAction(action, event.currentTarget)}>
                   {action.icon}
                   <span>{action.label}</span>
                 </button>
