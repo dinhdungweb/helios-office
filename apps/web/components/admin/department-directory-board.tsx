@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { RowActions } from "@/components/attendance/days-off-ui";
 import { matches, readCriteria } from "@/components/attendance/days-off-search";
 import { AdminListFilter, nextSort, type ListSort } from "@/components/admin/admin-list-filter";
-import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
+import { usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
+import { ConfigurableRowMenu, type RowMenuConfig } from "@/components/admin/configurable-row-menu";
 import { DepartmentCatalogPanel } from "@/components/admin/department-catalog-panel";
 import { DepartmentConfirmDialog } from "@/components/admin/department-catalog-dialog";
 import { DepartmentDialog } from "@/components/admin/org-chart-settings-board";
@@ -17,7 +18,7 @@ import { ResponsiveToolbarActionMenu, type ResponsiveToolbarAction } from "@/com
 import { ContractExportMenu, type ExportSelection, type ExportSource } from "@/components/user/contract-export-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
-import { ArrowBack, ArrowDown, ArrowUp, Clock, Copy, Export, GearSix, Lock, Network, PencilSimple, Refresh, Trash, UploadSimple } from "@/lib/icons";
+import { ArrowBack, ArrowDown, ArrowSquareOut, ArrowUp, Clock, Copy, Export, Eye, GearSix, Lock, Network, PencilSimple, Refresh, Trash, UploadSimple } from "@/lib/icons";
 import { closeOrDeleteDepartmentsAction, moveDepartmentAction, syncDepartmentEmployeesAction } from "@/lib/department-tools-actions";
 import { copyOfDepartment, directoryRows, PERMISSION_STRUCTURES, type DirectoryRow } from "@/lib/department-directory";
 import type { CatalogKind, DepartmentRecord, OrgChartData } from "@/lib/org-chart-api";
@@ -40,6 +41,22 @@ const tabColumns: Record<"departments" | "inactive", { all: ColumnKey[]; shown: 
     all: ["title", "permissionStructure", "departmentType", "businessUnit", "archivedBy", "archivedAt", "createdAt", "parent"],
     shown: ["title", "permissionStructure", "departmentType", "businessUnit", "archivedBy", "archivedAt"]
   }
+};
+
+// 1Office lists "Xem nhanh" and "Chi tiết" (and "Sửa" of a closed department) in Tùy chỉnh, but its menu never shows them.
+type RowAction = "up" | "down" | "view" | "restore" | "close" | "edit" | "delete" | "copy" | "detail";
+const view = { label: "Xem nhanh", Icon: Eye }, edit = { label: "Sửa", Icon: PencilSimple }, remove = { label: "Xóa", Icon: Trash };
+const detail = { label: "Chi tiết", Icon: ArrowSquareOut };
+const menuOf = (scope: string, defaults: RowAction[][], actions: Partial<RowMenuConfig<RowAction>["actions"]>) =>
+  ({ title: "Phòng ban, chi nhánh", scope, defaults, actions }) as RowMenuConfig<RowAction>;
+const rowMenus = {
+  departments: menuOf("admin.departments.row-actions", [["up", "down", "view"], ["close", "edit", "delete", "copy", "detail"]], {
+    up: { label: "Up", Icon: ArrowUp }, down: { label: "Down", Icon: ArrowDown }, view,
+    close: { label: "Đóng", Icon: Lock }, edit, delete: remove, copy: { label: "Nhân bản", Icon: Copy }, detail
+  }),
+  inactive: menuOf("admin.departments-inactive.row-actions", [["restore", "view"], ["edit", "delete", "detail"]], {
+    restore: { label: "Khôi phục", Icon: ArrowBack }, view, edit, delete: remove, detail
+  })
 };
 
 const zone = { timeZone: "Asia/Ho_Chi_Minh" };
@@ -151,6 +168,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
     return { business: rows("businessUnit"), types: rows("departmentType") };
   }, [data.catalogs, query]);
 
+  const listed = tab === "departments" || tab === "inactive";
   const listTab = tab === "inactive" ? "inactive" : "departments";
   const rows = tab === "inactive" ? lists.inactive : lists.active;
   const columns = tabColumns[listTab].all.filter((key) => visible[listTab].has(key));
@@ -334,11 +352,20 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
         <Link href={"/admin/settings/org-chart/import" as Route}>Import phòng ban, chi nhánh</Link>
         <Link href={"/admin/settings/org-chart/import?history=1" as Route}>Xem lịch sử import phòng ban, chi nhánh</Link>
       </RowActions> : null}
-      <PayrollRowMenu controller={context} label="Thao tác phòng ban">
-        {context.menu ? <DepartmentRowActions department={context.menu.row} closed={tab === "inactive"} busy={changing}
-          pick={(run) => () => { context.close(); run(); }} onMove={move} onEdit={setEditing} onRestore={setRestoring}
-          onCopy={(department) => setCopying(copyOfDepartment(department))} onConfirm={(mode, id) => setConfirming({ mode, ids: [id] })} /> : null}
-      </PayrollRowMenu>
+      {listed ? <ConfigurableRowMenu controller={context} label="Thao tác phòng ban" config={rowMenus[listTab]} commands={(department) => {
+        // The company itself holds the whole tree, so it cannot be closed or deleted.
+        const locked = department.permissionStructure === "company" || changing;
+        const remove = { run: () => setConfirming({ mode: "delete", ids: [department.id] }), disabled: locked };
+        if (tab === "inactive") return { restore: { run: () => setRestoring(department) }, delete: remove };
+        return {
+          up: { run: () => move(department.id, "up"), disabled: changing },
+          down: { run: () => move(department.id, "down"), disabled: changing },
+          close: { run: () => setConfirming({ mode: "archive", ids: [department.id] }), disabled: locked },
+          edit: { run: () => setEditing(department) },
+          delete: remove,
+          copy: { run: () => setCopying(copyOfDepartment(department)) }
+        };
+      }} /> : null}
       {confirming ? <DepartmentConfirmDialog pending={changing} onClose={() => setConfirming(null)} onConfirm={() => closeOrDelete(confirming)}>{CONFIRM_NOTES[confirming.mode]}</DepartmentConfirmDialog> : null}
       {restoring ? <DepartmentRestoreDialog key={restoring.id} department={restoring} departments={data.departments} onClose={() => setRestoring(null)}
         onRestored={() => { setRestoring(null); say("success", "Khôi phục phòng ban thành công"); router.refresh(); }} /> : null}
@@ -365,41 +392,6 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
       ) : null}
     </main>
   );
-}
-
-// Right-click menu of 1Office's admin-department; a closed department has Khôi phục and Xóa only.
-function DepartmentRowActions({ department, closed, busy, pick, onMove, onEdit, onCopy, onRestore, onConfirm }: {
-  department: DirectoryRow;
-  closed: boolean;
-  busy: boolean;
-  pick: (run: () => void) => () => void;
-  onMove: (id: string, direction: "up" | "down") => void;
-  onEdit: (department: DirectoryRow) => void;
-  onCopy: (department: DirectoryRow) => void;
-  onRestore: (department: DirectoryRow) => void;
-  onConfirm: (mode: "archive" | "delete", id: string) => void;
-}) {
-  // The company itself holds the whole tree, so it cannot be closed or deleted.
-  const fixed = department.permissionStructure === "company";
-  const item = (label: string, icon: ReactNode, run: () => void, disabled = false) =>
-    <button className="org-directory-edit" type="button" disabled={disabled} onClick={pick(run)}>{icon}{label}</button>;
-  const icon = { size: 16, "aria-hidden": true } as const;
-  const remove = item("Xóa", <Trash {...icon} />, () => onConfirm("delete", department.id), fixed || busy);
-
-  if (closed) return <>
-    {item("Khôi phục", <ArrowBack {...icon} />, () => onRestore(department))}
-    <hr />
-    {remove}
-  </>;
-  return <>
-    {item("Up", <ArrowUp {...icon} />, () => onMove(department.id, "up"), busy)}
-    {item("Down", <ArrowDown {...icon} />, () => onMove(department.id, "down"), busy)}
-    <hr />
-    {item("Đóng", <Lock {...icon} />, () => onConfirm("archive", department.id), fixed || busy)}
-    {item("Sửa", <PencilSimple {...icon} />, () => onEdit(department))}
-    {remove}
-    {item("Nhân bản", <Copy {...icon} />, () => onCopy(department))}
-  </>;
 }
 
 function ShownCount({ count }: { count: number }) {

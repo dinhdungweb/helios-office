@@ -3,9 +3,10 @@
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { AdminListFilter, nextSort, type ListSort } from "@/components/admin/admin-list-filter";
+import { ConfigurableRowMenu, type RowMenuConfig } from "@/components/admin/configurable-row-menu";
 import { DepartmentCatalogDialog, DepartmentConfirmDialog } from "@/components/admin/department-catalog-dialog";
 import { ResponsiveToolbarActionMenu, type ResponsiveToolbarAction } from "@/components/admin/responsive-toolbar-action-menu";
-import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
+import { usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
 import { Badge } from "@/components/ui/badge";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import type { PageNotice } from "@/components/ui/page-toasts";
@@ -26,6 +27,14 @@ const columnsOf: Record<CatalogKind, { key: ColumnKey; label: string }[]> = {
     { key: "name", label: "Tiêu đề" }, { key: "status", label: "Trạng thái" }, { key: "createdBy", label: "Người tạo" },
     { key: "createdAt", label: "Ngày tạo" }, { key: "updatedBy", label: "Người sửa" }, { key: "updatedAt", label: "Ngày sửa" }
   ]
+};
+const menuOf = (title: string, scope: string): RowMenuConfig<"edit" | "delete" | "copy"> => ({
+  title, scope, defaults: [["edit", "delete", "copy"]],
+  actions: { edit: { label: "Sửa", Icon: PencilSimple }, delete: { label: "Xóa", Icon: Trash }, copy: { label: "Nhân bản", Icon: Copy } }
+});
+const rowMenus: Record<CatalogKind, ReturnType<typeof menuOf>> = {
+  businessUnit: menuOf("Khối nghiệp vụ", "admin.department-units.row-actions"),
+  departmentType: menuOf("Loại phòng ban", "admin.department-types.row-actions")
 };
 const LONG_LIST = 5;
 const day = (value: string | null) => value ? new Date(value).toLocaleDateString("en-GB", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -77,7 +86,6 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
   const exportRows = (anchor: HTMLElement) => rows.length
     ? onExport(anchor, chosen.length ? chosen : searching ? rows.map(({ id }) => id) : [])
     : say("error", "Không có bản ghi để export.");
-  const pick = (action: () => void) => () => { action(); context.close(); };
   const remove = (ids: string[]) => start(async () => {
     const result = await deleteDepartmentCatalogsAction(ids);
     setDeleting(null);
@@ -142,9 +150,12 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
       </table>
     </div>
 
-    <PayrollRowMenu controller={context} label="Thao tác danh mục">
-      {context.menu ? <CatalogRowActions item={context.menu.row} kind={kind} pick={pick} edit={setEditing} remove={(id) => setDeleting([id])} /> : null}
-    </PayrollRowMenu>
+    <ConfigurableRowMenu controller={context} label="Thao tác danh mục" config={rowMenus[kind]} commands={(item) => ({
+      edit: { run: () => setEditing(item) },
+      delete: { run: () => setDeleting([item.id]) },
+      // 1Office shows it for units too, but switched off.
+      copy: { run: () => setEditing({ name: item.name, active: item.active }), disabled: kind === "businessUnit" }
+    })} />
     {editing ? <DepartmentCatalogDialog kind={kind} item={editing} onClose={() => setEditing(null)} onSaved={() => {
       say("success", editing.id ? "Đã cập nhật thành công" : "Đã tạo mới thành công");
       setEditing(null);
@@ -153,20 +164,5 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
     {deleting ? <DepartmentConfirmDialog pending={pending} onClose={() => setDeleting(null)} onConfirm={() => remove(deleting)}>
       {deleting.length > 1 ? `Bạn có chắc muốn xóa ${deleting.length} bản ghi này` : "Bạn có chắc muốn xóa bản ghi này"}
     </DepartmentConfirmDialog> : null}
-  </>;
-}
-
-function CatalogRowActions({ item, kind, pick, edit, remove }: {
-  item: DepartmentCatalogItem;
-  kind: CatalogKind;
-  pick: (action: () => void) => () => void;
-  edit: (item: { id?: string; name: string; active: boolean }) => void;
-  remove: (id: string) => void;
-}) {
-  return <>
-    <button type="button" onClick={pick(() => edit(item))}><PencilSimple size={16} aria-hidden="true" />Sửa</button>
-    <button type="button" onClick={pick(() => remove(item.id))}><Trash size={16} aria-hidden="true" />Xóa</button>
-    {/* 1Office shows it for units too, but switched off. */}
-    <button type="button" disabled={kind === "businessUnit"} onClick={pick(() => edit({ name: item.name, active: item.active }))}><Copy size={16} aria-hidden="true" />Nhân bản</button>
   </>;
 }
