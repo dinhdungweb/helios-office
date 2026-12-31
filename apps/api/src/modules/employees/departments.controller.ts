@@ -6,6 +6,8 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import { PermissionGuard } from "../auth/permission.guard";
 import { RequireAnyPermission } from "../auth/permissions.decorator";
 import { DepartmentImportDto } from "./department-import.dto";
+import { DeleteDepartmentCatalogsDto, DepartmentCatalogDto, UpdateDepartmentCatalogDto } from "./department-catalog.dto";
+import { DepartmentCatalogService } from "./department-catalog.service";
 import { DepartmentToolsService } from "./department-tools.service";
 import { CreateDepartmentDto, UpdateDepartmentDto } from "./employees.dto";
 import { EmployeesService } from "./employees.service";
@@ -24,7 +26,7 @@ function checkSupervisorGroups(body: CreateDepartmentDto | UpdateDepartmentDto, 
 @ApiBearerAuth()
 @Controller("departments")
 export class DepartmentsController {
-  constructor(private readonly employeesService: EmployeesService, private readonly tools: DepartmentToolsService) {}
+  constructor(private readonly employeesService: EmployeesService, private readonly tools: DepartmentToolsService, private readonly catalogs: DepartmentCatalogService) {}
 
   @Get()
   @ApiOkResponse({ description: "Company departments and headcount." })
@@ -48,6 +50,36 @@ export class DepartmentsController {
   @ApiOkResponse({ description: "Create departments from the mapped columns of an Excel file." })
   importDepartments(@Body() body: DepartmentImportDto, @CurrentUser() user: AuthenticatedUser) {
     return this.tools.importDepartments(user, body);
+  }
+
+  @Get("catalogs")
+  @ApiOkResponse({ description: "Khối nghiệp vụ and Loại phòng ban, newest first, with the departments that use them." })
+  findCatalogs() {
+    return this.catalogs.list();
+  }
+
+  @Post("catalogs")
+  @ApiOkResponse({ description: "Create a business unit or a department type." })
+  createCatalog(@Body() body: DepartmentCatalogDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogs.create(user, body);
+  }
+
+  @Post("catalogs/delete")
+  @ApiOkResponse({ description: "Delete catalog rows; departments that use them keep an empty value." })
+  removeCatalogs(@Body() body: DeleteDepartmentCatalogsDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogs.remove(user, body.ids);
+  }
+
+  @Patch("catalogs/:id")
+  @ApiOkResponse({ description: "Rename, stop or reactivate a catalog row." })
+  updateCatalog(@Param("id") id: string, @Body() body: UpdateDepartmentCatalogDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.catalogs.update(user, id, body);
+  }
+
+  @Post("sync-employees")
+  @ApiOkResponse({ description: "Queue a refresh of the profile fields taken from each employee's department." })
+  syncEmployees(@CurrentUser() user: AuthenticatedUser) {
+    return this.catalogs.syncEmployees(user);
   }
 
   @Post()

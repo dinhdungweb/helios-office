@@ -1,3 +1,4 @@
+import { fillAutoDepartmentFields } from "../employee-fields/auto-department-fields";
 import { applyRecord, checkEducationFile, currentRecord, describeRecord, isProfileRecord, validateProfileRecord } from "./profile-record-change";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, OnModuleInit } from "@nestjs/common";
 import { Prisma, type Employee, type Request } from "@prisma/client";
@@ -260,6 +261,7 @@ export class ProfileChangeHandler implements RequestTypeHandler<Stored>, OnModul
         break;
     }
     const updated = await tx.employee.update({ where: { id: employee.id }, data });
+    if (field === "departmentId") await fillAutoDepartmentFields(tx, this.pii, [employee.id]);
     await recordTermsChange(tx, employee.id, employee, updated, {
       effectiveDate: companyDay(request.decidedAt ?? new Date()).toISOString().slice(0, 10),
       sourceType: "profile", sourceId: request.id, createdById: actorId

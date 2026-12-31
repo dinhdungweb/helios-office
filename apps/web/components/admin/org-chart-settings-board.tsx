@@ -1,5 +1,6 @@
 "use client";
 
+import { DepartmentCatalogSelect } from "@/components/admin/department-catalog-dialog";
 import { DepartmentSupervisors } from "@/components/admin/department-supervisors";
 
 import { useActionState, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -28,8 +29,7 @@ import {
   updateDepartmentAction,
   type DepartmentFormState
 } from "@/lib/org-chart-actions";
-import { catalogOptions } from "@/lib/department-directory";
-import type { DepartmentRecord, OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
+import type { DepartmentCatalogItem, DepartmentRecord, OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
 import { organizationCatalog, organizationChangeLogs } from "@/lib/mock-data";
 
 type DepartmentTreeNode = DepartmentRecord & {
@@ -169,6 +169,7 @@ export function DepartmentDialog({
   directory = false,
   department,
   departments,
+  catalogs,
   employees,
   mode,
   onClose
@@ -176,6 +177,7 @@ export function DepartmentDialog({
   directory?: boolean;
   department?: DepartmentRecord;
   departments: DepartmentRecord[];
+  catalogs: DepartmentCatalogItem[];
   employees: OrgEmployeeOption[];
   mode: DepartmentDialogMode;
   onClose: () => void;
@@ -245,28 +247,14 @@ export function DepartmentDialog({
               label="Khối nghiệp vụ"
               wide
             >
-              <FormSelect
-                ariaLabel="Chọn khối nghiệp vụ"
-                menuLabel="Danh sách khối nghiệp vụ"
-                name="businessUnit"
-                defaultValue={department?.businessUnit ?? ""}
-                options={catalogOptions(departments, "businessUnit")}
-                placeholder="Khối nghiệp vụ"
-              />
+              <DepartmentCatalogSelect kind="businessUnit" catalogs={catalogs} defaultValue={department?.businessUnit} />
             </FormField>
             <FormField
               helpText="Phòng ban là 1 đơn vị nội bộ trực thuộc doanh nghiệp, nó được hiểu là 1 nhóm / 1 đội / 1 phòng / 1 ban / 1 khối... Để lên báo cáo một cách tường minh hơn, bạn nên cấu hình và lựa chọn loại cài đặt này"
               label="Loại phòng ban"
               wide
             >
-              <FormSelect
-                ariaLabel="Chọn loại phòng ban"
-                menuLabel="Danh sách loại phòng ban"
-                name="departmentType"
-                defaultValue={department?.departmentType ?? ""}
-                options={catalogOptions(departments, "departmentType")}
-                placeholder="Loại phòng ban"
-              />
+              <DepartmentCatalogSelect kind="departmentType" catalogs={catalogs} defaultValue={department?.departmentType} />
             </FormField>
             <FormField className="org-floating-field" label="Mô tả" wide>
               <FormTextarea name="description" defaultValue={department?.description ?? ""} rows={2} placeholder="Mô tả" autoComplete="off" />
@@ -687,6 +675,7 @@ export function OrgChartSettingsBoard({ data }: { data: OrgChartData }) {
         <DepartmentDialog
           department={dialog.department}
           departments={data.departments}
+          catalogs={data.catalogs}
           employees={data.employees}
           mode={dialog.mode}
           onClose={() => setDialog(null)}

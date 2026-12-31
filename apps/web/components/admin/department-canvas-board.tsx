@@ -3,7 +3,6 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Columns, Export, ListBullets, Minus, Network, Plus, SquaresFour, UploadSimple, Users } from "@/lib/icons";
 import { datedCsvFilename, exportCsv } from "@/lib/csv-export";
-import { catalogOptions } from "@/lib/department-directory";
 import type { DepartmentRecord, OrgChartData } from "@/lib/org-chart-api";
 
 type DepartmentCanvasTab = "departments" | "business" | "types" | "inactive";
@@ -197,8 +196,8 @@ export function DepartmentCanvasBoard({ data }: { data: OrgChartData }) {
   const scaledHeight = layout.height * scale;
   const tabs: Array<{ count: number; key: DepartmentCanvasTab; label: string }> = [
     { key: "departments", label: "Phòng ban, chi nhánh", count: activeDepartments.length },
-    { key: "business", label: "Khối nghiệp vụ", count: catalogOptions(activeDepartments, "businessUnit").length },
-    { key: "types", label: "Loại phòng ban", count: catalogOptions(activeDepartments, "departmentType").length },
+    { key: "business", label: "Khối nghiệp vụ", count: data.catalogs.filter(({ kind }) => kind === "businessUnit").length },
+    { key: "types", label: "Loại phòng ban", count: data.catalogs.filter(({ kind }) => kind === "departmentType").length },
     { key: "inactive", label: "Phòng ban không hoạt động", count: inactiveDepartments.length }
   ];
   const exportDepartments = activeTab === "inactive" ? inactiveDepartments : activeDepartments;
@@ -212,8 +211,8 @@ export function DepartmentCanvasBoard({ data }: { data: OrgChartData }) {
         { header: "Tên đơn vị", value: (department) => department.name },
         { header: "Đơn vị cha", value: (department) => department.parentName },
         { header: "Cấu trúc quyền", value: (department) => department.permissionStructure },
-        { header: "Loại phòng ban", value: (department) => department.departmentType },
-        { header: "Khối nghiệp vụ", value: (department) => department.businessUnit },
+        { header: "Loại phòng ban", value: (department) => department.departmentTypeName },
+        { header: "Khối nghiệp vụ", value: (department) => department.businessUnitName },
         { header: "Số nhân sự", value: (department) => department.headcount },
         { header: "Số đơn vị con", value: (department) => department.childCount },
         { header: "Trạng thái", value: (department) => department.status === "active" ? "Đang hoạt động" : "Đã đóng" }

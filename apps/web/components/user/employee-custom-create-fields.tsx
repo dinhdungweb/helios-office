@@ -4,7 +4,7 @@ import {useEffect,useId,useState} from "react";
 import {CaretDown} from "@/lib/icons";
 import {getEmployeeCustomValues,getEmployeeFields} from "@/lib/employee-field-actions";
 import type {EmployeeCustomValues,EmployeeFieldValue} from "@/lib/employee-fields";
-import {profileCustomValues} from "@/lib/employee-profile-custom";
+import {isTypedField,profileCustomValues} from "@/lib/employee-profile-custom";
 import css from "./employee-custom-create-fields.module.css";
 import {EmployeeProfileFieldInputs} from "./employee-profile-field-inputs";
 
@@ -45,7 +45,7 @@ export function EmployeeCustomCreateFields({employeeId,disabled,onReady,onInvali
     });
     return()=>{alive=false;};
   },[employeeId,onReady,revision]);
-  if(data&&(!data.canManage || !data.fields.length))return null;
+  if(data&&(!data.canManage || !data.fields.some(isTypedField)))return null;
   const payload=data && profileCustomValues(data.fields,values);
   const changed=data && (!employeeId || JSON.stringify(payload)!==JSON.stringify(profileCustomValues(data.fields,data.values)));
   return <section className={[css.group,"personnel-create-section",collapsed && "is-collapsed"].filter(Boolean).join(" ")}

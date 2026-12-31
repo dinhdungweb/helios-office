@@ -4,7 +4,7 @@ import {ModalDialog} from "@/components/ui/primitives";
 import {EmployeeProfileFieldInputs} from "./employee-profile-field-inputs";
 import {EmployeeCustomValueDisplay} from "./employee-custom-value-display";
 import {getEmployeeCustomValues,saveEmployeeCustomValues} from "@/lib/employee-field-actions";
-import {profileCustomValues} from "@/lib/employee-profile-custom";
+import {isTypedField,profileCustomValues} from "@/lib/employee-profile-custom";
 import type {EmployeeCustomValues,EmployeeFieldValue} from "@/lib/employee-fields";
 import {PencilSimple} from "@/lib/icons";
 import css from "../admin/employee-fields.module.css";
@@ -64,7 +64,7 @@ function CustomFieldsSection({employeeId}:{employeeId:string}){
   return <section className={css.profileFields} aria-label="Trường tùy chỉnh">
     <header>
       <h3>Trường tùy chỉnh</h3>
-      {data?.canManage&&<button type="button" className="icon-button" aria-label="Sửa trường tùy chỉnh"
+      {data?.canManage&&data.fields.some(isTypedField)&&<button type="button" className="icon-button" aria-label="Sửa trường tùy chỉnh"
         onClick={()=>setEditing(true)}><PencilSimple size={17}/></button>}
     </header>
     {error ? <p className="account-dialog-error" role="alert">{error}

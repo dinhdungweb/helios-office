@@ -24,6 +24,7 @@ import type {EmployeeCustomValuesDto,EmployeeFieldReferenceQueryDto,EmployeeFiel
 import {customConditionRef,employeeFieldFilterMetadata,employeeFieldFilterSpecs,employeeFieldFilterValues,matchEmployeeFieldFilter,validEmployeeFieldFilter} from "./employee-field-filters";
 import type {TemplateFilterCondition} from "../attendance/attendance-template-filters";
 
+import {autoDepartmentFields,fillAutoDepartmentFields,isAutoDepartmentField} from "./auto-department-fields";
 import {definitionKey,employeeCustomValueKey} from "./employee-field-keys";
 export {employeeCustomValueKey} from "./employee-field-keys";
 export type EmployeeFieldView=EmployeeFieldDefinition&{id:string;active:boolean;version:number;createdAt:string;updatedAt:string};
@@ -126,7 +127,7 @@ export class EmployeeFieldsService {
    await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(35352026)::text`;
    await tx.$queryRaw`SELECT "id" FROM "EmployeeField" ORDER BY "id" FOR SHARE`;
   }
-  const fields=(await (tx??this.prisma).employeeField.findMany({where:{active:true},orderBy:{id:"asc"}})).map(row=>this.decode(row));
+  const fields=(await (tx??this.prisma).employeeField.findMany({where:{active:true},orderBy:{id:"asc"}})).map(row=>this.decode(row)).filter(field=>!isAutoDepartmentField(field));
   if(fields.length!==dto.values.length||dto.values.some(value=>!fields.some(field=>field.id===value.fieldId)))throw new ConflictException("Danh sách trường đã thay đổi. Tải lại form tạo hồ sơ.");
   const prepared=fields.map(definition=>{
    const input=dto.values.find(value=>value.fieldId===definition.id)!;
@@ -160,7 +161,7 @@ export class EmployeeFieldsService {
  async create(user:AuthenticatedUser,dto:EmployeeFieldWriteDto){
   this.administrator(user);
   const definition=normalizeEmployeeField(dto.definition);await this.validateReferences(user,[{definition,value:definition.defaultValue}]);
-  return this.prisma.$transaction(async tx=>{
+  const saved=await this.prisma.$transaction(async tx=>{
    // Serialize definitions to enforce the limit even for simultaneous creates.
    await tx.$queryRaw`SELECT pg_advisory_xact_lock(35352026)::text`;
    if(await tx.employeeField.count()>=200)throw new BadRequestException("Tối đa 200 trường hồ sơ.");
@@ -168,16 +169,19 @@ export class EmployeeFieldsService {
    await this.writeAudit(tx,user,"employee_field.create",row.id,{name:row.name,type:row.type,active:row.active});
    return this.decode(row);
   });
+  if(saved.active&&isAutoDepartmentField(saved))await this.fillEveryone();
+  return saved;
  }
  async update(user:AuthenticatedUser,id:string,dto:EmployeeFieldWriteDto){
   this.administrator(user);if(!dto.version)throw new BadRequestException("Thiếu phiên bản cấu hình.");
   const definition=normalizeEmployeeField(dto.definition);await this.validateReferences(user,[{definition,value:definition.defaultValue}]);
-  return this.prisma.$transaction(async tx=>{
+  const saved=await this.prisma.$transaction(async tx=>{
    await tx.$queryRaw`SELECT "id" FROM "EmployeeField" WHERE "id"=${id} FOR UPDATE`;
    const before=await tx.employeeField.findUnique({where:{id}});
    if(!before)throw new NotFoundException("Không tìm thấy trường hồ sơ.");
    if(before.version!==dto.version)throw new ConflictException("Cấu hình đã thay đổi. Tải lại trước khi sửa.");
    const old=this.decode(before);
+   if(isAutoDepartmentField(definition)&&!isAutoDepartmentField(old)&&await tx.employeeCustomFieldValue.count({where:{fieldId:id}}))throw new ConflictException("Trường đang có dữ liệu nhập tay; hãy tạo trường mới để tự lấy theo phòng ban của nhân sự.");
    if(JSON.stringify(employeeFieldStorageShape(old))!==JSON.stringify(employeeFieldStorageShape(definition))){
     const usedValues=await tx.employeeCustomFieldValue.count({where:{fieldId:id}});
     const templates=await tx.attendanceTemplate.findMany({where:{customFilters:true},select:{criteriaGroups:true}});
@@ -194,6 +198,23 @@ export class EmployeeFieldsService {
    const row=await tx.employeeField.update({where:{id},data:{name:definition.name,type:definition.type,sortOrder:definition.sortOrder,definition:this.pii.encrypt(JSON.stringify(definition),definitionKey),active:dto.active,version:{increment:1},updatedById:user.account!.id}});
    await this.writeAudit(tx,user,"employee_field.update",id,{name:row.name,type:row.type,active:row.active,version:row.version});return this.decode(row);
   });
+  if(saved.active&&isAutoDepartmentField(saved))await this.fillEveryone();
+  return saved;
+ }
+ async autoFieldCount(){return (await autoDepartmentFields(this.prisma,this.pii)).length;}
+ fillAutoFields(tx:Prisma.TransactionClient,employeeIds:string[]){return fillAutoDepartmentFields(tx,this.pii,employeeIds);}
+ // "Đồng bộ nhân sự": recompute the automatic department fields of every profile.
+ async fillEveryone(){
+  const ids=(await this.prisma.employee.findMany({select:{id:true},orderBy:{id:"asc"}})).map(row=>row.id);let changed=0;
+  for(let start=0;start<ids.length;start+=200){
+   const batch=ids.slice(start,start+200);
+   changed+=await this.prisma.$transaction(async tx=>{
+    // A transfer committed between the read and the write would leave the old department.
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Employee" WHERE "id" IN (${Prisma.join(batch)}) ORDER BY "id" FOR UPDATE`);
+    return fillAutoDepartmentFields(tx,this.pii,batch);
+   },{timeout:60_000});
+  }
+  return {employees:ids.length,changed};
  }
  async archive(user:AuthenticatedUser,id:string,version:number){
   this.administrator(user);
@@ -252,7 +273,7 @@ export class EmployeeFieldsService {
   const write=async(tx:Prisma.TransactionClient)=>{
    await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(35352026)::text`;
    await tx.$queryRaw`SELECT "id" FROM "EmployeeField" ORDER BY "id" FOR SHARE`;
-   const fields=(await tx.employeeField.findMany({where:{active:true},orderBy:{id:"asc"}})).map(row=>this.decode(row));
+   const fields=(await tx.employeeField.findMany({where:{active:true},orderBy:{id:"asc"}})).map(row=>this.decode(row)).filter(field=>!isAutoDepartmentField(field));
    if(fields.length!==dto.values.length||dto.values.some(value=>!fields.some(field=>field.id===value.fieldId)))throw new ConflictException("Danh sách trường đã thay đổi. Tải lại hồ sơ.");
    const prepared=fields.map(definition=>{
     const input=dto.values.find(value=>value.fieldId===definition.id)!;

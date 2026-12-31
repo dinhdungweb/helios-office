@@ -1,3 +1,4 @@
+import { fillAutoDepartmentFields } from "../employee-fields/auto-department-fields";
 import { BadRequestException, ConflictException, Injectable, OnModuleInit } from "@nestjs/common";
 import { JobCatalogStatus, Prisma, type Request } from "@prisma/client";
 import { PiiCipherService, type PiiField } from "../../common/pii/pii-cipher.service";
@@ -179,6 +180,7 @@ export class PersonnelDecisionHandler implements RequestTypeHandler<DecisionPayl
         const afterIds = { ...current, ...changed };
         const title = changed.jobTitleId ? item.after.jobTitle?.name : undefined;
         await tx.employee.update({ where: { id: item.employeeId }, data: { ...changed, ...(title ? { title } : {}) } as Prisma.EmployeeUncheckedUpdateInput });
+        if (changed.departmentId) await fillAutoDepartmentFields(tx, this.pii, [item.employeeId]);
         const [beforeNow, afterNow] = await Promise.all([termsOf(tx, current), termsOf(tx, afterIds)]);
         await writeWorkHistory(tx, {
           employeeId: item.employeeId,

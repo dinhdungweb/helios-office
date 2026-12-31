@@ -1,12 +1,16 @@
-import { findParent, planDepartmentImport, type KnownDepartment } from "./department-import";
+import { BUSINESS_UNITS, DEPARTMENT_TYPES, findParent, planDepartmentImport, type CatalogItem, type KnownDepartment } from "./department-import";
 
 const department = (id: string, name: string, parentId: string | null = null, more: Partial<KnownDepartment> = {}): KnownDepartment =>
   ({ id, code: id.toUpperCase(), name, parentId, businessUnit: null, departmentType: null, status: "active", ...more });
+const builtIn: CatalogItem[] = [
+  ...Object.entries(BUSINESS_UNITS).map(([id, name]) => ({ id, kind: "businessUnit" as const, name, active: true })),
+  ...Object.entries(DEPARTMENT_TYPES).map(([id, name]) => ({ id, kind: "departmentType" as const, name, active: true }))
+];
 // Cells in the order of DEPARTMENT_IMPORT_FIELDS.
 const row = (values: Record<number, string>) => ({ cells: Array.from({ length: 8 }, (_, index) => values[index] ?? "") });
-const plan = (rows: { cells: string[] }[], existing: KnownDepartment[] = [], autoCreate: ("businessUnit" | "departmentType")[] = []) => {
+const plan = (rows: { cells: string[] }[], existing: KnownDepartment[] = [], autoCreate: ("businessUnit" | "departmentType")[] = [], catalogs = builtIn) => {
   let next = 0;
-  return planDepartmentImport(rows, (line, field) => line.cells[field].trim(), existing, autoCreate, () => `new-${++next}`);
+  return planDepartmentImport(rows, (line, field) => line.cells[field].trim(), existing, catalogs, autoCreate, () => `new-${++next}`);
 };
 
 describe("department import, as on 1Office Trial", () => {
@@ -48,7 +52,21 @@ describe("department import, as on 1Office Trial", () => {
   it("keeps a new unit or type only when asked to create it", () => {
     const line = [row({ 1: "Kho", 4: "Khối lạ", 5: "nhóm" }), row({ 1: "Xưởng", 4: "khối lạ" })];
     expect(plan(line).created.map(({ businessUnit, departmentType }) => [businessUnit, departmentType])).toEqual([[null, "team"], [null, null]]);
-    expect(plan(line, [], ["businessUnit"]).created.map(({ businessUnit }) => businessUnit)).toEqual(["Khối lạ", "Khối lạ"]);
+    const added = plan(line, [], ["businessUnit"]);
+    expect(added.createdCatalogs).toEqual([{ id: expect.stringMatching(/^new-/), kind: "businessUnit", name: "Khối lạ", active: true }]);
+    expect(added.created.map(({ businessUnit }) => businessUnit)).toEqual(Array(2).fill(added.createdCatalogs[0].id));
+  });
+
+  it("ignores a stopped choice and gives a deleted built-in one its id back", () => {
+    const line = [row({ 1: "Kho", 5: "Chi nhánh" })];
+    const stopped = builtIn.map((item) => ({ ...item, active: false }));
+    expect(plan(line, [], [], stopped).results[0].skipped).toEqual([5]);
+    expect(plan(line, [], ["departmentType"], stopped).created[0].departmentType).toMatch(/^new-/);
+    expect(plan(line, [], ["departmentType"], []).created[0].departmentType).toBe("branch");
+  });
+
+  it("adds no unit for a row that is refused", () => {
+    expect(plan([row({ 0: "OLD", 1: "Kho", 4: "Khối lạ" })], [department("old", "Cũ")], ["businessUnit"]).createdCatalogs).toEqual([]);
   });
 
   it("generates codes that skip the ones the file asks for", () => {

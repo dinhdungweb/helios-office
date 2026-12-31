@@ -11,21 +11,28 @@ import css from "./employee-fields.module.css";
 function FloatingInput({label,value,onChange,required=false,inputMode="text"}:{label:string;value:string;onChange:(value:string)=>void;required?:boolean;inputMode?:"text"|"numeric"}){
  const id=useId();return <div className={css.floating}><FormInput id={id} value={value} onChange={event=>onChange(event.target.value)} placeholder=" " required={required} inputMode={inputMode}/><label htmlFor={id}>{label}{required&&<b> *</b>}</label></div>;
 }
+const departmentLevels=Array.from({length:10},(_,index)=>({value:String(index+1),label:`Cấp ${index+1}${index?"":" (cao nhất)"}`}));
 function Group({title,children}:{title:string;children:ReactNode}){return <details open className={css.group}><summary>{title}</summary><div>{children}</div></details>;}
 
 function DefinitionEditor({field,onChange,child=false}:{field:EmployeeFieldDefinition;onChange:(field:EmployeeFieldDefinition)=>void;child?:boolean}){
  const set=(patch:Partial<EmployeeFieldDefinition>)=>onChange({...field,...patch});
  const [language,setLanguage]=useState("vi");
+ const automatic=field.autoDepartmentLevel!=null;
  const multiple=["user","users","department","objects","checkbox","options","country"].includes(field.type);
  return <>
   <div className={css.editorTabs} role="tablist" aria-label={child?`Ngôn ngữ ${field.name}`:"Ngôn ngữ trường"}><button type="button" role="tab" aria-selected={language==="vi"} onClick={()=>setLanguage("vi")}>CÀI ĐẶT</button><button type="button" role="tab" aria-selected={language==="en"} onClick={()=>setLanguage("en")}>TIẾNG ANH</button></div>
   {language==="en"?<Group title="Hiển thị ngôn ngữ tiếng Anh">{([['name','Tên trường hiển thị'],['hint','Gợi ý'],['placeholder','Placeholder']] as const).map(([key,label])=><FloatingInput key={key} label={label} value={field.english?.[key]??""} onChange={value=>set({english:{name:"",hint:"",placeholder:"",...field.english,[key]:value}})}/>)}</Group>:<>
    <Group title="Cài đặt chung">
+    {field.type==="department"&&!child&&<>
+     <FormCheckbox label="Tự lấy theo phòng ban của nhân sự" checked={automatic} onChange={event=>set(event.target.checked?{autoDepartmentLevel:1,required:false,multiple:false,defaultValue:null}:{autoDepartmentLevel:undefined})}/>
+     {automatic&&<><div className={css.selectField}><FormSelect floating ariaLabel="Lấy phòng ban cấp" menuLabel="Lấy phòng ban cấp" placeholder="Lấy phòng ban cấp" value={String(field.autoDepartmentLevel)} onValueChange={level=>set({autoDepartmentLevel:Number(level)})} options={departmentLevels}/><span className={css.selectLabel}>Lấy phòng ban cấp</span></div>
+     <p className={css.autoNote}>Trường này không nhập tay và không hiện trên form thêm/sửa hồ sơ. Hệ thống tự điền phòng ban cấp trên của nhân sự theo cấp đã chọn (cấp 1 là cấp cao nhất) và tự cập nhật khi nhân sự đổi phòng ban. Dùng để lọc, xuất Excel theo Khối, Bộ phận, Nhóm…</p></>}
+    </>}
     <FloatingInput label="Tên trường hiển thị" value={field.name} onChange={name=>set({name})} required/>
-    <div className={css.checkRow}><FormCheckbox label="Bắt buộc nhập" checked={field.required} onChange={event=>set({required:event.target.checked})}/>{multiple&&<FormCheckbox label="Chọn nhiều" checked={field.multiple||field.type==="users"||field.type==="checkbox"} disabled={field.type==="users"||field.type==="checkbox"} onChange={event=>set({multiple:event.target.checked})}/>}</div>
-    <FloatingInput label="Thứ tự" value={String(field.sortOrder||"")} inputMode="numeric" onChange={value=>set({sortOrder:value===""?0:Number(value)})}/>
+    {!automatic&&<><div className={css.checkRow}><FormCheckbox label="Bắt buộc nhập" checked={field.required} onChange={event=>set({required:event.target.checked})}/>{multiple&&<FormCheckbox label="Chọn nhiều" checked={field.multiple||field.type==="users"||field.type==="checkbox"} disabled={field.type==="users"||field.type==="checkbox"} onChange={event=>set({multiple:event.target.checked})}/>}</div>
+    <FloatingInput label="Thứ tự" value={String(field.sortOrder||"")} inputMode="numeric" onChange={value=>set({sortOrder:value===""?0:Number(value)})}/></>}
    </Group>
-   <Group title="Form hiển thị"><FloatingInput label="Gợi ý" value={field.hint} onChange={hint=>set({hint})}/><FloatingInput label="Placeholder" value={field.placeholder} onChange={placeholder=>set({placeholder})}/></Group>
+   {!automatic&&<Group title="Form hiển thị"><FloatingInput label="Gợi ý" value={field.hint} onChange={hint=>set({hint})}/><FloatingInput label="Placeholder" value={field.placeholder} onChange={placeholder=>set({placeholder})}/></Group>}
    <Group title="Cài đặt nâng cao">
     {employeeFieldCatalog(field.type)&&<>
      <FormSelect floating ariaLabel="Nguồn lựa chọn" menuLabel="Nguồn lựa chọn" placeholder="Nguồn lựa chọn" value="manual" options={[{value:"manual",label:"Nhập tay"}]} disabled/>

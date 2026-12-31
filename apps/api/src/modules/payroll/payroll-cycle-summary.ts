@@ -4,7 +4,7 @@ import { PayrollDecimal } from "./payroll-expression";
 type Department = { id: string; name: string; parentId: string | null };
 type Row = {
   employee: {
-    department: { id: string; name: string; businessUnit: string | null };
+    department: { id: string; name: string; businessUnit: string | null; businessUnitItem?: { name: string } | null };
     position: { id: string; name: string } | null;
     jobTitle: { id: string; name: string } | null;
   };
@@ -87,7 +87,7 @@ export function summarizePayrollRows(rows: Row[], keys: { calculation: string[];
     }
     addToGroup(other.position, position?.id ?? "", position?.name ?? "Chưa có vị trí", row, values, rules);
     addToGroup(other.jobTitle, jobTitle?.id ?? "", jobTitle?.name ?? "Chưa có chức vụ", row, values, rules);
-    addToGroup(other.businessUnit, department.businessUnit ?? "", department.businessUnit ?? "Chưa có khối nghiệp vụ", row, values, rules);
+    addToGroup(other.businessUnit, department.businessUnit ?? "", department.businessUnitItem?.name ?? department.businessUnit ?? "Chưa có khối nghiệp vụ", row, values, rules);
     addToGroup(other.currency, row.currency, row.currency, row, values, rules);
   }
   const sorted = (groups: Map<string, Group>) => [...groups].sort(([, a], [, b]) =>

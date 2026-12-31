@@ -7,7 +7,7 @@ export const EMPLOYEE_FIELD_TYPES=[
 ] as const;
 export type EmployeeFieldType=typeof EMPLOYEE_FIELD_TYPES[number]["value"];
 export type EmployeeFieldOption={value:string;label:string;description:string};
-export type EmployeeFieldDefinition={id?:string;name:string;type:EmployeeFieldType;required:boolean;multiple:boolean;sortOrder:number;hint:string;placeholder:string;options:EmployeeFieldOption[];objectType:"employee"|"user"|"department"|"contract"|"file"|null;children:EmployeeFieldDefinition[];defaultValue?:unknown;english?:{name:string;hint:string;placeholder:string}};
+export type EmployeeFieldDefinition={id?:string;name:string;type:EmployeeFieldType;required:boolean;multiple:boolean;sortOrder:number;hint:string;placeholder:string;options:EmployeeFieldOption[];objectType:"employee"|"user"|"department"|"contract"|"file"|null;children:EmployeeFieldDefinition[];defaultValue?:unknown;english?:{name:string;hint:string;placeholder:string};autoDepartmentLevel?:number};
 export type EmployeeField=EmployeeFieldDefinition&{id:string;active:boolean;version:number;createdAt:string;updatedAt:string;creatorName?:string|null;updaterName?:string|null};
 export type EmployeeFieldValue={fieldId:string;fieldVersion:number;version:number;value:unknown};
 export type EmployeeCustomValues={fields:EmployeeField[];values:EmployeeFieldValue[];referenceLabels:Record<string,string>;canManage:boolean};

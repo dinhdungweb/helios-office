@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogOptions, catalogRows, directoryRows, rootLetter } from "./department-directory.ts";
+import { catalogOptions, directoryRows, rootLetter } from "./department-directory.ts";
 
-const department = (id, name, parentId = null, more = {}) => ({ id, name, parentId, businessUnit: null, departmentType: null, ...more });
+const department = (id, name, parentId = null, more = {}) => ({ id, name, parentId, ...more });
 
 test("top-level departments get letters, the ones below get digits", () => {
   const rows = directoryRows([department("a", "Công ty"), department("b", "Kho", "a"), department("c", "Xưởng", "b"), department("d", "Chi nhánh"), department("e", "2. Đã đánh số", "a")]);
@@ -16,9 +16,9 @@ test("a department whose parent is filtered out is still listed", () => {
   assert.deepEqual(directoryRows([department("b", "Kho", "a")]).map(({ displayTitle }) => displayTitle), ["A. Kho"]);
 });
 
-test("imported units and types join the built-in choices", () => {
-  const list = [department("a", "Kho", null, { businessUnit: "Khối lạ" }), department("b", "Sổ sách", null, { businessUnit: "accounting" })];
-  assert.equal(catalogOptions(list, "businessUnit").at(-1).label, "Khối lạ");
-  assert.equal(catalogOptions(list, "departmentType").length, 4);
-  assert.deepEqual(catalogRows(list, "businessUnit").find(({ value }) => value === "accounting").departments, ["Sổ sách"]);
+test("a form offers active choices, oldest first, and keeps the stopped one a department uses", () => {
+  const item = (id, active = true, kind = "businessUnit") => ({ id, kind, name: `Tên ${id}`, active });
+  const catalogs = [item("new"), item("stopped", false), item("type", true, "departmentType"), item("old")];
+  assert.deepEqual(catalogOptions(catalogs, "businessUnit"), [{ value: "old", label: "Tên old" }, { value: "new", label: "Tên new" }]);
+  assert.deepEqual(catalogOptions(catalogs, "businessUnit", "stopped").map(({ value }) => value), ["old", "stopped", "new"]);
 });

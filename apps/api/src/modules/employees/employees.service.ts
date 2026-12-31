@@ -100,6 +100,8 @@ const employeeListSelect = {
 } satisfies Prisma.EmployeeSelect;
 
 const departmentInclude = {
+  businessUnitItem: { select: { id: true, name: true } },
+  departmentTypeItem: { select: { id: true, name: true } },
   parent: {
     select: {
       id: true,
@@ -428,6 +430,7 @@ export class EmployeesService {
         });
 
         if(dto.customFields)await this.customFields!.createValues(tx,user!,employee.id,dto.departmentId,dto.customFields);
+        await this.customFields?.fillAutoFields(tx, [employee.id]);
 
         const imported = profileSplit ? await this.profileImport.apply(tx, employee, profileSplit) : null;
         if (imported) {
@@ -637,6 +640,7 @@ export class EmployeesService {
         },
         include: employeeInclude
       });
+        if (updated.departmentId !== before.departmentId) await this.customFields?.fillAutoFields(tx, [id]);
         const attendanceEvent=attendanceTermsEvent(before,updated);
         if(attendanceEvent)await tx.employeeWorkHistory.create({data:{...attendanceEvent,
           employeeId:id,effectiveDate:companyDay(),sourceId:id,createdById:actorId??null}});
@@ -769,7 +773,16 @@ export class EmployeesService {
     return { supervisorIds: ids, supervisorsConfigured: true };
   }
 
+  private async assertDepartmentCatalogs(dto: { businessUnit?: string | null; departmentType?: string | null }) {
+    for (const [kind, label] of [["businessUnit", "Khối nghiệp vụ"], ["departmentType", "Loại phòng ban"]] as const) {
+      const id = dto[kind];
+      if (id && !await this.prisma.departmentCatalog.findFirst({ where: { id, kind }, select: { id: true } }))
+        throw new BadRequestException(`${label} không còn tồn tại.`);
+    }
+  }
+
   async createDepartment(dto: CreateDepartmentDto, actorId?: string) {
+    await this.assertDepartmentCatalogs(dto);
     await this.assertDepartmentParent(dto.parentId);
     await this.assertDepartmentHead(dto.headId);
     const supervision = await this.departmentSupervisors(dto.supervisorIds);
@@ -786,8 +799,8 @@ export class EmployeesService {
             headId: dto.headId ?? null,
             ...supervision,
             permissionStructure: dto.permissionStructure ?? "department",
-            departmentType: dto.departmentType ?? null,
-            businessUnit: dto.businessUnit ?? null,
+            departmentType: dto.departmentType || null,
+            businessUnit: dto.businessUnit || null,
             description: dto.description ?? null,
             isManagementUnit: dto.isManagementUnit ?? false
           },
@@ -837,6 +850,7 @@ export class EmployeesService {
       await this.assertDepartmentHead(dto.headId);
     }
 
+    await this.assertDepartmentCatalogs(dto);
     try {
       const department = await this.prisma.department.update({
         where: { id },
@@ -847,8 +861,8 @@ export class EmployeesService {
           headId: dto.headId,
           ...await this.departmentSupervisors(dto.supervisorIds),
           permissionStructure: dto.permissionStructure,
-          departmentType: dto.departmentType,
-          businessUnit: dto.businessUnit,
+          departmentType: dto.departmentType === "" ? null : dto.departmentType,
+          businessUnit: dto.businessUnit === "" ? null : dto.businessUnit,
           description: dto.description,
           isManagementUnit: dto.isManagementUnit
         },

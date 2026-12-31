@@ -12,6 +12,8 @@ export type EmployeeFieldDefinition={
  objectType:"employee"|"department"|"contract"|"file"|null;
  children:EmployeeFieldDefinition[];defaultValue?:unknown;
  english?:{name:string;hint:string;placeholder:string};
+ // "Tự lấy theo phòng ban của nhân sự": the level of the employee's department path to copy, 1 is the highest.
+ autoDepartmentLevel?:number;
 };
 export const employeeFieldId=(value:unknown):value is string=>typeof value==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(value);
 const record=(value:unknown):Record<string,unknown>=>value!==null&&typeof value==="object"&&!Array.isArray(value)?value as Record<string,unknown>:{};
@@ -49,6 +51,12 @@ export function normalizeEmployeeField(raw:unknown,child=false):EmployeeFieldDef
  const field:EmployeeFieldDefinition={name,type,required:bool(value.required),multiple:bool(value.multiple),sortOrder:Number(sortOrder),hint:text(value.hint,1000,"Gợi ý"),placeholder:text(value.placeholder,200,"Placeholder"),options:employeeFieldCatalog(type)?normalized:[],objectType:type==="objects"?objectType as EmployeeFieldDefinition["objectType"]:null,children};
  if(value.english!==undefined){const english=record(value.english);field.english={name:text(english.name,200,"Tên tiếng Anh"),hint:text(english.hint,1000,"Gợi ý tiếng Anh"),placeholder:text(english.placeholder,200,"Placeholder tiếng Anh")};}
  if(field.multiple&&!["user","users","department","objects","options","country","checkbox"].includes(type))fail("Kiểu trường này không hỗ trợ chọn nhiều.");
+ if(type==="department"&&!child&&value.autoDepartmentLevel!=null){
+  const level=Number(value.autoDepartmentLevel);
+  if(!Number.isInteger(level)||level<1||level>10)fail("Chọn Lấy phòng ban cấp từ 1 đến 10.");
+  // Nobody types this field, so it cannot be required or hold several departments.
+  field.autoDepartmentLevel=level;field.required=false;field.multiple=false;
+ }
  if(Object.hasOwn(value,"defaultValue"))field.defaultValue=normalizeEmployeeFieldValue({...field,required:false},value.defaultValue);
  return field;
 }

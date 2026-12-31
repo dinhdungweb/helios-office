@@ -12,6 +12,7 @@ import { RequestsModule } from "../requests/requests.module";
 import { MyProfileService } from "./my-profile.service";
 import { ProfileChangesModule } from "./profile-changes.module";
 import { SalaryProfilesModule } from "../salary-profiles/salary-profiles.module";
+import { DepartmentCatalogService } from "./department-catalog.service";
 import { DepartmentToolsService } from "./department-tools.service";
 import { DepartmentsController } from "./departments.controller";
 import { EmployeeAuditController } from "./employee-audit.controller";
@@ -25,7 +26,7 @@ import { JobCatalogController } from "./job-catalog.controller";
 @Module({
   imports: [AttendanceTemplateModule, AuthModule, AdminSettingsModule, EmployeeRecordsModule, SalaryProfilesModule, RequestsModule, ProfileChangesModule, LeaveModule],
   controllers: [PersonalProfileController, AdminOverviewController, EmployeesController, DepartmentsController, JobCatalogController, EmployeeAuditController],
-  providers: [ProfileAttendanceService, PersonalOverviewService, EmployeesService, DepartmentToolsService, EmployeeDocumentFilePolicy, MyProfileService, EmployeeEventsService, EmployeeAuditService],
+  providers: [ProfileAttendanceService, PersonalOverviewService, EmployeesService, DepartmentToolsService, DepartmentCatalogService, EmployeeDocumentFilePolicy, MyProfileService, EmployeeEventsService, EmployeeAuditService],
   exports: [EmployeesService]
 })
 export class EmployeesModule {}

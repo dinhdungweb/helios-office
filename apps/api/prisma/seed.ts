@@ -20,6 +20,7 @@ import {
 } from "../src/common/mock-data";
 import { DEFAULT_NEW_GRANT_SCOPE } from "../src/common/data-scope/data-scope.types";
 import { isScopablePermission } from "../src/common/data-scope/scopable-permissions";
+import { BUSINESS_UNITS, DEPARTMENT_TYPES } from "../src/modules/employees/department-import";
 import { NOTIFICATION_EVENT_TYPES } from "../src/modules/notifications/notification-events";
 
 for (const envPath of [resolve(process.cwd(), ".env"), resolve(process.cwd(), "../../.env")]) {
@@ -373,6 +374,16 @@ async function seedPermissionGroups() {
         permissionScopes: companyScopes(permissions)
       }
     });
+  }
+}
+
+// HR-09: departments point at catalog rows, so every unit and type in use needs one.
+async function seedDepartmentCatalogs() {
+  for (const [kind, labels] of [["businessUnit", BUSINESS_UNITS], ["departmentType", DEPARTMENT_TYPES]] as const) {
+    const used = departments.map((department) => department[kind]).filter((id): id is string => id !== null);
+    for (const id of new Set([...Object.keys(labels), ...used])) {
+      await prisma.departmentCatalog.upsert({ where: { id }, update: {}, create: { id, kind, name: labels[id] ?? id } });
+    }
   }
 }
 
@@ -740,6 +751,7 @@ async function main() {
   await seedPermissionDefinitions();
   await seedPermissionGroups();
   await seedNotificationEventTypes();
+  await seedDepartmentCatalogs();
   await prepareDepartmentTreeReset();
   await seedDepartments();
   await seedJobCatalog();

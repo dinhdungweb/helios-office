@@ -1,19 +1,21 @@
 "use client";
 
-import { DepartmentSupervisors } from "@/components/admin/department-supervisors";
-
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FormCheckbox, FormSelect } from "@/components/ui/form-controls";
-import { FormField, FormInput, FormTextarea, ModalDialog } from "@/components/ui/primitives";
-import { createDepartmentAction, type DepartmentFormState } from "@/lib/org-chart-actions";
-import type { OrgChartData, OrgEmployeeOption } from "@/lib/org-chart-api";
+import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
+import { ModalDialog } from "@/components/ui/primitives";
+import type { CatalogKind, OrgChartData } from "@/lib/org-chart-api";
 import { payrollProductsPath } from "@/lib/payroll-settings";
 import { payrollTemplatePath } from "@/lib/payroll-template";
 import { requestCreationTargetsAction, requestFormRulesAction } from "@/lib/request-actions";
 import { useRequestNavigation } from "./request-navigation";
 import { REQUEST_FORM_SLUG } from "@/lib/request-format";
 import { CalendarBlank, CaretRight, CheckCircle, Clock, FileText, Plus, User } from "@/lib/icons";
+
+// Only administrators open these, but the menu is on every page.
+const DepartmentDialog = dynamic(() => import("@/components/admin/org-chart-settings-board").then((module) => module.DepartmentDialog));
+const DepartmentCatalogDialog = dynamic(() => import("@/components/admin/department-catalog-dialog").then((module) => module.DepartmentCatalogDialog));
 
 type UserQuickCreateMode = "default" | "admin";
 type DynamicQuickCreateKind = "requests";
@@ -76,8 +78,8 @@ function RequestQuickCreateDialog({ onBehalfTypes, hiddenSlugs, onClose }: { onB
 
 const adminShortcutItems = [
   { label: "Phòng ban, chi nhánh" },
-  { label: "Khối nghiệp vụ", href: "/admin/settings/job-positions" },
-  { label: "Loại phòng ban", href: "/admin/settings/org-chart" },
+  { label: "Khối nghiệp vụ" },
+  { label: "Loại phòng ban" },
   { label: "Nhóm người dùng", href: "/admin/settings/accounts/groups/new" },
   { label: "Quản lý tiền tệ", href: "/admin/settings/currency/new" },
   { label: "Cấu hình SSO", href: "/admin/settings#system-settings" }
@@ -139,35 +141,6 @@ const dynamicQuickCreateItems: DynamicQuickCreateItem[] = [
   }
 ];
 
-const initialDepartmentState: DepartmentFormState = { ok: false };
-
-function buildDepartmentOptions(data?: OrgChartData) {
-  return [
-    { label: "Không có cấp cha", value: "none" },
-    ...(data?.departments ?? [])
-      .filter((department) => department.status === "active")
-      .map((department) => ({
-        label: department.name,
-        description: department.parentName ?? "Cấp cao nhất",
-        value: department.id
-      }))
-  ];
-}
-
-function buildHeadOptions(data?: OrgChartData) {
-  const employees: OrgEmployeeOption[] = data?.employees ?? [];
-
-  return [
-    { label: "Chưa gán trưởng phòng", value: "none" },
-    ...employees.map((employee) => ({
-      label: employee.name,
-      department: employee.department,
-      description: `${employee.code} · ${employee.title} · ${employee.department}`,
-      value: employee.id
-    }))
-  ];
-}
-
 function getDynamicQuickCreateItems(menuKeys: string[] | null) {
   if (!menuKeys) {
     return [];
@@ -196,212 +169,6 @@ function getDynamicQuickCreateItems(menuKeys: string[] | null) {
   return orderedItems;
 }
 
-function DepartmentQuickCreateDialog({
-  data,
-  onClose
-}: {
-  data?: OrgChartData;
-  onClose: (shouldRefresh?: boolean) => void;
-}) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const [state, formAction, isPending] = useActionState(createDepartmentAction, initialDepartmentState);
-
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
-
-  useEffect(() => {
-    if (state.ok) {
-      onClose(true);
-    }
-  }, [onClose, state.ok]);
-
-  return (
-    <ModalDialog
-      className="org-department-dialog org-department-dialog--quick"
-      onCloseRequest={() => onClose(false)}
-      ref={dialogRef}
-      title="Tạo mới phòng ban, chi nhánh"
-    >
-      <form className="account-dialog-form org-department-form" action={formAction} autoComplete="off">
-        <div className="account-dialog-grid org-department-form-grid">
-          <FormField className="org-floating-field" label={<>Cấu trúc quyền <b aria-hidden="true">*</b></>}>
-            <FormSelect
-              ariaLabel="Chọn cấu trúc quyền"
-              defaultValue="department"
-              menuLabel="Danh sách cấu trúc quyền"
-              name="permissionStructure"
-              options={[
-                { label: "Công ty", value: "company" },
-                { label: "Chi nhánh công ty", value: "branch" },
-                { label: "Phòng ban", value: "department" }
-              ]}
-              placeholder="Cấu trúc quyền"
-              required
-            />
-          </FormField>
-          <FormField label="Mã">
-            <FormInput name="code" placeholder="Mã" autoComplete="off" />
-          </FormField>
-          <FormField label={<>Tên phòng ban <b aria-hidden="true">*</b></>} wide>
-            <FormInput name="name" required minLength={2} placeholder="Tên phòng ban" autoComplete="off" />
-          </FormField>
-          <FormCheckbox className="org-department-manager-check" name="isManagementUnit" label="Là đơn vị cấp quản lý" />
-          <DepartmentSupervisors options={buildHeadOptions(data)} />
-          <FormField label="Thuộc phòng ban" wide>
-            <FormSelect
-              ariaLabel="Chọn phòng ban cấp cha"
-              menuLabel="Danh sách phòng ban cấp cha"
-              name="parentId"
-              options={buildDepartmentOptions(data)}
-              placeholder="Chọn phòng ban"
-            />
-          </FormField>
-          <FormField
-            helpText="Lựa chọn cài đặt này giúp người quản trị có thể xuất ra các báo cáo theo nghiệp vụ. VD: Báo cáo lương của khối nghiệp vụ kế toán, kinh doanh,..."
-            label="Khối nghiệp vụ"
-            wide
-          >
-            <FormSelect
-              ariaLabel="Chọn khối nghiệp vụ"
-              menuLabel="Danh sách khối nghiệp vụ"
-              name="businessUnit"
-              options={[
-                { label: "Khối kinh doanh", value: "business" },
-                { label: "Khối vận hành", value: "operations" },
-                { label: "Khối kế toán", value: "accounting" },
-                { label: "Khối nhân sự", value: "people" }
-              ]}
-              placeholder="Khối nghiệp vụ"
-            />
-          </FormField>
-          <FormField
-            helpText="Phòng ban là 1 đơn vị nội bộ trực thuộc doanh nghiệp, có thể là 1 nhóm, đội, phòng, ban hoặc khối."
-            label="Loại phòng ban"
-            wide
-          >
-            <FormSelect
-              ariaLabel="Chọn loại phòng ban"
-              menuLabel="Danh sách loại phòng ban"
-              name="departmentType"
-              options={[
-                { label: "Phòng ban", value: "department" },
-                { label: "Chi nhánh", value: "branch" },
-                { label: "Nhóm", value: "team" },
-                { label: "Khối", value: "division" }
-              ]}
-              placeholder="Loại phòng ban"
-            />
-          </FormField>
-          <FormField className="org-floating-field" label="Mô tả" wide>
-            <FormTextarea name="description" rows={2} placeholder="Mô tả" autoComplete="off" />
-          </FormField>
-        </div>
-        {state.error ? <p className="account-dialog-error">{state.error}</p> : null}
-        <div className="account-dialog-actions org-department-actions">
-          <button className="secondary-button" type="button" onClick={() => onClose(false)}>
-            HỦY BỎ
-          </button>
-          <button className="primary-button" disabled={isPending} type="submit">
-            {isPending ? "ĐANG XỬ LÝ" : "CẬP NHẬT"}
-          </button>
-        </div>
-      </form>
-    </ModalDialog>
-  );
-}
-
-function BusinessUnitDialog({ onClose }: { onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
-
-  return (
-    <ModalDialog
-      className="business-unit-dialog org-department-dialog org-department-dialog--quick"
-      onCloseRequest={onClose}
-      ref={dialogRef}
-      title="Tạo mới nghiệp vụ"
-    >
-      <form className="account-dialog-form org-department-form business-unit-form" autoComplete="off">
-        <div className="account-dialog-grid org-department-form-grid business-unit-form-grid">
-          <FormField label={<>Tên nghiệp vụ <b aria-hidden="true">*</b></>} wide>
-            <FormInput name="name" required minLength={2} placeholder="Tên nghiệp vụ" autoComplete="off" />
-          </FormField>
-          <FormField label="Trạng thái" wide>
-            <FormSelect
-              ariaLabel="Chọn trạng thái"
-              defaultValue="active"
-              menuLabel="Trạng thái nghiệp vụ"
-              name="status"
-              options={[
-                { label: "Hoạt động", value: "active" },
-                { label: "Tạm dừng", value: "inactive" }
-              ]}
-              placeholder="Trạng thái"
-            />
-          </FormField>
-        </div>
-        <div className="account-dialog-actions org-department-actions business-unit-actions">
-          <button className="secondary-button" type="button" onClick={onClose}>
-            HỦY BỎ
-          </button>
-          <button className="primary-button" type="button" onClick={onClose}>
-            CẬP NHẬT
-          </button>
-        </div>
-      </form>
-    </ModalDialog>
-  );
-}
-
-function DepartmentTypeDialog({ onClose }: { onClose: () => void }) {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-
-  useEffect(() => {
-    dialogRef.current?.showModal();
-  }, []);
-
-  return (
-    <ModalDialog
-      className="department-type-dialog business-unit-dialog org-department-dialog org-department-dialog--quick"
-      onCloseRequest={onClose}
-      ref={dialogRef}
-      title="Tạo mới loại phòng ban"
-    >
-      <form className="account-dialog-form org-department-form business-unit-form" autoComplete="off">
-        <div className="account-dialog-grid org-department-form-grid business-unit-form-grid">
-          <FormField label={<>Tiêu đề <b aria-hidden="true">*</b></>} wide>
-            <FormInput name="title" required minLength={2} placeholder="Tiêu đề" autoComplete="off" />
-          </FormField>
-          <FormField label="Trạng thái" wide>
-            <FormSelect
-              ariaLabel="Chọn trạng thái"
-              menuLabel="Trạng thái loại phòng ban"
-              name="status"
-              options={[
-                { label: "Hoạt động", value: "active" },
-                { label: "Tạm dừng", value: "inactive" }
-              ]}
-              placeholder="Trạng thái"
-            />
-          </FormField>
-        </div>
-        <div className="account-dialog-actions org-department-actions business-unit-actions">
-          <button className="secondary-button" type="button" onClick={onClose}>
-            HỦY BỎ
-          </button>
-          <button className="primary-button" type="button" onClick={onClose}>
-            CẬP NHẬT
-          </button>
-        </div>
-      </form>
-    </ModalDialog>
-  );
-}
-
 export function UserQuickCreateMenu({
   fallbackMenuKeys,
   allowRequestOnBehalf = false,
@@ -411,8 +178,8 @@ export function UserQuickCreateMenu({
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isDepartmentDialogOpen, setIsDepartmentDialogOpen] = useState(false);
-  const [isBusinessDialogOpen, setIsBusinessDialogOpen] = useState(false);
-  const [isDepartmentTypeDialogOpen, setIsDepartmentTypeDialogOpen] = useState(false);
+  const [catalogKind, setCatalogKind] = useState<CatalogKind | null>(null);
+  const [notice, setNotice] = useState<PageNotice | null>(null);
   const [requestDialog, setRequestDialog] = useState<"self" | "on-behalf" | null>(null);
   const [onBehalfTypes, setOnBehalfTypes] = useState<string[]>([]);
   // LV-38: request types the company turned off.
@@ -549,7 +316,7 @@ export function UserQuickCreateMenu({
                       type="button"
                       onClick={() => {
                         setIsOpen(false);
-                        setIsBusinessDialogOpen(true);
+                        setCatalogKind("businessUnit");
                       }}
                     >
                       {item.label}
@@ -567,7 +334,7 @@ export function UserQuickCreateMenu({
                       type="button"
                       onClick={() => {
                         setIsOpen(false);
-                        setIsDepartmentTypeDialogOpen(true);
+                        setCatalogKind("departmentType");
                       }}
                     >
                       {item.label}
@@ -668,19 +435,23 @@ export function UserQuickCreateMenu({
       ) : null}
 
       {isDepartmentDialogOpen ? (
-        <DepartmentQuickCreateDialog
-          data={orgChartData}
-          onClose={(shouldRefresh = false) => {
+        <DepartmentDialog
+          departments={orgChartData?.departments ?? []}
+          catalogs={orgChartData?.catalogs ?? []}
+          employees={orgChartData?.employees ?? []}
+          mode="create"
+          onClose={() => {
             setIsDepartmentDialogOpen(false);
-
-            if (shouldRefresh) {
-              router.refresh();
-            }
+            router.refresh();
           }}
         />
       ) : null}
-      {isBusinessDialogOpen ? <BusinessUnitDialog onClose={() => setIsBusinessDialogOpen(false)} /> : null}
-      {isDepartmentTypeDialogOpen ? <DepartmentTypeDialog onClose={() => setIsDepartmentTypeDialogOpen(false)} /> : null}
+      {catalogKind ? <DepartmentCatalogDialog kind={catalogKind} onClose={() => setCatalogKind(null)} onSaved={() => {
+        setCatalogKind(null);
+        setNotice({ id: crypto.randomUUID(), tone: "success", text: "Đã tạo mới thành công" });
+        router.refresh();
+      }} /> : null}
+      {notice ? <PageToasts items={[notice]} /> : null}
       {requestDialog ? <RequestQuickCreateDialog hiddenSlugs={hiddenSlugs} onBehalfTypes={requestDialog === "on-behalf" ? onBehalfTypes : undefined} onClose={() => {
         setRequestDialog(null);
         triggerRef.current?.focus();

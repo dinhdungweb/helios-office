@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { EmployeeField, EmployeeFieldDefinition, EmployeeFieldValue } from "@/lib/employee-fields";
-import { isBlankProfileRow, newProfileRow } from "@/lib/employee-profile-custom";
+import { isBlankProfileRow, isTypedField, newProfileRow } from "@/lib/employee-profile-custom";
 import { Plus, X } from "@/lib/icons";
 import { EmployeeCustomValueInput } from "./employee-custom-value-input";
 import { EmployeeProfileUserInput } from "./employee-profile-user-input";
@@ -62,7 +62,7 @@ export function EmployeeProfileFieldInputs({fields, values, onChange, disabled, 
   return <div className={css.fields} onKeyDown={event => {
     if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "search") event.preventDefault();
   }}>
-    {fields.map(field => <div key={field.id} className={css.field} data-type={field.type} data-required={field.required}>
+    {fields.filter(isTypedField).map(field => <div key={field.id} className={css.field} data-type={field.type} data-required={field.required}>
       {!["monthyear","tableplus","user","users"].includes(field.type) &&
         <span className={css.label}>{field.name}{field.required && " *"}</span>}
       <ProfileControl field={field} value={values.find(row => row.fieldId === field.id)?.value}

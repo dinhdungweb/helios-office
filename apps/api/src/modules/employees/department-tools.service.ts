@@ -7,7 +7,7 @@ import type { AuthenticatedUser } from "../auth/auth.types";
 import { checkCatalogImport, readCatalogImportHistory, type CatalogImportBody } from "../employee-records/personnel-catalog";
 import {
   BUSINESS_UNITS, DEPARTMENT_IMPORT_FIELDS, DEPARTMENT_TYPES, PERMISSION_STRUCTURES, planDepartmentImport, REQUIRED_IMPORT_FIELDS,
-  type AutoCreateField
+  type AutoCreateField, type CatalogItem
 } from "./department-import";
 
 const PREFIX = "department.";
@@ -16,6 +16,7 @@ const IMPORT_ACTION = PREFIX + "import";
 const IMPORT_ENTITY = "DepartmentImport";
 const PAGE = 50;
 
+const named = { select: { id: true, name: true } } as const;
 type Snapshot = Record<string, unknown> | null;
 const snapshot = (value: Prisma.JsonValue | null): Snapshot => (value && typeof value === "object" && !Array.isArray(value) ? value : null);
 const text = (value: unknown) => (typeof value === "string" ? value : "");
@@ -67,8 +68,8 @@ export class DepartmentToolsService {
       ["Cấu trúc quyền", (value) => label(PERMISSION_STRUCTURES, value?.permissionStructure)],
       ["Đơn vị quản lý", (value) => (value?.isManagementUnit ? "Có" : "Không")],
       ["Phòng ban cha", (value) => text((value?.parent as Snapshot)?.name)],
-      ["Khối nghiệp vụ", (value) => label(BUSINESS_UNITS, value?.businessUnit)],
-      ["Loại phòng ban", (value) => label(DEPARTMENT_TYPES, value?.departmentType)],
+      ["Khối nghiệp vụ", (value) => text((value?.businessUnitItem as Snapshot)?.name) || label(BUSINESS_UNITS, value?.businessUnit)],
+      ["Loại phòng ban", (value) => text((value?.departmentTypeItem as Snapshot)?.name) || label(DEPARTMENT_TYPES, value?.departmentType)],
       ["Mô tả", (value) => text(value?.description)],
       ["Giám sát công việc", (value) => supervisors(value).map((id) => names.get(supervisorKey(id)) ?? "Đã xóa").join(", ")]
     ];
@@ -103,9 +104,14 @@ export class DepartmentToolsService {
         const existing = await tx.department.findMany({
           select: { id: true, code: true, name: true, parentId: true, businessUnit: true, departmentType: true, status: true }
         });
-        const { created, results } = planDepartmentImport(body.rows, cell, existing, body.autoCreate ?? [], randomUUID);
+        const catalogs = await tx.departmentCatalog.findMany({ select: { id: true, kind: true, name: true, active: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
+        const { created, createdCatalogs, results } = planDepartmentImport(body.rows, cell, existing, catalogs as CatalogItem[], body.autoCreate ?? [], randomUUID);
+        for (const data of createdCatalogs) {
+          await tx.departmentCatalog.create({ data: { ...data, createdById: account.id } });
+          await tx.auditLog.create({ data: { ...who, action: "department_catalog.create", entityType: "DepartmentCatalog", entityId: data.id, afterValue: { ...data, importJob: job } } });
+        }
         for (const data of created) {
-          const department = await tx.department.create({ data, include: { parent: { select: { id: true, name: true } } } });
+          const department = await tx.department.create({ data, include: { parent: named, businessUnitItem: named, departmentTypeItem: named } });
           await tx.auditLog.create({
             data: { ...who, action: PREFIX + "create", entityType: "Department", entityId: department.id, afterValue: JSON.parse(JSON.stringify({ ...department, importJob: job })) }
           });

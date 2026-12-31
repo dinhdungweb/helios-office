@@ -2,8 +2,8 @@ import { DepartmentCanvasBoard } from "@/components/admin/department-canvas-boar
 import { DepartmentDirectoryBoard } from "@/components/admin/department-directory-board";
 import { DaysOffSearch } from "@/components/attendance/days-off-search";
 import { UserFrame } from "@/components/user/user-frame";
-import { catalogOptions, PERMISSION_STRUCTURES } from "@/lib/department-directory";
-import { getOrgChartData } from "@/lib/org-chart-api";
+import { PERMISSION_STRUCTURES } from "@/lib/department-directory";
+import { getOrgChartData, type CatalogKind } from "@/lib/org-chart-api";
 
 type OrgChartSettingsPageProps = {
   searchParams?: Promise<{
@@ -21,7 +21,7 @@ export default async function OrgChartSettingsPage({ searchParams }: OrgChartSet
   const isChartView = firstParam(params?.view) === "chart";
   const data = await getOrgChartData();
 
-  const labels = (key: "businessUnit" | "departmentType") => catalogOptions(data.departments, key).map(({ label }) => label);
+  const labels = (wanted: CatalogKind) => [...new Set(data.catalogs.filter(({ kind }) => kind === wanted).map(({ name }) => name))];
   // The chart shows the whole company, so only the list has the search box.
   const search = isChartView ? undefined : <DaysOffSearch storage="departments" q={firstParam(params?.q)} fields={[
     { key: "managementUnit", title: "Đơn vị quản lý", options: ["Có", "Không"] },

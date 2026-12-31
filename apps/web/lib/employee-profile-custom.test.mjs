@@ -28,3 +28,9 @@ test("HR-35 retains partial rows for validation and meaningful defaults includin
   const entries = [row([draft,{result:null,examiner:"qa-2"}])];
   assert.deepEqual(profileCustomValues(fields,entries),entries);
 });
+
+test("HR-35 never sends a field the system fills from the department", () => {
+  const typed = {id:"note",type:"char",children:[]}, automatic = {id:"block",type:"department",children:[],autoDepartmentLevel:2};
+  const entry = fieldId => ({fieldId,fieldVersion:1,version:1,value:"x"});
+  assert.deepEqual(profileCustomValues([typed,automatic],[entry("note"),entry("block")]),[entry("note")]);
+});

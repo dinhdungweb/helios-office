@@ -334,7 +334,7 @@ export class PayrollCyclesService {
             calculationCipher: true, fieldNotesCipher: true, currency: true, updatedAt: true,
             employee: { select: {
               id: true, code: true, fullName: true,
-              department: { select: { id: true, name: true, businessUnit: true } },
+              department: { select: { id: true, name: true, businessUnit: true, businessUnitItem: { select: { name: true } } } },
               position: { select: { id: true, name: true } },
               jobTitle: { select: { id: true, name: true } }
             } }

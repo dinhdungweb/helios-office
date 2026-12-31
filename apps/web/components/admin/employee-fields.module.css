@@ -116,3 +116,4 @@
   .fieldsTable .nameButton{width:max-content;max-width:180px;white-space:normal;overflow-wrap:anywhere}
   .fieldsTable .empty{text-align:left!important;padding-block:var(--space-8)!important}
 }
+.autoNote{margin:0;color:var(--color-text-secondary);font-size:var(--font-size-sm);font-style:italic;line-height:1.5}

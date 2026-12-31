@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition, type CSSProperties } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -8,6 +8,8 @@ import { RowActions } from "@/components/attendance/days-off-ui";
 import { matches, readCriteria } from "@/components/attendance/days-off-search";
 import { AdminListFilter, nextSort, type ListSort } from "@/components/admin/admin-list-filter";
 import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
+import { DepartmentCatalogPanel } from "@/components/admin/department-catalog-panel";
+import { DepartmentConfirmDialog } from "@/components/admin/department-catalog-dialog";
 import { DepartmentDialog } from "@/components/admin/org-chart-settings-board";
 import { DepartmentBulkConfirmDialog } from "@/components/admin/department-bulk-confirm-dialog";
 import { DepartmentHistoryDrawer } from "@/components/admin/department-history-drawer";
@@ -15,9 +17,10 @@ import { ResponsiveToolbarActionMenu, type ResponsiveToolbarAction } from "@/com
 import { ContractExportMenu, type ExportSelection, type ExportSource } from "@/components/user/contract-export-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
-import { Clock, Export, GearSix, Network, PencilSimple, UploadSimple } from "@/lib/icons";
-import { BUSINESS_UNITS, catalogRows, DEPARTMENT_TYPES, directoryRows, PERMISSION_STRUCTURES, type DirectoryRow } from "@/lib/department-directory";
-import type { DepartmentRecord, OrgChartData } from "@/lib/org-chart-api";
+import { Clock, Export, GearSix, Network, PencilSimple, Refresh, UploadSimple } from "@/lib/icons";
+import { syncDepartmentEmployeesAction } from "@/lib/department-tools-actions";
+import { directoryRows, PERMISSION_STRUCTURES, type DirectoryRow } from "@/lib/department-directory";
+import type { CatalogKind, DepartmentRecord, OrgChartData } from "@/lib/org-chart-api";
 import filterCss from "@/components/admin/admin-list-filter.module.css";
 import css from "@/components/admin/department-tools.module.css";
 
@@ -47,8 +50,8 @@ function columnText(key: ColumnKey, department: DepartmentRecord) {
   switch (key) {
     case "title": return department.name;
     case "permissionStructure": return PERMISSION_STRUCTURES[department.permissionStructure];
-    case "departmentType": return DEPARTMENT_TYPES[department.departmentType ?? ""] ?? department.departmentType ?? "";
-    case "businessUnit": return BUSINESS_UNITS[department.businessUnit ?? ""] ?? department.businessUnit ?? "";
+    case "departmentType": return department.departmentTypeName ?? "";
+    case "businessUnit": return department.businessUnitName ?? "";
     case "createdAt": return day(department.createdAt);
     case "parent": return department.parentName ?? "";
     case "archivedBy": return department.archivedByName ?? "";
@@ -64,12 +67,24 @@ const exportFields = [
   ["parent", "Phòng ban cha", "department"], ["businessUnit", "Khối nghiệp vụ", "option"], ["departmentType", "Loại phòng ban", "option"],
   ["description", "Mô tả", "text"], ["structure", "Cấu trúc quyền", "enum"], ["level", "Cấp của phòng ban", "integer"], ["id", "ID", "char"], ["parentId", "ID phòng ban cha", "char"]
 ].map(([key, header, kind]) => ({ key, header, kind }));
-const exportSource: ExportSource = {
-  type: "departments", label: "phòng ban, chi nhánh", historyLabel: "Lịch sử export Phòng ban, chi nhánh", historyHref: exportsHref as Route,
-  progressHref: (job) => `${exportsHref}?ids=${encodeURIComponent(job)}` as Route,
-  preference: "/api/user-preferences/departments.export-fields", allParams: {}, needsIds: false,
-  loadFields: async () => ({ ok: true, data: exportFields }), fieldParam: (keys) => keys.join(",")
+const unitExportFields = [
+  ["name", "Tên nghiệp vụ", "char"], ["departments", "Phòng ban", "text"], ["status", "Trạng thái", "enum"], ["createdAt", "Ngày tạo", "date"], ["createdBy", "Người tạo", "char"]
+].map(([key, header, kind]) => ({ key, header, kind }));
+const typeExportFields = [
+  ["name", "Tiêu đề", "char"], ["status", "Trạng thái", "enum"], ["createdBy", "Người tạo", "char"], ["createdAt", "Ngày tạo", "date"], ["updatedBy", "Người sửa", "char"], ["updatedAt", "Ngày sửa", "date"]
+].map(([key, header, kind]) => ({ key, header, kind }));
+const exportSource = (type: string, title: string, fields: typeof exportFields): ExportSource => ({
+  type, label: title.toLocaleLowerCase("vi"), historyLabel: `Lịch sử export ${title}`, historyHref: `${exportsHref}?type=${type}` as Route,
+  progressHref: (job) => `${exportsHref}?type=${type}&ids=${encodeURIComponent(job)}` as Route,
+  preference: `/api/user-preferences/${type}.export-fields`, allParams: {}, needsIds: false,
+  loadFields: async () => ({ ok: true, data: fields }), fieldParam: (keys) => keys.join(",")
+});
+const departmentExport = exportSource("departments", "Phòng ban, chi nhánh", exportFields);
+const exportSources: Record<Tab, ExportSource> = {
+  departments: departmentExport, inactive: departmentExport,
+  business: exportSource("department-units", "Khối nghiệp vụ", unitExportFields), types: exportSource("department-types", "Loại phòng ban", typeExportFields)
 };
+const SYNC_NOTE = "Tính lại các trường tùy biến 'Tự lấy theo phòng ban của nhân sự' trên hồ sơ của toàn bộ nhân sự theo cơ cấu phòng ban hiện tại. Nên dùng sau khi thay đổi cơ cấu phòng ban. Tác vụ chạy nền, có thể mất vài phút. Bạn có muốn tiếp tục?";
 
 function removeQueryParam(pathname: string, params: URLSearchParams, key: string) {
   const nextParams = new URLSearchParams(params);
@@ -92,6 +107,8 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [exporting, setExporting] = useState<ExportSelection | null>(null);
   const [importMenu, setImportMenu] = useState<{ x: number; y: number } | null>(null);
+  const [confirmSync, setConfirmSync] = useState(false);
+  const [syncing, startSync] = useTransition();
   const [notice, setNotice] = useState<PageNotice | null>(null);
   const isCreating = searchParams.get("create") === "department";
 
@@ -120,20 +137,18 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
     return { active: directoryRows(active), inactive: inactive.map((department): DirectoryRow => ({ ...department, depth: 0, displayTitle: department.name, isRoot: false, hasChildren: false })) };
   }, [found, sort]);
   const catalogs = useMemo(() => {
-    const active = data.departments.filter(({ status }) => status === "active");
     const wanted = query.trim().toLocaleLowerCase("vi");
-    const rows = (key: "businessUnit" | "departmentType") => catalogRows(active, key).filter(({ label }) => label.toLocaleLowerCase("vi").includes(wanted));
+    const rows = (kind: CatalogKind) => data.catalogs.filter((item) => item.kind === kind && item.name.toLocaleLowerCase("vi").includes(wanted));
     return { business: rows("businessUnit"), types: rows("departmentType") };
-  }, [data.departments, query]);
+  }, [data.catalogs, query]);
 
   const listTab = tab === "inactive" ? "inactive" : "departments";
-  const isList = tab === "departments" || tab === "inactive";
   const rows = tab === "inactive" ? lists.inactive : lists.active;
   const columns = tabColumns[listTab].all.filter((key) => visible[listTab].has(key));
   const selectable = rows.filter((department) => department.permissionStructure !== "company").map(({ id }) => id);
   const chosen = selectable.filter((id) => selected.has(id));
   const allChosen = selectable.length > 0 && chosen.length === selectable.length;
-  const hasSelection = isList && chosen.length > 0;
+  const hasSelection = chosen.length > 0;
   const tabs: { count: number; key: Tab; label: string }[] = [
     { key: "departments", label: "Phòng ban, chi nhánh", count: lists.active.length },
     { key: "business", label: "Khối nghiệp vụ", count: catalogs.business.length },
@@ -166,9 +181,18 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
     setExporting({ left, top: bottom, params: { status: tab === "inactive" ? "archived" : "active", ...(ids.length ? { ids: ids.join(",") } : {}) } });
   };
 
+  const sync = () => startSync(async () => {
+    const result = await syncDepartmentEmployeesAction();
+    setConfirmSync(false);
+    if (!result.ok) say("error", result.error);
+    else if (result.data.fields) say("success", "Đang đồng bộ nhân sự. Tác vụ chạy nền, có thể mất vài phút.");
+    else say("info", "Chưa có trường tùy biến nào bật 'Tự lấy theo phòng ban của nhân sự' nên không có gì để đồng bộ.");
+  });
+
   const icon = { size: 16, weight: "duotone", "aria-hidden": true } as const;
   const actions: ResponsiveToolbarAction[] = [
     { key: "chart", href: "/admin/settings/org-chart?view=chart", icon: <Network {...icon} />, label: "Sơ đồ" },
+    { key: "sync", onClick: () => setConfirmSync(true), icon: <Refresh {...icon} />, label: "Đồng bộ nhân sự" },
     { key: "history", onClick: () => setHistoryOpen(true), icon: <Clock {...icon} />, label: "Lịch sử" },
     { key: "export", onClick: openExport, icon: <Export {...icon} />, label: "Export" },
     {
@@ -178,6 +202,14 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
     { key: "settings", href: "/admin/settings/system", icon: <GearSix {...icon} />, label: "Cài đặt" }
   ].filter(({ key }) => tab === "departments" || key === "settings" || (key === "export" && tab === "inactive"));
 
+  const tabList = <nav className="department-directory-tabs" aria-label="Nhóm danh sách phòng ban">
+    {tabs.map(({ key, label, count }) => (
+      <button className={tab === key ? "is-active" : undefined} key={key} type="button" onClick={() => { setTab(key); setSort(null); }}>
+        {label} ({count})
+      </button>
+    ))}
+  </nav>;
+
   return (
     <main className="admin-user-list-page department-directory-page" aria-label="Danh sách phòng ban">
       <PageToasts items={[
@@ -185,6 +217,12 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
         ...(notice ? [notice] : [])
       ]} />
 
+      {tab === "business" || tab === "types" ? <DepartmentCatalogPanel key={tab} kind={tab === "business" ? "businessUnit" : "departmentType"}
+        items={catalogs[tab]} searching={Boolean(query)} tabs={tabList} say={say}
+        onExport={(anchor, ids) => {
+          const { left, bottom } = anchor.getBoundingClientRect();
+          setExporting({ left, top: bottom, params: ids.length ? { ids: ids.join(",") } : {} });
+        }} /> : <>
       {hasSelection ? (
         <section className="department-directory-bulk-actions personnel-contract-bulk-actions" aria-label="Thao tác với phòng ban đã chọn">
           <button type="button" onClick={(event) => openExport(event.currentTarget)}>
@@ -194,37 +232,23 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
           {tab === "departments" ? <DepartmentBulkConfirmDialog departmentIds={chosen} mode="archive" onSuccess={completeBulkAction} /> : null}
           <DepartmentBulkConfirmDialog departmentIds={chosen} mode="delete" onSuccess={completeBulkAction} />
         </section>
-      ) : (
-        <nav className="department-directory-tabs" aria-label="Nhóm danh sách phòng ban">
-          {tabs.map(({ key, label, count }) => (
-            <button className={tab === key ? "is-active" : undefined} key={key} type="button" onClick={() => { setTab(key); setSort(null); }}>
-              {label} ({count})
-            </button>
-          ))}
-        </nav>
-      )}
+      ) : tabList}
 
       <section className="admin-user-toolbar department-directory-toolbar has-responsive-actions" aria-label="Công cụ danh sách phòng ban">
         <div className="admin-user-toolbar-left">
-          {isList ? <AdminListFilter label="Bộ lọc danh sách phòng ban" sort={sort} onSort={setSort}
+          <AdminListFilter label="Bộ lọc danh sách phòng ban" sort={sort} onSort={setSort}
             columns={tabColumns[listTab].all.map((key) => ({ key, label: columnLabels[key] }))}
             sortColumns={tabColumns[listTab].all.map((key) => ({ key, label: columnLabels[key] }))}
             visible={visible[listTab]} defaultVisible={tabColumns[listTab].shown}
-            onVisible={(next) => setVisible({ ...visible, [listTab]: next })} /> : null}
+            onVisible={(next) => setVisible({ ...visible, [listTab]: next })} />
           {hasSelection ? <span>Đã chọn <strong>{chosen.length}</strong> bản ghi</span>
-            : <ShownCount count={isList ? rows.length : catalogs[tab].length} />}
+            : <ShownCount count={rows.length} />}
         </div>
         {hasSelection ? null : <ResponsiveToolbarActionMenu ariaLabel="Mở menu thao tác phòng ban" actions={actions} />}
       </section>
 
       <div className="admin-user-table-shell department-directory-table-shell" tabIndex={0} aria-label="Bảng danh sách phòng ban có thể cuộn ngang">
-        {!isList ? <table className={`admin-user-table department-directory-table ${css.catalog}`}>
-          <thead><tr><th scope="col">{tab === "business" ? "Tên nghiệp vụ" : "Tiêu đề"}</th><th scope="col">Phòng ban</th></tr></thead>
-          <tbody>
-            {catalogs[tab].map(({ value, label, departments }) => <tr key={value}><th scope="row">{label}</th><td className={css.names}>{departments.join(", ") || "--"}</td></tr>)}
-            {catalogs[tab].length === 0 ? <EmptyRow span={2} /> : null}
-          </tbody>
-        </table> : <table className={`admin-user-table department-directory-table ${css.directory}`}>
+        <table className={`admin-user-table department-directory-table ${css.directory}`}>
           <thead>
             <tr>
               <th scope="col">
@@ -274,11 +298,13 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
             })}
             {rows.length === 0 ? <EmptyRow span={columns.length + 1} /> : null}
           </tbody>
-        </table>}
+        </table>
       </div>
+      </>}
 
       {historyOpen ? <DepartmentHistoryDrawer close={() => setHistoryOpen(false)} /> : null}
-      {exporting ? <ContractExportMenu source={exportSource} selection={exporting} close={() => setExporting(null)} /> : null}
+      {exporting ? <ContractExportMenu source={exportSources[tab]} selection={exporting} close={() => setExporting(null)} /> : null}
+      {confirmSync ? <DepartmentConfirmDialog pending={syncing} onClose={() => setConfirmSync(false)} onConfirm={sync}>{SYNC_NOTE}</DepartmentConfirmDialog> : null}
       {importMenu ? <RowActions {...importMenu} close={() => setImportMenu(null)}>
         <Link href={"/admin/settings/org-chart/import" as Route}>Import phòng ban, chi nhánh</Link>
         <Link href={"/admin/settings/org-chart/import?history=1" as Route}>Xem lịch sử import phòng ban, chi nhánh</Link>
@@ -293,6 +319,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
         key={editing.id}
         department={editing}
         departments={data.departments}
+        catalogs={data.catalogs}
         employees={data.employees}
         mode="edit"
         directory
@@ -301,6 +328,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
       {isCreating ? (
         <DepartmentDialog
           departments={data.departments}
+          catalogs={data.catalogs}
           employees={data.employees}
           mode="create"
           onClose={closeCreateDialog}

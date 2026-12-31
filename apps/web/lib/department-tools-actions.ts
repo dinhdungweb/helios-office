@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
+import type { CatalogKind } from "@/lib/org-chart-api";
 import type { SettingDifference } from "@/lib/personnel-category-types";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -15,12 +16,12 @@ export type DepartmentImportBatch = {
   fields: number[]; columns: string[]; rows?: { cells: string[]; error?: string; skipped?: number[] }[];
 };
 
-async function request<T>(path: string, body?: unknown): Promise<Result<T>> {
+async function request<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<Result<T>> {
   try {
     const token = await getSessionAccessToken();
     if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn, hãy đăng nhập lại." };
     const response = await fetch(getApiBaseUrl() + path, {
-      method: body === undefined ? "GET" : "POST",
+      method,
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store"
@@ -47,4 +48,25 @@ export async function importDepartmentsAction(body: { fields: number[]; columns:
   const result = await request<{ job: string; total: number; success: number }>("/departments/import", body);
   if (result.ok) revalidatePath("/admin/settings/org-chart");
   return result;
+}
+
+export type SavedDepartmentCatalog = { id: string; kind: CatalogKind; name: string; active: boolean };
+
+export async function saveDepartmentCatalogAction(kind: CatalogKind, values: { name: string; active: boolean }, id?: string) {
+  const result = id
+    ? await request<SavedDepartmentCatalog>("/departments/catalogs/" + encodeURIComponent(id), values, "PATCH")
+    : await request<SavedDepartmentCatalog>("/departments/catalogs", { kind, ...values });
+  if (result.ok) revalidatePath("/admin/settings/org-chart");
+  return result;
+}
+
+export async function deleteDepartmentCatalogsAction(ids: string[]) {
+  const result = await request<{ deleted: number }>("/departments/catalogs/delete", { ids });
+  if (result.ok) revalidatePath("/admin/settings/org-chart");
+  return result;
+}
+
+// `fields` is the number of profile fields taken from the department; nothing runs when there is none.
+export async function syncDepartmentEmployeesAction() {
+  return request<{ fields: number }>("/departments/sync-employees", {});
 }

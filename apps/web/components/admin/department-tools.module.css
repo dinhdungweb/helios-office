@@ -98,17 +98,24 @@
 .names {
   white-space: normal;
 }
+.more {
+  padding: 0;
+  color: var(--color-accent-primary);
+  font: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
 /* The shared table fixes the second and third columns; these lists have other columns. */
 table.catalog.catalog {
-  min-width: 640px;
+  min-width: 860px;
 }
-.catalog.catalog :is(th, td):first-child {
-  width: 32%;
-  padding-left: 16px;
-  text-align: left;
-}
-.catalog.catalog :is(th, td):nth-child(2) {
+.catalog.catalog :is(th, td):nth-child(n + 2) {
   width: auto;
+}
+.catalog.catalog tbody th {
+  text-align: left;
+  white-space: normal;
 }
 table.directory.directory :is(th, td):nth-child(3) {
   width: auto;

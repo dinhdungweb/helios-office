@@ -34,6 +34,7 @@ import { ProposalsModule } from "../modules/proposals/proposals.module";
 import { NotificationsModule } from "../modules/notifications/notifications.module";
 import { NotificationDeliveryService } from "../modules/notifications/notification-delivery.service";
 import { AttendanceRecalcProcessor } from "./attendance-recalc.processor";
+import { EmployeeSyncProcessor } from "./employee-sync.processor";
 import { AttendanceReminderScheduler } from "./attendance-reminder.scheduler";
 import { AttendanceRequestsLockScheduler } from "./attendance-requests-lock.scheduler";
 import { EmailProcessor } from "./email.processor";
@@ -96,7 +97,7 @@ import { EmployeeTerminationScheduler } from "./employee-termination.scheduler";
     ProfileChangesModule,
     ContractsModule
   ],
-  providers: [AttendanceDdnsScheduler, MailResendScheduler, AttendanceDailyScheduler, PayrollTemplateScheduler, PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, FileCleanupService, AttendanceReminderScheduler, AttendanceRequestsLockScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractWarningScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
+  providers: [AttendanceDdnsScheduler, MailResendScheduler, AttendanceDailyScheduler, PayrollTemplateScheduler, PayrollCalculationProcessor, AssignmentAutoAttendanceScheduler, AccountActivationScheduler, WorkerRuntime, RealtimeEmitter, NotificationDeliveryService, NotificationsProcessor, EmailProcessor, ImportExportProcessor, AttendanceRecalcProcessor, EmployeeSyncProcessor, FileCleanupService, AttendanceReminderScheduler, AttendanceRequestsLockScheduler, LeaveAccrualScheduler, ApprovalOverdueScheduler, PersonnelDecisionScheduler, EmployeeTerminationScheduler, ContractWarningScheduler, ContractExpiryScheduler, PayrollPayslipNoticeScheduler],
   exports: [WorkerRuntime]
 })
 export class WorkerModule {}

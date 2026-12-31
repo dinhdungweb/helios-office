@@ -4,9 +4,12 @@ export const REQUIRED_IMPORT_FIELDS = [7] as const;
 const [CODE, NAME, MANAGEMENT, PARENT, UNIT, TYPE, DESCRIPTION, STRUCTURE] = [0, 1, 2, 3, 4, 5, 6, 7];
 
 export const PERMISSION_STRUCTURES: Record<string, string> = { company: "Công ty", branch: "Chi nhánh công ty", department: "Phòng ban" };
+// The catalog rows HOFF started with. Contracts and timesheets recognise branches and divisions by these ids.
 export const BUSINESS_UNITS: Record<string, string> = { business: "Khối kinh doanh", operations: "Khối vận hành", accounting: "Khối kế toán", people: "Khối nhân sự" };
 export const DEPARTMENT_TYPES: Record<string, string> = { department: "Phòng ban", branch: "Chi nhánh", team: "Nhóm", division: "Khối" };
 export type AutoCreateField = "businessUnit" | "departmentType";
+
+export type CatalogItem = { id: string; kind: AutoCreateField; name: string; active: boolean };
 
 export type KnownDepartment = { id: string; code: string; name: string; parentId: string | null; businessUnit: string | null; departmentType: string | null; status: string };
 export type ImportedDepartment = {
@@ -18,12 +21,15 @@ export type ImportRowResult = { cells: string[]; error?: string; skipped?: numbe
 
 const same = (text: string) => text.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("vi");
 
-function catalogValue(text: string, labels: Record<string, string>, used: Iterable<string | null>) {
+function catalogValue(text: string, labels: Record<string, string>) {
   const wanted = same(text);
-  const known = Object.entries(labels).find(([key, label]) => same(label) === wanted || key === wanted);
-  if (known) return known[0];
-  for (const value of used) if (value && same(value) === wanted) return value;
-  return null;
+  return Object.entries(labels).find(([key, label]) => same(label) === wanted || key === wanted)?.[0] ?? null;
+}
+
+// A deleted built-in choice that is added again takes back its id, so branches and divisions are recognised again.
+export function catalogId(kind: AutoCreateField, name: string, taken: { has(id: string): boolean }, newId: () => string) {
+  const id = Object.entries(kind === "businessUnit" ? BUSINESS_UNITS : DEPARTMENT_TYPES).find(([, label]) => same(label) === same(name))?.[0];
+  return id && !taken.has(id) ? id : newId();
 }
 
 // "Công ty ABC||Chi nhánh Hà Nội||Phòng hành chính": the last name, under the names before it.
@@ -49,6 +55,7 @@ export function planDepartmentImport(
   rows: { cells: string[] }[],
   cell: (row: { cells: string[] }, field: number) => string,
   existing: KnownDepartment[],
+  catalogs: CatalogItem[],
   autoCreate: AutoCreateField[],
   newId: () => string
 ) {
@@ -63,6 +70,8 @@ export function planDepartmentImport(
     return code;
   };
   const created: ImportedDepartment[] = [];
+  const items = [...catalogs];
+  const createdCatalogs: CatalogItem[] = [];
 
   const results = rows.map((row): ImportRowResult => {
     const { cells } = row;
@@ -81,30 +90,40 @@ export function planDepartmentImport(
       if (value === null) skipped.push(field);
       return value;
     };
-    const catalog = (field: number, key: AutoCreateField, labels: Record<string, string>) =>
-      read(field, (text) => catalogValue(text, labels, known.map((department) => department[key])) ?? (autoCreate.includes(key) ? text : null));
+    const catalog = (field: number, kind: AutoCreateField) => read(field, (text) => {
+      const found = items.find((item) => item.active && item.kind === kind && same(item.name) === same(text));
+      return found?.id ?? (autoCreate.includes(kind) && text.length <= 200 ? { create: text, kind } : null);
+    });
 
-    const structure = read(STRUCTURE, (text) => catalogValue(text, PERMISSION_STRUCTURES, []));
+    const structure = read(STRUCTURE, (text) => catalogValue(text, PERMISSION_STRUCTURES));
     const parent = read(PARENT, (text) => findParent(text, known));
     const management = read(MANAGEMENT, (text) => {
       const value = same(text);
       if (["có", "1", "x", "đơn vị quản lý"].includes(value)) return true;
       return ["không", "0"].includes(value) ? false : null;
     });
-    const businessUnit = catalog(UNIT, "businessUnit", BUSINESS_UNITS);
-    const departmentType = catalog(TYPE, "departmentType", DEPARTMENT_TYPES);
+    const businessUnit = catalog(UNIT, "businessUnit");
+    const departmentType = catalog(TYPE, "departmentType");
     if (parent && known.some((department) => department.parentId === parent.id && department.name === name)) {
       return { cells, error: "Tên phòng ban đã tồn tại trong phòng ban cha" };
     }
 
+    // Only a row that is really created adds its unit and type.
+    const catalogItem = (value: typeof businessUnit) => {
+      if (value === null || typeof value === "string") return value;
+      const item: CatalogItem = { id: catalogId(value.kind, value.create, new Set(items.map(({ id }) => id)), newId), kind: value.kind, name: value.create, active: true };
+      items.push(item);
+      createdCatalogs.push(item);
+      return item.id;
+    };
     const department: ImportedDepartment = {
       id: newId(), code: code || nextCode(), name, parentId: parent?.id ?? null, permissionStructure: structure ?? "department",
-      businessUnit, departmentType, description: cell(row, DESCRIPTION) || null, isManagementUnit: management ?? false
+      businessUnit: catalogItem(businessUnit), departmentType: catalogItem(departmentType), description: cell(row, DESCRIPTION) || null, isManagementUnit: management ?? false
     };
     codes.add(department.code);
     known.push({ ...department, status: "active" });
     created.push(department);
     return skipped.length ? { cells, skipped: skipped.sort((left, right) => left - right) } : { cells };
   });
-  return { created, results };
+  return { created, createdCatalogs, results };
 }

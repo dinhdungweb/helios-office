@@ -1,3 +1,4 @@
+import { fillAutoDepartmentFields, isAutoDepartmentField } from "../employee-fields/auto-department-fields";
 import {receiptConfig,receiptMappings,receiptKey,type ReceiptConfig} from "./receipt-config";
 import { ProfileImageImport, imageFields, selectProfileImages } from "./profile-import-images";
 import type { SheetImage } from "../../common/import-export/sheet-images";
@@ -36,7 +37,8 @@ const baseFields: MappingField[] = [
   { key: "attendanceCode", label: "Mã chấm công" }
 ];
 // HR-35: every type Trial exports is importable except file links (see employee-import-custom-cells).
-const importable = (field: EmployeeFieldView) => field.active && employeeFieldImportable(field);
+const writable = (field: EmployeeFieldView) => field.active && !isAutoDepartmentField(field);
+const importable = (field: EmployeeFieldView) => writable(field) && employeeFieldImportable(field);
 const aad = (context: TransferContext, row: number) => ({ table: "ImportJob", column: `${context.jobId}/${context.accountId}/${row}/employee_mapped` });
 type SealedRow = { sealed: string };
 type Payload = {
@@ -102,13 +104,13 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     if (!catalog.canWriteValues) throw new ForbiddenException("Cần quyền sửa hồ sơ nhạy cảm.");
     const profileRights=await importRights(this.scopes,user,mapping.mapping.map(pair=>pair.field));
     const config=await this.receiptSettings(this.prisma);
-    return { ...mapping,receiptConfig:config,...(input.supplementOnly===true?{supplementOnly:true}:{}),imageFields:this.receiptImages(config),skipImageConflicts:input.skipImageConflicts===true, profileRights, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(field => field.active).map(field => ({ id: field.id, version: field.version })) };
+    return { ...mapping,receiptConfig:config,...(input.supplementOnly===true?{supplementOnly:true}:{}),imageFields:this.receiptImages(config),skipImageConflicts:input.skipImageConflicts===true, profileRights, autoCreate, mode: input.mode, sensitiveScope, fieldVersions: catalog.items.filter(writable).map(field => ({ id: field.id, version: field.version })) };
   }
 
   async validate(rows: SheetRow[], context: TransferContext): Promise<RowValidation<SealedRow>[]> {
     if (!context.jobId) throw new BadRequestException("Thiếu phiên import.");
     const access = await this.access(context);
-    const definitions = (await this.fields.list(access.user)).items.filter(field => field.active);
+    const definitions = (await this.fields.list(access.user)).items.filter(writable);
     this.checkDefinitions(context, definitions);
     const config=await this.receiptSettings(this.prisma,context);
     const acceptedImages=this.receiptImages(config);
@@ -221,7 +223,7 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
     const access = await this.access(context);
     // Recheck view rights on every poll and after permission revocation. No
     // ciphertext, unmapped custom values or other employees are returned.
-    const definitions = (await this.fields.list(access.user)).items.filter(field => field.active);
+    const definitions = (await this.fields.list(access.user)).items.filter(writable);
     const payloads = rows.map(row => ({ row: row.row, payload: this.open(row, context) }));
     const shown = definitions.filter(field => payloads.some(({ payload }) => Object.hasOwn(payload.preview, `custom:${field.id}`)));
     const references = await this.fields.importReferences(access.user, referenceTypesOf(shown)) as ImportReferences;
@@ -251,7 +253,7 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
         await tx.$queryRaw`SELECT "id" FROM "EmployeeField" ORDER BY "id" FOR SHARE`;
         await tx.$queryRaw`SELECT pg_advisory_xact_lock_shared(46281226)::text`;
         await this.receiptSettings(tx,context);
-        this.checkDefinitions(context, (await tx.employeeField.findMany({ where: { active: true } })).map(field => this.fields.decode(field)));
+        this.checkDefinitions(context, (await tx.employeeField.findMany({ where: { active: true } })).map(field => this.fields.decode(field)).filter(writable));
         const ids = payloads.flatMap(({ payload }) => payload.employeeId ? [payload.employeeId] : []).sort();
         if (ids.length) await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Employee" WHERE "id" IN (${Prisma.join(ids)}) ORDER BY "id" FOR UPDATE`);
         const catalogs = await this.catalogs(tx);
@@ -287,6 +289,7 @@ export class EmployeeMappedImportHandler implements ImportHandler<SealedRow>, On
             await this.writer.write(tx,access.user,employee,extra.cells,verified);
           }
           if (!supplement) await this.fields.applyImportedValues(tx, access.user, employee.id, employee.departmentId, payload.custom, !current);
+          if (current?.departmentId !== employee.departmentId) await fillAutoDepartmentFields(tx, this.pii, [employee.id]);
           const historyContext = { sourceType: "profile" as const, sourceId: employee.id, createdById: access.user.account!.employeeId };
           if (current) await recordTermsChange(tx, employee.id, current, employee, { ...historyContext, effectiveDate: companyDay().toISOString().slice(0, 10) });
           else await writeWorkHistory(tx, { ...historyContext, employeeId: employee.id, kind: "hire", title: "Tiếp nhận nhân sự", effectiveDate: employee.startDate.toISOString().slice(0, 10), after: { ...await termsOf(tx, employee) } });

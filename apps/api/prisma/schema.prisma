@@ -555,7 +555,28 @@ model Department {
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
+  // HR-09: departmentType and businessUnit hold catalog ids. Deleting a catalog row empties them, as on 1Office.
+  departmentTypeItem  DepartmentCatalog? @relation("DepartmentTypeItem", fields: [departmentType], references: [id], onDelete: SetNull)
+  businessUnitItem    DepartmentCatalog? @relation("BusinessUnitItem", fields: [businessUnit], references: [id], onDelete: SetNull)
+
   @@unique([parentId, name])
+}
+
+// HR-09: "Khối nghiệp vụ" (kind businessUnit) and "Loại phòng ban" (kind departmentType).
+model DepartmentCatalog {
+  id          String       @id @default(uuid())
+  kind        String
+  name        String
+  active      Boolean      @default(true)
+  createdById String?
+  updatedById String?
+  createdAt   DateTime     @default(now())
+  // Empty until the first edit.
+  updatedAt   DateTime?
+  typeOf      Department[] @relation("DepartmentTypeItem")
+  unitOf      Department[] @relation("BusinessUnitItem")
+
+  @@index([kind, createdAt])
 }
 
 enum ShiftType {

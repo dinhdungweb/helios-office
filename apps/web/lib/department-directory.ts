@@ -1,24 +1,11 @@
-import type { DepartmentRecord } from "./org-chart-api";
+import type { CatalogKind, DepartmentCatalogItem, DepartmentRecord } from "./org-chart-api";
 
 // HR-09: labels and rows of the Phòng ban page, following 1Office Trial's admin-department.
 export const PERMISSION_STRUCTURES: Record<string, string> = { company: "Công ty", branch: "Chi nhánh công ty", department: "Phòng ban" };
-export const BUSINESS_UNITS: Record<string, string> = { business: "Khối kinh doanh", operations: "Khối vận hành", accounting: "Khối kế toán", people: "Khối nhân sự" };
-export const DEPARTMENT_TYPES: Record<string, string> = { department: "Phòng ban", branch: "Chi nhánh", team: "Nhóm", division: "Khối" };
 
-type CatalogKey = "businessUnit" | "departmentType";
-type CatalogSource = Pick<DepartmentRecord, "name" | CatalogKey>;
-
-// The built-in choices plus the ones departments already use, which an import may have added.
-export function catalogOptions(departments: Pick<DepartmentRecord, CatalogKey>[], key: CatalogKey) {
-  const labels = key === "businessUnit" ? BUSINESS_UNITS : DEPARTMENT_TYPES;
-  const used = departments.map((department) => department[key]).filter((value): value is string => Boolean(value));
-  return [...new Set([...Object.keys(labels), ...used])].map((value) => ({ value, label: labels[value] ?? value }));
-}
-
-export function catalogRows(departments: CatalogSource[], key: CatalogKey) {
-  return catalogOptions(departments, key).map(({ value, label }) => ({
-    value, label, departments: departments.filter((department) => department[key] === value).map(({ name }) => name)
-  }));
+// Choices of a department form: the active rows, oldest first, plus the one the department already has.
+export function catalogOptions(catalogs: Pick<DepartmentCatalogItem, "id" | "kind" | "name" | "active">[], kind: CatalogKind, selected?: string | null) {
+  return catalogs.filter((item) => item.kind === kind && (item.active || item.id === selected)).map(({ id, name }) => ({ value: id, label: name })).reverse();
 }
 
 export type DirectoryRow = DepartmentRecord & { depth: number; displayTitle: string; isRoot: boolean; hasChildren: boolean };
