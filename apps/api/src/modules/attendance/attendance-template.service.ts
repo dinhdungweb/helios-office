@@ -36,7 +36,7 @@ import {canReadEmployeeCustomFields} from "../employee-fields/employee-field-acc
 import {Inject,Optional} from "@nestjs/common";
 import {EmployeeFieldsService} from "../employee-fields/employee-fields.service";
 import {cleanTemplateNote} from "./attendance-template-note";
-import {automaticReportUnits} from "./automatic-report-units";
+import {automaticReportUnits, explainedShiftFigures} from "./automatic-report-units";
 import {templateCalculatedCore} from "./attendance-template-calculated-core";
 import { attendanceTemplateViewerWhere, visibleAttendanceTemplates } from "./attendance-template-access";
 import { BadRequestException,ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
@@ -860,6 +860,7 @@ export class AttendanceTemplateService {
       const calculated=evaluate(cycle,true);
       if(standard?.issue)calculated.issues.push(standard.issue);
       const overtimeIssues:string[]=[];
+      const correctedHours = new Map<string, number>();
       const displayedCells=cells.map(cell=>{
         const output=calculated.days.find(day=>day.date===cell.date);
         const visibleValues=Object.fromEntries(formulaColumns.filter(column=>column.scope!=="MONTH").map(column=>[column.scope+"!"+column.key,output?.columns?.[column.scope+"!"+column.key]??null]));
@@ -867,10 +868,15 @@ export class AttendanceTemplateService {
         const info=source&&cell.result?dayShiftInfo(source):null;
         const approved=cell.result?.overtimeMinutes??0;
         const customWork=useCalculated;
+        // A default board otherwise reads hundredths from AttendanceDay. Only
+        // project an explained shift on the display path, after formulas ran.
+        const corrected = !customWork && source && cell.result ? explainedShiftFigures(source) : undefined;
+        if (corrected) correctedHours.set(cell.date, corrected.hours);
+        const result = corrected && cell.result ? { ...cell.result, workUnits: corrected.units } : cell.result;
         const computed=(key:string)=>typeof output?.values?.[key]==="number"?output.values[key] as number:null;
         const computedOvertime=computed("CAL_WORKDAY_OVERTIME");
         const computedWork=computed("CAL_WORKDAY");
-        const units=customWork?(computedWork===null||computedOvertime===null?null:computedWork-computedOvertime):cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null;
+        const units=customWork?(computedWork===null||computedOvertime===null?null:computedWork-computedOvertime):result?result.workUnits+result.paidLeaveUnits:null;
         const overtimeUnits=customWork?computedOvertime:0;
         const limit=dailyOvertimeLimit(template.overtimeDailyLimit,info?.minutes??0);
         if(approved>0&&template.overtimeDailyLimit&&template.overtimeDailyLimit!=="default"){
@@ -881,15 +887,18 @@ export class AttendanceTemplateService {
         const calculatedTime=computed("CAL_"+unit),calculatedOvertime=computed("CAL_"+unit+"_OVERTIME");
         const minutes=customWork?calculatedTime===null||calculatedOvertime===null?null:(calculatedTime-calculatedOvertime)*scale:cell.result?.workedMinutes??0;
         const overtimeMinutes=customWork?calculatedOvertime===null?null:calculatedOvertime*scale:approved;
-        const displayValue=cell.result&&(!customWork||display.startsWith("work")||minutes!==null&&overtimeMinutes!==null)?templateDisplayCell(display,units,minutes??0,overtimeMinutes??0,overtimeUnits):null;
-        const personalDisplayValue=cell.result?templateDisplayCell(personalDisplay,units,minutes??0,overtimeMinutes??0,overtimeUnits):null;
+        const renderValue = (mode: typeof display) => corrected && mode.startsWith("hours")
+          ? corrected.hours : templateDisplayCell(mode, units, minutes ?? 0, overtimeMinutes ?? 0, overtimeUnits);
+        const displayValue=cell.result&&(!customWork||display.startsWith("work")||minutes!==null&&overtimeMinutes!==null)?renderValue(display):null;
+        const personalDisplayValue=cell.result?renderValue(personalDisplay):null;
         const penalties = cell.result && !allFormulaColumns && query.shared !== "1"
           ? dayPenalties(output?.columns) : undefined;
         // Keep the shift figures distinct from the day totals. A formula may include
         // overtime, holidays or missions, even when the selected display omits them.
-        const shiftFigures = customWork && cell.result && !allFormulaColumns && query.shared !== "1"
-          ? { units: computed("CAL_WORKDAY_SHIFT"), hours: computed("CAL_WORKHOUR_SHIFT") } : undefined;
-        return {...cell,shiftFigures,penalties,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),CAL_WORKDAY:customWork?computedWork:cell.result?cell.result.workUnits+cell.result.paidLeaveUnits:null},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
+        const shiftFigures = cell.result && !allFormulaColumns && query.shared !== "1"
+          ? customWork ? { units: computed("CAL_WORKDAY_SHIFT"), hours: computed("CAL_WORKHOUR_SHIFT") } : corrected
+          : undefined;
+        return {...cell,result,shiftFigures,penalties,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),...(corrected ? { CAL_WORKHOUR: corrected.hours } : {}),CAL_WORKDAY:customWork?computedWork:units},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
       });
       const sum=(get:(cell:typeof displayedCells[number])=>number)=>Math.round(displayedCells.reduce((value,cell)=>value+get(cell),0)*100)/100;
       const path=templateDepartmentPath(rowDepartment.id,departments);
@@ -902,6 +911,11 @@ export class AttendanceTemplateService {
         const monthNumber=(key:string)=>typeof calculated.month[key]==="number"?calculated.month[key] as number:null;
         Object.assign(aggregates,{workUnits:monthlyWorkUnits(calculated.month,"SHIFT"),workedHours:monthNumber("CAL_WORKHOUR"),overtimeHours:monthNumber("CAL_WORKHOUR_OVERTIME"),overtimeUnits:monthNumber("CAL_WORKDAY_OVERTIME"),mealUnits:monthNumber("CAL_MEALDAY")});
       }
+      if (correctedHours.size) {
+        const units = templateRound(displayedCells.reduce((sum, cell) => sum + (cell.result?.workUnits ?? 0), 0));
+        const hours = displayedCells.reduce((sum, cell) => sum + (correctedHours.get(cell.date) ?? (cell.result?.workedMinutes ?? 0) / 60), 0);
+        Object.assign(aggregates, { workUnits: units, actualUnits: units, workedHours: Number(hours.toFixed(4)) });
+      }
       const mealTotals={shift:displayedCells.some(cell=>cell.meal&&cell.meal.shift===null)?null:sum(cell=>cell.meal?.shift??0),overtime:displayedCells.some(cell=>cell.meal&&cell.meal.overtime===null)?null:sum(cell=>cell.meal?.overtime??0),total:aggregates.mealUnits};
       const formulaValues=Object.fromEntries(formulaColumns.filter(column=>column.scope==="MONTH").map(column=>[column.key,calculated.month[column.key]??null]));
       const formulaTotals=Object.fromEntries(formulaColumns.map(column=>[column.scope+"!"+column.key,calculated.columnTotals[column.scope+"!"+column.key]??null]));
@@ -909,7 +923,7 @@ export class AttendanceTemplateService {
         const minutes=annual.get(employee.id+":"+year)??0;
         if(minutes>template.overtimeAnnualLimit*60)overtimeIssues.push(year+": "+Number((minutes/60).toFixed(2))+" giờ tăng ca đã tính đến kỳ, vượt ngưỡng "+template.overtimeAnnualLimit+" giờ.");
       }
-      const totalUnits=useCalculated?typeof calculated.month.CAL_WORKDAY==="number"?calculated.month.CAL_WORKDAY:null:templateRound(cells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0));
+      const totalUnits=useCalculated?typeof calculated.month.CAL_WORKDAY==="number"?calculated.month.CAL_WORKDAY:null:templateRound(displayedCells.reduce((sum,x)=>sum+(x.result?x.result.workUnits+x.result.paidLeaveUnits:0),0));
       // A board without formulas shows the recorded totals, so its list starts from the same two.
       const figure=!withStatistics?undefined:useCalculated?calculated.figure:evaluate(cycle,false,inputsFor(true)).figure;
       const recorded:Record<string,number|null>=useCalculated?{}:{CAL_WORKDAY:totalUnits,CAL_WORKHOUR:aggregates.workedHours};
@@ -919,7 +933,7 @@ export class AttendanceTemplateService {
         calculated.month, calculated.columnTotals, comp,
         segment ? leave?.periodFor(employee.id, segment.from, segment.to) : leave?.periods.get(employee.id),
         columns.includes("daysOff") ? (leave?.reasons ?? []).map(reason => ({ label: reason.symbol, value: leaveUnits(reason.code) })) : []);
-      return {segment,summary,statistics,calculatedCore:{...templateCalculatedCore(calculated.month),CAL_WORKDAY:totalUnits===null?null:templateRound(totalUnits)},employee:{id:employee.id,code:employee.code,fullName:employee.fullName,department:{id:rowDepartment.id,name:rowDepartment.name},position:rowPosition,jobTitle:rowJobTitle},departmentDetail:[departments.find(d=>d.id===rowDepartment.id)?.code,rowDepartment.name].filter(Boolean).join(" · "),company:path.find(d=>d.permissionStructure==="company")?.name??null,branch:[...path].reverse().find(d=>d.permissionStructure==="branch")?.name??null,workplace:workplaceId?workplaceNames.get(workplaceId)??null:null,departmentParent:path.length>1?path[path.length-2].name:"",departmentFull:path.map(department=>department.name).join(" / "),cells:displayedCells,aggregates,mealTotals,formulaValues,formulaTotals,formulaIssues:calculated.issues,overtimeIssues,totalUnits:totalUnits===null?null:templateRound(totalUnits)};
+      return {segment,summary,statistics,calculatedCore:{...templateCalculatedCore(calculated.month),...(correctedHours.size ? { CAL_WORKHOUR: aggregates.workedHours } : {}),CAL_WORKDAY:totalUnits===null?null:templateRound(totalUnits)},employee:{id:employee.id,code:employee.code,fullName:employee.fullName,department:{id:rowDepartment.id,name:rowDepartment.name},position:rowPosition,jobTitle:rowJobTitle},departmentDetail:[departments.find(d=>d.id===rowDepartment.id)?.code,rowDepartment.name].filter(Boolean).join(" · "),company:path.find(d=>d.permissionStructure==="company")?.name??null,branch:[...path].reverse().find(d=>d.permissionStructure==="branch")?.name??null,workplace:workplaceId?workplaceNames.get(workplaceId)??null:null,departmentParent:path.length>1?path[path.length-2].name:"",departmentFull:path.map(department=>department.name).join(" / "),cells:displayedCells,aggregates,mealTotals,formulaValues,formulaTotals,formulaIssues:calculated.issues,overtimeIssues,totalUnits:totalUnits===null?null:templateRound(totalUnits)};
       }};
       });
       const cycle:Record<string,number|null>={};

@@ -128,6 +128,9 @@ export class AttendanceAdjustmentsService {
     const names = new Map([...accounts.map((account) => [account.id, account.displayName] as const), ...people.map((person) => [person.id, person.fullName] as const)]);
 
     const { policySnapshot, workUnits, paidLeaveUnits, workDate, ...rest } = day;
+    // A correction supplies one or both times but never sets manual punches.
+    const showTimes = (item: typeof adjustments[number]) => item.punchesSet ||
+      (item.type === "explanation" && item.revokedAt === null && !!item.sourceRequestId);
     return {
       ...rest,
       workDate: isoDate(workDate),
@@ -142,8 +145,8 @@ export class AttendanceAdjustmentsService {
         sourceRequestId: item.sourceRequestId,
         paid: item.paid,
         requestWindow: item.type !== "manual" && item.checkIn && item.checkOut ? { from: item.checkIn, to: item.checkOut } : null,
-        checkIn: item.punchesSet ? item.checkIn : undefined,
-        checkOut: item.punchesSet ? item.checkOut : undefined,
+        checkIn: showTimes(item) ? item.checkIn : undefined,
+        checkOut: showTimes(item) ? item.checkOut : undefined,
         punchesSet: item.punchesSet,
         workUnits: item.workUnits === null ? null : Number(item.workUnits),
         status: item.status,

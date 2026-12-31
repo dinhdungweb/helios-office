@@ -160,6 +160,22 @@ describe("AttendanceAdjustmentsService (AT-15)", () => {
     await expect(setup({ day: null }).service.detail(user, "outside-scope")).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it("returns approved explanation times without adding requests to the raw clock log", async () => {
+    const { service, prisma } = setup();
+    const correction = { id: "a1", type: "explanation", sourceRequestId: "req", punchesSet: false,
+      checkIn: storedDay.checkIn, checkOut: storedDay.checkOut, workUnits: null, revokedAt: null };
+    prisma.attendanceAdjustment.findMany.mockResolvedValue([
+      correction, { ...correction, id: "a2", revokedAt: new Date() }, { ...correction, id: "a3", type: "absence" },
+    ]);
+    const detail = await service.detail(user, "day-1");
+    expect(detail.punches).toHaveLength(0);
+    expect(detail.adjustments[0]).toMatchObject({ checkIn: storedDay.checkIn, checkOut: storedDay.checkOut, punchesSet: false });
+    for (const item of detail.adjustments.slice(1)) {
+      expect(item.checkIn).toBeUndefined();
+      expect(item.checkOut).toBeUndefined();
+    }
+  });
+
   it("shows the day with its punches and the change history with names", async () => {
     const { service, prisma } = setup();
     prisma.attendanceAdjustment.findMany.mockResolvedValue([

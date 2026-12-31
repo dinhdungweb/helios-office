@@ -4,6 +4,24 @@ import type { TemplateReport } from "./attendance-template-types";
 export type DayReportCell = Pick<TemplateReport["items"][number]["cells"][number],
   "result" | "calculatedCore" | "shiftFigures" | "meal">;
 
+// Only the read-only day view combines approved request times and original logs.
+export function dayPunches(detail: Pick<AttendanceDayDetail, "punches" | "adjustments">) {
+  const punches = [...detail.punches];
+  const seen = new Set(punches.map(row => Date.parse(row.punchTime)));
+  for (const item of detail.adjustments) {
+    if (!item.active || item.type !== "explanation" || !item.sourceRequestId) continue;
+    for (const [direction, punchTime] of [["in", item.checkIn], ["out", item.checkOut]] as const) {
+      if (!punchTime) continue;
+      const instant = Date.parse(punchTime);
+      if (!Number.isFinite(instant) || seen.has(instant)) continue;
+      seen.add(instant);
+      punches.push({ punchTime, direction, source: "request", deviceId: null, verifyType: null,
+        clientDeviceName: null, locationName: null, photoFileId: null });
+    }
+  }
+  return punches.sort((a, b) => Date.parse(a.punchTime) - Date.parse(b.punchTime));
+}
+
 // The displayed cell may be in hours, minutes or units, with or without overtime.
 // The popup always reads the actual daily outputs, including user-defined formulas.
 export function dayFigures(day: Pick<AttendanceDayDetail, "workUnits" | "workedMinutes" | "overtimeMinutes">,

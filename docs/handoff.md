@@ -1,3 +1,7 @@
+## 01/01/2027 · AT-22 / AT-15 / AT-27 / AT-18 / LV-20 · Thiếu cả hai chốt
+
+[Đơn 328 trên Trial](test-reports/2027-01-01-at22-both-punches.md) chỉ có hiệu lực sau duyệt đủ. Đã đối chiếu trên Chrome, thử API, bảng mặc định, công thức riêng và tệp tính công. Dùng số đo ca gốc để khớp độ chính xác của Excel với ngày giải trình trên bảng mặc định. Không tự thêm log gốc, không thay công thức lương phạt hay sửa kỳ đã chốt. Không cần migration mới. Đã hoàn duyệt đơn 328 và lịch 1107, xác minh dữ liệu về ban đầu.
+
 ## 31/12/2026 · AT-22 / LV-20 / AT-27 / AT-18 · Đơn bổ sung chốt
 
 [Đối chiếu bảng 553](test-reports/2026-12-31-at22-missing-punch-request.md) trên Chrome HELIOSOFFICIAL với hai đơn QA 326, 327 và lịch 1106. HOFF giữ chiều Vào, Ra, đếm chốt quên sau duyệt theo ca, tách số lần khỏi tiền phạt và xếp nhật ký Excel theo giờ. Không cần migration mới. Giữ nguyên công thức riêng của công ty và dữ liệu công đã lưu. Đã hoàn duyệt cả ba bản ghi, 95 ô khớp lại. Chỉ xóa vĩnh viễn đúng hai đơn, hai chốt gốc thử và lịch khi đã được xác nhận.

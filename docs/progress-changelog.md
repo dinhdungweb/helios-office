@@ -1,3 +1,8 @@
+## 01/01/2027 · AT-22 / AT-15 / AT-27 / AT-18 / LV-20 · Giải trình cả hai chốt cùng ngày
+
+- Trên Chrome HELIOSOFFICIAL, đã mở bảng 553 của 1Office Trial với lịch 1107 và đơn 328. Trước khi hoàn tất hai bước duyệt vẫn vắng, sau duyệt có 2 lần quên, 460 phút, 0,9583 công. Đã hoàn duyệt đơn và lịch, đối chiếu lại 95 ô và bốn trang tính.
+- Kiểm tra thành phần bảng và năm thẻ chi tiết HOFF trên máy với dữ liệu từ PostgreSQL tách biệt. Bảng mặc định giữ bốn số thập phân khi giải trình đủ hai chiều. Hiện IO, hai chốt từ đơn và đúng chiều, ưu tiên log gốc nếu trùng. Mẫu 553 không phạt. Giữ nguyên công thức HOFF, mô phỏng 200.000 ₫ trước duyệt và 68.000 ₫ sau duyệt cho trường hợp thử. [Báo cáo và phạm vi kiểm chứng](test-reports/2027-01-01-at22-both-punches.md).
+
 ## 31/12/2026 · AT-22 / LV-20 / AT-27 / AT-18 · Giải trình thiếu chốt
 
 - Trên Chrome HELIOSOFFICIAL, dùng ca JGA của hồ sơ QA trên 1Office Trial. Đơn Vào 326 và đơn Ra 327 chỉ có hiệu lực khi duyệt xong. Cả hai ngày cho 460 phút, 0,9583 công, 9 phút muộn, 11 phút sớm, 1 lần quên và 0 ₫ phạt theo mẫu 553. Hoàn duyệt trả bốn trang tính về đúng dữ liệu trước khi gửi.

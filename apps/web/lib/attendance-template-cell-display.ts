@@ -11,6 +11,7 @@ export function templateCellDisplay(cell:Cell|undefined,today:string){
  const symbols=(cell.leave??[]).map(leave=>["online","onl","work_online","remote_work"].includes(leave.code.toLowerCase())||["xin làm online","làm online","làm việc online"].includes(leave.name.trim().toLocaleLowerCase("vi"))?"ONL":!leave.paid?"KL":leave.symbol);
  if(result.holidayType==="holiday"||result.status==="holiday")symbols.unshift("L");
  if(cell.mission)symbols.push("CT");
+ if(result.flags?.includes("explained"))symbols.push("IO");
  if(result.overtimeMinutes>0&&value!=null)symbols.push("+");
  if(missing||!cell.mission&&absent&&Boolean(value&&value>0))symbols.push("V");
  return {text,tone:absent&&!cell.mission||violation?"danger":result.status==="leave"||result.status==="holiday"?"success":"normal",symbols:[...new Set(symbols)]};

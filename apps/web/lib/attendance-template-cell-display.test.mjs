@@ -43,7 +43,21 @@ test('Trial 576 monthly numeric errors apply only to the failing column',()=>{
    ['','#VALUE!',42,0,'#VALUE!','—','—','—']);
 });
 
-const {dayFigures,dayAmount}=require('./attendance-day-figures.ts');
+const {dayFigures,dayAmount,dayPunches}=require('./attendance-day-figures.ts');
+test('Trial 328 combines approved times in order and keeps a raw timestamp and its direction authoritative',()=>{
+ const checkIn='2026-12-21T01:09:00Z', checkOut='2026-12-21T09:49:00Z';
+ const request={type:'explanation',active:true,sourceRequestId:'328',checkIn,checkOut};
+ const approved=dayPunches({punches:[],adjustments:[request]});
+ assert.deepEqual(approved.map(p=>[p.direction,p.punchTime,p.source]),[['in',checkIn,'request'],['out',checkOut,'request']]);
+ const raw={punchTime:'2026-12-21T09:49:00.000Z',direction:'in',source:'web'};
+ const mixed=dayPunches({punches:[raw],adjustments:[request]});
+ assert.deepEqual(mixed,[approved[0],raw]);
+ assert.deepEqual(dayPunches({punches:[],adjustments:[{...request,active:false},{...request,type:'absence'},{...request,sourceRequestId:null}]}),[]);
+ assert.deepEqual(dayPunches({punches:[],adjustments:[{...request,checkIn:null}]}),[approved[1]]);
+ const corrected=cell('late_and_early',0.9583);
+ corrected.result.flags=['explained'];
+ assert.deepEqual(templateCellDisplay(corrected,'2026-12-31'),{text:'0.9583',tone:'danger',symbols:['IO']});
+});
 test('Trial 552 and a seven-hour shift keep the shift separate from the overtime totals',()=>{
  for(const hours of [7,8]){
   const raw={workUnits:1,workedMinutes:hours*60,overtimeMinutes:60};

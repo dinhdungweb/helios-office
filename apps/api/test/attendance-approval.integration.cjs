@@ -471,6 +471,99 @@ async function run() {
     assert.equal(reason.fined, false);
     const zone = "Asia/Ho_Chi_Minh";
     const at = (date, time) => new Date(date + "T" + time + ":00+07:00");
+    // Trial 328. One request corrects both directions on an otherwise absent day.
+    // Use two steps so a partial approval cannot accidentally credit either time.
+    {
+      const date = dates[0];
+      const flowDefinition = require(base + "approvals/engine/flow").defaultFlow();
+      flowDefinition.nodes.splice(2, 0, { ...flowDefinition.nodes[1], id: "second", label: "Duyệt lần hai" });
+      flowDefinition.edges[1].target = "second";
+      flowDefinition.edges.push({ source: "second", target: "approved", branch: "default" });
+      const workflow = await p.approvalWorkflowDefinition.create({ data: {
+        name: "QA 328", objectType: "checkin_out", subObject: "both", flowDefinition,
+        versions: { create: { version: 1, flowDefinition, settings: {} } },
+      } });
+      await calcDay(date);
+      const initial = await day(date);
+      assert.equal(initial.status, "absent");
+      const fines = compileTemplateFormulas([
+        ["CAL_FINE_LEAVE_NOREASON", "=LEAVE_NOREASON*200000"],
+        ["CAL_FINE_NO_CHECKINOUT", '=IF(CHECKINOUT_REASON="NO_FINGER",50000,0)'],
+        ["CAL_FINE_LATE", "=LATE_MINUTE*2000"],
+      ].map(([key, expression]) => ({
+        scope: "SHIFTS", kind: "formula", key, label: key, expression, result: "number",
+        personal: true, company: true, description: "",
+      })));
+      const templates = make("attendance/attendance-template.service", "AttendanceTemplateService", p, scope, audit,
+        calc, recalc, make("attendance/standard-workdays.service", "StandardWorkdayService", p, audit), null);
+      const board = await p.attendanceTemplate.create({ data: {
+        name: "QA 553", active: true, fromDay: 21, toDay: 21, effectiveFrom: new Date("2026-01-01"),
+        subjectMode: "list", employeeIds: [e.id], createdById: boss.userAccountId,
+      } });
+      const query = { month: "2026-12", page: 1, limit: 10 };
+      const verifyBoth = async (approved) => {
+        const d = await detail(date);
+        if (approved) {
+          assert.deepEqual([d.checkIn, d.checkOut, d.punchCount, d.workedMinutes, d.lateMinutes, d.earlyMinutes],
+            [at(date, "08:09"), at(date, "16:49"), 2, 460, 9, 11]);
+        } else {
+          assert.deepEqual(await day(date), initial);
+        }
+        const byDate = (await loadTemplateExtraSources(p, [e.id], date, date, date, zone,
+          new Set(["CORRECTIONS", "CHECKINOUTS"]))).get(e.id);
+        const clocks = byDate?.get(date)?.CHECKINOUTS ?? [];
+        assert.deepEqual(clocks.map(c => [c.DIRECTION, c.TIME, c.TYPE, c.REASON]),
+          approved ? [["in", "08:09", "APP", "NO_FINGER"], ["out", "16:49", "APP", "NO_FINGER"]] : []);
+        const values = clockDetails(clocks, date, []);
+        const source = templateSourceDay(d, date, new Map([[s.id, s]]), [], values, zone);
+        const inputs = [{ date, source, values }];
+        let trace;
+        const report = evaluateTemplateFormulas([], inputs, [date], undefined, {}, byDate, t => { trace = t; });
+        assert.deepEqual(report.issues, []);
+        const count = approved ? 2 : 0;
+        const view = await templates.report(owner, board.id, query, false, true);
+        const [row] = view.items;
+        assert.deepEqual(row.formulaIssues, []);
+        assert.deepEqual([row.totalUnits, row.aggregates.workUnits, row.aggregates.workedHours, row.aggregates.missingDays],
+          approved ? [0.9583, 0.9583, 7.6667, 2] : [0, 0, 0, 0]);
+        const [cell] = row.cells;
+        assert.deepEqual([cell.displayValue, cell.personalDisplayValue], approved ? [0.9583, 7.6667] : [0, 0]);
+        if (approved) assert.deepEqual(cell.shiftFigures, { units: 0.9583, hours: 7.6667 });
+        assert.equal(trace.read("SHIFTS", 0, "LEAVE_NOREASON"), Number(!approved));
+        assert.equal(trace.read("SHIFTS", 0, "NO_CHECKINOUT_NUMBER"), count);
+        assert.equal(trace.read("DATES", 0, "NO_CHECKINOUT"), count);
+        assert.deepEqual([report.month.NO_CHECKINOUT, report.figure("CAL_FINE")], [count, 0]);
+        const configured = evaluateTemplateFormulas(fines, inputs, [date], undefined, {}, byDate);
+        assert.deepEqual(configured.issues, []);
+        // The reason-based fine applies once to the shift, even with two missing punches.
+        assert.equal(configured.figure("CAL_FINE"), approved ? 68000 : 200000);
+        const book = new (require("exceljs").Workbook)();
+        await book.xlsx.load(await calculationWorkbook(trace)());
+        const month = book.getWorksheet("MONTH");
+        assert.deepEqual([123, 125, 126, 149].map(i => month.getCell("B" + i).result),
+          approved ? [2, 0.9583, 7.6667, 0] : [0, 0, 0, 0]);
+      };
+      await verifyBoth(false);
+      const both = await prepare("checkin_out", { date, checkIn: "08:09", checkOut: "16:49", reasonId: reason.id });
+      assert.equal(both.r.subType, "both");
+      await assert.rejects(engine.decide(both.step.id, act, "approve"), /không phải người duyệt/);
+      await assert.rejects(requests.detail(outsider, both.r.id), err => err.status === 404);
+      await verifyBoth(false);
+      await engine.decide(both.step.id, mgr, "approve");
+      assert.equal(await state(both.r.id), "pending");
+      await verifyBoth(false);
+      const second = await p.approvalStep.findFirstOrThrow({ where: { requestId: both.r.id, status: "active" } });
+      await engine.decide(second.id, mgr, "approve");
+      assert.equal(await state(both.r.id), "approved");
+      await verifyBoth(true);
+      assert.equal((await calcDay(date)).changed, 0);
+      await engine.cancel(both.r.id, mgr, "QA", true);
+      await verifyBoth(false);
+      await p.attendanceTemplate.update({ where: { id: board.id }, data: { active: false } });
+      await p.approvalWorkflowDefinition.update({ where: { id: workflow.id }, data: { status: "archived" } });
+      console.log("AT-22: both punches from one request, two approval steps, Excel, fines and cancellation verified");
+    }
+
     const logs = await Promise.all(dates.map((date, i) => p.attendanceRawLog.create({
       data: { ...act, employeeCode: e.code, source: "web", direction: i ? "in" : "out",
         punchTime: at(date, i ? "08:09" : "16:49") },

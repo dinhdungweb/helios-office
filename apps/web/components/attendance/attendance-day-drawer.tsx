@@ -1,7 +1,7 @@
 "use client";
 
 import { readAttendanceDay } from "@/lib/attendance-day-client";
-import { dayAmount, dayFigures, type DayReportCell } from "@/lib/attendance-day-figures";
+import { dayAmount, dayFigures, dayPunches, type DayReportCell } from "@/lib/attendance-day-figures";
 import { penaltyDisplay, type PenaltyMinutes } from "@/lib/attendance-day-penalties";
 import type { DayPenalty } from "@/lib/attendance-template-types";
 import type { TimesheetCell } from "@/lib/timesheet-api";
@@ -93,7 +93,7 @@ function DayCalculation({ detail, figures, locked }: {
         <span key={shift.id}>{index ? ", " : ""}{shiftName(shift, true)}</span>)}</p>
       <p>+ Số công: {dayAmount(figures.units)}{shifts.length ? " - " : ""}
         {shifts.map(shift => `${shift.code} (${minuteToTime(shift.startMinute)} - ${minuteToTime(shift.endMinute)})`).join(", ")}</p>
-      <p>+ Số giờ: {dayAmount(figures.hours, 2)}</p>
+      <p>+ Số giờ: {dayAmount(figures.hours, detail.flags.includes("explained") ? 4 : 2)}</p>
     </>}
   </section>;
 }
@@ -245,13 +245,14 @@ export function AttendanceDayDrawer({ dayId, reportCell, calculatedAt, penalties
   };
 
   const figures = detail && dayFigures(detail, reportCell, leaveBreakdown?.overtimeUnits);
+  const punches = detail ? dayPunches(detail) : [];
   const requests = detail?.adjustments.filter((item) => item.type && item.type !== "manual") ?? [];
   const manual = detail?.adjustments.filter((item) => !item.type || item.type === "manual") ?? [];
   // A locked period only uses the recorded day, never today's shift details.
   const penaltyTab = penalties && penaltyDisplay(penalties, penaltyMinutes, locked ? undefined : detail?.rules?.shiftParts);
   const tabs = [
     ["summary", "Tổng hợp"], ["requests", `Đơn từ (${requests.length})`],
-    ["punches", `Chốt vân tay (${detail?.punches.length ?? 0})`], ["penalties", penaltyTab?.tabLabel ?? "Phạt"],
+    ["punches", `Chốt vân tay (${punches.length})`], ["penalties", penaltyTab?.tabLabel ?? "Phạt"],
     ["calculation", "Tiến trình tính công"]
   ];
   const requestLabels: Record<string, string> = { leave: "Đơn xin nghỉ", absence: "Đơn vắng mặt", explanation: "Đơn giải trình chấm công", overtime: "Đơn làm thêm", shift_swap: "Đơn đổi ca", shift_registration: "Đơn đăng ký ca", business_trip: "Đơn công tác", work_regime: "Đơn làm theo chế độ" };
@@ -290,7 +291,7 @@ export function AttendanceDayDrawer({ dayId, reportCell, calculatedAt, penalties
             <p>Mã ca: {detail.shift?.code ?? "—"}</p>
             {detail.shift ? <p>Thời gian: {minuteToTime(detail.shift.startMinute)} - {minuteToTime(detail.shift.endMinute)}</p> : null}
             <p>{detail.flags.includes("scheduled_auto_attendance") ? "Tự động chấm công theo phân ca" : "Chốt vân tay"}: {detail.checkIn ? punchLabel(detail.checkIn, timeFormat) : "Chưa có giờ vào"} – {detail.checkOut ? punchLabel(detail.checkOut, timeFormat) : "Chưa có giờ ra"}</p>
-            <p>Số giờ: {dayAmount(figures.shiftHours, 2)} giờ</p>
+            <p>Số giờ: {dayAmount(figures.shiftHours, detail.flags.includes("explained") ? 4 : 2)} giờ</p>
             <p>Số công được tính: {dayAmount(figures.shiftUnits)}</p>
             {reportCell?.meal && <p>Công ăn được tính: {dayAmount(reportCell.meal.shift)}</p>}
             {figures.showOvertime && <>
@@ -320,9 +321,15 @@ export function AttendanceDayDrawer({ dayId, reportCell, calculatedAt, penalties
             {tab === "calculation" && <DayCalculation detail={detail} figures={figures} locked={locked} />}
             {tab === "punches" ? <>
             <h3 className="sr-only">Log chấm công</h3>
-            {detail.punches.length > 0 ? (
+            {punches.length > 0 ? (
               <ul className="timesheet-drawer-list">
-                {detail.punches.map((punch) => {
+                {punches.map((punch) => {
+                  if (punch.source === "request") return (
+                    <li key={punch.punchTime}>
+                      <strong>{punchLabel(punch.punchTime, timeFormat)}</strong>
+                      <span>(đơn{detail.shift && !detail.flags.includes("multiple_shifts") ? " - " + detail.shift.name : ""}) - {punch.direction === "in" ? "Vào" : "Ra"}</span>
+                    </li>
+                  );
                   const local = vnParts(punch.punchTime);
                   return (
                     <li key={punch.punchTime}>
