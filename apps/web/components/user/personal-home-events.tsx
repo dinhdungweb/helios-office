@@ -1,13 +1,13 @@
 import { Clock } from "@/lib/icons";
 import { CollapseButton } from "@/components/user/collapse-button";
 import type { UpcomingEmployeeEvents } from "@/lib/employee-events";
-import type { HolidayRecord } from "@/lib/shift-format";
+import type { MyHoliday } from "@/lib/attendance-api";
 
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "UTC" });
 
 export function PersonalHomeEvents({ today, holidays, employeeEvents, available }: {
   today: string;
-  holidays: HolidayRecord[];
+  holidays: MyHoliday[];
   employeeEvents: UpcomingEmployeeEvents | null;
   available: boolean;
 }) {

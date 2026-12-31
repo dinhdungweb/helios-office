@@ -1,9 +1,7 @@
 import UserRequestsPage from "@/app/user/requests/page";
-import { personalRequestsPath, requestCreateUrl, type RequestParams } from "@/lib/request-workspace";
+import { personalRequestsPath, requestCreateUrl, requestDetailUrl, requestDisplayStatus, type RequestParams } from "@/lib/request-workspace";
 import {
-  CaretDown,
   ChatCircle,
-  ClipboardText,
   Clock,
   Heart,
   ThumbsUp
@@ -18,6 +16,10 @@ import { CollapseButton } from "@/components/user/collapse-button";
 import { UserFrame } from "@/components/user/user-frame";
 import { AdminHomeDashboard } from "@/components/admin/admin-home-dashboard";
 import { DashboardDailyAttendance } from "@/components/admin/admin-home-widgets";
+import { PersonalWorkPanel } from "@/components/user/personal-work-panel";
+import { newestFirst, requestWork, splitWorkflowWork } from "@/lib/personal-home-work";
+import { getWorkflowRuns } from "@/lib/workflow-actions";
+import { RUN_STATUS_LABEL } from "@/lib/workflows";
 import { PersonalHomeEvents } from "@/components/user/personal-home-events";
 import { getUpcomingEmployeeEvents } from "@/lib/employee-events";
 import { getAdminDashboardData } from "@/lib/admin-dashboard-api";
@@ -36,7 +38,7 @@ import { getEmployeeDisciplines } from "@/lib/employee-disciplines-api";
 import { getEmployeeWelfare } from "@/lib/employee-welfare-api";
 import { getSalaryComponents, getSalaryHistory } from "@/lib/salary-profiles-api";
 import { getWorkHistory } from "@/lib/work-history-api";
-import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule } from "@/lib/attendance-api";
+import { getMyAttendanceData, getMyMonthConfirmation, getMyShiftSchedule, getMyUpcomingHolidays } from "@/lib/attendance-api";
 
 type UserPageProps = {
   searchParams?: Promise<RequestParams & {
@@ -54,34 +56,6 @@ type UserPageProps = {
   }>;
 };
 
-type EmptyPanel = {
-  id: string;
-  title: string;
-  message: string;
-  filter: string;
-};
-
-const emptyPanels: EmptyPanel[] = [
-  {
-    id: "pending-work",
-    title: "Việc cần thực hiện",
-    message: "Tuyệt vời. Bạn đã xử lý hết công việc!",
-    filter: "Tất cả"
-  },
-  {
-    id: "my-requests",
-    title: "Đề xuất của bạn",
-    message: "Đề xuất của bạn đã được xử lý hết.",
-    filter: "Đơn vắng mặt"
-  },
-  {
-    id: "followed-work",
-    title: "Việc bạn giao, theo dõi",
-    message: "Công việc bạn theo dõi đã được xử lý hết.",
-    filter: "Tất cả"
-  }
-];
-
 const trainingEvent = {
   date: "25/06",
   year: "2024",
@@ -89,28 +63,6 @@ const trainingEvent = {
   time: "19:00 - 21:30",
   status: "Hết hạn"
 };
-
-function EmptyWorkPanel({ panel }: { panel: EmptyPanel }) {
-  return (
-    <section className="user-panel" aria-labelledby={`${panel.id}-title`}>
-      <header className="user-panel-header">
-        <h2 id={`${panel.id}-title`}>{panel.title}</h2>
-        <div className="user-panel-tools">
-          <button className="secondary-button" type="button" aria-label={`Lọc ${panel.title}`}>
-            {panel.filter}
-            <CaretDown size={14} weight="duotone" aria-hidden="true" />
-          </button>
-          <CollapseButton label={panel.title} />
-        </div>
-      </header>
-
-      <div className="user-empty-state">
-        <ClipboardText size={36} weight="duotone" aria-hidden="true" />
-        <p>{panel.message}</p>
-      </div>
-    </section>
-  );
-}
 
 function TrainingPanel() {
   return (
@@ -255,20 +207,37 @@ async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
     );
   }
 
-  const [attendance, schedule, holidays, employeeEvents] = await Promise.all([
+  const employeeId = account?.employeeId;
+  const pendingRequests = (box: "to_approve" | "mine" | "following") => employeeId
+    ? getRequestList({ box, status: "pending", limit: 50, includeProgress: true }) : null;
+  const [toApprove, mine, following, runs, attendance, schedule, holidays, employeeEvents] = await Promise.all([
+    pendingRequests("to_approve"),
+    pendingRequests("mine"),
+    pendingRequests("following"),
+    employeeId ? getWorkflowRuns({ status: "running" }) : null,
     account?.employeeId ? getMyAttendanceData(month) : null,
     account?.employeeId ? getMyShiftSchedule(month) : null,
-    account ? Promise.all([getHolidayData(eventYear), getHolidayData(eventYear + 1)]) : [],
+    employeeId ? getMyUpcomingHolidays(today) : null,
     account?.effectivePermissionKeys.includes("hr.dashboard.birthdays.view") ? getUpcomingEmployeeEvents() : null
   ]);
+
+  const requests = (result: typeof mine, box: "to_approve" | "mine" | "following") => requestWork(
+    result?.ok ? result.data.items : [], employeeId, requestDisplayStatus,
+    (id) => requestDetailUrl(id, "detail", box === "mine" ? personalRequestsPath : `/user/requests?box=${box}`));
+  const workflows = splitWorkflowWork(runs?.ok ? runs.data.items : [], employeeId, RUN_STATUS_LABEL.running);
 
   return (
     <UserFrame activeModule="home">
       <main className="user-dashboard user-dashboard--personal" aria-label="Trang chủ cá nhân">
         <section className="user-dashboard-column" aria-label="Công việc cá nhân">
-          {emptyPanels.map((panel) => (
-            <EmptyWorkPanel key={panel.title} panel={panel} />
-          ))}
+          <PersonalWorkPanel id="pending-work" title="Việc cần thực hiện" emptyMessage="Tuyệt vời. Bạn đã xử lý hết công việc!"
+            items={newestFirst([...requests(toApprove, "to_approve"), ...workflows.assigned])}
+            failed={toApprove?.ok === false || runs?.ok === false} allHref="/user/requests?box=to_approve" />
+          <PersonalWorkPanel id="my-requests" title="Đề xuất của bạn" emptyMessage="Đề xuất của bạn đã được xử lý hết."
+            items={newestFirst(requests(mine, "mine"))} failed={mine?.ok === false} allHref={personalRequestsPath} />
+          <PersonalWorkPanel id="followed-work" title="Việc bạn giao, theo dõi" emptyMessage="Công việc bạn theo dõi đã được xử lý hết."
+            items={newestFirst([...requests(following, "following"), ...workflows.followed])}
+            failed={following?.ok === false || runs?.ok === false} allHref="/user/requests?box=following" />
         </section>
 
         <section className="user-dashboard-column" aria-label="Lịch và thông báo">
@@ -281,9 +250,9 @@ async function UserHome({ dashboardDate, dashboardPage, dashboardQueue }: {
           <TrainingPanel />
           <PersonalHomeEvents
             today={today}
-            holidays={holidays.flatMap((result) => result.source === "api" ? result.holidays : [])}
+            holidays={holidays ?? []}
             employeeEvents={employeeEvents}
-            available={holidays.some((result) => result.source === "api") || employeeEvents !== null}
+            available={holidays !== null || employeeEvents !== null}
           />
           <CompanyNoticesPanel />
         </section>

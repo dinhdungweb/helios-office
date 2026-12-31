@@ -2012,7 +2012,7 @@ modules:
         title: Trang social và dashboard nối API thật
         ui: /social
         status: partial
-        note: UI dùng lib/mock-data
+        note: "31/12 trang chủ nhân viên: Việc cần thực hiện, Đề xuất của bạn và Việc bạn giao, theo dõi lấy đơn chờ duyệt và quy trình đang chạy của người xem, lọc theo loại; Lịch và sự kiện lấy ngày lễ từ lịch ca cá nhân. Trang social, Thông báo công ty và Lịch đào tạo vẫn dùng dữ liệu mẫu."
 
   # ---------------------------------------------------------------------------
   - code: NT

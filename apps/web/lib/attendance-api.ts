@@ -187,3 +187,26 @@ export async function getMyMonthConfirmation(month: string): Promise<MyMonthConf
     return null;
   }
 }
+
+export type MyHoliday = { id: string; date: string; name: string; type: "holiday" | "compensatory_workday" | "company_off" };
+
+// The holiday list needs an attendance permission. Everyone can read the holidays in their own schedule,
+// which the API returns 62 days at a time.
+export async function getMyUpcomingHolidays(today: string): Promise<MyHoliday[] | null> {
+  const token = await getSessionAccessToken();
+  if (!token) return null;
+  const day = (offset: number) => new Date(Date.parse(`${today}T00:00:00Z`) + offset * 86_400_000).toISOString().slice(0, 10);
+  try {
+    const parts = await Promise.all([0, 62].map(async (start) => {
+      const response = await fetch(`${getApiBaseUrl()}/shift-assignments/me?from=${day(start)}&to=${day(start + 61)}`, {
+        headers: { Authorization: `Bearer ${token}` }, cache: "no-store"
+      });
+      if (!response.ok) throw new Error(`Shift schedule API returned ${response.status}`);
+      return ((await response.json()) as { days: MyScheduleDay[] }).days;
+    }));
+    return parts.flat().flatMap(({ date, holiday }) => holiday
+      ? [{ id: `holiday-${date}`, date, name: holiday.name, type: holiday.type }] : []);
+  } catch {
+    return null;
+  }
+}
