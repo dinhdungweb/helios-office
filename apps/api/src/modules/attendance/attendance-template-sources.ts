@@ -99,8 +99,9 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
       LEAVE: absentWithoutPunches && partitioned.LEAVE === 0 && !Number(part.paidLeaveUnits)
         ? totalUnits : partitioned.LEAVE,
       LEAVE_NOREASON: part.status === "absent" ? totalUnits : 0,
-      OFF_TIME: part.unpaidAbsenceMinutes != null ? absenceHoursFromMinutes(part.unpaidAbsenceMinutes)
-        : part.status === "absent" ? totalMinutes == null ? null : totalMinutes / 60 : 0,
+      // Trial 553 counts approved unpaid windows here, never the scheduled
+      // length of an unpunched shift already counted in LEAVE_NOREASON.
+      OFF_TIME: absenceHoursFromMinutes(part.unpaidAbsenceMinutes ?? 0),
       ADVANCE_WORKDAY: day.flags.includes("advance_workday") ? totalUnits : 0,
       NOTES:typeof calendar.NOTES==="string"?calendar.NOTES:"", WORKHOUR_NIGHT: nightMinutes == null ? null : nightMinutes / 60,
     };

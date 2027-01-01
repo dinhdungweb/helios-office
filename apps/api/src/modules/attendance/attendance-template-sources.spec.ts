@@ -18,6 +18,20 @@ it("AT-22 counts a completely unpunched absence in LEAVE until a direction is ap
   expect(values(missing, [leave])).toMatchObject({ LEAVE: 0.5, LEAVE_P: 0.5 });
   expect(values(missing, [{ ...leave, paid: false, code: "unpaid" }])).toMatchObject({ LEAVE: 0.5, LEAVE_NOWORKDAY: 0.5 });
 });
+it("AT-22 Trial 333 keeps missed punches distinct from approved unpaid windows", () => {
+  const night = { ...shift, code: "CA_C", startMinute: 1320, endMinute: 360, breakStartMinute: null, breakEndMinute: null };
+  const missing = { ...base, status: "absent", checkIn: null, checkOut: null, workUnits: 0, workedMinutes: 0 };
+  for (const scheduled of [shift, night]) {
+    for (const minutes of [undefined, 0, 60, 150]) {
+      const part = { ...missing, unpaidAbsenceMinutes: minutes };
+      const source = templateSourceDay({ ...missing, policySnapshot: { shiftParts: [part] } }, "2026-12-21",
+        new Map([["s", scheduled]]), [], templateCalendarValues("2026-12-21", undefined, [1]), "Asia/Ho_Chi_Minh");
+      expect(source.policySnapshot.shiftParts[0].templateValues).toMatchObject({
+        OFF_TIME: (minutes ?? 0) / 60, TOTAL_HOUR: 8, LEAVE: 1, LEAVE_NOREASON: 1, NO_CHECKIN: 1, NO_CHECKOUT: 1,
+      });
+    }
+  }
+});
 it("AT-38/39 Trial 553 exports 150 unpaid minutes independently of 250 worked", () => {
   const part = {...base, workedMinutes:250, workUnits:0.5208, unpaidAbsenceMinutes:150};
   const data = templateSourceDay({...part, policySnapshot:{shiftParts:[part]}}, "2026-12-10",

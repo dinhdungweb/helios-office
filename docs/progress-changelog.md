@@ -1,3 +1,9 @@
+## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Quên cả hai chốt một ca đêm
+
+- Trên Chrome HELIOSOFFICIAL, tạo lịch Trial 1110, gửi một đơn 333 có hai dòng qua hai bước duyệt, xem chi tiết ngày và mục Phạt, tính lại, xuất Excel và hoàn duyệt. Trên HOFF QA cùng hồ sơ Chrome, thử sửa đơn, xem chi tiết, lưu nháp với dữ liệu mô phỏng, bỏ và thêm lại dòng Vào, chọn ngày Ra sai và sửa lại. Luồng gửi, duyệt và hủy được thử độc lập bằng dịch vụ thật và PostgreSQL tạm.
+- Đã sửa hai điểm. Biểu mẫu hiển thị Vào ngày 21 và Ra ngày 22/12 cho ca ngày 21. OFF_TIME của ca thiếu cả hai chốt là 0 khi không có đơn vắng không lương. Giữ nguyên 1 ngày nghỉ không lý do trước khi duyệt đủ. Không tính trùng sang sáng hôm sau.
+- [Báo cáo 6 mốc](test-reports/2027-01-01-at22-both-overnight.md) ghi 832/832 giá trị khớp cả trước và sau khi Calc tính lại bản sao HOFF. Mẫu mặc định 0 ₫, mẫu công ty chuyển từ 200.000 ₫ sang 68.000 ₫ khi duyệt đủ.
+
 ## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Bổ sung một chốt ca đêm
 
 - Chrome HELIOSOFFICIAL, đối chiếu lịch 1109, chốt, đơn 331 và 332, hai bước duyệt, công, phạt, Excel và hoàn duyệt trên bảng 553 của Trial. Trên HOFF kiểm tra biểu mẫu và chi tiết QA với dữ liệu mô phỏng, thêm và bỏ dòng Vào, lưu nháp vào bộ nhận cục bộ. Kiểm tra luồng duyệt thực bằng dịch vụ và PostgreSQL tách biệt.

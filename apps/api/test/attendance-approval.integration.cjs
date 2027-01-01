@@ -698,6 +698,54 @@ async function run() {
       await verifyNight(false, false);
       assert.deepEqual(await Promise.all(nights.map(day)), originalNights);
       console.log("AT-22: overnight corrections, actual punch dates, credited dates and cancellations verified");
+
+      // Trial 333. One request supplies both punches across midnight. Use a
+      // separate window with no raw logs and an unassigned following day.
+      const start = "2026-12-18", finish = "2026-12-19";
+      await p.shiftAssignment.createMany({ data: [start, finish].map(date => ({
+        ...act, date: new Date(date), shiftId: date === start ? night.id : null,
+      })) });
+      await p.attendanceTemplate.update({ where: { id: board.id }, data: { fromDay: 18, toDay: 19 } });
+      const recalcPair = () => calc.recalculate({ from: start, to: finish, employeeIds: [e.id], source: "recalculation" });
+      const verifyPair = async approved => {
+        const n = Number(approved);
+        const [d, next] = await Promise.all([start, finish].map(day));
+        assert.deepEqual([d.checkIn, d.checkOut, d.punches, d.minutes, d.late, d.early],
+          [approved ? at(start, "22:09") : null, approved ? at(finish, "05:49") : null, 2*n, 460*n, 9*n, 11*n]);
+        assert.deepEqual([next.minutes, next.punches, next.late, next.early], [0, 0, 0, 0]);
+        const [row] = (await templates.report(owner, board.id, query, false, true)).items;
+        assert.deepEqual([row.totalUnits, row.aggregates.workedHours, row.aggregates.missingDays],
+          [0.9583*n, 7.6667*n, 2*n]);
+        assert.deepEqual(row.cells.map(c => [c.personalDisplayValue, Boolean(c.overnightCheckOut)]),
+          [[7.6667*n, false], [0, approved]]);
+        const admin = { ...manager, account: { ...manager.account, adminRole: "system_admin" } };
+        const file = await templates.calculationFile(admin, { templateId: board.id, employeeId: e.id, month: query.month });
+        const book = new (require("exceljs").Workbook)();
+        await book.xlsx.load(file.body);
+        const shifts = book.getWorksheet("SHIFTS"), days = book.getWorksheet("DATES");
+        assert.equal(shifts.getCell("AO2").value, 0); // OFF_TIME requires an unpaid absence window.
+        assert.equal(shifts.getCell("AW2").value, 1 - n);
+        assert.equal(days.getCell("AY2").result, 0);
+        assert.equal(days.getCell("AY3").result, 0);
+        assert.equal(book.getWorksheet("MONTH").getCell("B149").result, 0);
+        if (approved) {
+          assert.equal(days.getCell("W2").value, start + " 22:09:00");
+          assert.equal(days.getCell("X2").value, finish + " 05:49:00");
+        }
+      };
+      await recalcPair();
+      await verifyPair(false);
+      const pair = await nightRequest({ date: start, checkIn: "22:09", checkOut: "05:49" });
+      await verifyPair(false);
+      await stepFor(pair);
+      await verifyPair(false);
+      await stepFor(pair);
+      await verifyPair(true);
+      await recalcPair();
+      await verifyPair(true);
+      await engine.cancel(pair.id, mgr, "QA", true);
+      await verifyPair(false);
+      console.log("AT-22: overnight pair, two approvals, no unpaid window, no duplicate next-day credit");
       await p.attendanceTemplate.update({ where: { id: board.id }, data: { active: false } });
       await p.approvalWorkflowDefinition.update({ where: { id: workflow.id }, data: { status: "archived" } });
       console.log("AT-22: both punches from one request, two approval steps, Excel, fines and cancellation verified");

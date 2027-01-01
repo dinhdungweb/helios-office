@@ -10,7 +10,7 @@ import { Plus, X } from "@/lib/icons";
 import { useState } from "react";
 import { RequestFormFooter, RequestFormHeading, today, useDayOptions, useRequestSave } from "@/components/user/request-form-parts";
 import { formatDate, formatTime, type CheckinOutPayload, type RequestDetail } from "@/lib/request-format";
-import { checkOutDates, punchDay } from "@/lib/checkin-punch-date";
+import { checkOutDates, pairedCheckOutDate, punchDay } from "@/lib/checkin-punch-date";
 
 const entryOptions = [
   { value: "in", label: "Vào" },
@@ -28,6 +28,7 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
   const [chosen, setChosen] = useState(initial?.date);
   const [checkIn, setCheckIn] = useState(initial?.checkIn ?? "");
   const [checkOut, setCheckOut] = useState(initial?.checkOut ?? "");
+  const [chosenExitDate, setChosenExitDate] = useState<string>();
   const [description, setDescription] = useState(initial?.description ?? "");
   const [reason, setReason] = useState<{ id?: string; name: string; fined?: boolean } | undefined>(initial?.reason ? { id: initial.reasonId, name: initial.reason, fined: initial.fined } : undefined);
   const [revision, setRevision] = useState(0);
@@ -37,6 +38,14 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
   const { dates, workDate } = checkOutDates(date, entry === "out" ? checkOut : "", options, prior.options, chosen);
   const shiftOptions = dates.map(d => ({ value: d.value, label: dates.length > 1 ? d.code + " · " + formatDate(d.value) : d.code }));
   const active = workDate === date ? options : prior.options;
+  const expectedExitDate = pairedCheckOutDate(date, checkIn, checkOut, options?.shift);
+  const exitDate = entry === "both" ? chosenExitDate ?? expectedExitDate : date;
+  const nextDate = punchDay(date, 1);
+  const lastDate = today();
+  const exitError = entry === "both" && checkOut && (checkIn || options) && (
+    exitDate !== expectedExitDate ? `Với giờ đã nhập, hãy chọn ngày Ra là ${formatDate(expectedExitDate)}.`
+      : exitDate > lastDate ? "Không giải trình chấm công cho ngày chưa tới." : ""
+  );
   // As in 1Office: a fine applies until the chosen reason says otherwise.
   const fined = reason ? reason.fined : true;
   const { save, saving, error, setError, attachments } = useRequestSave("checkin_out", request, loadError);
@@ -46,6 +55,8 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
   const send = (submit: boolean) => {
     if (!(entry !== "out" && checkIn) && !(entry !== "in" && checkOut)) return setError("Hãy nhập giờ vào, giờ ra hoặc cả hai cần giải trình.");
     if (!reason) return setError("Hãy chọn lý do checkin/out.");
+    if (exitError) return;
+    if (entry === "both" && !checkIn && !options) return setError(optionsError || "Đang tải ca làm việc. Vui lòng đợi.");
     if (entry === "out" && (!options || !prior.options)) return setError(optionsError || prior.error || "Đang tải ca làm việc. Vui lòng đợi.");
     save({ date, shiftDate: entry === "out" && dates.length ? workDate : undefined,
       checkIn: entry !== "out" ? checkIn || undefined : undefined, checkOut: entry !== "in" ? checkOut || undefined : undefined, reasonId: reason.id, reason: reason.name, description: description.trim() || undefined }, submit);
@@ -67,7 +78,18 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
 
           {(entry === "both" ? ["in", "out"] : [entry]).map((kind, index) => (
             <div className="leave-create-grid leave-create-grid--checkin-details" key={kind}>
-              <RequestDateField label="Ngày" value={date} max={today()} onValueChange={value => { setDate(value); setChosen(undefined); }} ariaLabel={`Ngày checkin/out, dòng ${index + 1}`} required />
+              <RequestDateField label="Ngày" value={kind === "out" ? exitDate : date}
+                min={entry === "both" && kind === "out" ? date : undefined}
+                max={entry === "both" && kind === "out" && nextDate < lastDate ? nextDate : lastDate}
+                onValueChange={value => {
+                  if (entry === "both" && kind === "out") {
+                    setChosenExitDate(value);
+                  } else {
+                    setDate(value);
+                    setChosen(undefined);
+                    setChosenExitDate(undefined);
+                  }
+                }} ariaLabel={`Ngày checkin/out, dòng ${index + 1}`} required />
               <RequestTimeField label="Giờ" value={kind === "in" ? checkIn : checkOut} required onValueChange={kind === "in" ? setCheckIn : setCheckOut} ariaLabel={kind === "in" ? "Giờ vào" : "Giờ ra"} />
               <RequestSelectField label="Loại chốt" options={entryOptions} placeholder="Chọn loại chốt" value={kind} onValueChange={(next) => {
                 if (entry === "both") { setError("Mỗi ngày gồm tối đa một giờ vào và một giờ ra."); return; }
@@ -80,11 +102,11 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
               <label className="leave-field leave-field--readonly"><span>Phạt tiền</span><input readOnly value={fined ? "Có" : "Không"} title="Theo Lý do checkin/out đã chọn." /></label>
               <button type="button" className="icon-button leave-row-remove" aria-label={`Xóa dòng chốt ${index + 1}`} disabled={entry !== "both"} onClick={() => {
                 // A pair uses the shift date. A single exit uses its calendar date.
-                const next = punchDay(date, 1);
-                if (kind === "in" && checkOut && checkOut <= checkIn && checkOutDates(next, checkOut, null, options).workDate === date) {
-                  setDate(next);
+                if (kind === "in" && checkOut && exitDate === nextDate && checkOutDates(exitDate, checkOut, null, options).workDate === date) {
+                  setDate(exitDate);
                   setChosen(date);
                 }
+                setChosenExitDate(undefined);
                 setEntry(kind === "in" ? "out" : "in");
               }}><X size={18} aria-hidden="true" /></button>
             </div>
@@ -96,9 +118,10 @@ export function CheckinOutRequestCreateBoard({ request, loadError }: { request?:
           }}><Plus size={18} aria-hidden="true" /></button>
           {recorded && <p className="request-limit-note">Đã ghi nhận: Vào {formatTime(recorded.checkIn) || "—"} · Ra {formatTime(recorded.checkOut) || "—"}</p>}
           {optionsError || prior.error ? <p className="leave-preview-error" role="alert">{optionsError || prior.error}</p> : null}
-          <p className="leave-type-hint">{workDate !== date
-            ? `Chốt Ra ngày ${formatDate(date)} được tính cho ca bắt đầu ngày ${formatDate(workDate)}.`
-            : "Chỉ nhập giờ cần bổ sung hoặc sửa. Với ca đêm, giờ ra trước giờ vào ca được tính sang ngày hôm sau."}</p>
+          {exitError ? <p className="leave-preview-error" role="alert">{exitError}</p> :
+            <p className="leave-type-hint">{workDate !== exitDate
+              ? `Chốt Ra ngày ${formatDate(exitDate)} được tính cho ca bắt đầu ngày ${formatDate(workDate)}.`
+              : "Chỉ nhập giờ cần bổ sung hoặc sửa. Với ca đêm, giờ ra trước giờ vào ca được tính sang ngày hôm sau."}</p>}
 
           <RequestTextArea value={description} onValueChange={setDescription} required={descriptionRequired} />
         </section>

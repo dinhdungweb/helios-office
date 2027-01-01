@@ -3,11 +3,27 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 require("ts-node").register({ transpileOnly: true, skipProject: true, compilerOptions: { module: "CommonJS", moduleResolution: "node" } });
-const { punchDay, checkOutDates } = require("./checkin-punch-date.ts");
+const { punchDay, checkOutDates, pairedCheckOutDate } = require("./checkin-punch-date.ts");
 
 const previous = { date: "2026-12-23", shift: { code: "CA_C", startMinute: 1320, endMinute: 360 } };
 const date = "2026-12-24";
 const off = { date, shift: null };
+
+test("Trial 333: a single request shows the exit on its calendar day, including while reopening", () => {
+  assert.equal(pairedCheckOutDate("2026-12-21", "22:09", "05:49"), "2026-12-22");
+  assert.equal(pairedCheckOutDate("2026-12-21", "22:09", "05:49", previous.shift), "2026-12-22");
+  assert.equal(pairedCheckOutDate("2026-12-31", "22:09", "00:00", previous.shift), "2027-01-01");
+  assert.equal(pairedCheckOutDate("2026-12-21", "22:09", "23:59", previous.shift), "2026-12-21");
+  assert.equal(pairedCheckOutDate("2026-12-21", "08:09", "16:49"), "2026-12-21");
+  assert.equal(pairedCheckOutDate("2026-12-21", "22:00", "22:00"), "2026-12-22");
+});
+
+test("adding the missing direction retains a night shift before the other time is filled", () => {
+  assert.equal(pairedCheckOutDate(previous.date, "", "05:49", previous.shift), date);
+  assert.equal(pairedCheckOutDate(previous.date, "22:09", "", previous.shift), date);
+  assert.equal(pairedCheckOutDate(previous.date, "", "23:00", previous.shift), previous.date);
+  assert.equal(pairedCheckOutDate(previous.date, "", ""), previous.date);
+});
 
 test("Trial 332: an early exit on a free day picks the preceding night only", () => {
   assert.deepEqual(checkOutDates(date, "05:49", off, previous), {

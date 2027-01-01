@@ -1,8 +1,14 @@
+## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Một đơn bổ sung cả hai chốt ca đêm
+
+Đã đối chiếu lịch 1110 và đơn 333 trên Trial. HOFF lấy OFF_TIME từ thời gian vắng không lương đã duyệt, giữ ngày nghỉ không lý do khi chưa có chốt. Biểu mẫu giữ ngày Vào và hiển thị ngày Ra thực tế. Không có migration hoặc thay đổi công thức phạt. Không tính lại dữ liệu production. [Kết quả 6 mốc](test-reports/2027-01-01-at22-both-overnight.md).
+
+Sau khi hoàn duyệt đơn và lịch, bảng 553 khớp toàn bộ 95 ô hiển thị và 6.842 ô có dữ liệu trong Excel ban đầu. Tại thời điểm kiểm tra, cả hai bản ghi ở trạng thái Chờ duyệt. Chỉ xóa riêng đơn 333 và lịch 1110 khi có xác nhận, rồi tính lại bảng 553. Không có chốt máy thử cần xóa.
+
 ## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Bổ sung một chốt ca đêm
 
 Trên 1Office Trial, ca CA_C 22:00–06:00 của QA_AT27_CTRL_1212 có hai lượt quên chốt. HOFF nay ghép chốt Ra sáng hôm sau vào đúng ngày bắt đầu ca, hiển thị ngày thực ở chi tiết và giữ riêng dấu IO. Không có migration. Giữ chính sách phạt hiện tại và không tính lại dữ liệu nhân viên production.
 
-Khi bàn giao, đơn 331, 332 và lịch 1109 đã hoàn duyệt. Chưa xóa ba bản ghi chờ duyệt và hai chốt Ra 05:49 ngày 22/12, Vào 22:09 ngày 23/12/2026. Nếu được xác nhận xóa, chỉ dọn đúng năm bản ghi trên Trial rồi tính lại bảng 553 và so với trước thử. [Số liệu 9 mốc và cách kiểm tra](test-reports/2027-01-01-at22-overnight.md).
+Đã dọn riêng đơn 331, 332, lịch 1109 và hai chốt thử theo xác nhận. Tính lại bảng 553, khớp 6.842 ô ban đầu trên 8 trang tính. [Số liệu 9 mốc và cách kiểm tra](test-reports/2027-01-01-at22-overnight.md).
 
 ## 01/01/2027 · WP-06 · Bình luận Bảng tin
 

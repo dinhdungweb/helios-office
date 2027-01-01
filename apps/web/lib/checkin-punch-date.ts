@@ -8,6 +8,15 @@ export function punchDay(date: string, offset: number) {
 
 type Day = { date: string; shift: { code: string; startMinute: number; endMinute: number } | null };
 
+// A paired request is stored against the start date. Mirror nextDayCheckOut
+// for HH:mm clocks, even while the shift options are still loading.
+export function pairedCheckOutDate(date: string, checkIn: string, checkOut: string, shift?: Day["shift"]) {
+  if (checkIn && checkOut) return checkOut <= checkIn ? punchDay(date, 1) : date;
+  if (!shift || shift.endMinute > shift.startMinute) return date;
+  const [hour, minute] = checkOut.split(":").map(Number);
+  return !checkOut || hour * 60 + minute < shift.startMinute ? punchDay(date, 1) : date;
+}
+
 export function checkOutDates(
   date: string, time: string, today: Day | null, previous: Day | null, chosen?: string
 ) {
