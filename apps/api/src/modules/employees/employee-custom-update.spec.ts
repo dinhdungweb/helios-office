@@ -67,7 +67,7 @@ function setup() {
   const fields = new EmployeeFieldsService(prisma as never, scope as never, { access } as never, pii, audit);
   const empty = {} as never;
   const service = new EmployeesService(prisma as never, empty, empty, empty, scope as never, audit, empty, empty, empty, fields);
-  const controller = new EmployeesController(service, scope as never, empty, empty, empty);
+  const controller = new EmployeesController(service, scope as never, empty, empty, empty, empty);
   const patch = (dto: UpdateEmployeeDto) => controller.update(before.id, dto, actor);
   return { patch, pii, tx, access, scope, prisma, fields, commit };
 }

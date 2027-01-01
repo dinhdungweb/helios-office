@@ -338,7 +338,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
                     </span>
                   </th>
                 ) : <td key={key} className={key === "archivedBy" || key === "archivedAt" ? css.middle : undefined}>{key === "archivedBy"
-                  ? <PersonPicture name={department.archivedByName} avatarUrl={department.archivedByAvatarUrl} /> : columnText(key, department) || "--"}</td>)}
+                  ? <PersonPicture accountId={department.archivedById} name={department.archivedByName} avatarUrl={department.archivedByAvatarUrl} /> : columnText(key, department) || "--"}</td>)}
               </tr>;
             })}
             {rows.length === 0 ? <EmptyRow span={columns.length + 1} /> : null}

@@ -105,8 +105,8 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
   ];
   const cell = (key: ColumnKey, item: DepartmentCatalogItem) => {
     if (key === "status") return <Badge tone={item.active ? "success" : "danger"}>{text(key, item)}</Badge>;
-    if (key === "createdBy") return <PersonPicture name={item.createdByName} avatarUrl={item.createdByAvatarUrl} />;
-    if (key === "updatedBy") return <PersonPicture name={item.updatedByName} avatarUrl={item.updatedByAvatarUrl} />;
+    if (key === "createdBy") return <PersonPicture accountId={item.createdById} name={item.createdByName} avatarUrl={item.createdByAvatarUrl} />;
+    if (key === "updatedBy") return <PersonPicture accountId={item.updatedById} name={item.updatedByName} avatarUrl={item.updatedByAvatarUrl} />;
     if (key !== "departments" || item.departments.length <= LONG_LIST) return text(key, item) || "--";
     const shown = open.has(item.id);
     return <>{(shown ? item.departments : item.departments.slice(0, LONG_LIST)).join(", ")}{shown ? " " : "… "}

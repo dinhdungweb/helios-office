@@ -16,6 +16,7 @@ import { AttachEmployeeDocumentDto, CreateEmployeeDto, LinkEmployeeAccountDto, U
 import { ProfileChangeDto } from "./my-profile.dto";
 import { MyProfileService } from "./my-profile.service";
 import { EmployeesService } from "./employees.service";
+import { PersonCardService } from "./person-card.service";
 import { SalaryProfilesService } from "../salary-profiles/salary-profiles.service";
 
 // Same keys as the route decorators: the data scope is the widest one among those the caller holds.
@@ -32,7 +33,8 @@ export class EmployeesController {
     private readonly dataScope: DataScopeService,
     private readonly salaryProfiles: SalaryProfilesService,
     private readonly myProfile: MyProfileService,
-    private readonly employeeEvents: EmployeeEventsService
+    private readonly employeeEvents: EmployeeEventsService,
+    private readonly personCards: PersonCardService
   ) {}
 
   @Get()
@@ -157,6 +159,14 @@ export class EmployeesController {
   @ApiOkResponse({ description: "Birthdays and work anniversaries in scope, from today through the next 29 days in Vietnam time." })
   upcomingEvents(@CurrentUser() user: AuthenticatedUser) {
     return this.employeeEvents.upcoming(user);
+  }
+
+  @Get("cards/:accountId")
+  @Header("Cache-Control", "private, no-store")
+  @RequireAnyPermission(...DIRECTORY_KEYS)
+  @ApiOkResponse({ description: "Short card of an account holder; email and profile link only within the caller's scope." })
+  personCard(@Param("accountId") accountId: string, @CurrentUser() user: AuthenticatedUser) {
+    return this.personCards.get(user, accountId);
   }
 
   @Get(":id/edit")

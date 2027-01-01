@@ -27,7 +27,7 @@ function setup() {
   const scope = { resolve: jest.fn().mockResolvedValue(hrScope), assertEmployeeInScope: jest.fn() };
   const empty = {} as never;
   const service = new EmployeesService({ employee: { findUnique } } as never, empty, empty, empty, scope as never, empty, empty, empty, empty);
-  const controller = new EmployeesController(service, scope as never, empty, empty, empty);
+  const controller = new EmployeesController(service, scope as never, empty, empty, empty, empty);
   return { controller, scope, findUnique };
 }
 

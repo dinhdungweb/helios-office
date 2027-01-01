@@ -22,12 +22,13 @@ import { EmployeeEventsService } from "./employee-events.service";
 import { EmployeeDocumentFilePolicy } from "./employee-document-file.policy";
 import { EmployeesController } from "./employees.controller";
 import { EmployeesService } from "./employees.service";
+import { PersonCardService } from "./person-card.service";
 import { JobCatalogController } from "./job-catalog.controller";
 
 @Module({
   imports: [AttendanceTemplateModule, AuthModule, AdminSettingsModule, EmployeeRecordsModule, SalaryProfilesModule, RequestsModule, ProfileChangesModule, LeaveModule],
   controllers: [PersonalProfileController, AdminOverviewController, EmployeesController, DepartmentsController, JobCatalogController, EmployeeAuditController],
-  providers: [ProfileAttendanceService, PersonalOverviewService, EmployeesService, DepartmentToolsService, DepartmentCatalogService, DepartmentStructureService, EmployeeDocumentFilePolicy, MyProfileService, EmployeeEventsService, EmployeeAuditService],
+  providers: [ProfileAttendanceService, PersonalOverviewService, EmployeesService, DepartmentToolsService, DepartmentCatalogService, DepartmentStructureService, EmployeeDocumentFilePolicy, MyProfileService, EmployeeEventsService, EmployeeAuditService, PersonCardService],
   exports: [EmployeesService]
 })
 export class EmployeesModule {}

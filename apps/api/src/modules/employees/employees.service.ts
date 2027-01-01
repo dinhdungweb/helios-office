@@ -735,14 +735,15 @@ export class EmployeesService {
     const closings = closed.length ? await this.prisma.auditLog.findMany({
       where: { entityType: "Department", action: "department.archive", entityId: { in: closed } },
       orderBy: { createdAt: "asc" },
-      select: { entityId: true, actorAccount: { select: { displayName: true, employee: { select: { avatarUrl: true } } } }, employee: { select: { fullName: true, avatarUrl: true } } }
+      select: { entityId: true, actorAccount: { select: { id: true, displayName: true, employee: { select: { avatarUrl: true } } } }, employee: { select: { fullName: true, avatarUrl: true } } }
     }) : [];
     const closers = new Map(closings.map(({ entityId, actorAccount, employee }) => [entityId, {
-      name: actorAccount?.displayName ?? employee?.fullName ?? null, avatarUrl: (actorAccount ? actorAccount.employee : employee)?.avatarUrl ?? null
+      id: actorAccount?.id ?? null, name: actorAccount?.displayName ?? employee?.fullName ?? null, avatarUrl: (actorAccount ? actorAccount.employee : employee)?.avatarUrl ?? null
     }]));
 
     return Promise.all(departments.map(async (department) => ({
       ...await this.resolveDepartment(department),
+      archivedById: closers.get(department.id)?.id ?? null,
       archivedByName: closers.get(department.id)?.name ?? null,
       archivedByAvatarUrl: closers.get(department.id)?.avatarUrl ?? null
     })));

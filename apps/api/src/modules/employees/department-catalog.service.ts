@@ -61,6 +61,7 @@ export class DepartmentCatalogService {
     const people = new Map(accounts.map((account) => [account.id, account]));
     return rows.map(({ unitOf, typeOf, createdById, updatedById, ...row }) => ({
       ...row,
+      createdById, updatedById,
       createdByName: people.get(createdById ?? "")?.displayName ?? null,
       createdByAvatarUrl: people.get(createdById ?? "")?.employee?.avatarUrl ?? null,
       updatedByName: people.get(updatedById ?? "")?.displayName ?? null,
