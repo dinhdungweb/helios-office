@@ -6,6 +6,13 @@
 
 ## 01/01/2027 · WP-06 · Bình luận Bảng tin
 
+### Cập nhật nhãn Đã sửa
+
+- Đã mở lại bài 2680 và 2608 của 1Office Trial trong Chrome HELIOSOFFICIAL, kiểm tra vị trí bình luận, phản hồi và bố cục hẹp. Hai bài hiện không có nhãn sửa. Giữ vị trí cạnh Trả lời và thời gian đến giây theo lần trực tiếp sửa trên Trial đã ghi bên dưới.
+- Khi sửa bình luận hoặc phản hồi, HOFF hiển thị **Đang lưu…** trong lúc chờ. API xác nhận nội dung đã lọc, tệp còn hiệu lực và thời gian sửa. Web cập nhật đúng dòng cùng với nhãn **Đã sửa**, giữ số đếm và kiểm tra phiên bản. Không chờ tải lại toàn bộ thảo luận. Tab và API cũ vẫn dùng luồng đọc lại.
+- QA local cùng hồ sơ Chrome, cố ý làm chậm 3,4 giây lượt đọc danh sách sau khi sửa. Trước khi sửa mã, ô soạn đóng và nhãn xuất hiện sau 3.556 ms. Với bản mới, quan sát nội dung và thời gian mới cùng xuất hiện sau 75 ms trên desktop 1.920 × 791 và 69 ms với phản hồi trên khung 390 × 844. Các số đo tính từ lúc bấm cập nhật trong từng lần thử.
+- Khi làm chậm phản hồi ghi 750 ms trên mobile, trạng thái đang lưu hiện trong lúc chờ, thời gian đổi cùng nội dung sau 866 ms. Tải lại vẫn đúng hai dòng và hai thời điểm. Với 5.010 ký tự, API từ chối, ô soạn giữ nguyên và dòng chưa có nhãn sửa. Đã dọn hai bình luận QA.
+
 ### Đồng bộ số bình luận với danh sách
 
 - Mở lại bài 2680 trên 1Office Trial bằng Chrome HELIOSOFFICIAL. Bài còn một bình luận, bộ đếm hiển thị 1. Giữ cách tính cả phản hồi theo kết quả thử bên dưới.

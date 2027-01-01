@@ -25,7 +25,7 @@ export function commentContent(body: string, html?: string | null, hasFiles = fa
   return { body: text, bodyHtml };
 }
 
-export async function commentAttachments(prisma: PrismaService, commentIds: string[], purpose: CommentPurpose) {
+export async function commentAttachments(prisma: Pick<PrismaService, "storedFile">, commentIds: string[], purpose: CommentPurpose) {
   const { ownerType } = FILE_PURPOSES[purpose];
   type Attachment = { id: string; fileName: string; size: number };
   const result = new Map<string, Attachment[]>();

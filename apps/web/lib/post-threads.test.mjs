@@ -4,7 +4,61 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 require("ts-node").register({ transpileOnly: true, skipProject: true, compilerOptions: { module: "CommonJS", moduleResolution: "node" } });
-const { postThreads, postDiscussion, commentAge } = require("./post-threads.ts");
+const { postThreads, postDiscussion, applyDiscussionChange, commentAge } = require("./post-threads.ts");
+
+test("a saved edit updates the body, files and timestamp together without moving or recounting the row", () => {
+  const original = "2027-01-01T00:00:00Z";
+  const saved = "2027-01-01T00:00:01Z";
+  const root = { id: "root", body: "before", updatedAt: original, author: { fullName: "QA" } };
+  const reply = { id: "reply", parentId: "root", updatedAt: original, canEdit: true, attachments: [{ id: "file" }] };
+  const before = postDiscussion([root, reply]);
+  const edit = { postId: "p", body: "after", bodyHtml: "<b>after</b>", updatedAt: saved, editedAt: saved, attachments: [] };
+  const updated = applyDiscussionChange(before, { ...edit, id: root.id });
+  const both = applyDiscussionChange(updated, { ...edit, id: reply.id });
+  assert.equal(both.count, 2);
+  assert.equal(both.threads[0].root.author, root.author);
+  assert.equal(both.threads[0].root.editedAt, saved);
+  assert.equal(both.threads[0].root.bodyHtml, edit.bodyHtml);
+  assert.deepEqual(both.threads[0].replies[0], { ...reply, body: edit.body, bodyHtml: edit.bodyHtml,
+    updatedAt: saved, editedAt: saved, attachments: [] });
+  assert.equal(before.comments[0].body, "before");
+  assert.equal(before.comments[1].attachments.length, 1);
+  assert.equal(applyDiscussionChange(both, { ...edit, id: root.id, updatedAt: original }), both);
+  const empty = applyDiscussionChange(both, []);
+  assert.equal(applyDiscussionChange(empty, { ...edit, id: reply.id }), empty);
+  assert.equal(applyDiscussionChange(both, null), both);
+});
+
+test("edits skip the second request only for confirmed rows on the same post and compatible tabs", async t => {
+  const version = "2027-01-01T00:00:00Z";
+  const saved = "2027-01-01T00:00:01Z";
+  const edit = { id: "comment", postId: "post", body: "clean", bodyHtml: null, editedAt: saved, updatedAt: saved, attachments: [] };
+  let result = { ok: true, data: { id: edit.id }, edit };
+  for (const [path, exports] of [
+    ["./auth-session.ts", { getSessionAccessToken: async () => "test" }],
+    ["./api-base.ts", { getApiBaseUrl: () => "https://example.invalid" }],
+    ["./discussion-api.ts", { sendDiscussion: async () => result }]
+  ]) {
+    const key = require.resolve(path);
+    const original = require.cache[key];
+    require.cache[key] = { exports, loaded: true };
+    t.after(() => { if (original) require.cache[key] = original; else delete require.cache[key]; });
+  }
+  const read = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+  const { editPostComment } = require("./post-actions.ts");
+  t.after(() => { delete require.cache[require.resolve("./post-actions.ts")]; });
+  const send = (mode = "edited-row") => editPostComment("post", "comment", version, [], "draft", undefined, mode);
+  assert.deepEqual(await send(), { ok: true, edit });
+  assert.equal(read.mock.callCount(), 0);
+  assert.deepEqual((await send(null)).comments, []);
+  result = { ...result, edit: { ...edit, postId: "other" } };
+  assert.deepEqual((await send()).comments, []);
+  result = { ok: true, data: { id: edit.id } };
+  assert.deepEqual((await send()).comments, []);
+  result = { ok: false, error: "conflict" };
+  assert.deepEqual(await send(), result);
+  assert.equal(read.mock.callCount(), 3);
+});
 
 test("the badge follows the rendered roots and replies including a final zero", () => {
   const root = { id: "root" };

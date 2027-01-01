@@ -75,6 +75,36 @@ describe("WP-01 / WP-06 company discussion", () => {
 
   const own = { id: "c", postId: "p", authorId: "account", createdAt: new Date(), updatedAt: new Date() };
 
+  it("returns the sanitized row and committed version without reloading the thread", async () => {
+    const { service, db } = setupPost();
+    db.comment.findFirst.mockResolvedValue(own);
+    const result = await service.editComment(author, "c", {
+      bodyHtml: "<b>hello</b><script>bad()</script>", updatedAt: own.updatedAt.toISOString()
+    });
+    const { data } = db.comment.updateMany.mock.calls[0][0];
+    expect(result).toEqual({
+      id: "c", postId: "p", body: "hello", bodyHtml: "<b>hello</b>",
+      editedAt: data.editedAt, updatedAt: data.updatedAt, attachments: []
+    });
+    expect(data.updatedAt.getTime()).toBeGreaterThan(own.updatedAt.getTime());
+    expect(db.comment.findMany).not.toHaveBeenCalled();
+    expect(db.storedFile.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns only ready attachments after replacement, without leaking the storage key", async () => {
+    const { service, db } = setupPost();
+    db.comment.findFirst.mockResolvedValue(own);
+    const file = { id: "new", fileName: "qa.pdf", size: 4 };
+    db.storedFile.findMany.mockResolvedValueOnce([{ id: "old", size: 1 }])
+      .mockResolvedValueOnce([{ ownerId: "c", ...file }]);
+    const result = await service.editComment(author, "c", { removeFileIds: ["old"] }, [upload]);
+    expect(result).toMatchObject({ body: "", bodyHtml: null, attachments: [file] });
+    expect(db.storedFile.findMany.mock.calls[1][0]).toMatchObject({
+      where: { ownerId: { in: ["c"] }, ownerType: "Comment", purpose: "post_comment_attachment", status: "ready" }
+    });
+    expect(db.storedFile.findMany.mock.calls[1][0].select).toEqual({ id: true, fileName: true, size: true, ownerId: true });
+  });
+
   it("expires at 24 hours from creation, not the last edit, and still accepts replies", async () => {
     const { service, db, storage } = setupPost();
     const clock = jest.spyOn(Date, "now").mockReturnValue(own.createdAt.getTime() + 86400000 - 1);

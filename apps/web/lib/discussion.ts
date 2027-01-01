@@ -9,3 +9,9 @@ export type DiscussionMessage = DiscussionContent & {
   at: string;
   author: { fullName: string; avatarUrl?: string | null } | null;
 };
+
+export type SavedPostEdit = Required<DiscussionContent> & {
+  postId: string;
+  updatedAt: string;
+  editedAt: string;
+};

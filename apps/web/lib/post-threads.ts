@@ -1,4 +1,5 @@
 import type { PostComment } from "./post-actions";
+import type { SavedPostEdit } from "./discussion";
 
 // The API returns rows oldest first. Only the top-level list runs newest first.
 export function postThreads(comments: PostComment[]) {
@@ -18,6 +19,22 @@ export function postDiscussion(comments: PostComment[]) {
 }
 
 export type PostDiscussion = ReturnType<typeof postDiscussion>;
+export type PostDiscussionChange = PostComment[] | SavedPostEdit | null;
+
+// Apply only the fields confirmed by the write. Never restore a deleted row
+// or replace a newer edit with an older response.
+export function applyDiscussionChange(current: PostDiscussion | undefined, change: PostDiscussionChange) {
+  if (!change) return current;
+  if (Array.isArray(change)) return postDiscussion(change);
+  if (!current) return current;
+  const index = current.comments.findIndex(row => row.id === change.id);
+  const previous = current.comments[index];
+  if (!previous || (previous.updatedAt && Date.parse(previous.updatedAt) >= Date.parse(change.updatedAt))) return current;
+  const { body, bodyHtml, attachments, updatedAt, editedAt } = change;
+  const comments = current.comments.slice();
+  comments[index] = { ...previous, body, bodyHtml, attachments, updatedAt, editedAt };
+  return postDiscussion(comments);
+}
 
 export function commentAge(at: string, now: number) {
   const elapsed = Math.max(0, Math.floor((now - Date.parse(at)) / 1000));

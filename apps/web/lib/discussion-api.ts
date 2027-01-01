@@ -1,9 +1,10 @@
 import "server-only";
 import { getApiBaseUrl } from "./api-base";
 import { getSessionAccessToken } from "./auth-session";
+import type { SavedPostEdit } from "./discussion";
 
 type Channel = "requests" | "contracts" | "contract-appendices" | "posts";
-type Reply = { ok: true; data: { id: string } } | { ok: false; error: string };
+type Reply = { ok: true; data: { id: string }; edit?: SavedPostEdit } | { ok: false; error: string };
 type PostChange =
   | { type: "reply"; parentId: string }
   | { type: "edit"; updatedAt: string; removeFileIds: string[] }
@@ -62,7 +63,18 @@ export async function sendDiscussion(
       method, headers, body: payload, cache: "no-store"
     });
     const result = await response.json().catch(() => null);
-    if (response.ok && typeof result?.id === "string") return { ok: true, data: { id: result.id } };
+    if (response.ok && typeof result?.id === "string") {
+      const data = { id: result.id };
+      if (change?.type === "edit" && result.id === id) {
+        const { postId, body, bodyHtml, editedAt, updatedAt, attachments } = result;
+        if (typeof postId === "string" && typeof body === "string" && (bodyHtml === null || typeof bodyHtml === "string")
+          && typeof editedAt === "string" && Number.isFinite(Date.parse(editedAt))
+          && typeof updatedAt === "string" && Number.isFinite(Date.parse(updatedAt)) && Array.isArray(attachments)) {
+          return { ok: true, data, edit: { id, postId, body, bodyHtml, editedAt, updatedAt, attachments } };
+        }
+      }
+      return { ok: true, data };
+    }
     const message = Array.isArray(result?.message) ? result.message.join(". ") : result?.message;
     if (response.status >= 400 && response.status < 500 && typeof message === "string" && message) {
       return { ok: false, error: message };

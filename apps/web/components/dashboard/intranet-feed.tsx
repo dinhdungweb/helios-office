@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { DiscussionComposer } from "@/components/discussion/discussion";
 import { PostComments } from "./post-comments";
 import { ChatCircleText, DotsThree, ShareFat, ThumbsUp, SpeakerHigh } from "@/lib/icons";
-import { commentOnPost, getPostComments, type CompanyPost, type PostComment } from "@/lib/post-actions";
-import { postDiscussion, type PostDiscussion } from "@/lib/post-threads";
+import { commentOnPost, getPostComments, type CompanyPost } from "@/lib/post-actions";
+import { applyDiscussionChange, type PostDiscussion, type PostDiscussionChange } from "@/lib/post-threads";
 import { formatDateTime, initials } from "@/lib/request-format";
 import css from "./intranet-feed.module.css";
 
@@ -19,11 +19,11 @@ function PostCard({ post, avatar }: { post: CompanyPost; avatar: string }) {
   const container = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
   const reload = () => setRetry(value => value + 1);
-  const applyComments = useCallback((rows: PostComment[] | null) => {
+  const applyComments = useCallback((change: PostDiscussionChange) => {
     // Ignore any lazy read started before this write, even if it finishes later.
     generation.current++;
-    setFailed(!rows);
-    if (rows) setDiscussion(postDiscussion(rows));
+    setFailed(!change);
+    if (change) setDiscussion(current => applyDiscussionChange(current, change));
   }, []);
   function expand() {
     if (!open) {

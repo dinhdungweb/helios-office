@@ -6,6 +6,8 @@ Khi bàn giao, đơn 331, 332 và lịch 1109 đã hoàn duyệt. Chưa xóa ba 
 
 ## 01/01/2027 · WP-06 · Bình luận Bảng tin
 
+Bản sửa nhãn **Đã sửa** cần cập nhật cả API và web, không có migration mới. Khi sửa bình luận hoặc phản hồi, web dùng nội dung, tệp và thời điểm từ lần ghi thành công. Tab cũ hoặc API cũ vẫn dùng danh sách đầy đủ. Khi kiểm tra, thử cả sửa lần hai, xem thời gian sửa và tải lại để đối chiếu.
+
 Chạy migration `20270101001000_wp06_post_replies` trước khi cập nhật API và web. Đã chạy trên PostgreSQL QA local. Bình luận cũ được giữ làm gốc. Mọi phản hồi trỏ về gốc. Khi xóa gốc, bộ đếm, danh sách, thao tác ghi và tải tệp cùng loại toàn bộ luồng khỏi phạm vi truy cập. Các phản hồi của người khác vẫn được bảo toàn trong kho dữ liệu. Tệp gỡ trực tiếp khỏi bình luận được giao cho worker dọn theo lịch.
 
 Trên Trial, vào **Cài đặt hệ thống → Tích hợp → Cài đặt hệ thống → Comments**. Hạn sửa, xóa là 24 giờ từ lúc gửi. HOFF dùng cấu hình chung `comment-edit-limit` trong AdminSetting của ST-03 và mặc định 24 giờ khi chưa lưu. Bỏ qua giá trị cá nhân trước đây. HOFF quy ước 0 là không giới hạn. Chưa đổi cấu hình Trial để thử giá trị 0. Mốc 1.000 giờ trong Mạng nội bộ áp dụng cho bài viết.

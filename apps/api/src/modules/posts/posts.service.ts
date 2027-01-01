@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, type OnModuleInit } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import { AuditService } from "../../common/audit/audit.service";
-import { prepareComment, withCommentFiles } from "../../common/discussion/comment-content";
+import { commentAttachments, prepareComment, withCommentFiles } from "../../common/discussion/comment-content";
 import { commentPolicy } from "../../common/discussion/comment-policy";
 import { commentDeadline, readCommentSettings } from "../../common/discussion/comment-settings";
 import { FilesService } from "../../common/files/files.service";
@@ -197,7 +197,14 @@ export class PostsService implements OnModuleInit {
         entityType: "Post", entityId: postId,
         afterValue: { commentId: id, removedFileIds: remove, addedFileIds: draft?.fileIds ?? [] }
       } });
-      return { id };
+      if (!draft) return { id };
+
+      // Return the sanitized content and version from this write. Read any ready
+      // attachments in the same transaction, after publishing and detaching files.
+      const attachments = row.files.length > remove.length || draft.fileIds.length
+        ? (await commentAttachments(tx, [id], purpose)).get(id) ?? []
+        : [];
+      return { ...draft.data, postId, updatedAt: now, editedAt: now, attachments };
     });
   }
 }

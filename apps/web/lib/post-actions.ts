@@ -53,7 +53,7 @@ export async function getPostComments(id: string) {
 async function withComments(postId: string, result: Awaited<ReturnType<typeof sendDiscussion>>) {
   if (!result.ok) return result;
   const comments = await getPostComments(postId).catch(() => null);
-  return { ...result, comments };
+  return { ok: true as const, data: result.data, comments };
 }
 
 export async function commentOnPost(id: string, html?: string, uploads?: FormData, parentId?: string) {
@@ -62,8 +62,13 @@ export async function commentOnPost(id: string, html?: string, uploads?: FormDat
   return withComments(id, result);
 }
 
-export async function editPostComment(postId: string, id: string, updatedAt: string, removeFileIds: string[], html?: string, uploads?: FormData) {
+export async function editPostComment(postId: string, id: string, updatedAt: string, removeFileIds: string[],
+  html?: string, uploads?: FormData, responseMode?: "edited-row") {
   const result = await sendDiscussion("posts", id, "", html, uploads, { type: "edit", updatedAt, removeFileIds });
+  if (responseMode === "edited-row" && result.ok && result.edit && result.edit.postId === postId && result.edit.id === id) {
+    return { ok: true as const, edit: result.edit };
+  }
+  // Older tabs expect all rows and older API instances only confirm the id.
   return withComments(postId, result);
 }
 

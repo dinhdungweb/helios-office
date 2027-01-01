@@ -6,7 +6,7 @@ import { Button, IconButton, ModalDialog } from "@/components/ui/primitives";
 import { RequestPersonAvatar } from "@/components/user/request-person-avatar";
 import { DotsThree, PencilSimple, Trash } from "@/lib/icons";
 import { commentOnPost, deletePostComment, editPostComment, type CompanyPost, type PostComment } from "@/lib/post-actions";
-import { commentAge, type PostDiscussion } from "@/lib/post-threads";
+import { commentAge, type PostDiscussion, type PostDiscussionChange } from "@/lib/post-threads";
 import { formatDateTime } from "@/lib/request-format";
 import css from "./post-comments.module.css";
 
@@ -16,7 +16,7 @@ const editedTime = new Intl.DateTimeFormat("sv-SE", {
   hour: "2-digit", minute: "2-digit", second: "2-digit"
 });
 
-type CommentsChanged = (rows: PostComment[] | null) => void;
+type CommentsChanged = (change: PostDiscussionChange) => void;
 
 function CommentTools({ postId, comment, edit, onChange }: {
   postId: string; comment: PostComment; edit: () => void; onChange: CommentsChanged;
@@ -199,10 +199,14 @@ function CommentRow({ post, comment, now, active, activate, onChange }: RowProps
         onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) cancel(); }}>
         <DiscussionComposer label="Sửa bình luận" keywords={keywords} editing={snapshot} refreshOnSuccess={false}
           onSend={async (html, files, removed) => {
-            const result = await editPostComment(post.id, id, version, removed, html, files);
-            if (result.ok) { finish("edit"); onChange(result.comments); }
+            const result = await editPostComment(post.id, id, version, removed, html, files, "edited-row");
+            if (result.ok) {
+              finish("edit");
+              onChange("edit" in result ? result.edit : result.comments);
+            }
             return result;
           }} />
+        <span className={css.saving} role="status">Đang lưu…</span>
         <button type="button" className={css.action} onClick={cancel}>Hủy</button>
       </div>}
     </div>
