@@ -30,6 +30,15 @@ describe("DepartmentCatalogService", () => {
     expect(tx.departmentCatalog.createMany).not.toHaveBeenCalled();
   });
 
+  it("gives the name and picture of who created and last changed a row", async () => {
+    const row = { id: "u1", kind: "businessUnit", name: "A", active: true, createdById: "a1", updatedById: "gone", unitOf: [{ name: "Kho" }], typeOf: [] };
+    const service = new DepartmentCatalogService({
+      departmentCatalog: { findMany: jest.fn().mockResolvedValue([row]) },
+      userAccount: { findMany: jest.fn().mockResolvedValue([{ id: "a1", displayName: "QA", employee: { avatarUrl: "/a.png" } }]) }
+    } as never, {} as never, {} as never, {} as never);
+    await expect(service.list()).resolves.toMatchObject([{ createdByName: "QA", createdByAvatarUrl: "/a.png", updatedByName: null, updatedByAvatarUrl: null, departments: ["Kho"] }]);
+  });
+
   it("lists what an edit changed, and nothing for a creation", async () => {
     const row = (action: string, beforeValue: unknown, afterValue: unknown) => ({ id: action, action: "department_catalog." + action, createdAt: new Date(0), beforeValue, afterValue, actorAccount: { displayName: "QA" }, employee: null });
     const findMany = jest.fn().mockResolvedValue([

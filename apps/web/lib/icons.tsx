@@ -2,6 +2,11 @@ import { forwardRef, type SVGProps } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   Activity01Icon,
+  ArrowShrink02Icon,
+  FolderOpenIcon,
+  FullScreenIcon,
+  HierarchyIcon,
+  PencilEdit01Icon,
   ClipboardCheckIcon,
   DatabaseIcon,
   SearchAddIcon,
@@ -168,6 +173,8 @@ export const ArrowRight = createIcon(ArrowRight02Icon);
 export const ArrowUp = createIcon(ArrowUp02Icon);
 export const ArrowDown = createIcon(ArrowDown02Icon);
 export const ArrowBack = createIcon(ArrowTurnBackwardIcon);
+export const ArrowsIn = createIcon(ArrowShrink02Icon);
+export const ArrowsOut = createIcon(FullScreenIcon);
 export const ArrowSquareOut = createIcon(ArrowUpRight01Icon);
 export const Apple = createIcon(AppleIcon);
 export const Archive = createIcon(Archive02Icon);
@@ -229,6 +236,8 @@ export const GraduationCap = createIcon(GraduationCapIcon);
 export const Heart = createIcon(HeartIcon);
 export const Refresh = createIcon(Refresh01Icon);
 export const HelpCircle = createIcon(HelpCircleIcon);
+export const FolderOpen = createIcon(FolderOpenIcon);
+export const Hierarchy = createIcon(HierarchyIcon);
 export const House = createIcon(Home04Icon);
 export const HouseLine = createIcon(Home03Icon);
 export const IdentificationBadge = createIcon(IdIcon);
@@ -256,6 +265,7 @@ export const News = createIcon(News01Icon);
 export const Package = createIcon(PackageIcon);
 export const PaperPlaneTilt = createIcon(SentIcon);
 export const Paperclip = createIcon(Attachment01Icon);
+export const PencilLine = createIcon(PencilEdit01Icon);
 export const PencilSimple = createIcon(PencilEdit02Icon);
 export const Phone = createIcon(Call02Icon);
 export const PieChart = createIcon(PieChart01Icon);

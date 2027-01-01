@@ -95,6 +95,10 @@
   padding: 2px 6px;
   color: var(--color-text-secondary);
 }
+.catalog.catalog .middle,
+.directory.directory .middle {
+  text-align: center;
+}
 .names {
   white-space: normal;
 }

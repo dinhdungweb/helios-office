@@ -56,13 +56,15 @@ export class DepartmentCatalogService {
     const rows = await this.prisma.departmentCatalog.findMany({ include: { unitOf: used, typeOf: used }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
     const accounts = await this.prisma.userAccount.findMany({
       where: { id: { in: [...new Set(rows.flatMap(({ createdById, updatedById }) => [createdById, updatedById]).filter((id): id is string => id !== null))] } },
-      select: { id: true, displayName: true }
+      select: { id: true, displayName: true, employee: { select: { avatarUrl: true } } }
     });
-    const names = new Map(accounts.map(({ id, displayName }) => [id, displayName]));
+    const people = new Map(accounts.map((account) => [account.id, account]));
     return rows.map(({ unitOf, typeOf, createdById, updatedById, ...row }) => ({
       ...row,
-      createdByName: names.get(createdById ?? "") ?? null,
-      updatedByName: names.get(updatedById ?? "") ?? null,
+      createdByName: people.get(createdById ?? "")?.displayName ?? null,
+      createdByAvatarUrl: people.get(createdById ?? "")?.employee?.avatarUrl ?? null,
+      updatedByName: people.get(updatedById ?? "")?.displayName ?? null,
+      updatedByAvatarUrl: people.get(updatedById ?? "")?.employee?.avatarUrl ?? null,
       departments: [...unitOf, ...typeOf].map(({ name }) => name)
     }));
   }

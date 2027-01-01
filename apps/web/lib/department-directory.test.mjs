@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { catalogOptions, copyOfDepartment, directoryRows, rootLetter } from "./department-directory.ts";
+import { catalogOptions, chartTree, childOfDepartment, codedName, copyOfDepartment, directoryRows, rootLetter } from "./department-directory.ts";
 
 const department = (id, name, parentId = null, more = {}) => ({ id, name, parentId, ...more });
 
@@ -28,4 +28,21 @@ test("a copy keeps a typed code, drops a numbered one and takes the head as supe
   assert.deepEqual([copyOfDepartment(source).code, copyOfDepartment({ ...source, code: "DEP-012" }).code], ["KHO", ""]);
   assert.deepEqual(copyOfDepartment(source).supervisorIds, ["e1"]);
   assert.deepEqual(copyOfDepartment({ ...source, supervisorsConfigured: true }).supervisorIds, []);
+});
+
+test("a list shows a typed code before the name and hides a numbered one", () => {
+  assert.deepEqual([{ code: "KHO", name: "Kho" }, { code: "DEP-012", name: "Kho" }, { name: "Kho" }].map(codedName), ["[KHO] Kho", "Kho", "Kho"]);
+  assert.equal(directoryRows([department("a", "Kho", null, { code: "K1" })])[0].displayTitle, "A. [K1] Kho");
+});
+
+test("the chart keeps the list order, leaves out closed departments and never loses a child", () => {
+  const active = { status: "active" };
+  const tree = chartTree([department("c", "Con 2", "a", active), department("a", "Công ty", null, active), department("b", "Con 1", "a", active),
+    department("x", "Đã đóng", "a", { status: "archived" }), department("y", "Con của phòng đã đóng", "x", active)]);
+  assert.deepEqual(tree.map(({ department: { id }, children }) => [id, children.map((child) => child.department.id)]), [["a", ["c", "b"]], ["y", []]]);
+});
+
+test("a child form is empty but names its parent", () => {
+  const child = childOfDepartment({ ...department("a", "Kho"), code: "KHO", businessUnit: "sales", headId: "e1" });
+  assert.deepEqual([child.parentId, child.name, child.code, child.businessUnit, child.headId, child.permissionStructure], ["a", "", "", null, null, "department"]);
 });

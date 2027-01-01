@@ -32,11 +32,12 @@ const contractSource: ExportSource = {
   loadFields: getContractExportFields, fieldParam: JSON.stringify
 };
 export type ExportSelection = { left: number; top: number; params: Record<string, string> };
-type Props = { selection: ExportSelection; close: () => void; onCreated?: (id: string) => void; source?: ExportSource };
+// `fieldsOnly` opens "Chọn trường" at once instead of the menu.
+type Props = { fieldsOnly?: boolean; selection: ExportSelection; close: () => void; onCreated?: (id: string) => void; source?: ExportSource };
 
-export function ContractExportMenu({ selection, close, onCreated, source = contractSource }: Props) {
+export function ContractExportMenu({ fieldsOnly = false, selection, close, onCreated, source = contractSource }: Props) {
   const blocked = source.needsIds && !selection.params.ids;
-  const [picking, pick] = useState(false);
+  const [picking, pick] = useState(fieldsOnly);
   const [job, setJob] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

@@ -1,5 +1,6 @@
 import { DepartmentCanvasBoard } from "@/components/admin/department-canvas-board";
 import { DepartmentDirectoryBoard } from "@/components/admin/department-directory-board";
+import { DepartmentPageTitle } from "@/components/admin/department-page-title";
 import { DaysOffSearch } from "@/components/attendance/days-off-search";
 import { UserFrame } from "@/components/user/user-frame";
 import { PERMISSION_STRUCTURES } from "@/lib/department-directory";
@@ -33,7 +34,7 @@ export default async function OrgChartSettingsPage({ searchParams }: OrgChartSet
   ]} />;
 
   return (
-    <UserFrame activeModule="admin" search={search} title="Danh sách phòng ban">
+    <UserFrame activeModule="admin" search={search} title={isChartView ? "Danh sách phòng ban" : <DepartmentPageTitle />}>
       {isChartView ? <DepartmentCanvasBoard data={data} /> : <DepartmentDirectoryBoard data={data} />}
     </UserFrame>
   );

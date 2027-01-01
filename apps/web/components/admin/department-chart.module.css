@@ -1,0 +1,227 @@
+/* The browser sizes every box and branch, so a long name never needs a measured layout. */
+.canvas {
+  width: max-content;
+  min-width: 100%;
+  /* Room on the right and below lets a chosen department reach the middle of a small chart. */
+  padding: 28px 50vw 50vh 96px;
+  box-sizing: border-box;
+}
+.canvas ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.canvas li {
+  --line: var(--color-border-strong);
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  padding: 8px 0 8px 25px;
+}
+.roots > li {
+  padding-block: 16px;
+}
+.roots[data-single] > li {
+  padding-left: 0;
+}
+.branch {
+  position: relative;
+  margin-left: 27px !important;
+}
+.branch::before {
+  position: absolute;
+  top: 50%;
+  left: -27px;
+  width: 27px;
+  border-top: 1px solid var(--color-border-strong);
+  content: "";
+}
+/* ::before is the line into a box, ::after the trunk that passes it. */
+.canvas li::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  box-sizing: border-box;
+  width: 20px;
+  border-top: 1px solid var(--line);
+  content: "";
+}
+.canvas li:not(:first-child, :last-child)::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--line);
+  content: "";
+}
+.canvas li:first-child:not(:last-child)::before {
+  bottom: 0;
+  border-left: 1px solid var(--line);
+  border-top-left-radius: 16px;
+}
+.canvas li:last-child:not(:first-child)::before {
+  top: 0;
+  bottom: 50%;
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  border-bottom-left-radius: 16px;
+}
+.roots[data-single] > li::before {
+  display: none;
+}
+.node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-width: 260px;
+  min-height: 58px;
+  padding: 6px 16px;
+  color: var(--color-text-primary);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-subtle);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 5px rgb(15 23 42 / 7%);
+}
+/* The arrow head of the line. */
+.canvas li > .node::before {
+  position: absolute;
+  top: 50%;
+  left: -7px;
+  border-block: 4px solid transparent;
+  border-left: 6px solid var(--color-border-strong);
+  transform: translateY(-50%);
+  content: "";
+}
+.roots[data-single] > li > .node::before {
+  display: none;
+}
+.node:hover {
+  box-shadow: 0 4px 12px rgb(15 23 42 / 14%);
+}
+.icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 50%;
+}
+.name {
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.name small {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+}
+.toggle {
+  position: absolute;
+  top: 50%;
+  right: -10px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  color: var(--color-text-secondary);
+  background: var(--color-surface-muted);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  transform: translateY(-50%);
+  opacity: 0;
+  cursor: pointer;
+}
+.node:hover .toggle,
+.toggle:focus-visible {
+  opacity: 1;
+}
+/* A touch screen has no hover to reveal it. */
+@media (hover: none) {
+  .toggle {
+    opacity: 1;
+  }
+}
+.picker {
+  position: relative;
+}
+.panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(318px, calc(100vw - 32px));
+  max-height: min(418px, 60dvh);
+  background: var(--color-surface-muted);
+  border-radius: var(--radius-md);
+  box-shadow: 0 8px 24px var(--color-overlay-muted);
+}
+.panel label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.panel input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 14px;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+.panel ul {
+  margin: 0;
+  padding: 8px 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+.panel li button {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 8px 14px;
+  overflow: hidden;
+  color: var(--color-text-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.panel i {
+  color: var(--color-text-secondary);
+  font-style: normal;
+}
+.none {
+  padding: 8px 14px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+@media (max-width: 620px) {
+  /* The panel lines up with the whole control bar, or it would leave the screen. */
+  .picker {
+    position: static;
+  }
+  .canvas {
+    padding: 72px 50vw 50vh 16px;
+  }
+}

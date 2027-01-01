@@ -30,6 +30,7 @@ export type DepartmentRecord = {
   status: DepartmentStatus;
   archivedAt?: string | null;
   archivedByName?: string | null;
+  archivedByAvatarUrl?: string | null;
   createdAt?: string | null;
   headcount: number;
   childCount: number;
@@ -38,7 +39,7 @@ export type DepartmentRecord = {
 export type CatalogKind = "businessUnit" | "departmentType";
 export type DepartmentCatalogItem = {
   id: string; kind: CatalogKind; name: string; active: boolean; createdAt: string; updatedAt: string | null;
-  createdByName: string | null; updatedByName: string | null; departments: string[];
+  createdByName: string | null; createdByAvatarUrl: string | null; updatedByName: string | null; updatedByAvatarUrl: string | null; departments: string[];
 };
 
 export type OrgEmployeeOption = {
@@ -78,6 +79,7 @@ type ApiDepartment = {
   status?: DepartmentStatus;
   archivedAt?: string | null;
   archivedByName?: string | null;
+  archivedByAvatarUrl?: string | null;
   createdAt?: string | null;
   headcount?: number;
   childCount?: number;
@@ -133,6 +135,7 @@ function normalizeDepartment(department: ApiDepartment): DepartmentRecord {
     status: department.status ?? "active",
     archivedAt: department.archivedAt ?? null,
     archivedByName: department.archivedByName ?? null,
+    archivedByAvatarUrl: department.archivedByAvatarUrl ?? null,
     createdAt: department.createdAt ?? null,
     headcount: department.headcount ?? 0,
     childCount: department.childCount ?? 0

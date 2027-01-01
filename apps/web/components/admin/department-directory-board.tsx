@@ -15,19 +15,21 @@ import { DepartmentDialog } from "@/components/admin/org-chart-settings-board";
 import { DepartmentRestoreDialog } from "@/components/admin/department-restore-dialog";
 import { DepartmentHistoryDrawer } from "@/components/admin/department-history-drawer";
 import { ResponsiveToolbarActionMenu, type ResponsiveToolbarAction } from "@/components/admin/responsive-toolbar-action-menu";
+import { departmentExport, departmentTypeExport, departmentUnitExport } from "@/components/admin/department-exports";
 import { ContractExportMenu, type ExportSelection, type ExportSource } from "@/components/user/contract-export-menu";
 import { FormCheckbox } from "@/components/ui/form-controls";
+import { PersonPicture } from "@/components/admin/person-picture";
 import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
-import { ArrowBack, ArrowDown, ArrowSquareOut, ArrowUp, Clock, Copy, Export, Eye, GearSix, Lock, Network, PencilSimple, Refresh, Trash, UploadSimple } from "@/lib/icons";
+import { ArrowBack, ArrowDown, ArrowSquareOut, ArrowUp, Clock, Copy, Export, Eye, FolderOpen, GearSix, Hierarchy, Lock, PencilSimple, Refresh, Trash, UploadSimple } from "@/lib/icons";
 import { closeOrDeleteDepartmentsAction, moveDepartmentAction, syncDepartmentEmployeesAction } from "@/lib/department-tools-actions";
-import { copyOfDepartment, directoryRows, PERMISSION_STRUCTURES, type DirectoryRow } from "@/lib/department-directory";
+import { codedName, copyOfDepartment, directoryRows, PERMISSION_STRUCTURES, type DirectoryRow } from "@/lib/department-directory";
 import type { CatalogKind, DepartmentRecord, OrgChartData } from "@/lib/org-chart-api";
 import filterCss from "@/components/admin/admin-list-filter.module.css";
 import css from "@/components/admin/department-tools.module.css";
 
 type Tab = "departments" | "business" | "types" | "inactive";
-// The page of a catalog row returns to its tab.
-const landingTabs: Record<string, Tab> = { businessUnit: "business", departmentType: "types" };
+// The tab is in the address, as on 1Office: the title, the chart and the page of a catalog row all use it.
+const landingTabs: Record<string, Tab> = { businessUnit: "business", departmentType: "types", inactive: "inactive" };
 type ColumnKey = "title" | "permissionStructure" | "departmentType" | "businessUnit" | "createdAt" | "parent" | "archivedBy" | "archivedAt";
 
 const columnLabels: Record<ColumnKey, string> = {
@@ -80,28 +82,9 @@ function columnText(key: ColumnKey, department: DepartmentRecord) {
 const sortText = (key: ColumnKey, department: DepartmentRecord) =>
   key === "createdAt" ? department.createdAt ?? "" : key === "archivedAt" ? department.archivedAt ?? "" : columnText(key, department);
 
-const exportsHref = "/admin/settings/org-chart/exports";
-const exportFields = [
-  ["code", "Mã", "char"], ["name", "Tiêu đề", "char"], ["management", "Đơn vị quản lý", "enum"], ["createdAt", "Ngày tạo", "date"],
-  ["parent", "Phòng ban cha", "department"], ["businessUnit", "Khối nghiệp vụ", "option"], ["departmentType", "Loại phòng ban", "option"],
-  ["description", "Mô tả", "text"], ["structure", "Cấu trúc quyền", "enum"], ["level", "Cấp của phòng ban", "integer"], ["id", "ID", "char"], ["parentId", "ID phòng ban cha", "char"]
-].map(([key, header, kind]) => ({ key, header, kind }));
-const unitExportFields = [
-  ["name", "Tên nghiệp vụ", "char"], ["departments", "Phòng ban", "text"], ["status", "Trạng thái", "enum"], ["createdAt", "Ngày tạo", "date"], ["createdBy", "Người tạo", "char"]
-].map(([key, header, kind]) => ({ key, header, kind }));
-const typeExportFields = [
-  ["name", "Tiêu đề", "char"], ["status", "Trạng thái", "enum"], ["createdBy", "Người tạo", "char"], ["createdAt", "Ngày tạo", "date"], ["updatedBy", "Người sửa", "char"], ["updatedAt", "Ngày sửa", "date"]
-].map(([key, header, kind]) => ({ key, header, kind }));
-const exportSource = (type: string, title: string, fields: typeof exportFields): ExportSource => ({
-  type, label: title.toLocaleLowerCase("vi"), historyLabel: `Lịch sử export ${title}`, historyHref: `${exportsHref}?type=${type}` as Route,
-  progressHref: (job) => `${exportsHref}?type=${type}&ids=${encodeURIComponent(job)}` as Route,
-  preference: `/api/user-preferences/${type}.export-fields`, allParams: {}, needsIds: false,
-  loadFields: async () => ({ ok: true, data: fields }), fieldParam: (keys) => keys.join(",")
-});
-const departmentExport = exportSource("departments", "Phòng ban, chi nhánh", exportFields);
 const exportSources: Record<Tab, ExportSource> = {
   departments: departmentExport, inactive: departmentExport,
-  business: exportSource("department-units", "Khối nghiệp vụ", unitExportFields), types: exportSource("department-types", "Loại phòng ban", typeExportFields)
+  business: departmentUnitExport, types: departmentTypeExport
 };
 // 1Office shows the same words for one row and for a selection.
 const CONFIRM_NOTES = {
@@ -123,7 +106,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
   const pathname = usePathname();
   const router = useRouter();
   const context = usePayrollRowMenu<DirectoryRow>();
-  const [tab, setTab] = useState<Tab>(() => landingTabs[searchParams.get("tab") ?? ""] ?? "departments");
+  const tab: Tab = landingTabs[searchParams.get("tab") ?? ""] ?? "departments";
   const [sort, setSort] = useState<ListSort<ColumnKey>>(null);
   const [visible, setVisible] = useState({ departments: new Set(tabColumns.departments.shown), inactive: new Set(tabColumns.inactive.shown) });
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
@@ -162,7 +145,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
       sortText(sort.key, left).localeCompare(sortText(sort.key, right), "vi", { numeric: true, sensitivity: "base" }) * (sort.direction === "asc" ? 1 : -1)) : found;
     const active = ordered.filter(({ status }) => status === "active");
     const inactive = ordered.filter(({ status }) => status !== "active");
-    return { active: directoryRows(active), inactive: inactive.map((department): DirectoryRow => ({ ...department, depth: 0, displayTitle: department.name, isRoot: false, hasChildren: false })) };
+    return { active: directoryRows(active), inactive: inactive.map((department): DirectoryRow => ({ ...department, depth: 0, displayTitle: codedName(department), isRoot: false, hasChildren: false })) };
   }, [found, sort]);
   const catalogs = useMemo(() => {
     const wanted = query.trim().toLocaleLowerCase("vi");
@@ -187,6 +170,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
 
   // A row hidden by a search or tab change must not stay selected for Đóng or Xóa.
   useEffect(() => { setSelected(new Set()); }, [tab, query, filter]);
+  useEffect(() => { setSort(null); }, [tab]);
 
   // A reload must not announce the same deletion again.
   useEffect(() => {
@@ -213,6 +197,13 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
     setSort(null);
     router.refresh();
   });
+  const openTab = (next: Tab) => {
+    const url = new URL(window.location.href);
+    const name = Object.keys(landingTabs).find((key) => landingTabs[key] === next);
+    if (name) url.searchParams.set("tab", name);
+    else url.searchParams.delete("tab");
+    window.history.pushState(null, "", url);
+  };
   const closeCreateDialog = () => {
     router.replace(removeQueryParam(pathname, searchParams, "create") as Route, { scroll: false });
     router.refresh();
@@ -240,7 +231,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
 
   const icon = { size: 16, weight: "duotone", "aria-hidden": true } as const;
   const actions: ResponsiveToolbarAction[] = [
-    { key: "chart", href: "/admin/settings/org-chart?view=chart", icon: <Network {...icon} />, label: "Sơ đồ" },
+    { key: "chart", href: "/admin/settings/org-chart?view=chart", icon: <Hierarchy {...icon} />, label: "Sơ đồ" },
     { key: "sync", onClick: () => setConfirmSync(true), icon: <Refresh {...icon} />, label: "Đồng bộ nhân sự" },
     { key: "history", onClick: () => setHistoryOpen(true), icon: <Clock {...icon} />, label: "Lịch sử" },
     { key: "export", onClick: openExport, icon: <Export {...icon} />, label: "Export" },
@@ -253,7 +244,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
 
   const tabList = <nav className="department-directory-tabs" aria-label="Nhóm danh sách phòng ban">
     {tabs.map(({ key, label, count }) => (
-      <button className={tab === key ? "is-active" : undefined} key={key} type="button" onClick={() => { setTab(key); setSort(null); }}>
+      <button className={tab === key ? "is-active" : undefined} key={key} type="button" onClick={() => openTab(key)}>
         {label} ({count})
       </button>
     ))}
@@ -310,7 +301,7 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
                   onChange={() => setSelected(allChosen ? new Set() : new Set(selectable))} />
               </th>
               {columns.map((key) => (
-                <th scope="col" key={key} aria-sort={sort?.key === key ? sort.direction === "asc" ? "ascending" : "descending" : undefined}>
+                <th scope="col" key={key} className={key === "archivedBy" || key === "archivedAt" ? css.middle : undefined} aria-sort={sort?.key === key ? sort.direction === "asc" ? "ascending" : "descending" : undefined}>
                   <button type="button" className={filterCss.sort} onClick={() => setSort(nextSort(sort, key))}>
                     {columnLabels[key]}{sort?.key === key ? <span aria-hidden="true">{sort.direction === "asc" ? "↑" : "↓"}</span> : null}
                   </button>
@@ -342,11 +333,12 @@ export function DepartmentDirectoryBoard({ data }: { data: OrgChartData }) {
                   >
                     <span className={department.isRoot ? "department-directory-title is-company-root" : "department-directory-title"}
                       style={{ "--department-depth": department.depth } as CSSProperties}>
-                      {department.hasChildren ? <Network size={15} weight="duotone" aria-hidden="true" /> : null}
+                      {department.hasChildren ? <FolderOpen size={15} aria-hidden="true" /> : null}
                       {department.displayTitle}
                     </span>
                   </th>
-                ) : <td key={key}>{columnText(key, department) || "--"}</td>)}
+                ) : <td key={key} className={key === "archivedBy" || key === "archivedAt" ? css.middle : undefined}>{key === "archivedBy"
+                  ? <PersonPicture name={department.archivedByName} avatarUrl={department.archivedByAvatarUrl} /> : columnText(key, department) || "--"}</td>)}
               </tr>;
             })}
             {rows.length === 0 ? <EmptyRow span={columns.length + 1} /> : null}

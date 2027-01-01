@@ -9,6 +9,7 @@ import { ConfigurableRowMenu, type RowMenuConfig } from "@/components/admin/conf
 import { DepartmentCatalogDialog, DepartmentConfirmDialog } from "@/components/admin/department-catalog-dialog";
 import { ResponsiveToolbarActionMenu, type ResponsiveToolbarAction } from "@/components/admin/responsive-toolbar-action-menu";
 import { usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
+import { PersonPicture } from "@/components/admin/person-picture";
 import { Badge } from "@/components/ui/badge";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import type { PageNotice } from "@/components/ui/page-toasts";
@@ -104,6 +105,8 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
   ];
   const cell = (key: ColumnKey, item: DepartmentCatalogItem) => {
     if (key === "status") return <Badge tone={item.active ? "success" : "danger"}>{text(key, item)}</Badge>;
+    if (key === "createdBy") return <PersonPicture name={item.createdByName} avatarUrl={item.createdByAvatarUrl} />;
+    if (key === "updatedBy") return <PersonPicture name={item.updatedByName} avatarUrl={item.updatedByAvatarUrl} />;
     if (key !== "departments" || item.departments.length <= LONG_LIST) return text(key, item) || "--";
     const shown = open.has(item.id);
     return <>{(shown ? item.departments : item.departments.slice(0, LONG_LIST)).join(", ")}{shown ? " " : "… "}
@@ -132,7 +135,7 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
           <th scope="col"><FormCheckbox checked={allChosen} className="admin-user-table-checkbox" disabled={!rows.length}
             label={<span className="sr-only">Chọn tất cả</span>} aria-checked={chosen.length > 0 && !allChosen ? "mixed" : allChosen}
             onChange={() => setSelected(allChosen ? new Set() : new Set(rows.map(({ id }) => id)))} /></th>
-          {columns.map(({ key, label }) => <th scope="col" key={key} aria-sort={sort?.key === key ? sort.direction === "asc" ? "ascending" : "descending" : undefined}>
+          {columns.map(({ key, label }) => <th scope="col" key={key} className={key === "name" || key === "departments" ? undefined : css.middle} aria-sort={sort?.key === key ? sort.direction === "asc" ? "ascending" : "descending" : undefined}>
             <button type="button" className={filterCss.sort} onClick={() => setSort(nextSort(sort, key))}>
               {label}{sort?.key === key ? <span aria-hidden="true">{sort.direction === "asc" ? "↑" : "↓"}</span> : null}
             </button>
@@ -145,7 +148,7 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
               label={<span className="sr-only">Chọn {item.name}</span>} onChange={() => setSelected(flip(selected, item.id))} /></td>
             {columns.map(({ key }) => key === "name"
               ? <th scope="row" key={key} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); setEditing(item); } }}>{item.name}</th>
-              : <td key={key} className={key === "departments" ? css.names : undefined}>{cell(key, item)}</td>)}
+              : <td key={key} className={key === "departments" ? css.names : css.middle}>{cell(key, item)}</td>)}
           </tr>)}
           {rows.length === 0 ? <tr><td colSpan={columns.length + 1}><span className="account-empty-state">Không tìm thấy kết quả nào</span></td></tr> : null}
         </tbody>
