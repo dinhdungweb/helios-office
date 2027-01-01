@@ -16,6 +16,16 @@ export type CompanyPost = {
   comments: number;
 };
 
+export type PostComment = DiscussionMessage & {
+  parentId: string | null;
+  author: (NonNullable<DiscussionMessage["author"]> & { department?: string }) | null;
+  updatedAt?: string;
+  editedAt?: string | null;
+  editableUntil?: string | null;
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
 async function read<T>(path: string): Promise<T[] | null> {
   const token = await getSessionAccessToken();
   if (!token) return null;
@@ -36,11 +46,24 @@ export async function getCompanyPosts() {
 
 export async function getPostComments(id: string) {
   if (typeof id !== "string" || !/^[\w-]+$/.test(id)) return null;
-  return read<DiscussionMessage>(`/posts/${encodeURIComponent(id)}/comments`);
+  return read<PostComment>(`/posts/${encodeURIComponent(id)}/comments`);
 }
 
-export async function commentOnPost(id: string, html?: string, uploads?: FormData) {
-  const result = await sendDiscussion("posts", id, "", html, uploads);
+export async function commentOnPost(id: string, html?: string, uploads?: FormData, parentId?: string) {
+  const result = await sendDiscussion("posts", id, "", html, uploads,
+    parentId === undefined ? undefined : { type: "reply", parentId });
+  if (result.ok) revalidatePath("/social");
+  return result;
+}
+
+export async function editPostComment(id: string, updatedAt: string, removeFileIds: string[], html?: string, uploads?: FormData) {
+  const result = await sendDiscussion("posts", id, "", html, uploads, { type: "edit", updatedAt, removeFileIds });
+  if (result.ok) revalidatePath("/social");
+  return result;
+}
+
+export async function deletePostComment(id: string, updatedAt: string) {
+  const result = await sendDiscussion("posts", id, "", undefined, undefined, { type: "delete", updatedAt });
   if (result.ok) revalidatePath("/social");
   return result;
 }

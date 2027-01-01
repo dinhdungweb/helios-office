@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, UploadedFiles } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
-import { CommentDto, CommentUploads } from "../../common/discussion/comment.dto";
+import { CommentUploads } from "../../common/discussion/comment.dto";
+import { PostCommentDto } from "./post-comment.dto";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { PostsService } from "./posts.service";
@@ -24,9 +25,9 @@ export class PostsController {
   }
 
   @Post(":id/comments")
-  @CommentUploads()
+  @CommentUploads(1)
   addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string,
-    @Body() dto: CommentDto, @UploadedFiles() files?: Express.Multer.File[]) {
-    return this.postsService.addComment(user, id, dto.body ?? "", dto.bodyHtml, files);
+    @Body() dto: PostCommentDto, @UploadedFiles() files?: Express.Multer.File[]) {
+    return this.postsService.addComment(user, id, dto.body ?? "", dto.bodyHtml, files, dto.parentId);
   }
 }

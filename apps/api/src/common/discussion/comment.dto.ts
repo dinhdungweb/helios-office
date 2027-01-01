@@ -4,11 +4,11 @@ import { ApiConsumes, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsOptional, IsString, MaxLength } from "class-validator";
 import { MAX_COMMENT_BYTES, MAX_COMMENT_FILES } from "./comment-content";
 
-export function CommentUploads() {
+export function CommentUploads(extraFields = 0) {
   return applyDecorators(
     ApiConsumes("application/json", "multipart/form-data"),
     UseInterceptors(FilesInterceptor("files", MAX_COMMENT_FILES, {
-      limits: { fileSize: MAX_COMMENT_BYTES, files: MAX_COMMENT_FILES, fields: 2, fieldSize: 200000 }
+      limits: { fileSize: MAX_COMMENT_BYTES, files: MAX_COMMENT_FILES, fields: 2 + extraFields, fieldSize: 200000 }
     }))
   );
 }

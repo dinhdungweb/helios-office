@@ -1985,8 +1985,8 @@ modules:
         title: Bình luận và trả lời
         ui: /social
         api: ["GET /posts/:id/comments", "POST /posts/:id/comments", "PATCH /comments/:id", "DELETE /comments/:id"]
-        status: partial
-        note: "31/12 Đọc và gửi bình luận bằng ô thảo luận dùng chung, kèm định dạng, emoji và tệp theo quyền hiện tại của bài đã đăng toàn công ty. Có nhật ký và kiểm thử. Còn trả lời theo luồng, sửa và xóa bình luận."
+        status: done
+        note: "01/01/2027 Đã thử sửa và xóa trên Trial. Phản hồi cùng cấp dưới bình luận gốc. Xóa gốc ẩn cả luồng và quyền tải tệp, xóa phản hồi chỉ ẩn dòng đó. Chỉ tác giả được sửa và xóa trong thời hạn ST-03, mặc định 24 giờ tính từ khi gửi. Đã kiểm tra desktop, mobile, tệp, phiên bản và nhật ký. Xem progress-changelog.md."
       - id: WP-07
         title: "@mention trong bài viết và bình luận"
         status: todo
@@ -2573,10 +2573,10 @@ modules:
         note: Còn dùng mock-data
       - id: ST-03
         title: Cài đặt hệ thống / module / vận hành
-        api: ["GET /admin-settings/system", "GET /admin-settings/modules", "GET /admin-settings/operations"]
+        api: ["GET /admin-settings/system", "GET /admin-settings/system/comments", "PATCH /admin-settings/system/comments", "GET /admin-settings/modules", "GET /admin-settings/operations"]
         ui: /admin/settings/system
         status: partial
-        note: Còn dùng mock-data
+        note: "01/01/2027 Thời hạn sửa và xóa bình luận Bảng tin WP-06 lưu chung trong AdminSetting, cần quyền system.accounts.manage và có nhật ký. Các tùy chọn khác trên trang vẫn theo tài khoản, một phần cấu hình còn dùng dữ liệu mẫu."
       - id: ST-04
         title: Nhật ký sự kiện hệ thống
         api: ["GET /admin-settings/events"]

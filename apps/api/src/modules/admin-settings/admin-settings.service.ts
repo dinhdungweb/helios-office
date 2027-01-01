@@ -4,6 +4,7 @@ import { BadRequestException, Injectable, NotFoundException } from "@nestjs/comm
 import { AdminSettingStatus, Prisma } from "@prisma/client";
 import * as nodemailer from "nodemailer";
 import { AuditService } from "../../common/audit/audit.service";
+import { COMMENT_SETTINGS_KEY, readCommentSettings } from "../../common/discussion/comment-settings";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { EncryptedSettingSecret, SettingsSecretService } from "../../common/settings-secret.service";
 import {
@@ -15,6 +16,7 @@ import {
 import { KeycloakAdminService } from "../auth/keycloak-admin.service";
 import {
   TestSmtpSettingsDto,
+  UpdateCommentSettingsDto,
   UpdateCompanyInfoDto,
   UpdateIntranetSettingsDto,
   UpdateModuleConfigDto,
@@ -806,6 +808,31 @@ export class AdminSettingsService {
       ...nextPayload,
       status: setting.status
     };
+  }
+
+  getCommentSettings() {
+    return readCommentSettings(this.prisma);
+  }
+
+  updateCommentSettings({ commentEditLimitHours }: UpdateCommentSettingsDto, actorId?: string) {
+    return this.prisma.$transaction(async tx => {
+      const before = await readCommentSettings(tx);
+      const payload = { commentEditLimitHours };
+      await tx.adminSetting.upsert({
+        where: { key: COMMENT_SETTINGS_KEY },
+        update: { payload, status: "configured" },
+        create: {
+          key: COMMENT_SETTINGS_KEY, tier: "system", category: "Comments", owner: "Admin",
+          title: "Thời gian cấm sửa/xóa comment (giờ)", summary: "Thời hạn tính từ khi gửi bình luận",
+          controls: ["commentEditLimitHours"], status: "configured", payload
+        }
+      });
+      await tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), actorId, action: "admin_setting.comments.update",
+        entityType: "AdminSetting", entityId: COMMENT_SETTINGS_KEY, beforeValue: before, afterValue: payload
+      } });
+      return payload;
+    });
   }
 
   async getIntranetSettings() {

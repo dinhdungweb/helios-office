@@ -49,9 +49,6 @@ async function stageCommentFiles(
   if (!files.length) return [];
   if (!storage) throw new ServiceUnavailableException("Chưa thể lưu tệp thảo luận.");
   const { ownerType } = FILE_PURPOSES[purpose];
-  if (files.length > MAX_COMMENT_FILES || files.reduce((sum, file) => sum + file.size, 0) > MAX_COMMENT_BYTES) {
-    throw new BadRequestException("Chọn tối đa 5 tệp với tổng dung lượng không quá 10 MB.");
-  }
   const inputs = files.map(file => {
     if (!file.size || !allowedMimeTypes(COMMENT_FILE).includes(file.mimetype)) {
       throw new BadRequestException("Chỉ nhận ảnh JPG, PNG, WebP, tệp PDF, Word hoặc Excel có nội dung.");
@@ -85,11 +82,17 @@ export async function withCommentFiles<T extends { id: string }>(prisma: PrismaS
 // the same transaction as the comment and its audit entry.
 export async function prepareComment(
   prisma: PrismaService, storage: ObjectStorageService | undefined, purpose: CommentPurpose,
-  body: string, html: string | undefined, uploads: Express.Multer.File[]
+  body: string, html: string | undefined, uploads: Express.Multer.File[],
+  edit?: { id: string; retained: { size: number }[] }
 ) {
   const limit = purpose === "contract_comment_attachment" || purpose === "appendix_comment_attachment" ? 4000 : 5000;
-  const content = commentContent(body, html, uploads.length > 0, limit);
-  const id = randomUUID();
+  const retained = edit?.retained ?? [];
+  if (retained.length + uploads.length > MAX_COMMENT_FILES ||
+      [...retained, ...uploads].reduce((sum, file) => sum + file.size, 0) > MAX_COMMENT_BYTES) {
+    throw new BadRequestException("Chọn tối đa 5 tệp với tổng dung lượng không quá 10 MB.");
+  }
+  const content = commentContent(body, html, uploads.length + retained.length > 0, limit);
+  const id = edit?.id ?? randomUUID();
   const fileIds = await stageCommentFiles(prisma, storage, id, uploads, purpose);
   return {
     data: { id, ...content }, fileIds,

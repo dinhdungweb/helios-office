@@ -4,22 +4,43 @@ import { getSessionAccessToken } from "./auth-session";
 
 type Channel = "requests" | "contracts" | "contract-appendices" | "posts";
 type Reply = { ok: true; data: { id: string } } | { ok: false; error: string };
+type PostChange =
+  | { type: "reply"; parentId: string }
+  | { type: "edit"; updatedAt: string; removeFileIds: string[] }
+  | { type: "delete"; updatedAt: string };
 
 // The channel is selected by the module's server action, never a client-supplied URL.
 export async function sendDiscussion(
-  channel: Channel, id: string, body: string, bodyHtml?: string, uploads?: FormData
+  channel: Channel, id: string, body: string, bodyHtml?: string, uploads?: FormData, change?: PostChange
 ): Promise<Reply> {
   if (typeof id !== "string" || !/^[\w-]+$/.test(id) || typeof body !== "string" ||
+      (change && channel !== "posts") ||
+      (change?.type === "reply" && (typeof change.parentId !== "string" || !/^[\w-]+$/.test(change.parentId))) ||
+      (change && change.type !== "reply" && (typeof change.updatedAt !== "string" || !Number.isFinite(Date.parse(change.updatedAt)))) ||
+      (change?.type === "edit" && (!Array.isArray(change.removeFileIds) || change.removeFileIds.length > 5 ||
+        change.removeFileIds.some(value => typeof value !== "string" || !/^[\w-]+$/.test(value)))) ||
       (bodyHtml !== undefined && typeof bodyHtml !== "string") || (uploads && !(uploads instanceof FormData))) {
     return { ok: false, error: "Dữ liệu thảo luận không hợp lệ." };
   }
   const token = await getSessionAccessToken();
   if (!token) return { ok: false, error: "Phiên đăng nhập đã hết hạn." };
   const files = uploads?.getAll("files") ?? [];
-  if (!body.trim() && !bodyHtml && !files.length) return { ok: false, error: "Nhập nội dung hoặc đính kèm tệp." };
+  const existing = change?.type === "edit" || change?.type === "delete";
+  if (!existing && !body.trim() && !bodyHtml && !files.length) return { ok: false, error: "Nhập nội dung hoặc đính kèm tệp." };
   const headers = new Headers({ Authorization: `Bearer ${token}` });
-  let payload: string | FormData;
-  if (files.length) {
+  const path = existing ? `/comments/${encodeURIComponent(id)}` : `/${channel}/${encodeURIComponent(id)}/comments`;
+  const method = change?.type === "delete" ? "DELETE" : change?.type === "edit" ? "PATCH" : "POST";
+  const fields = {
+    body: body || undefined, bodyHtml,
+    parentId: change?.type === "reply" ? change.parentId : undefined,
+    updatedAt: change?.type === "edit" ? change.updatedAt : undefined,
+    removeFileIds: change?.type === "edit" ? change.removeFileIds : undefined
+  };
+  let payload: string | FormData | undefined;
+  let query = "";
+  if (change?.type === "delete") {
+    query = "?updatedAt=" + encodeURIComponent(change.updatedAt);
+  } else if (files.length) {
     payload = new FormData();
     let total = 0;
     for (const file of files) {
@@ -28,15 +49,17 @@ export async function sendDiscussion(
       }
       payload.append("files", file);
     }
-    if (body) payload.set("body", body);
-    if (bodyHtml) payload.set("bodyHtml", bodyHtml);
+    for (const [key, value] of Object.entries(fields)) {
+      if (Array.isArray(value)) for (const item of value) payload.append(key, item);
+      else if (value) payload.set(key, value);
+    }
   } else {
     headers.set("Content-Type", "application/json");
-    payload = JSON.stringify({ body: body || undefined, bodyHtml });
+    payload = JSON.stringify(fields);
   }
   try {
-    const response = await fetch(`${getApiBaseUrl()}/${channel}/${encodeURIComponent(id)}/comments`, {
-      method: "POST", headers, body: payload, cache: "no-store"
+    const response = await fetch(getApiBaseUrl() + path + query, {
+      method, headers, body: payload, cache: "no-store"
     });
     const result = await response.json().catch(() => null);
     if (response.ok && typeof result?.id === "string") return { ok: true, data: { id: result.id } };
@@ -47,5 +70,5 @@ export async function sendDiscussion(
   } catch {
     // A timeout can also happen after commit. Do not retry or clear the user's draft.
   }
-  return { ok: false, error: "Chưa xác nhận được kết quả gửi. Hãy kiểm tra thảo luận trước khi thử lại." };
+  return { ok: false, error: "Chưa xác nhận được kết quả. Hãy kiểm tra thảo luận trước khi thử lại." };
 }

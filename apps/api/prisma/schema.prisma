@@ -1238,15 +1238,22 @@ model Post {
 }
 
 model Comment {
-  id        String   @id @default(uuid())
+  id        String    @id @default(uuid())
   postId    String
   authorId  String
   body      String
-  bodyHtml   String?
-  post      Post     @relation(fields: [postId], references: [id])
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  bodyHtml  String?
+  post      Post      @relation(fields: [postId], references: [id])
+  parentId  String?
+  parent    Comment?  @relation("PostReplies", fields: [postId, parentId], references: [postId, id], onDelete: Restrict, onUpdate: NoAction)
+  replies   Comment[] @relation("PostReplies")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  editedAt  DateTime?
+  deletedAt DateTime?
 
+  @@unique([postId, id])
+  @@index([postId, parentId])
   @@index([postId, createdAt])
 }
 

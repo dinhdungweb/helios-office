@@ -1,33 +1,46 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DiscussionComposer, DiscussionList } from "@/components/discussion/discussion";
-import type { DiscussionMessage } from "@/lib/discussion";
+import { DiscussionComposer } from "@/components/discussion/discussion";
+import { PostComments } from "./post-comments";
 import { ChatCircleText, DotsThree, ShareFat, ThumbsUp, SpeakerHigh } from "@/lib/icons";
-import { commentOnPost, getPostComments, type CompanyPost } from "@/lib/post-actions";
+import { commentOnPost, getPostComments, type CompanyPost, type PostComment } from "@/lib/post-actions";
 import { formatDateTime, initials } from "@/lib/request-format";
 import css from "./intranet-feed.module.css";
 
-function PostThread({ id, count }: { id: string; count: number }) {
-  const [comments, setComments] = useState<DiscussionMessage[] | null>();
+function PostThread({ post, open, revision }: { post: CompanyPost; open: boolean; revision: number }) {
+  const [comments, setComments] = useState<PostComment[]>();
+  const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
+  const container = useRef<HTMLDivElement>(null);
+  const reload = () => setRetry(value => value + 1);
   useEffect(() => {
+    if (!open || !container.current) return;
     let active = true;
-    getPostComments(id).then(rows => {
-      if (active) setComments(rows);
-    }).catch(() => { if (active) setComments(null); });
-    return () => { active = false; };
-  }, [id, count, retry]);
-  if (comments === undefined) return <p role="status">Đang tải thảo luận…</p>;
-  if (comments === null) return <p role="alert">Không tải được thảo luận.{" "}
-    <button type="button" onClick={() => { setComments(undefined); setRetry(value => value + 1); }}>Thử lại</button>
-  </p>;
-  return <DiscussionList comments={comments} />;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      getPostComments(post.id).then(rows => {
+        if (!active) return;
+        setFailed(!rows);
+        if (rows) setComments(rows);
+      }).catch(() => { if (active) setFailed(true); });
+    }, { rootMargin: "400px" });
+    observer.observe(container.current);
+    return () => { active = false; observer.disconnect(); };
+  }, [post.id, post.comments, open, retry, revision]);
+  return <div ref={container} hidden={!open}>
+    {failed ? <p role="alert">Không tải được thảo luận.{" "}
+      <button type="button" onClick={() => { setFailed(false); reload(); }}>Thử lại</button>
+    </p> : !comments && <p role="status">Đang tải thảo luận…</p>}
+    {comments && <PostComments post={post} comments={comments} reload={reload} />}
+  </div>;
 }
 
 function PostCard({ post, avatar }: { post: CompanyPost; avatar: string }) {
   const composer = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(post.comments > 0);
+  const [revision, setRevision] = useState(0);
   return (
     <article className="post-card" aria-labelledby={`${post.id}-title`}>
       <header className="post-header">
@@ -64,11 +77,14 @@ function PostCard({ post, avatar }: { post: CompanyPost; avatar: string }) {
         <DiscussionComposer keywords={{ "Tiêu đề": post.title, "Người đăng": post.authorName }}
           onSend={async (html, files) => {
             const result = await commentOnPost(post.id, html, files);
-            if (result.ok) setOpen(true);
+            if (result.ok) {
+              setOpen(true);
+              setRevision(value => value + 1);
+            }
             return result;
           }} />
       </div>
-      {open && <PostThread id={post.id} count={post.comments} />}
+      <PostThread post={post} open={open} revision={revision} />
     </article>
   );
 }

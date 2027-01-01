@@ -2,10 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { FormSwitch } from "@/components/ui/form-controls";
+import { updateCommentSettingsAction } from "@/lib/admin-settings-actions";
 import { X } from "@/lib/icons";
 
 type SystemSettings = {
-  commentEditLimitHours: number;
   oneDriveClientId: string;
   useSelfLink: boolean;
   pdfViewer: string;
@@ -20,7 +20,6 @@ type SystemSettings = {
 const preferenceScope = "admin.system-settings";
 
 const defaultSettings: SystemSettings = {
-  commentEditLimitHours: 0,
   oneDriveClientId: "",
   useSelfLink: false,
   pdfViewer: "default",
@@ -40,9 +39,6 @@ function readSystemSettings(value: unknown): SystemSettings {
   const candidate = value as Partial<SystemSettings>;
 
   return {
-    commentEditLimitHours: typeof candidate.commentEditLimitHours === "number"
-      ? Math.max(0, candidate.commentEditLimitHours)
-      : defaultSettings.commentEditLimitHours,
     oneDriveClientId: typeof candidate.oneDriveClientId === "string"
       ? candidate.oneDriveClientId
       : defaultSettings.oneDriveClientId,
@@ -76,7 +72,10 @@ function SettingsSwitch({
   );
 }
 
-export function SystemSettingsBoard() {
+export function SystemSettingsBoard({ commentLimitHours }: { commentLimitHours: number | null }) {
+  // This limit applies to everyone. The other fields still use the current user's preferences.
+  const [limitDraft, setLimitDraft] = useState<string | null>(null);
+  const [preferencesChanged, setPreferencesChanged] = useState(false);
   const [settings, setSettings] = useState(defaultSettings);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -117,6 +116,7 @@ export function SystemSettingsBoard() {
 
   const updateSetting = <Key extends keyof SystemSettings,>(key: Key, value: SystemSettings[Key]) => {
     setSettings((current) => ({ ...current, [key]: value }));
+    setPreferencesChanged(true);
     setMessage(null);
     setError(null);
   };
@@ -127,20 +127,31 @@ export function SystemSettingsBoard() {
     setMessage(null);
     setError(null);
 
+    let savedLimit = false;
     try {
-      const response = await fetch(`/api/user-preferences/${encodeURIComponent(preferenceScope)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ value: settings })
-      });
-
-      if (!response.ok) {
-        throw new Error(`Preference update returned ${response.status}`);
+      if (commentLimitHours !== null && limitDraft !== null && Number(limitDraft) !== commentLimitHours) {
+        const result = await updateCommentSettingsAction(Number(limitDraft));
+        if (!result.ok) {
+          setError(result.error ?? "Không lưu được thời hạn sửa bình luận.");
+          return;
+        }
+        savedLimit = true;
+        setLimitDraft(null);
+      }
+      if (preferencesChanged) {
+        const response = await fetch(`/api/user-preferences/${encodeURIComponent(preferenceScope)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ value: settings })
+        });
+        if (!response.ok) throw new Error(`Preference update returned ${response.status}`);
+        setPreferencesChanged(false);
       }
 
       setMessage("Đã cập nhật cài đặt hệ thống.");
     } catch {
-      setError("Chưa cập nhật được cài đặt. Vui lòng thử lại.");
+      setError(savedLimit ? "Đã lưu thời hạn bình luận. Chưa lưu được các cài đặt khác." :
+        "Chưa cập nhật được cài đặt. Vui lòng thử lại.");
     } finally {
       setIsSaving(false);
     }
@@ -154,15 +165,25 @@ export function SystemSettingsBoard() {
           <div className="system-settings-row">
             <div>
               <label htmlFor="comment-limit-hours">Thời gian cấm sửa/xóa comment (giờ)</label>
-              <p>Nếu bạn cài đặt 2h, thì sau khi user comment 2h sẽ không thể sửa xóa comment đó</p>
+              <p id="comment-limit-hint">Ví dụ, nếu đặt 2 giờ, người viết có thể sửa hoặc xóa bình luận trong 2 giờ kể từ khi gửi. Nhập 0 để không giới hạn.</p>
+              {commentLimitHours === null && <p role="alert">Không tải được thời hạn bình luận. Vui lòng kiểm tra quyền quản trị.</p>}
             </div>
             <input
               className="system-settings-number-input"
               id="comment-limit-hours"
+              aria-describedby="comment-limit-hint"
+              placeholder="Giờ"
               min="0"
+              max="2147483647"
+              required
               type="number"
-              value={settings.commentEditLimitHours}
-              onChange={(event) => updateSetting("commentEditLimitHours", Number(event.target.value) || 0)}
+              disabled={commentLimitHours === null || isLoading || isSaving}
+              value={limitDraft ?? commentLimitHours ?? ""}
+              onChange={event => {
+                setLimitDraft(event.target.value);
+                setMessage(null);
+                setError(null);
+              }}
             />
           </div>
         </section>

@@ -1,3 +1,11 @@
+## 01/01/2027 · WP-06 · Bình luận Bảng tin
+
+Chạy migration `20270101001000_wp06_post_replies` trước khi cập nhật API và web. Đã chạy trên PostgreSQL QA local. Bình luận cũ được giữ làm gốc. Mọi phản hồi trỏ về gốc. Khi xóa gốc, bộ đếm, danh sách, thao tác ghi và tải tệp cùng loại toàn bộ luồng khỏi phạm vi truy cập. Các phản hồi của người khác vẫn được bảo toàn trong kho dữ liệu. Tệp gỡ trực tiếp khỏi bình luận được giao cho worker dọn theo lịch.
+
+Trên Trial, vào **Cài đặt hệ thống → Tích hợp → Cài đặt hệ thống → Comments**. Hạn sửa, xóa là 24 giờ từ lúc gửi. HOFF dùng cấu hình chung `comment-edit-limit` trong AdminSetting của ST-03 và mặc định 24 giờ khi chưa lưu. Bỏ qua giá trị cá nhân trước đây. HOFF quy ước 0 là không giới hạn. Chưa đổi cấu hình Trial để thử giá trị 0. Mốc 1.000 giờ trong Mạng nội bộ áp dụng cho bài viết.
+
+Đã kiểm tra trực tiếp trên Chrome, dọn bình luận thử trên Trial và đưa cấu hình QA local về 24 giờ. Xem [phạm vi đã kiểm tra](progress-changelog.md#01012027--wp-06--bình-luận-bảng-tin). Chưa triển khai production.
+
 ## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Hai đơn Vào và Ra cùng ngày
 
 [Đối chiếu 329 và 330](test-reports/2027-01-01-at22-separate-punches.md) trên Trial 553 và PostgreSQL tách biệt. Mỗi chiều được dùng một lần khi gửi. Kiểm tra thêm hai bản nháp cùng chiều gửi đồng thời. Mẫu 553 phạt 0 ₫, mẫu công ty tính 68.000 ₫ khi đủ hai chiều với hồ sơ giả định. Đã hoàn duyệt cả hai đơn và lịch 1108, kiểm tra 95 ô giao diện và 8 trang Excel khớp ban đầu. Không cần migration.

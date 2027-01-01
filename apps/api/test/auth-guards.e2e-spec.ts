@@ -185,6 +185,17 @@ describe("API authentication and permissions (e2e)", () => {
       .attach("file", Buffer.from("fixture"), "qa.pdf").expect(403);
   });
 
+  it("protects the global comment limit and rejects invalid numbers before writing", async () => {
+    const path = "/api/v1/admin-settings/system/comments";
+    const server = request(app.getHttpServer());
+    await server.get(path).set("Authorization", "Bearer token-no-permissions").expect(403);
+    await server.patch(path).set("Authorization", "Bearer token-no-permissions")
+      .send({ commentEditLimitHours: 0 }).expect(403);
+    for (const commentEditLimitHours of [-1, 0.5, null, "2h"]) {
+      await server.patch(path).set("Authorization", "Bearer token-system-admin").send({ commentEditLimitHours }).expect(400);
+    }
+  });
+
   // One request per route: the busy build server needs more than the default five seconds.
   it("rejects every non-public route without a token (401)", async () => {
     const failures: string[] = [];

@@ -7,6 +7,7 @@ import { PermissionGuard } from "../auth/permission.guard";
 import { RequirePermissions } from "../auth/permissions.decorator";
 import {
   TestSmtpSettingsDto,
+  UpdateCommentSettingsDto,
   UpdateCompanyInfoDto,
   UpdateIntranetSettingsDto,
   UpdateModuleConfigDto,
@@ -44,6 +45,16 @@ export class AdminSettingsController {
   @ApiOkResponse({ description: "System-wide settings such as org chart, security, roles, branding, and SMTP." })
   findSystemSettings() {
     return this.adminSettingsService.findSystemSettings();
+  }
+
+  @Get("system/comments")
+  getCommentSettings() {
+    return this.adminSettingsService.getCommentSettings();
+  }
+
+  @Patch("system/comments")
+  updateCommentSettings(@Body() body: UpdateCommentSettingsDto, @CurrentUser() user: AuthenticatedUser) {
+    return this.adminSettingsService.updateCommentSettings(body, user.account?.employeeId ?? undefined);
   }
 
   @Get("modules")

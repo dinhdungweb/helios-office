@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  updateCommentSettings,
   updateCompanyInfoSettings,
   updateIntranetSettings,
   updateModuleConfig,
@@ -15,6 +16,20 @@ export type AdminSettingsFormState = {
 };
 
 const initialError = "Không lưu được cấu hình.";
+
+export async function updateCommentSettingsAction(hours: number): Promise<AdminSettingsFormState> {
+  if (!Number.isInteger(hours) || hours < 0 || hours > 2147483647) {
+    return { ok: false, error: "Số giờ phải là số nguyên không âm hợp lệ." };
+  }
+  try {
+    await updateCommentSettings(hours);
+    revalidatePath("/admin/settings/system");
+    revalidatePath("/social");
+    return { ok: true };
+  } catch {
+    return { ok: false, error: "Chưa lưu được thời hạn sửa và xóa bình luận. Hãy kiểm tra quyền quản trị và thử lại." };
+  }
+}
 
 function readOptionalString(formData: FormData, key: string) {
   const value = formData.get(key);

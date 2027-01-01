@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
   IsArray,
   IsBoolean,
@@ -11,6 +11,14 @@ import {
   Min,
   MinLength
 } from "class-validator";
+
+export class UpdateCommentSettingsDto {
+  @ApiProperty({ minimum: 0, maximum: 2147483647, description: "Hours from publication. Zero disables the time limit." })
+  @IsInt()
+  @Min(0)
+  @Max(2147483647)
+  commentEditLimitHours!: number;
+}
 
 export class UpdateCompanyInfoDto {
   @ApiPropertyOptional()

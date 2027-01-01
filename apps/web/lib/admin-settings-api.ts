@@ -243,6 +243,18 @@ async function readData<T>(path: string, fallbackError: string): Promise<{ value
   }
 }
 
+export function getCommentSettingsData() {
+  return readData<{ commentEditLimitHours: number }>("/admin-settings/system/comments", "Không tải được thời hạn sửa bình luận.");
+}
+
+export function updateCommentSettings(commentEditLimitHours: number) {
+  return requestJson<{ commentEditLimitHours: number }>("/admin-settings/system/comments", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ commentEditLimitHours })
+  });
+}
+
 export async function getAdminSettingsData(): Promise<AdminSettingsData> {
   const result = await readData<AdminSettingsPayload>("/admin-settings", "Cannot reach admin settings API");
 

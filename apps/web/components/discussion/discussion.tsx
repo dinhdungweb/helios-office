@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChatCircleText, Paperclip, PaperPlaneTilt, Smiley, X } from "@/lib/icons";
 import { formatDateTime } from "@/lib/request-format";
-import type { DiscussionMessage } from "@/lib/discussion";
+import type { DiscussionContent, DiscussionMessage } from "@/lib/discussion";
 import { ContractDescriptionEditor } from "@/components/user/appendix-description";
 import { RequestPersonAvatar } from "@/components/user/request-person-avatar";
 import css from "./discussion.module.css";
@@ -56,21 +56,28 @@ function EmojiMenu({ insert }: { insert: (value: string) => void }) {
 
 type ComposerProps = {
   keywords: Record<string, string>;
-  onSend: (html?: string, files?: FormData) => Promise<{ ok: true } | { ok: false; error: string }>;
+  editing?: DiscussionContent;
+  label?: string;
+  onSend: (html: string | undefined, files: FormData | undefined, removed: string[]) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
 // Render inside a parent keyed by the record. Keep it mounted when switching tabs.
 // Draft HTML and File objects never leave this instance until the author submits.
-export function DiscussionComposer({ keywords, onSend }: ComposerProps) {
+export function DiscussionComposer({ keywords, onSend, editing, label = "Nội dung thảo luận" }: ComposerProps) {
   const router = useRouter();
   const composer = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const [html, setHtml] = useState("");
+  const [html, setHtml] = useState(() => editing?.bodyHtml ??
+    editing?.body.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replace(/\r?\n/g, "<br>") ?? "");
+  const [removed, setRemoved] = useState<string[]>([]);
+  const retained = editing?.attachments?.filter(file => !removed.includes(file.id)) ?? [];
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [pending, startSend] = useTransition();
   const sending = useRef(false);
+  const empty = !html && !files.length && !retained.length;
+  const sendLabel = editing ? "Cập nhật bình luận" : "Gửi thảo luận";
   useEffect(() => {
     if (!error && !files.length) return;
     // The picker returns focus to the paperclip. Wait for that scroll before revealing
@@ -86,7 +93,7 @@ export function DiscussionComposer({ keywords, onSend }: ComposerProps) {
 
   function selectFiles(selected: File[]) {
     if (!selected.length) return;
-    const next = [...files, ...selected];
+    const next = [...retained, ...files, ...selected];
     if (selected.some(file => !file.size || !/\.(pdf|docx?|xlsx?|png|jpe?g|webp)$/i.test(file.name))) {
       return setError("Chỉ nhận ảnh JPG, PNG, WebP, tệp PDF, Word hoặc Excel có nội dung.");
     }
@@ -94,18 +101,18 @@ export function DiscussionComposer({ keywords, onSend }: ComposerProps) {
       return setError("Chọn tối đa 5 tệp với tổng dung lượng không quá 10 MB.");
     }
     setError("");
-    setFiles(next);
+    setFiles([...files, ...selected]);
   }
 
   function send() {
-    if (pending || sending.current || (!html && !files.length)) return;
+    if (pending || sending.current || empty) return;
     sending.current = true;
     setError("");
     startSend(async () => {
       try {
         const uploads = files.length ? new FormData() : undefined;
         for (const file of files) uploads?.append("files", file);
-        const result = await onSend(html || undefined, uploads);
+        const result = await onSend(html || undefined, uploads, removed);
         if (!result.ok) return setError(result.error);
         // Only this composer's successful send may clear its contentEditable and attachments.
         setHtml("");
@@ -129,10 +136,10 @@ export function DiscussionComposer({ keywords, onSend }: ComposerProps) {
       }
     }}>
       <ContractDescriptionEditor key={revision} className={css.editor} collapseOnEscape
-        keywords={keywords}
+        keywords={keywords} initialHtml={editing?.bodyHtml} initialText={editing?.body}
         onChange={value => { setHtml(value); setError(""); }}
         inline={{
-          className: css.controls, label: "Nội dung thảo luận", placeholder: "Viết thảo luận...", toolbarLabel: "Định dạng thảo luận",
+          className: css.controls, label, placeholder: "Viết thảo luận...", toolbarLabel: "Định dạng thảo luận",
           attachment: (
             <button type="button" title="Đính kèm tệp" aria-label="Đính kèm tệp" onClick={() => input.current?.click()}>
               <Paperclip size={18} aria-hidden="true" />
@@ -140,8 +147,8 @@ export function DiscussionComposer({ keywords, onSend }: ComposerProps) {
           ),
           InsertMenu: EmojiMenu,
           submit: (
-            <button type="button" className={css.send} aria-label="Gửi thảo luận" title="Gửi thảo luận (Ctrl/⌘ + Enter)"
-              onClick={send} disabled={pending || (!html && !files.length)}>
+            <button type="button" className={css.send} aria-label={sendLabel} title={sendLabel + " (Ctrl/⌘ + Enter)"}
+              onClick={send} disabled={pending || empty}>
               <PaperPlaneTilt size={18} aria-hidden="true" />
             </button>
           )
@@ -149,7 +156,15 @@ export function DiscussionComposer({ keywords, onSend }: ComposerProps) {
       />
       <input hidden ref={input} type="file" multiple aria-label="Tệp thảo luận" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.webp"
         onChange={event => { selectFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-      {files.length > 0 && <ul className={css.files} aria-label="Tệp sắp gửi">
+      {(files.length > 0 || retained.length > 0) && <ul className={css.files} aria-label="Tệp sắp gửi">
+        {retained.map(file => (
+          <li key={file.id}>
+            <Paperclip size={15} aria-hidden="true" />
+            <span>{file.fileName} ({Math.ceil(file.size / 1024)} KB)</span>
+            <button type="button" aria-label={"Bỏ tệp " + file.fileName} className="icon-button"
+              onClick={() => { setRemoved([...removed, file.id]); setError(""); }}><X size={15} /></button>
+          </li>
+        ))}
         {files.map((file, i) => (
           <li key={i}>
             <Paperclip size={15} aria-hidden="true" />
@@ -164,25 +179,31 @@ export function DiscussionComposer({ keywords, onSend }: ComposerProps) {
   );
 }
 
+export function DiscussionBody({ message: { body, bodyHtml, attachments } }: { message: DiscussionContent }) {
+  return <>
+    {/* Only server-sanitized markup is HTML. Historical plain text remains literal. */}
+    {bodyHtml ? <div className={css.message} dangerouslySetInnerHTML={{ __html: bodyHtml }} /> :
+      body && <div className={css.message}>{body}</div>}
+    {attachments?.map(file => (
+      <a key={file.id} className={css.download} href={"/api/files/" + encodeURIComponent(file.id) + "?download=1"}>
+        <Paperclip size={14} aria-hidden="true" />{file.fileName}
+      </a>
+    ))}
+  </>;
+}
+
 export function DiscussionList({ comments }: { comments: DiscussionMessage[] }) {
   if (!comments.length) return (
     <div className={css.empty}><ChatCircleText size={32} aria-hidden="true" />Không có thảo luận nào</div>
   );
   return (
     <ol className={css.comments} aria-label="Danh sách thảo luận">
-      {comments.map(({ id, author, body, bodyHtml, attachments, at }) => (
-        <li key={id}>
-          <RequestPersonAvatar person={author} />
+      {comments.map(comment => (
+        <li key={comment.id}>
+          <RequestPersonAvatar person={comment.author} />
           <div>
-            <strong>{author?.fullName ?? "Nhân viên"}</strong> <time dateTime={at}>{formatDateTime(at)}</time>
-            {/* Only server-sanitized markup is HTML. Historical plain text remains literal. */}
-            {bodyHtml ? <div className={css.message} dangerouslySetInnerHTML={{ __html: bodyHtml }} /> :
-              body && <div className={css.message}>{body}</div>}
-            {attachments?.map(file => (
-              <a key={file.id} className={css.download} href={"/api/files/" + encodeURIComponent(file.id) + "?download=1"}>
-                <Paperclip size={14} aria-hidden="true" />{file.fileName}
-              </a>
-            ))}
+            <strong>{comment.author?.fullName ?? "Nhân viên"}</strong> <time dateTime={comment.at}>{formatDateTime(comment.at)}</time>
+            <DiscussionBody message={comment} />
           </div>
         </li>
       ))}
