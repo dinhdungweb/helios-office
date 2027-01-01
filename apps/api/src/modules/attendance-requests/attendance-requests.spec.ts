@@ -112,7 +112,10 @@ function fakeDb() {
       row.employeeId === where.employeeId && row.status === where.status && row.onBehalfOfId === where.onBehalfOfId &&
       row.step.requestId === where.step.requestId && row.step.nodeId === where.step.nodeId && row.step.round === where.step.round && row.step.status === where.step.status).length },
     request: {
-      findMany: async ({ where }: Row) => db.requests.filter((row) => row.type === where.type && where.status.in.includes(row.status) && row.id !== where.id?.not),
+      findMany: async ({ where }: Row) => db.requests.filter((row) =>
+        row.type === where.type && where.status.in.includes(row.status) && row.id !== where.id?.not &&
+        (row.type !== "checkin_out" || !where.toDate?.gte || !row.payload.date ||
+          (row.payload.date >= iso(where.toDate.gte) && row.payload.date <= iso(where.fromDate.lte)))),
       update: async ({ where, data }: Row) => Object.assign(db.requests.find((row) => row.id === where.id) ?? {}, data)
     },
     attendancePeriod: { findMany: async ({ where }: Row) => db.periods.filter((row) => where.month.in.includes(row.month) && row.status === "locked") },
@@ -478,10 +481,45 @@ describe("CheckinOutRequestHandler (LV-20)", () => {
     await rejects(handlers.checkinOut.prepare({ date: "2099-01-06", checkOut: "17:00", reason: "Quên chốt vân tay" }, context), "ngày chưa tới");
   });
 
-  it("allows one explanation per date", async () => {
+  it("keeps a legacy correction without recorded directions from being silently duplicated", async () => {
     const { handlers, context, db } = setup();
     db.requests.push({ id: "gt", code: "GT-2026-000001", type: "checkin_out", status: "pending", payload: { date: PAST_TUE } });
     await rejects(handlers.checkinOut.prepare({ date: PAST_TUE, checkOut: "17:00", reason: "Quên chốt vân tay" }, context), "GT-2026-000001");
+  });
+
+  it.each(["pending", "approved"])("allows only the complementary direction when a request is %s", async status => {
+    const { handlers: { checkinOut }, context, db } = setup();
+    const date = PAST_TUE, reason = "Quên chốt vân tay";
+    const entry = { date, reason, checkIn: "08:09" };
+    const exit = { date, reason, checkOut: "16:49" };
+    for (const [first, second] of [[entry, exit], [exit, entry]]) {
+      db.requests.length = 0;
+      db.requests.push({ id: "first", code: "GT-FIRST", type: "checkin_out", status, payload: first });
+      await checkinOut.prepare(second, context);
+      await rejects(checkinOut.prepare(first, context), "GT-FIRST");
+      await rejects(checkinOut.prepare({ ...entry, ...exit }, context), "GT-FIRST");
+      await checkinOut.prepare(first, { ...context, requestId: "first" });
+      db.requests.push({ id: "second", code: "GT-SECOND", type: "checkin_out", status, payload: second });
+      await rejects(checkinOut.prepare(second, context), "GT-SECOND");
+    }
+  });
+
+  it("rechecks stale drafts on submission, with independent per-punch limits", async () => {
+    const { handlers: { checkinOut }, context, db, asRequest } = setup();
+    const item = { id: "own", name: "Quên chốt", active: true, version: 1, maximum: 1, period: "month" };
+    db.settings["requests.catalog.checkin"] = [item];
+    const entry = { date: PAST_TUE, reasonId: "own", checkIn: "08:09" };
+    const { payload } = await checkinOut.prepare(entry, context);
+    const draft = asRequest("checkin_out", payload);
+    const existing = asRequest("checkin_out", { ...entry, checkIn: "08:00" }, { id: "sent", code: "GT-SENT" });
+    db.requests.push(existing);
+    await rejects(checkinOut.onSubmitted(draft, context), "GT-SENT");
+    await rejects(checkinOut.prepare({ date: PAST_TUE, reasonId: "own", checkOut: "16:49" }, context), "tối đa 1 lần");
+    existing.status = "cancelled";
+    await checkinOut.onSubmitted(draft, context);
+    existing.status = "approved";
+    existing.payload = { ...entry, checkOut: "16:49" };
+    await rejects(checkinOut.prepare({ date: PAST_TUE, reasonId: "own", checkOut: "17:00" }, context), "GT-SENT");
   });
 
   const other = { date: PAST_TUE, checkOut: "17:00" };

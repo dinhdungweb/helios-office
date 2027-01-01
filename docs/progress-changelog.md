@@ -1,3 +1,8 @@
+## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Hai đơn Vào và Ra cùng ngày
+
+- Chrome HELIOSOFFICIAL trên 1Office Trial, lịch 1108, ngày 21/12/2026. Duyệt 329 chỉ có Vào, duyệt tiếp 330 đủ 460 phút, hoàn duyệt 329 chỉ còn Ra. Hoàn duyệt cả hai và lịch, dữ liệu ban đầu khớp. [Số liệu từng bước](test-reports/2027-01-01-at22-separate-punches.md).
+- HOFF kiểm tra trùng theo chiều khi tạo, sửa và gửi, kể cả gửi đồng thời. Sửa tổng ngày nghỉ khi ca vắng hoàn toàn. Kiểm tra PostgreSQL hai thứ tự duyệt và đối chiếu 875 giá trị cả sau khi tính lại tệp bằng Calc. Dùng 14 công thức công ty trên dữ liệu giả. Không sửa giao diện hay công thức production.
+
 ## 01/01/2027 · AT-22 / AT-15 / AT-27 / AT-18 / LV-20 · Giải trình cả hai chốt cùng ngày
 
 - Trên Chrome HELIOSOFFICIAL, đã mở bảng 553 của 1Office Trial với lịch 1107 và đơn 328. Trước khi hoàn tất hai bước duyệt vẫn vắng, sau duyệt có 2 lần quên, 460 phút, 0,9583 công. Đã hoàn duyệt đơn và lịch, đối chiếu lại 95 ô và bốn trang tính.

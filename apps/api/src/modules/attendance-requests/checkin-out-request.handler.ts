@@ -67,8 +67,7 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
     if (!day.employed) throw new BadRequestException(`Ngày ${dto.date} bạn chưa (hoặc không còn) làm việc tại công ty.`);
 
     const checkOutNextDay = nextDayCheckOut(dto.checkIn ?? null, dto.checkOut ?? null, day.shift);
-    const [other] = await sameTypeRequests(tx, this.type, requesterId, dto.date, dto.date, context.requestId);
-    if (other) throw new BadRequestException(`Ngày ${dto.date} đã có đơn giải trình ${other.code}. Sửa đơn đó thay vì tạo đơn mới.`);
+    await this.assertAvailablePunches(tx, requesterId, dto, context.requestId);
     await assertPeriodsOpen(tx, [dto.date], "đơn giải trình");
 
     await assertCatalogLimit(tx, "checkin", requesterId, reason, dto.date, Number(Boolean(dto.checkIn)) + Number(Boolean(dto.checkOut)), context.requestId);
@@ -113,9 +112,28 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
     return [checkinOutPayloadOf(request).date];
   }
 
-  // Others may have been sent since this one was written.
+  // A separate request may supply the other direction. A legacy record without
+  // either time cannot safely be assigned to just one direction.
+  private async assertAvailablePunches(
+    tx: HandlerContext["tx"], requesterId: string,
+    input: { date: string; checkIn?: string | null; checkOut?: string | null }, ignoreId?: string
+  ) {
+    const existing = await sameTypeRequests(tx, this.type, requesterId, input.date, input.date, ignoreId);
+    for (const request of existing) {
+      const saved = checkinOutPayloadOf(request);
+      const overlap = (input.checkIn && saved.checkIn) || (input.checkOut && saved.checkOut);
+      if (overlap || (!saved.checkIn && !saved.checkOut)) {
+        throw new BadRequestException(`Ngày ${input.date} đã có đơn giải trình ${request.code} cho chốt này.`);
+      }
+    }
+  }
+
+  // Drafts can be sent concurrently. Use the same per-employee transaction
+  // lock as the reason quota, even for reasons with no maximum.
   async onSubmitted(request: Request, { tx }: HandlerContext) {
     const payload = checkinOutPayloadOf(request);
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"checkin-limit:" + request.requesterId}, 0))`;
+    await this.assertAvailablePunches(tx, request.requesterId, payload, request.id);
     if (!payload.reasonId) return;
     const reason = chosenItem(await catalogChoices(tx, "checkin", request.requesterId), payload.reasonId, undefined);
     if (!reason) throw new BadRequestException("Lý do checkin/out không còn áp dụng. Hãy sửa đơn và chọn lại.");

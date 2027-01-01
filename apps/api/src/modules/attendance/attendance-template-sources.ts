@@ -94,6 +94,10 @@ export function templateSourceDay(day: Source, date: string, shifts: ReadonlyMap
       TIME_END: localTimestamp(part.scheduledEnd??(single?day.scheduledEnd:null),timezone),
       CHECKIN: localTimestamp(first,timezone), CHECKOUT: localTimestamp(last,timezone), TIMECHECKIN: clock(first, timezone), TIMECHECKOUT: clock(last, timezone),
       NO_CHECKIN: Number(missingIn), NO_CHECKOUT: Number(missingOut), NO_CHECKINOUT: Number(missingIn || missingOut),
+      // Trial 553 includes an unpunched absence in total leave, without
+      // booking paid or unpaid leave. Preserve any explicit leave allocation.
+      LEAVE: absentWithoutPunches && partitioned.LEAVE === 0 && !Number(part.paidLeaveUnits)
+        ? totalUnits : partitioned.LEAVE,
       LEAVE_NOREASON: part.status === "absent" ? totalUnits : 0,
       OFF_TIME: part.unpaidAbsenceMinutes != null ? absenceHoursFromMinutes(part.unpaidAbsenceMinutes)
         : part.status === "absent" ? totalMinutes == null ? null : totalMinutes / 60 : 0,

@@ -1,3 +1,7 @@
+## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Hai đơn Vào và Ra cùng ngày
+
+[Đối chiếu 329 và 330](test-reports/2027-01-01-at22-separate-punches.md) trên Trial 553 và PostgreSQL tách biệt. Mỗi chiều được dùng một lần khi gửi. Kiểm tra thêm hai bản nháp cùng chiều gửi đồng thời. Mẫu 553 phạt 0 ₫, mẫu công ty tính 68.000 ₫ khi đủ hai chiều với hồ sơ giả định. Đã hoàn duyệt cả hai đơn và lịch 1108, kiểm tra 95 ô giao diện và 8 trang Excel khớp ban đầu. Không cần migration.
+
 ## 01/01/2027 · AT-22 / AT-15 / AT-27 / AT-18 / LV-20 · Thiếu cả hai chốt
 
 [Đơn 328 trên Trial](test-reports/2027-01-01-at22-both-punches.md) chỉ có hiệu lực sau duyệt đủ. Đã đối chiếu trên Chrome, thử API, bảng mặc định, công thức riêng và tệp tính công. Dùng số đo ca gốc để khớp độ chính xác của Excel với ngày giải trình trên bảng mặc định. Không tự thêm log gốc, không thay công thức lương phạt hay sửa kỳ đã chốt. Không cần migration mới. Đã hoàn duyệt đơn 328 và lịch 1107, xác minh dữ liệu về ban đầu.

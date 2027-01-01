@@ -480,7 +480,7 @@ async function run() {
       flowDefinition.edges[1].target = "second";
       flowDefinition.edges.push({ source: "second", target: "approved", branch: "default" });
       const workflow = await p.approvalWorkflowDefinition.create({ data: {
-        name: "QA 328", objectType: "checkin_out", subObject: "both", flowDefinition,
+        name: "QA 328–330", objectType: "checkin_out", subObject: "all", flowDefinition,
         versions: { create: { version: 1, flowDefinition, settings: {} } },
       } });
       await calcDay(date);
@@ -501,47 +501,59 @@ async function run() {
         subjectMode: "list", employeeIds: [e.id], createdById: boss.userAccountId,
       } });
       const query = { month: "2026-12", page: 1, limit: 10 };
-      const verifyBoth = async (approved) => {
+      const verifyBoth = async (hasIn, hasOut = hasIn) => {
+        const approved = hasIn && hasOut;
+        const count = Number(hasIn) + Number(hasOut);
         const d = await detail(date);
-        if (approved) {
-          assert.deepEqual([d.checkIn, d.checkOut, d.punchCount, d.workedMinutes, d.lateMinutes, d.earlyMinutes],
-            [at(date, "08:09"), at(date, "16:49"), 2, 460, 9, 11]);
-        } else {
-          assert.deepEqual(await day(date), initial);
-        }
+        if (!count) assert.deepEqual(await day(date), initial);
+        if (count === 1) assert.equal(d.status, hasIn ? "missing_checkout" : "missing_checkin");
+        assert.deepEqual([d.checkIn, d.checkOut, d.punchCount, d.workedMinutes, d.lateMinutes, d.earlyMinutes],
+          [hasIn ? at(date, "08:09") : null, hasOut ? at(date, "16:49") : null, count,
+            ...(approved ? [460, 9, 11] : [0, 0, 0])]);
         const byDate = (await loadTemplateExtraSources(p, [e.id], date, date, date, zone,
           new Set(["CORRECTIONS", "CHECKINOUTS"]))).get(e.id);
         const clocks = byDate?.get(date)?.CHECKINOUTS ?? [];
-        assert.deepEqual(clocks.map(c => [c.DIRECTION, c.TIME, c.TYPE, c.REASON]),
-          approved ? [["in", "08:09", "APP", "NO_FINGER"], ["out", "16:49", "APP", "NO_FINGER"]] : []);
+        const expectedClocks = [
+          ...(hasIn ? [["in", "08:09", "APP", "NO_FINGER"]] : []),
+          ...(hasOut ? [["out", "16:49", "APP", "NO_FINGER"]] : []),
+        ];
+        assert.deepEqual(clocks.map(c => [c.DIRECTION, c.TIME, c.TYPE, c.REASON]).sort(), expectedClocks);
         const values = clockDetails(clocks, date, []);
         const source = templateSourceDay(d, date, new Map([[s.id, s]]), [], values, zone);
         const inputs = [{ date, source, values }];
         let trace;
         const report = evaluateTemplateFormulas([], inputs, [date], undefined, {}, byDate, t => { trace = t; });
         assert.deepEqual(report.issues, []);
-        const count = approved ? 2 : 0;
         const view = await templates.report(owner, board.id, query, false, true);
         const [row] = view.items;
         assert.deepEqual(row.formulaIssues, []);
         assert.deepEqual([row.totalUnits, row.aggregates.workUnits, row.aggregates.workedHours, row.aggregates.missingDays],
-          approved ? [0.9583, 0.9583, 7.6667, 2] : [0, 0, 0, 0]);
+          approved ? [0.9583, 0.9583, 7.6667, 2] : [0, 0, 0, count]);
         const [cell] = row.cells;
         assert.deepEqual([cell.displayValue, cell.personalDisplayValue], approved ? [0.9583, 7.6667] : [0, 0]);
         if (approved) assert.deepEqual(cell.shiftFigures, { units: 0.9583, hours: 7.6667 });
-        assert.equal(trace.read("SHIFTS", 0, "LEAVE_NOREASON"), Number(!approved));
+        assert.equal(trace.read("SHIFTS", 0, "LEAVE_NOREASON"), Number(!count));
+        assert.equal(trace.read("SHIFTS", 0, "LEAVE"), Number(!count));
+        assert.equal(trace.read("DATES", 0, "LEAVE"), Number(!count));
+        assert.equal(trace.read("SHIFTS", 0, "NO_CHECKIN"), Number(!hasIn));
+        assert.equal(trace.read("SHIFTS", 0, "NO_CHECKOUT"), Number(!hasOut));
+        assert.equal(trace.read("SHIFTS", 0, "CHECKINOUT_REASON") || "", count ? "NO_FINGER" : "");
         assert.equal(trace.read("SHIFTS", 0, "NO_CHECKINOUT_NUMBER"), count);
         assert.equal(trace.read("DATES", 0, "NO_CHECKINOUT"), count);
         assert.deepEqual([report.month.NO_CHECKINOUT, report.figure("CAL_FINE")], [count, 0]);
         const configured = evaluateTemplateFormulas(fines, inputs, [date], undefined, {}, byDate);
         assert.deepEqual(configured.issues, []);
         // The reason-based fine applies once to the shift, even with two missing punches.
-        assert.equal(configured.figure("CAL_FINE"), approved ? 68000 : 200000);
+        assert.equal(configured.figure("CAL_FINE"), approved ? 68000 : count ? 50000 : 200000);
         const book = new (require("exceljs").Workbook)();
         await book.xlsx.load(await calculationWorkbook(trace)());
         const month = book.getWorksheet("MONTH");
-        assert.deepEqual([123, 125, 126, 149].map(i => month.getCell("B" + i).result),
-          approved ? [2, 0.9583, 7.6667, 0] : [0, 0, 0, 0]);
+        assert.deepEqual([115, 116, 123, 125, 126, 149].map(i => month.getCell("B" + i).result),
+          approved ? [9, 11, 2, 0.9583, 7.6667, 0] : [0, 0, count, 0, 0, 0]);
+        const punchSheet = book.getWorksheet("CHECKINOUTS");
+        assert.deepEqual(Array.from({ length: count }, (_, i) => punchSheet.getCell("C" + (i + 2)).value.slice(0, 5)),
+          expectedClocks.map(c => c[1]));
+        assert.equal(punchSheet.getCell("C" + (count + 2)).value, null);
       };
       await verifyBoth(false);
       const both = await prepare("checkin_out", { date, checkIn: "08:09", checkOut: "16:49", reasonId: reason.id });
@@ -559,6 +571,57 @@ async function run() {
       assert.equal((await calcDay(date)).changed, 0);
       await engine.cancel(both.r.id, mgr, "QA", true);
       await verifyBoth(false);
+
+      // Trial 329 and 330. Only the final decision on each request supplies a
+      // punch. Removing one must leave the other intact, in either order.
+      const entry = { date, checkIn: "08:09", reasonId: reason.id };
+      const exit = { date, checkOut: "16:49", reasonId: reason.id };
+      for (const inFirst of [true, false]) {
+        const first = await prepare("checkin_out", inFirst ? entry : exit);
+        const last = await prepare("checkin_out", inFirst ? exit : entry);
+        const approveFinal = async ({ r }) => {
+          const active = await p.approvalStep.findFirstOrThrow({ where: { requestId: r.id, status: "active" } });
+          await engine.decide(active.id, mgr, "approve");
+          assert.equal(await state(r.id), "approved");
+        };
+        await assert.rejects(prepare("checkin_out", entry), /đã có đơn giải trình/);
+        await verifyBoth(false);
+        await engine.decide(first.step.id, mgr, "approve");
+        await verifyBoth(false);
+        await approveFinal(first);
+        await verifyBoth(inFirst, !inFirst);
+        await engine.decide(last.step.id, mgr, "approve");
+        await verifyBoth(inFirst, !inFirst);
+        await approveFinal(last);
+        await verifyBoth(true);
+        assert.equal((await calcDay(date)).changed, 0);
+        await engine.cancel(first.r.id, mgr, "QA", true);
+        await verifyBoth(!inFirst, inFirst);
+        await engine.cancel(last.r.id, mgr, "QA", true);
+        await verifyBoth(false);
+      }
+      assert.equal(await p.attendanceRawLog.count({ where: { ...act, punchTime: {
+        gte: at(date, "00:00"), lt: at(dates[1], "00:00"),
+      } } }), 0);
+      console.log("AT-22: separate check-in and check-out requests in either order, counts, fines and rollback verified");
+      // Both drafts predate either submission. Race the real submission
+      // transactions, then submit the complementary direction while one is pending.
+      const draft = payload => requests.create(owner, { type: "checkin_out", payload, submit: false });
+      const a = await draft(entry);
+      const b = await draft({ ...entry, checkIn: "08:11" });
+      const competing = await Promise.allSettled([requests.submit(owner, a.id), requests.submit(owner, b.id)]);
+      const accepted = competing.filter(result => result.status === "fulfilled");
+      const rejected = competing.filter(result => result.status === "rejected");
+      assert.equal(accepted.length, 1);
+      assert.equal(rejected.length, 1);
+      assert.match(rejected[0].reason.message, /đã có đơn giải trình/);
+      assert.deepEqual((await Promise.all([state(a.id), state(b.id)])).sort(), ["draft", "pending"]);
+      const complement = await requests.create(owner, { type: "checkin_out", payload: exit, submit: true });
+      assert.equal(complement.status, "pending");
+      await requests.recall(owner, accepted[0].value.id);
+      await requests.recall(owner, complement.id);
+      await verifyBoth(false);
+      console.log("AT-22: competing same-direction drafts serialized, opposite direction accepted");
       await p.attendanceTemplate.update({ where: { id: board.id }, data: { active: false } });
       await p.approvalWorkflowDefinition.update({ where: { id: workflow.id }, data: { status: "archived" } });
       console.log("AT-22: both punches from one request, two approval steps, Excel, fines and cancellation verified");
