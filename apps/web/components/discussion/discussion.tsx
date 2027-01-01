@@ -58,12 +58,13 @@ type ComposerProps = {
   keywords: Record<string, string>;
   editing?: DiscussionContent;
   label?: string;
+  refreshOnSuccess?: boolean;
   onSend: (html: string | undefined, files: FormData | undefined, removed: string[]) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
 // Render inside a parent keyed by the record. Keep it mounted when switching tabs.
 // Draft HTML and File objects never leave this instance until the author submits.
-export function DiscussionComposer({ keywords, onSend, editing, label = "Nội dung thảo luận" }: ComposerProps) {
+export function DiscussionComposer({ keywords, onSend, editing, label = "Nội dung thảo luận", refreshOnSuccess = true }: ComposerProps) {
   const router = useRouter();
   const composer = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -118,7 +119,7 @@ export function DiscussionComposer({ keywords, onSend, editing, label = "Nội d
         setHtml("");
         setFiles([]);
         setRevision(value => value + 1);
-        router.refresh();
+        if (refreshOnSuccess) router.refresh();
       } catch {
         setError("Chưa xác nhận được kết quả gửi. Hãy kiểm tra thảo luận trước khi thử lại.");
       } finally {

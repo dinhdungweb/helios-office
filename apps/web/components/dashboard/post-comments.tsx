@@ -6,7 +6,7 @@ import { Button, IconButton, ModalDialog } from "@/components/ui/primitives";
 import { RequestPersonAvatar } from "@/components/user/request-person-avatar";
 import { DotsThree, PencilSimple, Trash } from "@/lib/icons";
 import { commentOnPost, deletePostComment, editPostComment, type CompanyPost, type PostComment } from "@/lib/post-actions";
-import { commentAge, postThreads } from "@/lib/post-threads";
+import { commentAge, type PostDiscussion } from "@/lib/post-threads";
 import { formatDateTime } from "@/lib/request-format";
 import css from "./post-comments.module.css";
 
@@ -16,7 +16,11 @@ const editedTime = new Intl.DateTimeFormat("sv-SE", {
   hour: "2-digit", minute: "2-digit", second: "2-digit"
 });
 
-function CommentTools({ comment, edit, reload }: { comment: PostComment; edit: () => void; reload: () => void }) {
+type CommentsChanged = (rows: PostComment[] | null) => void;
+
+function CommentTools({ postId, comment, edit, onChange }: {
+  postId: string; comment: PostComment; edit: () => void; onChange: CommentsChanged;
+}) {
   const tools = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [menu, setMenu] = useState(false);
@@ -60,10 +64,10 @@ function CommentTools({ comment, edit, reload }: { comment: PostComment; edit: (
     setError("");
     startDelete(async () => {
       try {
-        const result = await deletePostComment(comment.id, version.current);
+        const result = await deletePostComment(postId, comment.id, version.current);
         if (!result.ok) return setError(result.error);
         dialog.current?.close();
-        reload();
+        onChange(result.comments);
       } catch {
         setError("Chưa xác nhận được kết quả xóa. Vui lòng kiểm tra lại bình luận.");
       }
@@ -115,10 +119,10 @@ type RowProps = {
   now: number;
   active: ActiveDraft;
   activate: Dispatch<SetStateAction<ActiveDraft>>;
-  reload: () => void;
+  onChange: CommentsChanged;
 };
 
-function CommentRow({ post, comment, now, active, activate, reload }: RowProps) {
+function CommentRow({ post, comment, now, active, activate, onChange }: RowProps) {
   // The two composers have independent contentEditable and File state. Keep both when switching targets.
   const [started, setStarted] = useState(false);
   const [snapshot, setSnapshot] = useState<PostComment | null>(null);
@@ -165,7 +169,7 @@ function CommentRow({ post, comment, now, active, activate, reload }: RowProps) 
           </div>
           <time className={css.meta} dateTime={at} title={formatDateTime(at)}>{commentAge(at, now)}</time>
           {withinLimit && (comment.canEdit || comment.canDelete) && comment.updatedAt &&
-            <CommentTools comment={comment} reload={reload} edit={() => {
+            <CommentTools postId={post.id} comment={comment} onChange={onChange} edit={() => {
               setSnapshot(current => current ?? comment);
               activate({ id, mode: "edit" });
             }} />}
@@ -185,18 +189,18 @@ function CommentRow({ post, comment, now, active, activate, reload }: RowProps) 
       </div>
       {started && <div ref={replying ? composer : undefined} hidden={!replying} className={css.inline}
         onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) cancel(); }}>
-        <DiscussionComposer label={"Trả lời " + name} keywords={keywords} onSend={async (html, files) => {
+        <DiscussionComposer label={"Trả lời " + name} keywords={keywords} refreshOnSuccess={false} onSend={async (html, files) => {
           const result = await commentOnPost(post.id, html, files, id);
-          if (result.ok) { finish("reply"); reload(); }
+          if (result.ok) { finish("reply"); onChange(result.comments); }
           return result;
         }} />
       </div>}
       {snapshot && version && <div ref={editing ? composer : undefined} hidden={!editing} className={css.inline}
         onKeyDown={event => { if (event.key === "Escape" && !event.defaultPrevented) cancel(); }}>
-        <DiscussionComposer label="Sửa bình luận" keywords={keywords} editing={snapshot}
+        <DiscussionComposer label="Sửa bình luận" keywords={keywords} editing={snapshot} refreshOnSuccess={false}
           onSend={async (html, files, removed) => {
-            const result = await editPostComment(id, version, removed, html, files);
-            if (result.ok) { finish("edit"); reload(); }
+            const result = await editPostComment(post.id, id, version, removed, html, files);
+            if (result.ok) { finish("edit"); onChange(result.comments); }
             return result;
           }} />
         <button type="button" className={css.action} onClick={cancel}>Hủy</button>
@@ -205,9 +209,10 @@ function CommentRow({ post, comment, now, active, activate, reload }: RowProps) 
   );
 }
 
-export function PostComments({ post, comments, reload }: {
-  post: CompanyPost; comments: PostComment[]; reload: () => void;
+export function PostComments({ post, discussion, onChange }: {
+  post: CompanyPost; discussion: PostDiscussion; onChange: CommentsChanged;
 }) {
+  const { comments, threads } = discussion;
   const [active, activate] = useState<ActiveDraft>(null);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -221,10 +226,10 @@ export function PostComments({ post, comments, reload }: {
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, next - Date.now()));
     return () => clearTimeout(timer);
   }, [comments, now]);
-  if (!comments.length) return <DiscussionList comments={comments} />;
-  const common = { post, now, active, activate, reload };
+  if (!threads.length) return <DiscussionList comments={[]} />;
+  const common = { post, now, active, activate, onChange };
   return <ol className={css.threads} aria-label="Danh sách thảo luận">
-    {postThreads(comments).map(({ root, replies }) => (
+    {threads.map(({ root, replies }) => (
       <li key={root.id}>
         <CommentRow {...common} comment={root} />
         {replies.length > 0 && <ol className={css.replies} aria-label="Các câu trả lời">

@@ -4,7 +4,7 @@ Chạy migration `20270101001000_wp06_post_replies` trước khi cập nhật AP
 
 Trên Trial, vào **Cài đặt hệ thống → Tích hợp → Cài đặt hệ thống → Comments**. Hạn sửa, xóa là 24 giờ từ lúc gửi. HOFF dùng cấu hình chung `comment-edit-limit` trong AdminSetting của ST-03 và mặc định 24 giờ khi chưa lưu. Bỏ qua giá trị cá nhân trước đây. HOFF quy ước 0 là không giới hạn. Chưa đổi cấu hình Trial để thử giá trị 0. Mốc 1.000 giờ trong Mạng nội bộ áp dụng cho bài viết.
 
-Đã kiểm tra trực tiếp trên Chrome, dọn bình luận thử trên Trial và đưa cấu hình QA local về 24 giờ. Xem [phạm vi đã kiểm tra](progress-changelog.md#01012027--wp-06--bình-luận-bảng-tin). Chưa triển khai production.
+Đã dọn bình luận thử trên Trial và đưa cấu hình QA local về 24 giờ. Production đã áp migration trên khi triển khai `8d4aa1d` ngày 01/01/2027. Đã dọn bài QA và sáu bình luận sau khi thử trên production, giữ nhật ký. Bản sửa bộ đếm dùng cùng danh sách đã lưu cho cả số bình luận và nội dung, chỉ thay đổi web, không cần chạy thêm migration. Xem [phạm vi đã kiểm tra](progress-changelog.md#01012027--wp-06--bình-luận-bảng-tin).
 
 ## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Hai đơn Vào và Ra cùng ngày
 

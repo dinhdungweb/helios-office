@@ -1,9 +1,30 @@
 ## 01/01/2027 · WP-06 · Bình luận Bảng tin
 
+### Đồng bộ số bình luận với danh sách
+
+- Mở lại bài 2680 trên 1Office Trial bằng Chrome HELIOSOFFICIAL. Bài còn một bình luận, bộ đếm hiển thị 1. Giữ cách tính cả phản hồi theo kết quả thử bên dưới.
+- Trên HOFF, sau khi ghi thành công, máy chủ trả danh sách được phép xem trong cùng phản hồi. Bảng tin lấy bộ đếm từ đúng nhóm bình luận và phản hồi hiển thị. Bỏ các lượt tải lại trang sau thao tác này, giữ cách tải lại mặc định ở Đơn từ, Hợp đồng và Phụ lục. Bỏ qua kết quả tải cũ về sau khi ghi. Nếu đọc lại lỗi, nút Thử lại chỉ tải dữ liệu.
+- Kiểm thử tự động gồm thêm, trả lời, sửa, xóa, phản hồi mất gốc, danh sách rỗng, ghi thất bại và đọc lỗi sau khi đã ghi thành công.
+- Trên bản QA local, cùng hồ sơ Chrome, thử desktop 1.920 × 791 rồi chuyển sang 390 × 844. Đọc số đếm và số dòng trong danh sách ở cùng thời điểm sau mỗi thao tác. Kết quả khớp 0 → 1 → 2 → 2 → 3 → 2 → 0 khi gửi, trả lời, sửa, trả lời tiếp, xóa phản hồi giữa và xóa gốc. Kiểm tra thêm thu mở, tải lại và bài bên cạnh. Đã dọn ba bình luận thử.
+
+### Đối chiếu luồng bình luận
+
 - Trên Chrome HELIOSOFFICIAL, mở [Bảng tin Trial](https://trial.1office.vn/social) và [bài 2680](https://trial.1office.vn/social/detail?ID=2680). Tạo và sửa bình luận gốc rồi tạo và sửa phản hồi. Trả lời tiếp trên phản hồi. Cả hai phản hồi nằm cùng cấp dưới bình luận gốc. Bình luận gốc mới ở trên. Thử Hủy bỏ trước khi xóa. Xóa phản hồi giữa chỉ mất dòng đã chọn, xóa gốc làm mất cả luồng. Bộ đếm đi từ 1 lên 4, xuống 3 rồi về 1. Tải lại vẫn chỉ có bình luận ban đầu.
 - Menu ba chấm khi trỏ chuột hiện Sửa bình luận và Xóa bình luận, rộng 240 px với hai dòng cao 38 px. Sửa tại dòng, có Hủy và biểu tượng gửi. Đã sửa nằm cạnh Trả lời và cho biết thời điểm sửa khi trỏ chuột. Không tự lặp tên tác giả ở phản hồi. Đã xem [bài 2608](https://trial.1office.vn/social/detail?ID=2608) có liên kết tên trong nội dung. Nhắc tên chủ động và cảm xúc thuộc WP-07 và WP-05. Trên khung 390 px, Trial bị cắt bên phải, HOFF bố trí gọn để vẫn dùng được các nút.
 - [Tích hợp → Cài đặt hệ thống → Comments](https://trial.1office.vn/settings/admin-settings-app_settings) trên Trial đặt 24 giờ kể từ khi gửi. [Mạng nội bộ](https://trial.1office.vn/settings/social-social_settings) ghi 1.000 giờ cho bài viết. Không đổi cấu hình Trial. HOFF dùng AdminSetting của ST-03 với 24 giờ mặc định, riêng giá trị 0 được hiểu là không giới hạn và chưa xác minh trên Trial. API kiểm tra thời hạn khi nhận yêu cầu và trước khi ghi. Không lấy giờ sửa làm mốc. Chỉ quyền system.accounts.manage đọc và ghi chính sách. HOFF giữ phản hồi đã ẩn trong cơ sở dữ liệu và chặn tải tệp thuộc luồng đã ẩn.
 - Cùng hồ sơ Chrome, thử HOFF local với PostgreSQL và MinIO trên desktop 1.920 px và các khung mô phỏng 390 × 844, 320 × 568. Kiểm tra sửa và hủy, phản hồi hai cấp, thứ tự, bộ đếm, tải lại, giữ nguyên luồng khác, menu mở lên khi thiếu chỗ, nháp có ảnh, đổi tệp, phím tắt, định dạng, emoji, lỗi 5.001 ký tự, hai tab ghi đồng thời. Kiểm tra hai tác giả trong giao dịch QA rồi hoàn tác. Đổi 24 xuống 2 giờ trên máy QA làm mất menu của bình luận khoảng 17 giờ tuổi, vẫn mở được Trả lời. Khôi phục 24 giờ trên mobile rồi tải lại, menu trở lại. Đối chiếu nhật ký hai lần ghi. Không thay đổi production.
+
+### Kiểm tra sau triển khai WP-06
+
+- Production đã nhận `8d4aa1d` trên web, API và worker. Đã thử trên bản sao PostgreSQL, kiểm tra bản sao lưu rồi áp `20270101001000_wp06_post_replies` bằng Prisma. Cả 191 migration đã hoàn tất. Trong lúc chuyển bản, 65 lần kiểm tra HTTPS tới đường dẫn kiểm tra sức khỏe đều trả 200. GitHub Actions bị khóa thanh toán. Máy chủ triển khai đã chạy 36 kiểm thử triển khai, 3.189 kiểm thử API, 165 kiểm thử tích hợp, 274 kiểm thử giao diện và kiểm tra backlog. ESLint có 82 cảnh báo và 0 lỗi.
+- Chrome HELIOSOFFICIAL trên production ở 1.920 px và mô phỏng 390 px hiển thị Bảng tin trống và thời hạn 24 giờ trong Cài đặt hệ thống. Không đăng bài toàn công ty. Hai tài khoản QA kiểm tra bộ điều khiển và dịch vụ của bản đang chạy, dùng PostgreSQL production trong một giao dịch riêng. Đã kiểm tra trả lời, sửa hai cấp, xóa, giới hạn thời gian, quyền tác giả, xung đột khi sửa và bộ đếm 0 → 1 → 2 → 3 → 2 → 0. Kết nối thứ hai không thấy dữ liệu thử. Sau hoàn tác không còn bài, bình luận hay nhật ký thử.
+- Đã thao tác giao diện trên bản QA cùng commit ở desktop và 390 px. Lần gửi đầu tiên có lúc số đếm cập nhật sau nội dung. Khi thử lại, bộ đếm chuyển từ 0 lên 1 mà không cần tải lại. Đã dọn dữ liệu thử.
+
+### Thử trên bài viết thật của Bảng tin production
+
+- Trên bản `8d4aa1d`, tạo một bài QA tạm trong phạm vi toàn công ty theo yêu cầu. Dùng Chrome HELIOSOFFICIAL với tài khoản Admin để gửi, trả lời, sửa bình luận gốc, sửa phản hồi, xóa riêng phản hồi và xóa gốc còn phản hồi. Hai lần sửa ở mỗi kích thước đều giữ nguyên số đếm và hiện “Đã sửa” sau khi tải lại. Desktop đã thử hủy xóa, mobile đã thử hủy sửa.
+- Desktop 1.920 × 791 có số đếm 0 → 1 → 2 → 2 → 2 → 1 → 2 → 0. Chrome giả lập 390 × 844 có số đếm 0 → 1 → 2 → 2 → 2 → 3 → 2 → 0. Trả lời một phản hồi tạo dòng cùng cấp, xóa dòng giữa vẫn giữ dòng mới. Số đếm có lúc thay đổi muộn hơn giao diện vài phần mười giây, tự khớp sau khi lưu mà không phải tải lại.
+- Đã đối chiếu tác giả, mã bài và 6 mã bình luận rồi dọn 1 bài, 2 bình luận gốc và 4 phản hồi. Bài viết, bình luận, lượt đọc, cảm xúc và tệp đính kèm bình luận đều về 0 như trước thử. Giữ nguyên 14 bản ghi kiểm toán. Tải lại ở cả hai kích thước đã thấy Bảng tin trống.
 
 ## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Hai đơn Vào và Ra cùng ngày
 

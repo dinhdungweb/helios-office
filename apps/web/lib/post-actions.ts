@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "./api-base";
 import { getSessionAccessToken } from "./auth-session";
 import type { DiscussionMessage } from "./discussion";
@@ -49,21 +48,26 @@ export async function getPostComments(id: string) {
   return read<PostComment>(`/posts/${encodeURIComponent(id)}/comments`);
 }
 
+// Return the same authorized rows for both the badge and the thread in one browser round trip.
+// A failed read after a committed write must only offer a read retry, never a second send.
+async function withComments(postId: string, result: Awaited<ReturnType<typeof sendDiscussion>>) {
+  if (!result.ok) return result;
+  const comments = await getPostComments(postId).catch(() => null);
+  return { ...result, comments };
+}
+
 export async function commentOnPost(id: string, html?: string, uploads?: FormData, parentId?: string) {
   const result = await sendDiscussion("posts", id, "", html, uploads,
     parentId === undefined ? undefined : { type: "reply", parentId });
-  if (result.ok) revalidatePath("/social");
-  return result;
+  return withComments(id, result);
 }
 
-export async function editPostComment(id: string, updatedAt: string, removeFileIds: string[], html?: string, uploads?: FormData) {
+export async function editPostComment(postId: string, id: string, updatedAt: string, removeFileIds: string[], html?: string, uploads?: FormData) {
   const result = await sendDiscussion("posts", id, "", html, uploads, { type: "edit", updatedAt, removeFileIds });
-  if (result.ok) revalidatePath("/social");
-  return result;
+  return withComments(postId, result);
 }
 
-export async function deletePostComment(id: string, updatedAt: string) {
+export async function deletePostComment(postId: string, id: string, updatedAt: string) {
   const result = await sendDiscussion("posts", id, "", undefined, undefined, { type: "delete", updatedAt });
-  if (result.ok) revalidatePath("/social");
-  return result;
+  return withComments(postId, result);
 }

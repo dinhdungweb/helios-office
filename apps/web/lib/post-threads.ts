@@ -11,6 +11,14 @@ export function postThreads(comments: PostComment[]) {
   return threads.reverse();
 }
 
+export function postDiscussion(comments: PostComment[]) {
+  const threads = postThreads(comments);
+  const count = threads.reduce((total, thread) => total + 1 + thread.replies.length, 0);
+  return { comments, threads, count };
+}
+
+export type PostDiscussion = ReturnType<typeof postDiscussion>;
+
 export function commentAge(at: string, now: number) {
   const elapsed = Math.max(0, Math.floor((now - Date.parse(at)) / 1000));
   const units = [
