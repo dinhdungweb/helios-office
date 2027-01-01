@@ -1,4 +1,5 @@
 import { matchesShiftSummary } from "./engine/shift-summary";
+import { applyOvernightSources } from "./attendance-template-overnight";
 import type {CalculationTrace} from "./calculation-data";
 import {shiftMoreLabels} from "./attendance-template-shiftmore";
 import {monthSourceLabels} from "./attendance-template-month-sources";
@@ -140,6 +141,7 @@ type RecordContext = { values: Values; date: string; source: boolean; extension?
 export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string; source: SourceDay | null; values?: Values; extensions?:Values[] }[], dates: string[], legacy?: { shift: (input: Record<string, number | string>) => number; overtime: (input: Record<string, number | string>) => number }, monthInputs: Values = {}, extras: ReadonlyMap<string, TemplateExtraRows> = new Map(), capture?:(trace:CalculationTrace)=>void) {
   const issues: string[] = [], tables = Object.fromEntries(TEMPLATE_FORMULA_SCOPES.map(scope => [scope, []])) as unknown as Record<TemplateFormulaScope, RecordContext[]>;
   const rowMap = new Map(rows.map(row => [row.scope + "!" + row.key, row]));
+  const unsplit = new Set<Values>();
   const trips = replacedTrips(id => rowMap.has(id));
   // A new extension column must not change the range of unrelated formulas.
   // Follow references to derived shift columns as well as direct cross-table references.
@@ -181,6 +183,10 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
         const reasons = corrections && correctionsByShift(sources, corrections);
         for (const [i, part] of sources.entries()) {
           const values = { ...context, ...sourceValues(part, cell.date) };
+          const snapshot = part as { templateShiftSource?: { mode?: string } | null };
+          if (values.IS_OVERDAY === 1 && !day.flags.includes("manual") && snapshot.templateShiftSource?.mode === "none") {
+            unsplit.add(values);
+          }
           if (reasons) {
             // Trial 553: an approved NO_FINGER counts even when its fine is zero.
             // Explicit template formulas still override these source values.
@@ -217,6 +223,7 @@ export function evaluateTemplateFormulas(rows: Compiled[], cells: { date: string
     for (const keyword of ATTENDANCE_KEYWORDS) if (keyword.defaults?.DATES) delete values[keyword.key];
     tables.DATES.push({ values, date: cell.date, source: Boolean(day) });
   }
+  applyOvernightSources(tables, unsplit, rowMap);
   const month: Values = {
     ...templateCalendarTotals(dates), UNIT_BLOCK: 0, DATE_START: dates[0] ?? "", DATE_END: dates[dates.length - 1] ?? "",
     ...monthInputs,

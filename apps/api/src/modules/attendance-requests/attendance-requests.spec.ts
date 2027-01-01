@@ -550,6 +550,53 @@ describe("CheckinOutRequestHandler (LV-20)", () => {
     expect(nextDayCheckOut("22:00", "06:00", null)).toBe(true);
   });
 
+  it("normalizes an actual morning date before checking duplicates, writing and undoing the adjustment", async () => {
+    const { db, handlers, context, asRequest, recalc, runDeferred } = setup();
+    db.assignments.push({ employeeId: "staff", date: dbDate(TUE), shiftId: "night" });
+    const exit = { checkOut: "05:49", reason: "Quên chốt vân tay" };
+    const { payload, summary } = await handlers.checkinOut.prepare({ ...exit, date: WED }, context);
+    expect(payload).toMatchObject({ date: TUE, shiftCode: "CD", checkOutNextDay: true });
+    expect(summary).toMatchObject({ fromDate: dbDate(TUE), toDate: dbDate(TUE) });
+    const req = asRequest("checkin_out", payload);
+    expect(handlers.checkinOut.affectedDates(req)).toEqual([TUE]);
+    db.requests.push(req);
+    await rejects(handlers.checkinOut.prepare({ date: TUE, ...exit }, context), "đã có đơn giải trình");
+    const entry = await handlers.checkinOut.prepare({ date: TUE, checkIn: "22:09", reason: exit.reason }, context);
+    expect(entry.payload.checkOutNextDay).toBe(false);
+    await handlers.checkinOut.onApproved(req, context);
+    await runDeferred();
+    expect(db.adjustments[0]).toMatchObject({ workDate: dbDate(TUE), checkOut: new Date("2026-12-01T22:49:00Z") });
+    expect(recalc.request).toHaveBeenCalledWith(expect.objectContaining({ from: TUE, to: TUE }));
+    await handlers.checkinOut.onCancelledAfterApproval(req, context);
+    await runDeferred();
+    expect(db.adjustments[0].revokedAt).not.toBeNull();
+    expect(recalc.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("honours the chosen night on consecutive shifts and rejects invalid dates", async () => {
+    const { db, handlers, context } = setup();
+    for (const date of [TUE, WED]) db.assignments.push({ employeeId: "staff", date: dbDate(date), shiftId: "night" });
+    const input = { date: WED, checkOut: "06:00", reason: "Quên chốt vân tay" };
+    const prepare = (values: object) => handlers.checkinOut.prepare({ ...input, ...values }, context);
+    expect((await prepare({})).payload).toMatchObject({ date: WED, checkOutNextDay: true });
+    expect((await prepare({ shiftDate: WED })).payload.date).toBe(WED);
+    expect((await prepare({ shiftDate: TUE })).payload).toMatchObject({ date: TUE, checkOutNextDay: true });
+    await rejects(prepare({ shiftDate: PAST_TUE }), "không khớp");
+    await rejects(prepare({ shiftDate: TUE, checkIn: "22:09" }), "không khớp");
+    await rejects(prepare({ shiftDate: TUE, checkOut: "17:00" }), "không khớp");
+    expect((await prepare({ checkIn: "22:09" })).payload.date).toBe(WED);
+  });
+
+  it("checks the locked month of the shift even with a check-out dated the next month", async () => {
+    const { db, handlers, context } = setup();
+    const eve = "2026-11-30";
+    db.assignments.push({ employeeId: "staff", date: dbDate(eve), shiftId: "night" });
+    db.periods.push({ month: "2026-11", status: "locked" });
+    const input = { date: TUE, checkOut: "05:49", reason: "Quên chốt vân tay" };
+    await rejects(handlers.checkinOut.prepare(input, context), "Kỳ công 2026-11 đã chốt");
+    expect((await handlers.checkinOut.prepare({ ...input, checkOut: "17:00" }, context)).payload.date).toBe(TUE);
+  });
+
   it("writes the explained times as an explanation adjustment", async () => {
     const { handlers, context, db, asRequest } = setup();
     db.days.push({ checkIn: new Date("2026-11-24T01:02:00Z"), checkOut: null, status: "missing_checkout" });

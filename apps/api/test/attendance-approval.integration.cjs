@@ -622,6 +622,82 @@ async function run() {
       await requests.recall(owner, complement.id);
       await verifyBoth(false);
       console.log("AT-22: competing same-direction drafts serialized, opposite direction accepted");
+      // Trial 331–332. The employee submits the actual clock date, including
+      // a 05:49 exit on an otherwise unassigned day after the second night.
+      // Keep this window separate from the later daytime-only fixture (21–22).
+      const nights = ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17"];
+      const night = await p.shift.create({ data: {
+        code: "QAC", name: "Ca C", startMinute: 1320, endMinute: 360, workUnits: 1,
+      } });
+      await p.shiftAssignment.createMany({ data: nights.map((date, i) => ({
+        ...act, date: new Date(date), shiftId: i % 2 ? null : night.id,
+      })) });
+      await p.attendanceTemplate.update({ where: { id: board.id }, data: { fromDay: 14, toDay: 17 } });
+      const raw = await Promise.all([["out", "05:49"], ["in", "22:09"]].map(([direction, time], i) =>
+        p.attendanceRawLog.create({ data: {
+          ...act, employeeCode: e.code, source: "web", direction, punchTime: at(nights[i + 1], time),
+        } })));
+      await calc.recalculateForPunches(raw);
+      const calculateNights = () => calc.recalculate({ from: nights[0], to: nights[3], employeeIds: [e.id], source: "recalculation" });
+      await calculateNights();
+      const originalNights = await Promise.all(nights.map(day));
+      const verifyNight = async (first, second) => {
+        const count = Number(first) + Number(second);
+        const [row] = (await templates.report(owner, board.id, query, false, true)).items;
+        assert.deepEqual([row.totalUnits, row.aggregates.workedHours, row.aggregates.missingDays],
+          [0.9583 * count, 7.6667 * count, count]);
+        const book = new (require("exceljs").Workbook)();
+        const admin = { ...manager, account: { ...manager.account, adminRole: "system_admin" } };
+        const exportFile = await templates.calculationFile(admin, { templateId: board.id, employeeId: e.id, month: query.month });
+        await book.xlsx.load(exportFile.body);
+        const shifts = book.getWorksheet("SHIFTS"), days = book.getWorksheet("DATES");
+        const evaluated = cell => cell.result ?? cell.value;
+        for (const [i, complete] of [first, second].entries()) {
+          const d = 2 * i, n = Number(complete);
+          assert.deepEqual([row.cells[d].personalDisplayValue, row.cells[d + 1].personalDisplayValue], [n * 7.6667, 0]);
+          assert.equal(Boolean(row.cells[d + 1].overnightCheckOut), i === 1 && complete);
+          assert.equal(Boolean(row.cells[d].overnightCheckOut), false);
+          assert.deepEqual((await Promise.all([nights[d], nights[d + 1]].map(day))).map(v => [v.minutes, v.late, v.early]),
+            [[460 * n, 9 * n, 11 * n], [0, 0, 0]]);
+          assert.equal(shifts.getCell("AF" + (i + 2)).value, 460 * n);
+          assert.equal(shifts.getCell("O" + (i + 2)).value, nights[d] + " 22:00:00");
+          assert.equal(shifts.getCell("P" + (i + 2)).value, nights[d + 1] + " 06:00:00");
+          assert.equal(evaluated(shifts.getCell("BE" + (i + 2))), n);
+          assert.equal(evaluated(days.getCell("CN" + (d + 2))), 1);
+          if (complete) {
+            assert.equal(shifts.getCell("Z" + (i + 2)).value, 111);
+            assert.equal(days.getCell("X" + (d + 2)).value, nights[d + 1] + " 05:49:00");
+            assert.equal(days.getCell("AI" + (d + 2)).value, 1.8497);
+            assert.equal(days.getCell("AI" + (d + 3)).value, 5.817);
+          }
+        }
+        assert.equal(book.getWorksheet("MONTH").getCell("B149").result, 0);
+      };
+      const nightRequest = (payload) => requests.create(owner, {
+        type: "checkin_out", payload: { ...payload, reasonId: reason.id }, submit: true,
+      });
+      const stepFor = async (item) => {
+        const step = await p.approvalStep.findFirstOrThrow({ where: { requestId: item.id, status: "active" } });
+        await engine.decide(step.id, mgr, "approve");
+      };
+      await verifyNight(false, false);
+      const nightIn = await nightRequest({ date: nights[0], checkIn: "22:09" });
+      const nightOut = await nightRequest({ date: nights[3], checkOut: "05:49", shiftDate: nights[2] });
+      await stepFor(nightIn);
+      await verifyNight(false, false);
+      await stepFor(nightIn);
+      await stepFor(nightOut);
+      await verifyNight(true, false);
+      await stepFor(nightOut);
+      await verifyNight(true, true);
+      await calculateNights();
+      await verifyNight(true, true);
+      await engine.cancel(nightIn.id, mgr, "QA", true);
+      await verifyNight(false, true);
+      await engine.cancel(nightOut.id, mgr, "QA", true);
+      await verifyNight(false, false);
+      assert.deepEqual(await Promise.all(nights.map(day)), originalNights);
+      console.log("AT-22: overnight corrections, actual punch dates, credited dates and cancellations verified");
       await p.attendanceTemplate.update({ where: { id: board.id }, data: { active: false } });
       await p.approvalWorkflowDefinition.update({ where: { id: workflow.id }, data: { status: "archived" } });
       console.log("AT-22: both punches from one request, two approval steps, Excel, fines and cancellation verified");

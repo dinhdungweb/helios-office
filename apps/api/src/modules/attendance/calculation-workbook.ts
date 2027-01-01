@@ -106,6 +106,9 @@ export function calculationWorkbook(
   const rowsFor = (sheet: TemplateFormulaScope) =>
     sheet === "SHIFTS" ? shifted : trace.tables[sheet].map((r, i) => ({ ...r, i }));
   const custom = new Map(trace.rows.map((row) => [row.scope + "!" + row.key, row]));
+  const nightDates = new Set(shifted.filter(r => r.values.IS_OVERDAY === 1).map(r => r.date));
+  const usesClockText = trace.rows.some(row => /\b(?:START|END)\b/i.test(row.expression));
+  const usesNightHours = trace.rows.some(row => /\bWORKHOUR_NIGHT\b/i.test(row.expression));
   // Trial 553 exports the shift inputs to four decimals. For unadjusted
   // totals cache the sum of those cells, as a spreadsheet will on opening.
   // Keep other credits, user formulas and payroll precision untouched.
@@ -294,6 +297,15 @@ export function calculationWorkbook(
           cell.value = timestamp(values, timezone);
           return;
         }
+        // Trial includes the ending date on overnight shifts. Leave clock-only
+        // inputs intact when a configured formula depends on the original text.
+        if (sheet === "SHIFTS" && values.IS_OVERDAY === 1 && !override && !usesClockText && (key === "START" || key === "END")) {
+          const stamp = values[key === "START" ? "TIME_START" : "TIME_END"];
+          if (typeof stamp === "string" && stamp.endsWith(" " + values[key])) {
+            cell.value = stamp;
+            return;
+          }
+        }
         if (sheet === "CHECKINOUTS" && key === "TYPE" && values.TYPE === "APP") {
           // Keep the source code for COUNTIF and show the Trial label in Excel.
           cell.numFmt = 'General;General;General;"Đơn từ"';
@@ -321,12 +333,14 @@ export function calculationWorkbook(
         // Trial 553 rounds the displayed work totals, but keeps WORKHOUR_DAY
         // at full precision. Never round a configured formula or its inputs in the engine.
         const digits = sheet === "DATES" && key === "WORKDAY_ON_REAL" ? 3
+          : (sheet === "SHIFTS" || sheet === "DATES") && key === "WORKHOUR_NIGHT" && nightDates.has(date)
+            && !usesNightHours && !custom.has("SHIFTS!WORKHOUR_NIGHT") ? 4
           : sheet === "SHIFTS" && ["REAL_WORKHOUR", "WORKHOUR_LIGHT", "WORKHOUR", "WORKDAY"].includes(key) ? 4
           : sheet === "DATES" && key === "REAL_WORKHOUR" ? 4 : null;
         let value = !override && digits != null && typeof source === "number"
           ? Number(source.toFixed(digits)) : source;
         if (!override && calculated && typeof source === "number" && exportedTotals.size) {
-          const unit = /^(?:CAL_)?(WORKDAY|WORKHOUR)(?:_SHIFT)?$/.exec(key)?.[1];
+          const unit = /^(?:TOTAL_)?(?:CAL_)?(WORKDAY|WORKHOUR)(?:_SHIFT)?$/.exec(key)?.[1];
           if (unit && sheet === "SHIFTS" && exportedTotals.has("MONTH!" + unit) && typeof values[unit] === "number") {
             value = Number(values[unit].toFixed(4));
           } else if (unit && (sheet === "DATES" || month)) {

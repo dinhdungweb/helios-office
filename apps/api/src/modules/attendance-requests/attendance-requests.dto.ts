@@ -71,7 +71,9 @@ export class OvertimeRangesDto {
 // LV-20: explanation of a missing / wrong check-in or check-out. At least one time is required.
 export class CheckinOutPayloadDto {
   @IsOptional() @IsString() @MaxLength(5000) description?: string;
-  @ApiProperty({ example: "2026-12-01" }) @Matches(DATE) date!: string;
+  @ApiProperty({ example: "2026-12-01" }) @IsDateString({ strict: true }) @Matches(DATE) date!: string;
+  @ApiPropertyOptional({ description: "Ngày bắt đầu ca khi chọn chốt Ra sau nửa đêm." })
+  @IsOptional() @IsDateString({ strict: true }) @Matches(DATE) shiftDate?: string;
   @ApiPropertyOptional({ example: "08:00" }) @IsOptional() @Matches(TIME) checkIn?: string;
   @ApiPropertyOptional({ example: "17:00" }) @IsOptional() @Matches(TIME) checkOut?: string;
   @ApiPropertyOptional({ description: "Reason from the list \"Lý do checkin/out\" (LV-40)." }) @IsOptional() @IsString() @MaxLength(100) reasonId?: string;

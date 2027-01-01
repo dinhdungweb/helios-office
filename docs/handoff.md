@@ -1,3 +1,9 @@
+## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Bổ sung một chốt ca đêm
+
+Trên 1Office Trial, ca CA_C 22:00–06:00 của QA_AT27_CTRL_1212 có hai lượt quên chốt. HOFF nay ghép chốt Ra sáng hôm sau vào đúng ngày bắt đầu ca, hiển thị ngày thực ở chi tiết và giữ riêng dấu IO. Không có migration. Giữ chính sách phạt hiện tại và không tính lại dữ liệu nhân viên production.
+
+Khi bàn giao, đơn 331, 332 và lịch 1109 đã hoàn duyệt. Chưa xóa ba bản ghi chờ duyệt và hai chốt Ra 05:49 ngày 22/12, Vào 22:09 ngày 23/12/2026. Nếu được xác nhận xóa, chỉ dọn đúng năm bản ghi trên Trial rồi tính lại bảng 553 và so với trước thử. [Số liệu 9 mốc và cách kiểm tra](test-reports/2027-01-01-at22-overnight.md).
+
 ## 01/01/2027 · WP-06 · Bình luận Bảng tin
 
 Chạy migration `20270101001000_wp06_post_replies` trước khi cập nhật API và web. Đã chạy trên PostgreSQL QA local. Bình luận cũ được giữ làm gốc. Mọi phản hồi trỏ về gốc. Khi xóa gốc, bộ đếm, danh sách, thao tác ghi và tải tệp cùng loại toàn bộ luồng khỏi phạm vi truy cập. Các phản hồi của người khác vẫn được bảo toàn trong kho dữ liệu. Tệp gỡ trực tiếp khỏi bình luận được giao cho worker dọn theo lịch.

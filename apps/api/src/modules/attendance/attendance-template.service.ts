@@ -800,6 +800,16 @@ export class AttendanceTemplateService {
       const orgValues={FULL_CHECKINOUT:autoPeople.has(employee.id)?1:0,DEPARTMENT_MAIN:rowPath.at(-2)?.name??"",DATE_END_PROBATION:probationEnds.get(employee.id)??"",POSITION_ROOT_ID:employee.position?.id??"",POSITION_ROOT_TITLE:employee.position?.name??"",DEPARTMENT_ROOT_ID:employee.department.id,DEPARTMENT_ROOT_NAME:employee.department.name,DEPARTMENT_FULLNAME:rowPath.map(department=>department.name).join(" / "),BRANCH_ID:branch?.id??"",BRANCH_NAME:branch?.name??"",COMPANY_ID:company?.id??"",COMPANY_CODE:departments.find(department=>department.id===company?.id)?.code??"",COMPANY_NAME:company?.name??"",DEPART_BUSINESS:departments.find(department=>department.id===rowDepartment.id)?.businessUnit??"",...Object.fromEntries(rowAliases)};
       const comp = movements ? compensationPeriod(movements.get(employee.id) ?? [], segment?.from ?? from, segment?.to ?? to, today) : null;
       const employeeExtras=extraRows.get(employee.id);
+      // Show IO on the physical exit date too (Trial 332), without adding
+      // a second correction to the formulas, source flags or payroll totals.
+      const overnightExits = new Set<string>();
+      for (const [workDate, extras] of employeeExtras ?? []) {
+        for (const punch of extras.corrections ?? []) {
+          if (punch.edge !== "checkOut") continue;
+          const date = localDate(punch.time, timezone);
+          if (date > workDate) overnightExits.add(date);
+        }
+      }
       const previous=new Map((paidByEmployee.get(employee.id)??[]).map(entry=>[addDays(entry.date,1),entry.parts]));
       const rowExtras=missionRequestRows(segment ? segmentMissionRows(employeeExtras,rowDates) : employeeExtras);
       // Keep legacy totals on unrelated rows. Template-only days have no
@@ -898,7 +908,7 @@ export class AttendanceTemplateService {
         const shiftFigures = cell.result && !allFormulaColumns && query.shared !== "1"
           ? customWork ? { units: computed("CAL_WORKDAY_SHIFT"), hours: computed("CAL_WORKHOUR_SHIFT") } : corrected
           : undefined;
-        return {...cell,result,shiftFigures,penalties,...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),...(corrected ? { CAL_WORKHOUR: corrected.hours } : {}),CAL_WORKDAY:customWork?computedWork:units},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
+        return {...cell,result,shiftFigures,penalties,...(overnightExits.has(cell.date)?{overnightCheckOut:true}:{}),...(markers.has(employee.id+":"+cell.date)?{mission:true}:{}),calculatedCore:{...templateCalculatedCore(output?.values),...(corrected ? { CAL_WORKHOUR: corrected.hours } : {}),CAL_WORKDAY:customWork?computedWork:units},displayValue,personalDisplayValue,overtimeUnits,formulaValues:output?.values?{...visibleValues,...(customWork?{CAL_WORKDAY:output.values.CAL_WORKDAY}:{} )}:null,...(customWork&&output?.meal?{meal:{...output.meal,issue:output.meal.total===null?"Thiếu dữ liệu hoặc lỗi công thức công ăn.":null}}:{})};
       });
       const sum=(get:(cell:typeof displayedCells[number])=>number)=>Math.round(displayedCells.reduce((value,cell)=>value+get(cell),0)*100)/100;
       const path=templateDepartmentPath(rowDepartment.id,departments);

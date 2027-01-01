@@ -1,5 +1,6 @@
 import Link from "next/link";
 import styles from "./request-type-detail.module.css";
+import { punchDay } from "@/lib/checkin-punch-date";
 import {
   formatDate,
   formatMoney,
@@ -62,7 +63,7 @@ type Table = { label: string; headers: string[]; rows: Array<{ key: string; cell
 // Percentages from the Trial detail grids. The last column takes the remaining space.
 const columnWidths: Record<string, number[]> = {
   shift_change: [35, 14, 17],
-  checkin_out: [20.55, 16.77, 16.75, 29.54],
+  checkin_out: [18.49, 14.69, 14.68, 11.89, 25.89],
   leave: [30.65, 30.65, 16.87],
   absence: [16.52, 10, 10, 19.31, 16.82, 12.51],
   shift_extension: [14.87, 22.08, 13.68, 13.54, 14.78],
@@ -172,15 +173,15 @@ function table(request: RequestDetail): Table | null {
     }
     case "checkin_out": {
       const item = payload as Partial<CheckinOutPayload>;
-      const row = (kind: string, time: string) => ({
-        key: kind, cells: [formatDate(item.date), time, kind, item.reason ?? "", item.fined ? "Có" : "Không"]
+      const row = (kind: string, time: string, date = item.date) => ({
+        key: kind, cells: [formatDate(date), time, kind, item.shiftCode ?? "", item.reason ?? "", item.fined ? "Có" : "Không"]
       });
       return {
         label: "Giờ chấm công",
-        headers: ["Ngày chốt", "Thời gian", "Loại chốt", "Lý do", "Phạt tiền"],
+        headers: ["Ngày chốt", "Thời gian", "Loại chốt", "Ca", "Lý do", "Phạt tiền"],
         rows: [
           ...(item.checkIn ? [row("Vào", item.checkIn)] : []),
-          ...(item.checkOut ? [row("Ra", item.checkOut + (item.checkOutNextDay ? " (hôm sau)" : ""))] : [])
+          ...(item.checkOut ? [row("Ra", item.checkOut, item.checkOutNextDay && item.date ? punchDay(item.date, 1) : item.date)] : [])
         ]
       };
     }

@@ -13,6 +13,13 @@ test('template day figures retain formula results, absence and rest-day symbols'
  assert.equal(templateCellDisplay(cell('on_time',8),'2026-11-30').text,'');
  assert.equal(templateCellDisplay(undefined,'2026-12-11').text,'');
 });
+test('an approved next-morning checkout shows 0 IO without duplicating a same-day explanation',()=>{
+ const morning={...cell('day_off',0),overnightCheckOut:true};
+ assert.deepEqual(templateCellDisplay(morning,'2026-12-11'),{text:'0',tone:'normal',symbols:['IO']});
+ const sameDay=cell('on_time',1);
+ sameDay.result.flags=['explained'];
+ assert.deepEqual(templateCellDisplay({...sameDay,overnightCheckOut:true},'2026-12-11'),{text:'1',tone:'normal',symbols:['IO']});
+});
 test('template approved leave markers distinguish paid leave, unpaid leave, online and holidays',()=>{
  const paid={code:'annual',name:'Nghỉ phép',paid:true,symbol:'P'};
  assert.deepEqual(templateCellDisplay(cell('leave',8,[paid]),'2026-12-11'),{text:'8',tone:'success',symbols:['P']});

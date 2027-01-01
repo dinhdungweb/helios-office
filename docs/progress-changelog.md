@@ -1,3 +1,9 @@
+## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Bổ sung một chốt ca đêm
+
+- Chrome HELIOSOFFICIAL, đối chiếu lịch 1109, chốt, đơn 331 và 332, hai bước duyệt, công, phạt, Excel và hoàn duyệt trên bảng 553 của Trial. Trên HOFF kiểm tra biểu mẫu và chi tiết QA với dữ liệu mô phỏng, thêm và bỏ dòng Vào, lưu nháp vào bộ nhận cục bộ. Kiểm tra luồng duyệt thực bằng dịch vụ và PostgreSQL tách biệt.
+- Ngày chốt Ra 24/12 ánh xạ vào ca 23/12. Kiểm tra trùng, khóa kỳ, hạn mức theo ca và giữ ngày thực khi mở lại đơn. Đơn duyệt đủ ghi 460 phút, 0,9583 công, muộn 9 phút, sớm 11 phút mỗi ca. Không nhân đôi công hay phạt ở ngày kế tiếp.
+- [Báo cáo 9 mốc](test-reports/2027-01-01-at22-overnight.md) ghi 2.404/2.404 giá trị khớp giữa Trial và HOFF mặc định trước và sau khi Calc tính lại bản sao HOFF. Tách riêng kết quả mẫu công ty trên dữ liệu giả, 68.000 ₫ mỗi ca đã duyệt. Không đổi cấu hình phạt.
+
 ## 01/01/2027 · WP-06 · Bình luận Bảng tin
 
 ### Đồng bộ số bình luận với danh sách

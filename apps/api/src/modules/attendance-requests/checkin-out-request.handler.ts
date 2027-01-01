@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, OnModuleInit } from "@nestjs/common";
 import type { Request } from "@prisma/client";
 import { RequestTypeRegistry, type ConditionFieldDef, type HandlerContext, type RequestSummary, type RequestTypeHandler } from "../approvals/engine/request-types";
 import { AttendanceRecalcService } from "../attendance/attendance-recalc.service";
-import { zonedInstant } from "../attendance/engine/zoned-time";
+import { addDays, zonedInstant } from "../attendance/engine/zoned-time";
 import { CheckinOutPayloadDto } from "./attendance-requests.dto";
 import { assertCatalogLimit, catalogChoices, catalogUses, chosenItem, type CatalogItem } from "./request-catalogs";
 import { assertPeriodsOpen, dbDate, parseMinute, parsePayload, recalculateLater, resolveDay, revokeAdjustments, sameTypeRequests, timeZoneOf, todayIn } from "./request-day";
@@ -54,16 +54,20 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
   }
 
   async prepare(raw: unknown, context: HandlerContext & { requestId?: string }): Promise<{ payload: CheckinOutPayload; summary: RequestSummary }> {
-    const dto = await parsePayload(CheckinOutPayloadDto, raw, "Thông tin đơn giải trình chưa hợp lệ: cần ngày (YYYY-MM-DD), giờ vào và / hoặc giờ ra (HH:mm) và lý do.");
+    const input = await parsePayload(CheckinOutPayloadDto, raw, "Thông tin đơn giải trình chưa hợp lệ: cần ngày (YYYY-MM-DD), giờ vào và / hoặc giờ ra (HH:mm) và lý do.");
     const { tx, requesterId } = context;
-    if (!dto.checkIn && !dto.checkOut) throw new BadRequestException("Hãy nhập giờ vào, giờ ra hoặc cả hai cần giải trình.");
-    if (!dto.reasonId && !dto.reason?.trim()) throw new BadRequestException("Hãy chọn lý do checkin/out.");
-    const reason = chosenItem(await catalogChoices(tx, "checkin", requesterId), dto.reasonId, dto.reason);
+    if (!input.checkIn && !input.checkOut) throw new BadRequestException("Hãy nhập giờ vào, giờ ra hoặc cả hai cần giải trình.");
+    if (!input.reasonId && !input.reason?.trim()) throw new BadRequestException("Hãy chọn lý do checkin/out.");
+    const reason = chosenItem(await catalogChoices(tx, "checkin", requesterId), input.reasonId, input.reason);
     if (!reason) throw new BadRequestException("Lý do checkin/out không có trong danh mục hoặc không còn áp dụng. Hãy chọn lại.");
 
     const timeZone = await timeZoneOf(tx);
-    if (dto.date > todayIn(timeZone)) throw new BadRequestException("Không giải trình chấm công cho ngày chưa tới.");
-    const day = await resolveDay(tx, requesterId, dto.date);
+    if (input.date > todayIn(timeZone)) throw new BadRequestException("Không giải trình chấm công cho ngày chưa tới.");
+    // Trial 332 uses the calendar date of the punch. Resolve it before testing
+    // employment, duplicates, locks and quotas. Stored requests always keep the
+    // shift's work date, including when replayed by the approval engine.
+    const day = await correctionDay(tx, requesterId, input);
+    const dto = { ...input, date: day.date };
     if (!day.employed) throw new BadRequestException(`Ngày ${dto.date} bạn chưa (hoặc không còn) làm việc tại công ty.`);
 
     const checkOutNextDay = nextDayCheckOut(dto.checkIn ?? null, dto.checkOut ?? null, day.shift);
@@ -163,6 +167,23 @@ export class CheckinOutRequestHandler implements RequestTypeHandler<CheckinOutPa
     await revokeAdjustments(request, context);
     recalculateLater(this.recalc, request, context, [checkinOutPayloadOf(request).date]);
   }
+}
+
+async function correctionDay(tx: HandlerContext["tx"], employeeId: string, input: CheckinOutPayloadDto) {
+  const current = await resolveDay(tx, employeeId, input.date);
+  if (input.shiftDate === input.date && current.shift) return current;
+  if (!input.checkIn && input.checkOut) {
+    const out = parseMinute(input.checkOut);
+    // Older clients submit the work date even on consecutive night shifts.
+    // A user can explicitly choose the preceding shift using its date.
+    if (!input.shiftDate && current.shift && (current.shift.endMinute <= current.shift.startMinute || out >= current.shift.startMinute)) return current;
+    const previous = await resolveDay(tx, employeeId, addDays(input.date, -1));
+    const shift = previous.shift;
+    if (shift && shift.endMinute <= shift.startMinute && out <= shift.endMinute
+        && (!input.shiftDate || input.shiftDate === previous.date)) return previous;
+  }
+  if (input.shiftDate) throw new BadRequestException("Ca đã chọn không khớp với ngày giờ chốt. Hãy chọn lại ca.");
+  return current;
 }
 
 // A check-out not after the check-in, or on a night shift before the shift starts, is the next day.
