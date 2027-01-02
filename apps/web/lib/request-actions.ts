@@ -1,6 +1,7 @@
 "use server";
 
 import { sendDiscussion } from "@/lib/discussion-api";
+import type { ThreadMessage } from "@/lib/discussion";
 import { revalidatePath } from "next/cache";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
@@ -185,11 +186,17 @@ export async function finalRequestDecisionAction(id: string, action: "approve" |
   return result;
 }
 
-export async function commentRequestAction(id: string, body: string, bodyHtml?: string, uploads?: FormData, parentId?: string): Promise<ActionResult> {
+export async function commentRequestAction(id: string, body: string, bodyHtml?: string, uploads?: FormData, parentId?: string,
+  responseMode?: "created-row"): Promise<ActionResult<{ id: string; comment?: ThreadMessage }>> {
   const result = await sendDiscussion("requests", id, body, bodyHtml, uploads,
     parentId === undefined ? undefined : { type: "reply", parentId });
-  if (result.ok) refresh(id);
-  return result;
+  if (!result.ok) return result;
+  if (responseMode === "created-row" && result.requestComment) {
+    return { ok: true, data: { id: result.data.id, comment: result.requestComment } };
+  }
+  // Old tabs rely on revalidation, and old API instances only confirm the id.
+  refresh(id);
+  return { ok: true, data: result.data };
 }
 
 export async function adjustBalanceAction(input: { employeeId: string; leaveTypeId: string; year: number; amount: number; reason: string }) {

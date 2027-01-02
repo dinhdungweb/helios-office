@@ -1,10 +1,10 @@
 import "server-only";
 import { getApiBaseUrl } from "./api-base";
 import { getSessionAccessToken } from "./auth-session";
-import type { RecordChannel, SavedDiscussionEdit, SavedPostEdit } from "./discussion";
+import type { RecordChannel, SavedDiscussionEdit, SavedPostEdit, ThreadMessage } from "./discussion";
 
 type Channel = RecordChannel | "posts";
-type Reply = { ok: true; data: { id: string }; edit?: SavedPostEdit; recordEdit?: SavedDiscussionEdit }
+type Reply = { ok: true; data: { id: string }; edit?: SavedPostEdit; recordEdit?: SavedDiscussionEdit; requestComment?: ThreadMessage }
   | { ok: false; error: string };
 type PostChange =
   | { type: "reply"; parentId: string }
@@ -73,6 +73,20 @@ export async function sendDiscussion(
     const result = await response.json().catch(() => null);
     if (response.ok && typeof result?.id === "string") {
       const data = { id: result.id };
+      if (channel === "requests" && !existing && result.requestId === id && result.deletedAt === null) {
+        const { author, body, bodyHtml, parentId, createdAt, updatedAt, attachments, canEdit, canDelete, editableUntil } = result;
+        // Only use the API's sanitized content and resolved parent. Older API versions lack the display fields.
+        if (typeof body === "string" && (bodyHtml === null || typeof bodyHtml === "string") &&
+          (change ? typeof parentId === "string" : parentId === null) &&
+          typeof createdAt === "string" && Number.isFinite(Date.parse(createdAt)) &&
+          typeof updatedAt === "string" && Number.isFinite(Date.parse(updatedAt)) &&
+          typeof canEdit === "boolean" && typeof canDelete === "boolean" && Array.isArray(attachments) &&
+          (author === null || typeof author?.fullName === "string")) {
+          return { ok: true, data, requestComment: {
+            id: data.id, at: createdAt, updatedAt, body, bodyHtml, parentId, author, attachments, canEdit, canDelete, editableUntil
+          } };
+        }
+      }
       if (change?.type === "edit" && result.id === id) {
         const { postId, recordId, body, bodyHtml, editedAt, updatedAt, attachments } = result;
         if (typeof body === "string" && (bodyHtml === null || typeof bodyHtml === "string")

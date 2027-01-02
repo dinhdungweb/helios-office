@@ -4,6 +4,7 @@ import * as Tabs from "@radix-ui/react-tabs";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RecordDiscussion } from "@/components/discussion/record-discussion";
+import type { ThreadMessage } from "@/lib/discussion";
 import { commentRequestAction, readRequestRelationsAction } from "@/lib/request-actions";
 import type { RequestDetail, RequestRelatedItem, TimelineEntry } from "@/lib/request-format";
 import { CollapseButton } from "./collapse-button";
@@ -32,7 +33,24 @@ function RelatedRequests({ ids }: { ids: string[] }) {
 }
 
 export function RequestDiscussion({ request, timeline }: { request: RequestDetail; timeline: TimelineEntry[] }) {
-  const comments = timeline.filter((entry): entry is CommentEntry => entry.kind === "comment");
+  const [sent, setSent] = useState<ThreadMessage[]>([]);
+  const comments = timeline.filter((entry): entry is CommentEntry => entry.kind === "comment")
+    .map(({ author, ...entry }) => ({
+      ...entry, author: author && { ...author, department: author.department?.name }
+    }));
+  // A route refresh joins the send transition and keeps the editor inert.
+  // Use the committed rows until a later timeline supplies the same IDs.
+  const seen = new Set(comments.map(comment => comment.id));
+  const recent = sent.filter(comment => !seen.has(comment.id));
+  if (recent.length !== sent.length) setSent(recent);
+
+  async function send(html?: string, files?: FormData, parentId?: string) {
+    const result = await commentRequestAction(request.id, "", html, files, parentId, "created-row");
+    const comment = result.ok && result.data.comment;
+    if (comment) setSent(rows => [...rows, comment]);
+    return result;
+  }
+
   const ids = request.payload.formExtras?.relatedRequestIds ?? [];
   if (request.status === "draft" && !ids.length && !comments.length) return null;
   return (
@@ -47,11 +65,9 @@ export function RequestDiscussion({ request, timeline }: { request: RequestDetai
         </header>
         <Tabs.Content value="comments" forceMount className={css.content}>
           <RecordDiscussion key={request.id} channel="requests" recordId={request.id}
-            comments={comments.map(({ author, ...entry }) => ({
-              ...entry, author: author && { ...author, department: author.department?.name }
-            }))}
+            comments={request.permissions.canComment ? [...comments, ...recent] : comments}
             canComment={request.permissions.canComment}
-            onSend={(html, files, parentId) => commentRequestAction(request.id, "", html, files, parentId)}
+            onSend={send}
             keywords={{ "Mã đơn": request.code, "Người làm đơn": request.requester.fullName }} />
         </Tabs.Content>
         <Tabs.Content value="related" className={css.content}>

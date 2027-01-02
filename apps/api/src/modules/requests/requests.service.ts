@@ -731,7 +731,14 @@ export class RequestsService {
       await this.writeAudit(tx, root ? "request.comment.reply" : "request.comment", request, actor, {
         commentId: created.id, fileIds: draft.fileIds, ...(root ? { parentId: root, repliedToId: parentId } : {})
       });
-      return created;
+      // Return the persisted message with the same rights and ready files as the timeline.
+      const author = await tx.employee.findUnique({
+        where: { id: created.authorId }, select: { fullName: true, avatarUrl: true }
+      });
+      const { commentEditLimitHours } = await readCommentSettings(tx);
+      const attachments = draft.fileIds.length
+        ? (await commentAttachments(tx, [created.id], COMMENT_FILE)).get(created.id) ?? [] : [];
+      return { ...created, author, attachments, ...commentRights(created, actor.employeeId, commentEditLimitHours) };
     });
   }
 

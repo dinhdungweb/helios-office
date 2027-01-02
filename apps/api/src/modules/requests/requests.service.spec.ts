@@ -55,7 +55,8 @@ function setup(options: { grants?: string[]; request?: Record<string, unknown> }
       updateMany: jest.fn().mockResolvedValue({ count: 1 })
     },
     storedFile: { create: jest.fn(), update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findMany: jest.fn().mockResolvedValue([]) },
-    employee: { count: jest.fn(async ({ where }) => where.id.in.length), findMany: jest.fn().mockResolvedValue([]) },
+    employee: { count: jest.fn(async ({ where }) => where.id.in.length), findMany: jest.fn().mockResolvedValue([]),
+      findUnique: jest.fn().mockResolvedValue({ fullName: "Người gửi", avatarUrl: null }) },
     approvalAction: { create: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     auditLog: { create: jest.fn() },
     $queryRaw: jest.fn().mockResolvedValue([{ value: BigInt(42) }])
@@ -478,6 +479,22 @@ describe("LV-38 general request settings", () => {
 });
 
 describe("LV-07 · request discussion", () => {
+  it("returns the committed content, author and configured rights without loading the timeline", async () => {
+    const { service, tx } = setup({ request: { status: "pending" } });
+    tx.adminSetting.findUnique.mockResolvedValue({ payload: { commentEditLimitHours: 2 } });
+    const saved = await service.addComment(user("staff"), "req-1", "ignored", "<b>Đã gửi</b><script>bad()</script>");
+    expect(saved).toMatchObject({
+      requestId: "req-1", body: "Đã gửi", bodyHtml: "<b>Đã gửi</b>",
+      author: { fullName: "Người gửi", avatarUrl: null }, attachments: [],
+      canEdit: true, canDelete: true, editableUntil: new Date(saved.createdAt.getTime() + 7200000)
+    });
+    expect(tx.employee.findUnique).toHaveBeenCalledWith({
+      where: { id: "staff" }, select: { fullName: true, avatarUrl: true }
+    });
+    expect(tx.storedFile.findMany).not.toHaveBeenCalled();
+    expect(tx.requestComment.findMany).not.toHaveBeenCalled();
+  });
+
   it("keeps replies on the same request and resolves a reply to the original thread", async () => {
     const { service, tx } = setup({ request: { status: "pending" } });
     tx.requestComment.findFirst.mockResolvedValue({ id: "child", parentId: "root" });
@@ -555,6 +572,10 @@ describe("LV-07 · request discussion", () => {
 
   it("publishes a file-only discussion on an approved request without changing its submitted files", async () => {
     const { service, tx, storage } = setup({ request: { status: "approved" } });
+    tx.storedFile.findMany.mockImplementation(async () => {
+      const { id, ownerId, fileName, size } = tx.storedFile.create.mock.calls[0][0].data;
+      return [{ id, ownerId, fileName, size }];
+    });
     const created = await service.addComment(user("staff"), "req-1", "", undefined, [upload]);
     expect(storage.put).toHaveBeenCalledTimes(1);
     const staged = tx.storedFile.create.mock.calls[0][0].data;
@@ -565,7 +586,7 @@ describe("LV-07 · request discussion", () => {
     expect(tx.request.updateMany).not.toHaveBeenCalled();
     expect(tx.auditLog.create.mock.calls[0][0].data.afterValue).toMatchObject({ commentId: created.id, fileIds: [staged.id] });
     tx.requestComment.findMany.mockResolvedValue([created]);
-    tx.storedFile.findMany.mockResolvedValue([{ id: staged.id, ownerId: created.id, fileName: "ảnh.png", size: 3 }]);
+    expect(created).toMatchObject({ attachments: [{ id: staged.id, fileName: "ảnh.png", size: 3 }] });
     const [comment] = await service.comments(user("staff"), "req-1");
     expect(comment.attachments).toEqual([{ id: staged.id, fileName: "ảnh.png", size: 3 }]);
     expect(tx.storedFile.findMany.mock.calls[0][0].where).toMatchObject({

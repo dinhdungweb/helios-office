@@ -7,6 +7,62 @@ const require = createRequire(import.meta.url);
 require("ts-node").register({ transpileOnly: true, skipProject: true, compilerOptions: { jsx: "react-jsx", module: "CommonJS", moduleResolution: "node" } });
 const { postThreads, postDiscussion, recordDiscussion, applyDiscussionChange, commentAge } = require("./post-threads.ts");
 
+test("request writes display only the saved message without waiting for a route refresh", async t => {
+  const unregister = require("tsconfig-paths").register({
+    baseUrl: fileURLToPath(new URL("../", import.meta.url)),
+    paths: { "@/*": ["*"], "server-only": ["../../node_modules/next/dist/compiled/server-only/empty.js"] }
+  });
+  t.after(unregister);
+  const refreshed = [];
+  for (const [path, exports] of [
+    ["./auth-session.ts", { getSessionAccessToken: async () => "test" }],
+    ["./api-base.ts", { getApiBaseUrl: () => "https://example.invalid" }],
+    ["./request-api.ts", {}],
+    ["next/cache", { revalidatePath: path => refreshed.push(path) }]
+  ]) {
+    const key = require.resolve(path);
+    const original = require.cache[key];
+    require.cache[key] = { exports, loaded: true };
+    t.after(() => { if (original) require.cache[key] = original; else delete require.cache[key]; });
+  }
+  const { commentRequestAction } = require("./request-actions.ts");
+  t.after(() => {
+    delete require.cache[require.resolve("./request-actions.ts")];
+    delete require.cache[require.resolve("./discussion-api.ts")];
+  });
+  const at = "2027-01-02T03:00:00.000Z";
+  const saved = { id: "c", requestId: "req", parentId: null, createdAt: at, updatedAt: at, deletedAt: null,
+    body: "Đã lưu", bodyHtml: "<b>Đã lưu</b>", author: { fullName: "QA" }, attachments: [],
+    canEdit: true, canDelete: true, editableUntil: null };
+  let response = saved;
+  const send = t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "https://example.invalid/requests/req/comments");
+    assert.equal(options.method, "POST");
+    return response ? Response.json(response, { status: 201 }) : Response.json({ message: "locked" }, { status: 403 });
+  });
+  const create = parent => commentRequestAction("req", "", "unsanitized", undefined, parent, "created-row");
+  const result = await create();
+  assert.deepEqual(result.data.comment, { id: "c", at, updatedAt: at, parentId: null, body: saved.body,
+    bodyHtml: saved.bodyHtml, author: saved.author, attachments: [], canEdit: true, canDelete: true, editableUntil: null });
+  response = { ...saved, parentId: "root", attachments: [{ id: "f", fileName: "abc.pdf", size: 1 }] };
+  const reply = await create("child");
+  assert.equal(reply.data.comment.parentId, "root");
+  assert.deepEqual(reply.data.comment.attachments, response.attachments);
+  response = null;
+  assert.deepEqual(await create(), { ok: false, error: "locked" });
+  assert.equal(send.mock.callCount(), 3);
+  assert.deepEqual(refreshed, []);
+  for (response of [{ id: "c" }, { ...saved, requestId: "other" }, { ...saved, deletedAt: at }]) {
+    assert.deepEqual(await create(), { ok: true, data: { id: "c" } });
+    assert.ok(refreshed.includes("/user/requests/detail"));
+    refreshed.length = 0;
+  }
+  response = saved;
+  assert.deepEqual(await commentRequestAction("req", "legacy"), { ok: true, data: { id: "c" } });
+  assert.ok(refreshed.includes("/user/requests/detail"));
+  assert.equal(send.mock.callCount(), 7);
+});
+
 test("record threads retain permissions, hide a removed thread and never overwrite a newer edit", () => {
   const root = { id: "r", body: "old", canEdit: false, updatedAt: "2027-01-02T00:00:00Z" };
   const child = { id: "c", parentId: "r" };

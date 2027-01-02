@@ -1,3 +1,7 @@
+## 02/01/2027 · LV-07 · Hiển thị ngay bình luận trên đơn
+
+Triển khai API và web cùng nhau, không cần migration. Sau khi lưu, API trả nội dung đã xử lý, tác giả, quyền sửa/xóa, bình luận gốc và tệp sẵn sàng. Giao diện mới dùng kết quả này và đối chiếu theo mã khi lịch sử đơn được tải lại. Tab cũ hoặc API cũ vẫn dùng luồng tải lại trang. Lần chờ dài ở production đã lưu trong cùng giây gửi. Đã tái hiện việc phải đợi lịch sử bằng thử nghiệm có kiểm soát ở máy cục bộ. Chưa triển khai thay đổi này.
+
 ## 02/01/2027 · LV-07 / LV-04 / CT-02 / CT-07 / WP-06 / ST-03 · Thảo luận
 
 Đơn từ, Hợp đồng và Phụ lục dùng cùng giao diện trả lời, sửa, xóa và nhãn **Đã sửa** với Bảng tin. Thời hạn lấy từ cài đặt hệ thống, mặc định 24 giờ, đặt 0 để bỏ giới hạn thời gian. Việc sửa và xóa vẫn cần đúng tác giả, quyền trên hồ sơ và phiên bản hiện tại. Quy trình có thể khóa thảo luận sau khi duyệt.

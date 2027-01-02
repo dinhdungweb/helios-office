@@ -1424,7 +1424,7 @@ modules:
         title: Bình luận trên đơn
         api: ["GET /requests/:id/comments", "POST /requests/:id/comments", "PATCH /requests/:id/comments/:commentId", "DELETE /requests/:id/comments/:commentId"]
         status: done
-        note: "02/01/2027 Thêm trả lời, sửa, xóa và nhãn Đã sửa. Kiểm tra quyền và thiết lập cho phép thảo luận sau duyệt cả lúc lưu. Từ chối ghi đè khi bản cũ đã thay đổi. 31/12 Dùng chung ô soạn, danh sách, xử lý tệp và định dạng với hợp đồng, phụ lục và bảng tin. Giữ nguyên quyền và quy định khóa bình luận của đơn. Thảo luận trên trang chi tiết và khung xem đơn, tách khỏi lịch sử hoạt động. Giữ nội dung và tệp đang soạn khi sửa người theo dõi, đổi tab hoặc gửi lỗi. Có định dạng, emoji và tệp theo quyền xem đơn. Đã thử trên Chrome desktop và khung điện thoại."
+        note: "02/01/2027 Hiện bình luận và phản hồi ngay khi API xác nhận lưu, không chờ tải lại lịch sử đơn. Thêm trả lời, sửa, xóa và nhãn Đã sửa. Kiểm tra quyền và thiết lập cho phép thảo luận sau duyệt cả lúc lưu. Từ chối ghi đè khi bản cũ đã thay đổi. 31/12 Dùng chung ô soạn, danh sách, xử lý tệp và định dạng với hợp đồng, phụ lục và bảng tin. Giữ nguyên quyền và quy định khóa bình luận của đơn. Thảo luận trên trang chi tiết và khung xem đơn, tách khỏi lịch sử hoạt động. Giữ nội dung và tệp đang soạn khi sửa người theo dõi, đổi tab hoặc gửi lỗi. Có định dạng, emoji và tệp theo quyền xem đơn. Đã thử trên Chrome desktop và khung điện thoại."
       - id: LV-08
         title: Đính kèm file vào đơn
         api: ["POST /requests/:id/attachments"]

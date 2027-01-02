@@ -1,3 +1,11 @@
+## 02/01/2027 · LV-07 · Bình luận trên đơn không phải đợi lịch sử
+
+- Nhật ký production của lượt thử desktop cho thấy lúc 10:31:08 API trả 201, đọc lại đơn và lịch sử trả 200, máy chủ web cũng trả 200 trong cùng giây. Thời điểm ghi nhật ký bình luận là 10:31:08.252. Công cụ kiểm tra không thấy dòng mới trong 20 giây, mở lại thấy đúng một bản. Chưa có dữ liệu phía trình duyệt để kết luận nguyên nhân duy nhất của lượt đó.
+- Trên Chrome HELIOSOFFICIAL, đã mở đơn vắng mặt 340 ở 1Office Trial, đối chiếu vị trí Thảo luận, Liên quan và ô nhập. Đã gửi trên đơn QA cục bộ cùng hồ sơ Chrome, thấy nội dung ngay và còn đúng một dòng sau khi tải lại. Không ghi dữ liệu trên Trial hay production trong lần sửa này.
+- Trên bản dựng cục bộ, đặt độ trễ mạng 2,4 giây và giữ phản hồi lịch sử sau khi lưu trong 22 giây. Bản cũ lưu trong 25 ms nhưng mất 22,19 giây mới thấy bình luận. Bản sửa dùng dữ liệu đã lưu từ API, không tải lại cả trang trong thao tác gửi. Trên desktop 1.440 px, chi tiết, xem nhanh và chia đôi đều hiện sau khoảng 2,50 giây. Trang chi tiết ở 390 và 320 px mất lần lượt 2,54 và 2,53 giây. Kiểm tra cảm ứng bằng Chrome mô phỏng.
+- Thử nhập tiếp, chuyển tab, gửi phản hồi, đợi hơn 22 giây và tải lại. Mỗi nội dung đã gửi còn một dòng, bản nháp tiếp theo giữ nguyên trước khi tải lại. Đã thử thêm gửi, sửa, trả lời nhiều cấp, hủy xóa và xóa tại ba cách mở trên cả ba kích thước. Kiểm tra hồi quy Hợp đồng, Phụ lục và Bảng tin trên desktop cũng đạt.
+- Đạt 3.221 kiểm thử đơn vị API, 165 kiểm thử tích hợp, 296 kiểm thử giao diện, build API và web, lint tệp thay đổi và kiểm tra phạm vi chức năng. Chưa triển khai production.
+
 ## 02/01/2027 · WP-06 / LV-07 / CT-02 / CT-07 · Nhập bình luận khi mạng chậm
 
 - Trên Chrome HELIOSOFFICIAL, đã mở đơn 340, hợp đồng 351, phụ lục 7317 và bài 2680 ở 1Office Trial. Hợp đồng và phụ lục hiển thị khung chờ trước khi ô thảo luận xuất hiện. Đã mở hợp đồng HOFF đang có bình luận cũ. Không ghi dữ liệu trên Trial hay hồ sơ thật.
