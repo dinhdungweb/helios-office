@@ -165,6 +165,9 @@
   text-underline-offset: var(--space-2);
 }
 
+.segments td { min-width: 120px; }
+.segments td:last-child { min-width: 0; }
+
 .columns {
   min-width: 2285px;
   table-layout: fixed;

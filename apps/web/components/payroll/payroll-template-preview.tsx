@@ -345,7 +345,7 @@ export function PayrollTemplatePreview({ mode, template: source, copy = false, c
             </header>
             <p>Mỗi dòng là một giai đoạn lương, xếp từ cũ đến mới. Dùng dấu chấm cho phần thập phân.</p>
             <ResponsiveTable label="Dữ liệu theo giai đoạn">
-              <table>
+              <table className={styles.segments}>
                 <thead><tr><th>Giai đoạn</th>{systemInputs.map((key) => <th key={key}>{payrollSystems.find(({ value }) => value === key)?.label}</th>)}{importedColumns.map(({ id, label }) => <th key={id}>{label || "Cột nhập tay"}</th>)}<th><span className={styles.hidden}>Thao tác</span></th></tr></thead>
                 <tbody>
                   {segments.map((segment, index) => (

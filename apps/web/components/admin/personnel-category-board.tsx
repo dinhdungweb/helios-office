@@ -1,4 +1,5 @@
 "use client";
+import { tapRow } from "@/lib/phone-tap";
 import {useEffect,useRef,useState,useTransition,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {FormCheckbox} from "@/components/ui/form-controls";
@@ -94,7 +95,7 @@ export function PersonnelCategoryBoard({kind}:{kind:Kind}){
   {notice&&<p role="status" className="export-status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap}><table className={css.table}>
    <thead><tr><th><input type="checkbox" aria-label="Chọn tất cả" checked={Boolean(data?.items.length&&visibleSelected===data.items.length)} ref={element=>{if(element)element.indeterminate=visibleSelected>0&&visibleSelected!==(data?.items.length??0);}} onChange={event=>setSelected(new Set(event.target.checked?data?.items.map(item=>item.id):[]))}/></th>{text.head.map(head=><th key={head}>{head}</th>)}</tr></thead>
-   <tbody>{data?.items.map(item=><tr key={item.id} onDoubleClick={()=>{if(data.canManage)setEditing({item});}} onContextMenu={event=>{if(data.canManage&&!saving)menu.open(event,item,true);}}>
+   <tbody>{data?.items.map(item=><tr key={item.id} onClick={tapRow(()=>{if(data.canManage&&!saving)setEditing({item});})} onDoubleClick={()=>{if(data.canManage)setEditing({item});}} onContextMenu={event=>{if(data.canManage&&!saving)menu.open(event,item,true);}}>
     <td><input type="checkbox" aria-label={`Chọn ${item.name}`} checked={selected.has(item.id)} onChange={event=>{const checked=event.target.checked;setSelected(previous=>{const next=new Set(previous);if(checked)next.add(item.id);else next.delete(item.id);return next;});}}/></td>
     {text.cells(item).map((cell,index)=><td key={index}>{cell}</td>)}
    </tr>)}{!data&&!error&&<tr><td colSpan={columns}>Đang tải…</td></tr>}{data&&!data.items.length&&<tr><td colSpan={columns}>{text.empty}</td></tr>}</tbody>

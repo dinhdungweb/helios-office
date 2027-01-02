@@ -1,5 +1,6 @@
 "use client";
 
+import { tapRow } from "@/lib/phone-tap";
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
@@ -143,6 +144,7 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
         </tr></thead>
         <tbody>
           {rows.map((item) => <tr key={item.id} onContextMenu={(event) => context.open(event, item, true)}
+            onClick={tapRow(() => setEditing(item))}
             onDoubleClick={(event) => { if (!(event.target as HTMLElement).closest("label, input, button")) setEditing(item); }}>
             <td><FormCheckbox checked={selected.has(item.id)} className="admin-user-table-checkbox"
               label={<span className="sr-only">Chọn {item.name}</span>} onChange={() => setSelected(flip(selected, item.id))} /></td>

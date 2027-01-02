@@ -1,5 +1,6 @@
 "use client";
 
+import { tapRow } from "@/lib/phone-tap";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { PayrollRowMenu, usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
@@ -87,7 +88,7 @@ export function RequestCatalogBoard({ kind, initial, targets, initialError, sear
           {columns.map(([title]) => <th key={title}>{title}</th>)}
         </tr></thead>
         <tbody>
-          {rows.map((row) => <tr key={row.id} onDoubleClick={() => setEditing({ item: row })} onContextMenu={(event) => { if (!loading) menu.open(event, row, true); }}>
+          {rows.map((row) => <tr key={row.id} onClick={tapRow(() => setEditing({ item: row }))} onDoubleClick={() => setEditing({ item: row })} onContextMenu={(event) => { if (!loading) menu.open(event, row, true); }}>
             <td><input type="checkbox" aria-label={`Chọn ${row.name}`} checked={selected.has(row.id)} onChange={(event) => toggle(row.id, event.target.checked)} /></td>
             {columns.map(([title, cell]) => <td key={title}>{cell(row, targets ?? nobody)}</td>)}
           </tr>)}

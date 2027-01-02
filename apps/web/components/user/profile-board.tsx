@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { ScrollToCurrent } from "@/components/ui/scroll-to-current";
 import { boardIndicators } from "@/lib/personal-profile-actions";
 import { getEmployeeCustomValues } from "@/lib/employee-field-actions";
 import { AdminOverviewGrid, AdminSkills, ProfileSettings } from "./admin-profile-settings";
@@ -724,6 +725,7 @@ function ProfileTabs({
             </a>
           );
         })}
+        <ScrollToCurrent />
       </div>
 
       {activeTab === "audit" ? null : employmentAccess || isAdminView || (!selfService && (records?.permissions.canManage || records?.permissions.canManageSensitive)) ? (

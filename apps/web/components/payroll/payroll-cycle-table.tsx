@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 import { IconButton, ResponsiveTable } from "@/components/ui/primitives";
 import { CaretDown, DotsThree, Eye, FormTemplate, ListBullets, Lock, Paperclip, PencilSimple, Users } from "@/lib/icons";
 import { payrollCycleDetailUrl, payrollCycleEditUrl, payrollCycleStatusLabels, type PayrollCycleListUrl, type PayrollCycleSummary } from "@/lib/payroll-cycle";
+import { isTouchLayout } from "@/lib/phone-tap";
 import { payrollTemplatePath } from "@/lib/payroll-template";
 import type { ListColumn } from "./payroll-list-controls";
 import { PayrollCycleCheckbox } from "./payroll-cycle-selection";
@@ -106,7 +107,7 @@ export function PayrollCycleTable({ rows, canManage, columns, baseUrl, activeId 
                       {columns.map(({ id }) => id === "name" ? (
                         <th scope="row" key={id} data-column={id}><Link className={styles.rowLink} href={detail(cycle)} scroll={false} prefetch={false}
                           onClick={(event) => {
-                            if (event.detail && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
+                            if (event.detail && !isTouchLayout() && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) event.preventDefault();
                           }}>{cycle.name}</Link></th>
                       ) : <td key={id} data-column={id}>{cells[id]}</td>)}
                       <td className={styles.rowActions}>

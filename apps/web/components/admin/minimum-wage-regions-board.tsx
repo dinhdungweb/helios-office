@@ -1,4 +1,5 @@
 "use client";
+import { tapRow } from "@/lib/phone-tap";
 import {useEffect,useRef,useState,useTransition} from "react";
 import {createPortal} from "react-dom";
 import {FormField,FormInput,ModalDialog} from "@/components/ui/primitives";
@@ -65,7 +66,7 @@ export function MinimumWageRegionsBoard(){
   {notice&&<p role="status" className="export-status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap}><table className={css.table}>
    <thead><tr><th><input type="checkbox" aria-label="Chọn tất cả vùng lương" checked={Boolean(data?.items.length&&visibleSelected===data.items.length)} ref={element=>{if(element)element.indeterminate=visibleSelected>0&&visibleSelected!==(data?.items.length??0);}} onChange={event=>setSelected(new Set(event.target.checked?data?.items.map(item=>item.id):[]))}/></th><th>Người tạo</th><th>Tiêu đề</th><th>Số tiền</th><th>Trạng thái</th></tr></thead>
-   <tbody>{data?.items.map(item=><tr key={item.id} onDoubleClick={()=>{if(data.canManage)setEditing({item});}} onContextMenu={event=>{if(data.canManage&&!saving)menu.open(event,item,true);}}>
+   <tbody>{data?.items.map(item=><tr key={item.id} onClick={tapRow(()=>{if(data.canManage&&!saving)setEditing({item});})} onDoubleClick={()=>{if(data.canManage)setEditing({item});}} onContextMenu={event=>{if(data.canManage&&!saving)menu.open(event,item,true);}}>
     <td><input type="checkbox" aria-label={`Chọn ${item.name}`} checked={selected.has(item.id)} onChange={event=>{const checked=event.target.checked;setSelected(previous=>{const next=new Set(previous);if(checked)next.add(item.id);else next.delete(item.id);return next;});}}/></td>
     <td><span className={css.creator} title={item.creatorName??"--"} aria-label={item.creatorName??"Chưa có thông tin người tạo"}>{item.creatorName?.split(/\s+/).slice(-2).map(part=>part[0]).join("")??"--"}</span></td><td>{item.name}</td><td className={css.money}>{formatMinimumWageAmount(item.amount)}</td><td><span className={item.active?css.active:css.inactive}>{item.active?"Hoạt động":"Không hoạt động"}</span></td>
    </tr>)}{!data&&!error&&<tr><td colSpan={5}>Đang tải…</td></tr>}{data&&!data.items.length&&<tr><td colSpan={5}>Chưa có vùng lương.</td></tr>}</tbody>

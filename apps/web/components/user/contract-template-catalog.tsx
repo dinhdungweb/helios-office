@@ -1,4 +1,5 @@
 "use client";
+import { isTouchLayout } from "@/lib/phone-tap";
 import type { Route } from "next";
 import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode, type FormEvent } from "react";
 import { createPortal } from "react-dom";
@@ -1319,7 +1320,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                                   else if (e.detail === 0) {
                                     select(r.id);
                                     anchor("row", e.currentTarget);
-                                  } else if (matchMedia("(max-width: 820px), (hover: none)").matches) {
+                                  } else if (isTouchLayout()) {
                                     // Double-clicking a row has no reliable touch equivalent.
                                     router.push((base + "?ID=" + r.id) as Route);
                                   }

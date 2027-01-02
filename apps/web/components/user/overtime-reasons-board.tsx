@@ -1,4 +1,5 @@
 "use client";
+import { tapRow } from "@/lib/phone-tap";
 import {useEffect,useRef,useState,useTransition,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {FormField,FormInput,ModalDialog} from "@/components/ui/primitives";
@@ -114,7 +115,7 @@ export function OvertimeReasonsBoard({initial,initialError,search}:{initial:Over
   {notice&&<p className="export-status" role="status">{notice}<button type="button" aria-label="Đóng thông báo" onClick={()=>setNotice("")}><X size={14}/></button></p>}
   <div className={css.tableWrap} tabIndex={0} aria-label="Bảng lý do làm thêm, cuộn ngang để xem đủ cột"><table className={`${css.table} ${css.singleLine}`}>
    <thead><tr><th><input type="checkbox" aria-label="Chọn tất cả lý do trên trang" checked={!!rows.length&&count===rows.length} ref={element=>{if(element)element.indeterminate=count>0&&count<rows.length;}} onChange={event=>setSelected(new Set(event.target.checked?rows.map(row=>row.id):[]))}/></th>{columns.map(([label])=><th key={label}>{label}</th>)}</tr></thead>
-   <tbody>{rows.map(row=><tr key={row.id} onDoubleClick={()=>setEditing({item:row})} onContextMenu={event=>{if(!loading)menu.open(event,row,true);}}>
+   <tbody>{rows.map(row=><tr key={row.id} onClick={tapRow(()=>setEditing({item:row}))} onDoubleClick={()=>setEditing({item:row})} onContextMenu={event=>{if(!loading)menu.open(event,row,true);}}>
     <td><input type="checkbox" aria-label={`Chọn ${row.name}`} checked={selected.has(row.id)} onChange={event=>toggle(row.id,event.target.checked)}/></td>{columns.map(([label,cell])=><td key={label}>{data&&cell(row,data.catalogs)}</td>)}
    </tr>)}{!rows.length&&<tr><td colSpan={columns.length+1}>{error?"Không tải được danh mục.":"Không tìm thấy kết quả nào"}</td></tr>}</tbody>
   </table></div>

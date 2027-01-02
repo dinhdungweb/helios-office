@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollToCurrent } from "@/components/ui/scroll-to-current";
 import css from "./employment-reasons.module.css";
 
 // The order of 1Office.
@@ -18,5 +19,5 @@ export type RequestReasonTab=keyof typeof REQUEST_REASON_TABS;
 export function RequestReasonTabs({active,absence,employment=true}:{active:RequestReasonTab;absence:boolean;employment?:boolean}){
  const shown=(tab:RequestReasonTab)=>tab==="leave"||(tab==="employment"?employment:absence);
  return <nav aria-label="Danh mục đơn từ">{(Object.keys(REQUEST_REASON_TABS) as RequestReasonTab[]).filter(shown).map(tab=>
-  <Link key={tab} href={REQUEST_REASON_TABS[tab].href} className={tab===active?css.current:undefined} aria-current={tab===active?"page":undefined}>{REQUEST_REASON_TABS[tab].label}</Link>)}</nav>;
+  <Link key={tab} href={REQUEST_REASON_TABS[tab].href} className={tab===active?css.current:undefined} aria-current={tab===active?"page":undefined}>{REQUEST_REASON_TABS[tab].label}</Link>)}<ScrollToCurrent /></nav>;
 }

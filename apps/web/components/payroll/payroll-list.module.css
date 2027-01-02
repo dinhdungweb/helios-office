@@ -4,7 +4,7 @@
 
 .cycleList {
   --list-accent: #e85d04;
-  min-height: calc(100dvh - 60px);
+  min-height: calc(100dvh - 60px - var(--mobile-nav-offset, 0px));
   background: #edf0f7;
 }
 

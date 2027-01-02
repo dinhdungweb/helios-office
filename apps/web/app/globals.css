@@ -2260,7 +2260,8 @@
   .approval-workflow-toolbar {
     align-items: flex-start;
     gap: var(--space-5);
-    overflow-x: auto;
+    overflow: auto hidden;
+    scrollbar-width: none;
   }
 
   .approval-workflow-toolbar > div { flex: 0 0 auto; }
@@ -8867,7 +8868,21 @@
   .admin-account-detail-actionbar {
     justify-content: flex-start;
     overflow-x: auto;
-    padding: 0 var(--space-7);
+    padding: 0 0 0 var(--space-7);
+    scrollbar-width: none;
+  }
+
+  .admin-account-action-button {
+    flex: 0 0 auto;
+  }
+
+  /* The ⌄ menu stays in reach while the actions scroll under it. */
+  .admin-account-action-menu-wrap {
+    position: sticky;
+    right: 0;
+    margin-left: auto;
+    padding: var(--space-3) var(--space-7);
+    background: var(--color-surface-muted);
   }
 
   .admin-account-action-menu {
@@ -17388,6 +17403,8 @@ small {
 }
 
 .responsive-table-shell {
+  /* Screen-reader-only labels inside the table stay in its scroll area instead of widening the page. */
+  position: relative;
   min-width: 0;
   overflow-x: auto;
   overscroll-behavior-inline: contain;
@@ -21539,6 +21556,7 @@ small {
   gap: var(--space-8);
   min-width: 0;
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .employee-profile-tab-list a,
@@ -21966,6 +21984,7 @@ small {
 
 .employee-profile-detail-list div {
   display: grid;
+  overflow-wrap: anywhere;
   grid-template-columns: 150px minmax(0, 1fr);
   gap: var(--space-8);
   min-height: 46px;
@@ -24958,6 +24977,7 @@ small {
   .employee-profile-actions {
     width: 100%;
     overflow-x: auto;
+    scrollbar-width: none;
     padding: var(--space-5) 0;
     border-top: 1px solid var(--color-border-subtle);
   }
