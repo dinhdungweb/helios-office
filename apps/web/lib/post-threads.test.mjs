@@ -7,6 +7,58 @@ const require = createRequire(import.meta.url);
 require("ts-node").register({ transpileOnly: true, skipProject: true, compilerOptions: { jsx: "react-jsx", module: "CommonJS", moduleResolution: "node" } });
 const { postThreads, postDiscussion, recordDiscussion, applyDiscussionChange, commentAge } = require("./post-threads.ts");
 
+test("mobile follows the confirmed comment in this list once, including a delayed reply", t => {
+  const React = require("react");
+  const { useSentCommentScroll: runHook } = require("../components/discussion/use-sent-comment-scroll.ts");
+  let mobile = true, target, effect, frame, match;
+  const calls = [];
+  const list = { current: { querySelector: selector => selector === '[data-comment-id="reply"]' ? match : null } };
+  t.mock.method(React, "useRef", () => list);
+  t.mock.method(React, "useState", () => [target, id => { target = id; }]);
+  t.mock.method(React, "useCallback", fn => fn);
+  t.mock.method(React, "useEffect", fn => { effect = fn; });
+  const browser = {
+    window: { matchMedia: () => ({ matches: mobile }), innerHeight: 600 },
+    document: { hidden: false }, CSS: { escape: id => id },
+    requestAnimationFrame: fn => { frame = fn; return 1; },
+    cancelAnimationFrame: () => { frame = undefined; }
+  };
+  for (const [key, value] of Object.entries(browser)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key);
+    Object.defineProperty(globalThis, key, { configurable: true, value });
+    t.after(() => { if (previous) Object.defineProperty(globalThis, key, previous); else delete globalThis[key]; });
+  }
+  function render() {
+    const { reveal } = runHook([]);
+    effect();
+    const callback = frame;
+    frame = undefined;
+    callback?.();
+    return reveal;
+  }
+  render()("reply");
+  render(); // The saved row isn't in the list yet.
+  assert.deepEqual(calls, []);
+  match = { getClientRects: () => [{}], getBoundingClientRect: () => ({ height: 70 }),
+    scrollIntoView: options => calls.push(options.block) };
+  render();
+  render();
+  assert.deepEqual(calls, ["center"]);
+  match.getBoundingClientRect = () => ({ height: 900 });
+  render()("reply");
+  render();
+  assert.deepEqual(calls, ["center", "start"]);
+  match.getClientRects = () => [];
+  render()("reply");
+  render();
+  match.getClientRects = () => [{}];
+  render();
+  mobile = false;
+  render()("reply");
+  render();
+  assert.deepEqual(calls, ["center", "start"]);
+});
+
 test("request writes display only the saved message without waiting for a route refresh", async t => {
   const unregister = require("tsconfig-paths").register({
     baseUrl: fileURLToPath(new URL("../", import.meta.url)),

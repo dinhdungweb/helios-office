@@ -7,6 +7,7 @@ import type { RecordChannel, SavedDiscussionEdit, ThreadMessage } from "@/lib/di
 import { recordDiscussion } from "@/lib/post-threads";
 import { DiscussionComposer } from "./discussion";
 import { DiscussionThread } from "./discussion-thread";
+import { useSentCommentScroll } from "./use-sent-comment-scroll";
 
 type Props = {
   channel: RecordChannel;
@@ -15,12 +16,18 @@ type Props = {
   keywords: Record<string, string>;
   canComment: boolean;
   logClassName?: string;
-  onSend: (html?: string, files?: FormData, parentId?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  onSend: (html?: string, files?: FormData, parentId?: string) => Promise<{ ok: true; data: { id: string } } | { ok: false; error: string }>;
   onChange?: () => void;
 };
 
 export function RecordDiscussion({ channel, recordId, comments, keywords, canComment, logClassName, onSend, onChange }: Props) {
   const router = useRouter();
+  const { list, reveal } = useSentCommentScroll(comments);
+  async function send(html?: string, files?: FormData, parentId?: string) {
+    const result = await onSend(html, files, parentId);
+    if (result.ok) reveal(result.data.id);
+    return result;
+  }
   const [changes, setChanges] = useState(() => new Map<string, SavedDiscussionEdit | null>());
   const reconcile = useEffectEvent(() => {
     if (onChange) onChange();
@@ -32,10 +39,10 @@ export function RecordDiscussion({ channel, recordId, comments, keywords, canCom
   }, [changes]);
 
   return <>
-    <div className={logClassName} aria-live="polite">
+    <div ref={list} className={logClassName} aria-live="polite">
       <DiscussionThread discussion={recordDiscussion(comments, changes)} keywords={keywords}
         actions={canComment ? {
-          reply: (id, html, files) => onSend(html, files, id),
+          reply: (id, html, files) => send(html, files, id),
           async edit(id, version, removed, html, files) {
             const result = await editRecordComment(channel, recordId, id, version, removed, html, files);
             if (result.ok) {
@@ -54,6 +61,6 @@ export function RecordDiscussion({ channel, recordId, comments, keywords, canCom
         } : undefined} />
     </div>
     {canComment && <DiscussionComposer keywords={keywords} refreshOnSuccess={false}
-      onSend={(html, files) => onSend(html, files)} />}
+      onSend={(html, files) => send(html, files)} />}
   </>;
 }

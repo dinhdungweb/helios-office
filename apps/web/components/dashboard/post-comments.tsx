@@ -4,7 +4,7 @@ import { DiscussionThread } from "@/components/discussion/discussion-thread";
 import { commentOnPost, deletePostComment, editPostComment, type CompanyPost } from "@/lib/post-actions";
 import type { PostDiscussion, PostDiscussionChange } from "@/lib/post-threads";
 
-type CommentsChanged = (change: PostDiscussionChange) => void;
+type CommentsChanged = (change: PostDiscussionChange, sentId?: string) => void;
 
 export function PostComments({ post, discussion, onChange }: {
   post: CompanyPost; discussion: PostDiscussion; onChange: CommentsChanged;
@@ -13,7 +13,7 @@ export function PostComments({ post, discussion, onChange }: {
     actions={{
       async reply(id, html, files) {
         const result = await commentOnPost(post.id, html, files, id);
-        if (result.ok) onChange(result.comments);
+        if (result.ok) onChange(result.comments, result.data.id);
         return result;
       },
       async edit(id, version, removed, html, files) {

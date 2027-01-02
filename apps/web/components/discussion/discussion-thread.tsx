@@ -165,7 +165,7 @@ function CommentRow({ keywords: context, comment, now, active, activate, actions
   }
   const keywords = { ...context, "Người bình luận": name };
   return (
-    <div className={css.row}>
+    <div className={css.row} data-comment-id={id}>
       <RequestPersonAvatar person={author} />
       <div className={css.content}>
         <div className={css.heading}>

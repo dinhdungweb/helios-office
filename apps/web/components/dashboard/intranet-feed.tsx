@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DiscussionComposer } from "@/components/discussion/discussion";
+import { useSentCommentScroll } from "@/components/discussion/use-sent-comment-scroll";
 import { PostComments } from "./post-comments";
 import { ChatCircleText, DotsThree, ShareFat, ThumbsUp, SpeakerHigh } from "@/lib/icons";
 import { commentOnPost, getPostComments, type CompanyPost } from "@/lib/post-actions";
@@ -16,15 +17,16 @@ function PostCard({ post, avatar }: { post: CompanyPost; avatar: string }) {
   const count = discussion?.count ?? post.comments;
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const container = useRef<HTMLDivElement>(null);
+  const { list: container, reveal } = useSentCommentScroll(discussion?.comments);
   const generation = useRef(0);
   const reload = () => setRetry(value => value + 1);
-  const applyComments = useCallback((change: PostDiscussionChange) => {
+  const applyComments = useCallback((change: PostDiscussionChange, sentId?: string) => {
     // Ignore any lazy read started before this write, even if it finishes later.
     generation.current++;
     setFailed(!change);
     if (change) setDiscussion(current => applyDiscussionChange(current, change));
-  }, []);
+    if (sentId) reveal(sentId);
+  }, [reveal]);
   function expand() {
     if (!open) {
       setOpen(true);
@@ -48,7 +50,7 @@ function PostCard({ post, avatar }: { post: CompanyPost; avatar: string }) {
     }, { rootMargin: "400px" });
     observer.observe(container.current);
     return () => { active = false; observer.disconnect(); };
-  }, [post.id, post.comments, retry, applyComments]);
+  }, [post.id, post.comments, retry, applyComments, container]);
 
   return (
     <article className="post-card" aria-labelledby={`${post.id}-title`}>
@@ -88,7 +90,7 @@ function PostCard({ post, avatar }: { post: CompanyPost; avatar: string }) {
             const result = await commentOnPost(post.id, html, files);
             if (result.ok) {
               setOpen(true);
-              applyComments(result.comments);
+              applyComments(result.comments, result.data.id);
             }
             return result;
           }} />

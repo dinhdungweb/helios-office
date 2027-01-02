@@ -1,6 +1,10 @@
+## 02/01/2027 · LV-07 / CT-02 / CT-07 / WP-06 · Cuộn đến bình luận vừa gửi trên mobile
+
+Từ 820 px trở xuống, Đơn từ, Hợp đồng, Phụ lục hợp đồng và Bảng tin cuộn đến dòng có đúng mã máy chủ vừa trả về. Bình luận dài hiện từ đầu. Không giành lại con trỏ nhập liệu, không cuộn do sửa, xóa hoặc mở lại trang. Thay đổi chỉ ở web, không cần migration. Đã thử trên Chrome mô phỏng cảm ứng, chưa thử điện thoại vật lý. Trên Trial, dữ liệu hiện có chưa đủ dài để xác nhận cách cuộn sau khi gửi. Xem phạm vi đối chiếu trong [nhật ký](progress-changelog.md).
+
 ## 02/01/2027 · LV-07 · Hiển thị ngay bình luận trên đơn
 
-Triển khai API và web cùng nhau, không cần migration. Sau khi lưu, API trả nội dung đã xử lý, tác giả, quyền sửa/xóa, bình luận gốc và tệp sẵn sàng. Giao diện mới dùng kết quả này và đối chiếu theo mã khi lịch sử đơn được tải lại. Tab cũ hoặc API cũ vẫn dùng luồng tải lại trang. Lần chờ dài ở production đã lưu trong cùng giây gửi. Đã tái hiện việc phải đợi lịch sử bằng thử nghiệm có kiểm soát ở máy cục bộ. Chưa triển khai thay đổi này.
+Production đã triển khai a816afc lúc 11h55. Sau khi lưu, API trả nội dung đã xử lý, tác giả, quyền sửa/xóa, bình luận gốc và tệp sẵn sàng. Giao diện mới dùng kết quả này và đối chiếu theo mã khi lịch sử đơn được tải lại. Tab cũ hoặc API cũ vẫn dùng luồng tải lại trang. Cả 7 lượt thử production đều ghi đúng một lần. Thời gian cập nhật danh sách dài nhất là 2,45 giây khi thêm độ trễ mạng 2,4 giây. Đã dọn đơn QA cùng 7 bình luận và đối chiếu dữ liệu ban đầu.
 
 ## 02/01/2027 · LV-07 / LV-04 / CT-02 / CT-07 / WP-06 / ST-03 · Thảo luận
 

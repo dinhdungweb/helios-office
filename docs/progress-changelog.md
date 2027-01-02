@@ -1,3 +1,10 @@
+## 02/01/2027 · LV-07 / CT-02 / CT-07 / WP-06 · Tự cuộn trên mobile
+
+- Trên production a816afc, sau khi có 7 bình luận, ô soạn ở cuối nhưng bình luận mới ở đầu danh sách. Trên màn hình 390 và 320 px, dòng mới nằm ngoài vùng nhìn thấy ở phía trên. Cả 7 bình luận đã được xác nhận lưu một lần và đã dọn cùng đơn thử.
+- Đã mở lại trên Chrome ở 390 px các trang 1Office Trial [đơn 340](https://trial.1office.vn/apps/approval-absence-absence/view?ID=340), [hợp đồng 351](https://trial.1office.vn/apps/personnel-contract-contract/view?ID=351), [phụ lục 7317](https://trial.1office.vn/apps/personnel-contract-appendix/view?ID=7317) và [bài 2680](https://trial.1office.vn/social/detail?ID=2680). Đã đối chiếu tab bên cạnh, ô nhập và chỗ trả lời. Ba hồ sơ trống, bài có một bình luận. Không ghi vào Trial. Cách tự cuộn theo mã đã lưu thực hiện theo yêu cầu của người dùng.
+- Đã thử bản dựng web cục bộ trên Google Chrome với 10 bình luận chính và 7 phản hồi mồi ở mỗi phân hệ. Tại 320 và 390 px, gửi mới và trả lời trong luồng dài đều cuộn một lần tới đúng dòng. Thử thêm khung xem nhanh và chia đôi Đơn từ, Hợp đồng ở 320 px. Đổi tab, mở lại và tải lại không cuộn thêm. Ở 1.440 px, không có lượt tự cuộn nào.
+- Trên đơn thử 320 px, đã kiểm tra gửi thất bại giữ nháp, đổi tab khi chờ phản hồi, hai bình luận trùng nội dung và bình luận dài hơn màn hình. Đã qua 297 kiểm thử giao diện, kiểm tra lint tệp thay đổi và dựng web. Mobile dùng mô phỏng cảm ứng, chưa kiểm tra điện thoại vật lý.
+
 ## 02/01/2027 · LV-07 · Bình luận trên đơn không phải đợi lịch sử
 
 - Nhật ký production của lượt thử desktop cho thấy lúc 10:31:08 API trả 201, đọc lại đơn và lịch sử trả 200, máy chủ web cũng trả 200 trong cùng giây. Thời điểm ghi nhật ký bình luận là 10:31:08.252. Công cụ kiểm tra không thấy dòng mới trong 20 giây, mở lại thấy đúng một bản. Chưa có dữ liệu phía trình duyệt để kết luận nguyên nhân duy nhất của lượt đó.
