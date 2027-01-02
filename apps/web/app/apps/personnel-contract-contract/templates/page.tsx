@@ -1,6 +1,8 @@
 import css from "@/components/user/contract-catalog.module.css";
+import { MailRail } from "@/components/admin/mailing/mail-rail";
 import { ContractTemplateCatalog } from "@/components/user/contract-template-catalog";
 import { UserFrame } from "@/components/user/user-frame";
+import { getCurrentSessionUserOrSignOut } from "@/lib/auth-user";
 import { getContractTemplates } from "@/lib/contract-templates-api";
 import { getContractTypes, getPersonnelContractDirectoryData } from "@/lib/personnel-contract-directory-api";
 import { StateBlock } from "@/components/ui/primitives";
@@ -10,13 +12,17 @@ export default async function ContractTemplatesPage({
 }: {
   searchParams: Promise<{ q?: string; ID?: string; obj?: string }>;
 }) {
-  const [query, data] = await Promise.all([searchParams, getContractTemplates(true)]);
+  const [query, data, session] = await Promise.all([searchParams, getContractTemplates(true), getCurrentSessionUserOrSignOut()]);
+  const account = session?.account;
+  // The same people as `manager` of the mail accounts API; others have no settings menu and keep the personnel one.
+  const settings = account?.adminRole === "system_admin" || Boolean(account?.effectivePermissionKeys.includes("system.accounts.manage"));
   const [types, records] = data.canManage
     ? await Promise.all([getContractTypes(), getPersonnelContractDirectoryData()])
     : [[], { contracts: [] }];
   return (
     <UserFrame
-      activeModule="hcns-contracts"
+      activeModule={settings ? "settings" : "hcns-contracts"}
+      moduleNavigation={settings ? <MailRail admin active="templates" /> : undefined}
       title={<span id="ct-title" />}
       quickCreateAction={<span id="ct-plus" />}
       search={<div className={css.searchSlot} id="ct-search" />}

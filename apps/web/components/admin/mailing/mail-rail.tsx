@@ -6,7 +6,7 @@ import type { SidebarItem } from "@/lib/module-sidebar";
 import { links, paths, type Area } from "./mail-types";
 
 // As on 1Office, the four email lists belong to "Email"; "Biểu mẫu" is the list of document templates.
-export async function MailRail({ admin, oauth }: { admin: boolean; oauth: boolean }) {
+export async function MailRail({ admin, active = "email" }: { admin: boolean; active?: "email" | "oauth" | "templates" }) {
   const account = (await getCurrentSessionUserOrSignOut())?.account;
   const email: SidebarItem = { key: "email", label: "Email", icon: "mail", href: paths.mail as Route };
   const items: SidebarItem[] = admin
@@ -19,7 +19,7 @@ export async function MailRail({ admin, oauth }: { admin: boolean; oauth: boolea
     : [email];
   return (
     <ModuleSidebar
-      active={oauth ? "oauth" : "email"}
+      active={active}
       config={{ name: "Cài đặt", scope: "settings.sidebar", items }}
       launcher={getLauncherDestinations(account)}
     />

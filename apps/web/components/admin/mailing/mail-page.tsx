@@ -45,7 +45,7 @@ export async function MailPage({ area, mode, params }: { area: Area; mode: Mode;
           />
         ) : undefined
       }
-      moduleNavigation={<MailRail admin={admin} oauth={area === "mail" && mode === "add" && filter === "microsoft"} />}
+      moduleNavigation={<MailRail admin={admin} active={area === "mail" && mode === "add" && filter === "microsoft" ? "oauth" : "email"} />}
       quickCreateAction={admin ? <AddMenu /> : false}
     >
       {history instanceof Error ? (
