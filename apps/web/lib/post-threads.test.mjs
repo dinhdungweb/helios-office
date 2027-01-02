@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
-require("ts-node").register({ transpileOnly: true, skipProject: true, compilerOptions: { module: "CommonJS", moduleResolution: "node" } });
+require("ts-node").register({ transpileOnly: true, skipProject: true, compilerOptions: { jsx: "react-jsx", module: "CommonJS", moduleResolution: "node" } });
 const { postThreads, postDiscussion, recordDiscussion, applyDiscussionChange, commentAge } = require("./post-threads.ts");
 
 test("record threads retain permissions, hide a removed thread and never overwrite a newer edit", () => {
@@ -163,4 +164,30 @@ test("relative timestamps show the same minute and week transitions", () => {
   assert.equal(commentAge(at, Date.parse(at) - 1), "vừa xong");
   assert.equal(commentAge(at, Date.parse(at) + 60000), "1 phút trước");
   assert.equal(commentAge(at, Date.parse(at) + 604800000), "1 tuần trước");
+});
+
+test("server HTML cannot accept a draft or a file before the discussion has hydrated", t => {
+  const { createElement } = require("react");
+  const { renderToStaticMarkup } = require("react-dom/server");
+  const { AppRouterContext } = require("next/dist/shared/lib/app-router-context.shared-runtime");
+  const unregister = require("tsconfig-paths").register({
+    baseUrl: fileURLToPath(new URL("../", import.meta.url)), paths: { "@/*": ["*"] }
+  });
+  t.after(unregister);
+  // Render the actual composer and editor without loading the Next CSS and icon bundles.
+  for (const [path, exports] of [
+    ["./icons.tsx", { CaretUp: "svg", CaretDown: "svg", Smiley: "svg", Paperclip: "svg", PaperPlaneTilt: "svg" }],
+    ["../components/user/appendix.module.css", {}],
+    ["../components/discussion/discussion.module.css", {}]
+  ]) {
+    const key = require.resolve(path);
+    const original = require.cache[key];
+    require.cache[key] = { exports, loaded: true };
+    t.after(() => { if (original) require.cache[key] = original; else delete require.cache[key]; });
+  }
+  const { DiscussionComposer } = require("../components/discussion/discussion.tsx");
+  const markup = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: {} },
+    createElement(DiscussionComposer, { keywords: {}, onSend: assert.fail })));
+  assert.doesNotMatch(markup, /contenteditable|<input|<button/i);
+  assert.match(markup, /role="status"/);
 });

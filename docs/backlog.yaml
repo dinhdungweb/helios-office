@@ -1989,7 +1989,7 @@ modules:
         ui: /social
         api: ["GET /posts/:id/comments", "POST /posts/:id/comments", "PATCH /comments/:id", "DELETE /comments/:id"]
         status: done
-        note: "02/01/2027 Bảng tin, đơn từ, hợp đồng và phụ lục dùng chung phần hiển thị luồng, thao tác và thời hạn. Bộ đếm bài viết tính cả phản hồi đang hiển thị. 01/01/2027 Đã thử sửa và xóa trên Trial. Phản hồi cùng cấp dưới bình luận gốc. Xóa gốc ẩn cả luồng và quyền tải tệp, xóa phản hồi chỉ ẩn dòng đó. Số đếm và danh sách trên desktop và mobile cùng dùng kết quả đã lưu, tính cả phản hồi còn hiển thị. Nội dung và nhãn Đã sửa cập nhật cùng lúc khi máy chủ xác nhận lưu. Chỉ tác giả được sửa và xóa trong thời hạn ST-03, mặc định 24 giờ tính từ khi gửi. Đã kiểm tra desktop, mobile, tệp, phiên bản và nhật ký. Xem progress-changelog.md."
+        note: "02/01/2027 Khi mạng chậm, cả bốn phân hệ chỉ cho nhập và chọn tệp khi ô thảo luận sẵn sàng. Bảng tin, đơn từ, hợp đồng và phụ lục dùng chung phần hiển thị luồng, thao tác và thời hạn. Bộ đếm bài viết tính cả phản hồi đang hiển thị. 01/01/2027 Đã thử sửa và xóa trên Trial. Phản hồi cùng cấp dưới bình luận gốc. Xóa gốc ẩn cả luồng và quyền tải tệp, xóa phản hồi chỉ ẩn dòng đó. Số đếm và danh sách trên desktop và mobile cùng dùng kết quả đã lưu, tính cả phản hồi còn hiển thị. Nội dung và nhãn Đã sửa cập nhật cùng lúc khi máy chủ xác nhận lưu. Chỉ tác giả được sửa và xóa trong thời hạn ST-03, mặc định 24 giờ tính từ khi gửi. Đã kiểm tra desktop, mobile, tệp, phiên bản và nhật ký. Xem progress-changelog.md."
       - id: WP-07
         title: "@mention trong bài viết và bình luận"
         status: todo

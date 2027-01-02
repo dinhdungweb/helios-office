@@ -1,3 +1,9 @@
+.loading {
+  height: 48px;
+  border-radius: var(--space-7);
+  background: var(--color-surface-strong);
+  cursor: progress;
+}
 .composer { min-width: 0; max-width: 100%; }
 .composer[aria-busy="true"] { opacity: 0.7; cursor: progress; }
 .files {

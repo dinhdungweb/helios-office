@@ -1,3 +1,10 @@
+## 02/01/2027 · WP-06 / LV-07 / CT-02 / CT-07 · Nhập bình luận khi mạng chậm
+
+- Trên Chrome HELIOSOFFICIAL, đã mở đơn 340, hợp đồng 351, phụ lục 7317 và bài 2680 ở 1Office Trial. Hợp đồng và phụ lục hiển thị khung chờ trước khi ô thảo luận xuất hiện. Đã mở hợp đồng HOFF đang có bình luận cũ. Không ghi dữ liệu trên Trial hay hồ sơ thật.
+- Trên bản HOFF 1df6773 với dữ liệu QA, giữ các tệp JavaScript, nhập 7 ký tự rồi tiếp tục tải. Cả 8 lượt ở 1.440 và 390 px đều mất chữ khi React khởi tạo. Bản sửa chỉ hiển thị khung chờ trong HTML ban đầu. Ô nhập và bộ chọn tệp xuất hiện khi React sẵn sàng. Ô trả lời và sửa mở trực tiếp sau thao tác của người dùng.
+- Kiểm thử HTML ban đầu đã bắt được lỗi cũ. Trên bản build cục bộ, Chrome đạt 12/12 lượt cho Đơn từ, Hợp đồng, Phụ lục và Bảng tin ở 1.440, 390 và 320 px. Khi tạm ngừng tải JavaScript, khung chờ không nhận chữ. Gõ ngay lúc ô xuất hiện giữ đủ chữ tiếng Việt và bật Gửi. Đã thử gửi, trả lời, giữ nháp khi đổi tab, sửa, tải lại, hủy xóa, xóa và đếm bình luận. Hai chiều rộng nhỏ dùng chế độ mô phỏng cảm ứng.
+- Đạt 295 kiểm thử giao diện, kiểm tra kiểu dữ liệu web, lint hai tệp mã đã sửa và build web. Thay đổi chỉ ở giao diện, không cần migration.
+
 ## 02/01/2027 · LV-07 / LV-04 / CT-02 / CT-07 / WP-06 / ST-03 · Trả lời, sửa và xóa bình luận
 
 - Chrome HELIOSOFFICIAL đã mở đơn vắng mặt 340, hợp đồng 351, phụ lục 7317 và bài 2680 trên 1Office Trial. Đã đối chiếu vị trí thảo luận, tab cạnh bên và ô soạn với HOFF local. Không ghi dữ liệu trên Trial trong đợt này. Thao tác trên bình luận của chính mình theo lần đối chiếu Bảng tin ngày 01/01.

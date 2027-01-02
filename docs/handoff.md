@@ -2,7 +2,7 @@
 
 Đơn từ, Hợp đồng và Phụ lục dùng cùng giao diện trả lời, sửa, xóa và nhãn **Đã sửa** với Bảng tin. Thời hạn lấy từ cài đặt hệ thống, mặc định 24 giờ, đặt 0 để bỏ giới hạn thời gian. Việc sửa và xóa vẫn cần đúng tác giả, quyền trên hồ sơ và phiên bản hiện tại. Quy trình có thể khóa thảo luận sau khi duyệt.
 
-Đã kiểm tra trên bản sao PostgreSQL local. Khi triển khai cần chạy migration `20270102010000_lv07_ct02_ct07_discussion_threads` trước khi chuyển sang API và web mới. Migration giữ bình luận cũ và lấy ngày tạo làm phiên bản đầu tiên. Chưa áp dụng trên production. Đối chiếu Trial trong phiên này chỉ đọc, hành vi sửa và xóa dựa trên lượt thử WP-06 ngày 01/01. Chưa kiểm thử trên điện thoại vật lý.
+Production đã áp dụng migration `20270102010000_lv07_ct02_ct07_discussion_threads` khi triển khai `1df6773`, giữ nguyên bình luận hợp đồng cũ. Bản sửa WP-06 tiếp theo ngăn nhập khi ô thảo luận chưa sẵn sàng, không có migration mới. Khi kiểm tra, tạm dừng tải JavaScript ngay từ lần mở trang đầu tiên rồi gõ ngay khi ô nhập xuất hiện. Xem phạm vi thử trên Chrome ở [nhật ký](progress-changelog.md). Chưa thử điện thoại vật lý.
 
 ## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Một đơn bổ sung cả hai chốt ca đêm
 

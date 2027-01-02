@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { ChatCircleText, Paperclip, PaperPlaneTilt, Smiley, X } from "@/lib/icons";
 import type { DiscussionContent } from "@/lib/discussion";
 import { ContractDescriptionEditor } from "@/components/user/appendix-description";
@@ -60,9 +60,14 @@ type ComposerProps = {
   onSend: (html: string | undefined, files: FormData | undefined, removed: string[]) => Promise<{ ok: true } | { ok: false; error: string }>;
 };
 
+// Hydration is the only transition. Replies mounted after a click must be ready
+// on their first client render so the thread can focus them immediately.
+const subscribe = () => () => {};
+
 // Render inside a parent keyed by the record. Keep it mounted when switching tabs.
 // Draft HTML and File objects never leave this instance until the author submits.
 export function DiscussionComposer({ keywords, onSend, editing, label = "Nội dung thảo luận", refreshOnSuccess = true }: ComposerProps) {
+  const ready = useSyncExternalStore(subscribe, () => true, () => false);
   const router = useRouter();
   const composer = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -125,6 +130,10 @@ export function DiscussionComposer({ keywords, onSend, editing, label = "Nội d
       }
     });
   }
+
+  // A server-rendered contentEditable accepts keystrokes before React can own
+  // the draft. A non-interactive placeholder also protects the file picker.
+  if (!ready) return <div className={css.loading} role="status" aria-label="Đang tải ô thảo luận" />;
 
   return (
     <div ref={composer} className={css.composer} aria-busy={pending} inert={pending} onKeyDown={event => {
