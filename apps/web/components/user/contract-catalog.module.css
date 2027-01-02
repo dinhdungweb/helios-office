@@ -15,7 +15,7 @@
   flex-direction: column;
   background: #ecf1f8;
   min-width: 0;
-  height: calc(100dvh - 60px);
+  height: calc(100dvh - 60px - var(--mobile-nav-offset, 0px));
   position: relative;
   overflow: clip;
 }
@@ -1165,67 +1165,69 @@
 .dialog.keyList section {
   overscroll-behavior: contain;
 }
-:global(.user-shell):has(.root) {
-  grid-template-columns: 70px minmax(0, 1fr);
-  height: 100dvh;
-  min-height: 0;
-  padding-bottom: 0;
-}
-:global(.user-workspace):has(> .root) {
-  grid-column: 2;
-  min-width: 0;
-  min-height: 0;
-}
-:global(.user-shell):has(.root) > :global(.user-rail) {
-  display: grid;
-}
-:global(.user-shell):has(.root) {
-  --mobile-nav-offset: 0px;
-}
-:global(.user-shell):has(.root) > :global(.user-mobile-nav),
-:global(.user-topbar):has(+ .root) :global(.user-mobile-launcher) {
-  display: none;
-}
-:global(.user-topbar):has(+ .root) {
-  gap: 16px;
-  padding: 0 16px;
-  height: 60px;
-  min-width: 0;
-}
-:global(.user-topbar):has(+ .root) :global(.user-title-cluster) {
-  flex: 1 1 0;
-  min-width: 22px;
-}
-:global(.user-topbar):has(+ .root) :global(.user-top-actions) {
-  gap: 9.6px;
-  flex: none;
-}
-:global(.user-topbar):has(+ .root) :global(.desktop-only-action) {
-  display: inline-flex;
-}
+/* Phones use the shared frame: bottom menu, search behind the magnifier. Wider screens keep the side rail. */
 .searchSlot {
   min-width: 0;
   flex: 0 1 260px;
 }
-.searchSlot :global(.user-top-search) {
-  display: flex;
-  width: 100%;
-  min-width: 0;
-  height: 38px;
-}
 .searchSlot :global(.user-top-search) input {
   min-width: 0;
 }
-@media (max-width: 700px) {
-  :global(.user-topbar):has(+ .root) :global(.user-top-actions) > :not(:last-child) {
+@media (min-width: 821px) {
+  :global(.user-shell):has(.root) {
+    grid-template-columns: 70px minmax(0, 1fr);
+    height: 100dvh;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+  :global(.user-workspace):has(> .root) {
+    grid-column: 2;
+    min-width: 0;
+    min-height: 0;
+  }
+  :global(.user-topbar):has(+ .root) {
+    gap: 16px;
+    padding: 0 16px;
+    height: 60px;
+    min-width: 0;
+  }
+  :global(.user-topbar):has(+ .root) :global(.user-title-cluster) {
+    flex: 1 1 0;
+    min-width: 22px;
+  }
+  :global(.user-topbar):has(+ .root) :global(.user-top-actions) {
+    gap: 9.6px;
+    flex: none;
+  }
+  .searchSlot :global(.user-top-search) {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    height: 38px;
+  }
+}
+.tools > .count {
+  flex: none;
+  margin: 0;
+}
+/* The count gives way so the action menu stays on screen next to the paging. */
+@media (max-width: 620px) {
+  .root > .tools > .count.count {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@media (max-width: 820px) {
+  .root > .tabs:after {
     display: none;
+  }
+  .grid {
+    margin: 12px 0 0 12px;
   }
 }
 @media (max-width: 520px) {
-  :global(.user-topbar):has(+ .root) {
-    gap: 10px;
-    padding-right: 8px;
-  }
   .root > .tabs {
     padding-right: 16px;
   }

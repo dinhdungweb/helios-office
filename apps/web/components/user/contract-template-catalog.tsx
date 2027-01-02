@@ -1192,6 +1192,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                 ))}
               </div>
             </details>
+            <p className={css.count}>
             {checked.length
               ? "Đã chọn " + checked.length + " bản ghi"
               : "Hiển thị " +
@@ -1201,6 +1202,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                 " / " +
                 rows.length +
                 " bản ghi"}
+            </p>
             {pages > 1 && (
               <>
                 <button onClick={(e) => anchor("pages", e.currentTarget)}>
