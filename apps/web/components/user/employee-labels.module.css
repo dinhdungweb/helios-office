@@ -13,6 +13,7 @@
 .catalog button:focus-visible,.palette button:focus-visible{outline:2px solid var(--primary,#ff571f);outline-offset:3px}
 .footer{margin-top:auto;padding:12px 16px}
 .footer button{font-size:11px}
+@media(max-width:820px){.footer{position:sticky;bottom:0;background:var(--color-surface-muted,#fff)}}
 .dialog{width:min(582px,calc(100vw - 32px));max-width:582px;border-radius:var(--radius-md)}
 .dialog :global(.account-dialog-header){padding:12px 16px;min-height:49px}
 .dialog :global(.account-dialog-header h2){font-size:var(--font-size-md,14px);line-height:21px;font-weight:500}

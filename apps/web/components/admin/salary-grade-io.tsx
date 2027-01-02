@@ -40,7 +40,7 @@ export function GradeHistory({items, base = "/admin/settings/salary-grades", con
       {contractCatalog && <ContractColumns kind="history"/>}
       <thead><tr>{["Bắt đầu", "Cập nhật", "Thành công", "Trạng thái", "Tiến độ", "Thực hiện"].map(label =>
         <th key={label}>{label}</th>)}</tr></thead>
-      <tbody>{!items.length && <tr><td className={css.empty} colSpan={6}>Không tìm thấy kết quả nào</td></tr>}{items.map(item => {
+      <tbody>{!items.length && <tr><td className={css.empty} colSpan={6}><span className="table-empty">Không tìm thấy kết quả nào</span></td></tr>}{items.map(item => {
         const href = base + "/importdetail?ID=" + encodeURIComponent(item.id);
         return <tr key={item.id} title={item.fileName}>
           <td><a href={href}>{when(item.createdAt)}</a></td>

@@ -100,12 +100,12 @@
 .tableMat {
   margin: 14px 16px 0;
   background: var(--color-surface-muted);
-  min-height: calc(100dvh - 175px);
+  min-height: calc(100dvh - 175px - var(--mobile-nav-offset, 0px));
 }
 .tableScroll {
   overflow: auto;
-  max-height: calc(100dvh - 175px);
-  min-height: calc(100dvh - 175px);
+  max-height: calc(100dvh - 175px - var(--mobile-nav-offset, 0px));
+  min-height: calc(100dvh - 175px - var(--mobile-nav-offset, 0px));
 }
 .table {
   width: 100%;
@@ -558,9 +558,6 @@
   }
   .tableMat {
     margin: 12px 8px 0;
-  }
-  .tableScroll {
-    max-height: calc(100dvh - 260px);
   }
   .editLabels {
     display: none;

@@ -44,7 +44,7 @@ export function DecisionListBoard({ decisions, error }: { decisions: DecisionSum
         ))}
         <a className="decision-create-link" href="/apps/personnel-decision/add">
           <Plus size={15} weight="duotone" aria-hidden="true" />
-          Tạo quyết định
+          <span>Tạo quyết định</span>
         </a>
       </nav>
       {error ? (

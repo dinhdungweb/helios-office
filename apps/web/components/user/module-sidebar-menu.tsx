@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppLauncher } from "@/components/dashboard/app-launcher";
 import { FormSwitch } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
@@ -88,12 +88,23 @@ export function ModuleSidebarMenu({ active, className, config, launcher, mobile 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const mobileNav = useRef<HTMLElement>(null);
   const preference = committed ?? saved;
   const byKey = new Map(config.items.map((item) => [item.key, item]));
   const orderItems = ({ order }: ModuleSidebarPreference) => [...new Set([...order, ...byKey.keys()])]
     .flatMap((key) => byKey.get(key) ?? []);
   const visible = orderItems(preference).filter((item) => !preference.hidden.includes(item.key));
   const editable = orderItems(draft);
+
+  // On phones the menu scrolls sideways; the page you are on must not start out of sight.
+  useEffect(() => {
+    const nav = mobileNav.current;
+    const current = nav?.querySelector<HTMLElement>(".is-current");
+    if (!nav || !current) return;
+    const box = nav.getBoundingClientRect();
+    const item = current.getBoundingClientRect();
+    if (item.right > box.right || item.left < box.left) nav.scrollLeft += item.left - box.left - (box.width - item.width) / 2;
+  }, [active]);
 
   function openCustomizer() {
     setDraft(preference);
@@ -150,7 +161,7 @@ export function ModuleSidebarMenu({ active, className, config, launcher, mobile 
         <span className="user-ai-link" aria-disabled="true" title="AI Support chưa triển khai"><UserCircle size={18} aria-hidden="true" /><span>AI Support</span></span>
       </aside>
 
-      {mobile && <nav className={`user-mobile-nav ${styles.mobileRail}`} aria-label={`Điều hướng ${config.name} trên thiết bị di động`}>
+      {mobile && <nav ref={mobileNav} className={`user-mobile-nav ${styles.mobileRail}`} aria-label={`Điều hướng ${config.name} trên thiết bị di động`}>
         {visible.filter((item) => item.href).map((item) => <SidebarLink key={item.key} item={item} mobile selected={item.key === active} />)}
         <button className="user-mobile-nav-link user-mobile-nav-button" type="button" aria-label={customizeLabel} onClick={openCustomizer}>
           <MagicWand size={18} aria-hidden="true" /><span>Tùy chỉnh</span>

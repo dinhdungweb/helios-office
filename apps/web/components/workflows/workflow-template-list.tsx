@@ -93,7 +93,7 @@ export function WorkflowTemplateListBoard({ data, status, query, error }: { data
               <td className={css.center}>{item.lastRunAt ? formatDateTime(item.lastRunAt) : "--"}</td>
               <td className={css.wrap}>{item.description || "--"}</td>
             </tr>)}
-            {!items.length && <tr><td className={css.empty} colSpan={11}>Không có quy trình nào.</td></tr>}
+            {!items.length && <tr><td className={css.empty} colSpan={11}><span className="table-empty">Không có quy trình nào.</span></td></tr>}
           </tbody>
         </table>
       </div>

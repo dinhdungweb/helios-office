@@ -219,6 +219,7 @@ export function DelegationsBoard({
       <p className="leave-type-hint">Trong thời gian uỷ quyền, người nhận thấy các đơn đang chờ bạn duyệt và duyệt thay bạn; bạn vẫn duyệt được. Người nhận không uỷ quyền tiếp cho người khác.</p>
       {loadError || error ? <p role="alert">{loadError ?? error}</p> : null}
 
+      <div className="requests-table-shell" role="region" aria-label="Bảng uỷ quyền" tabIndex={0}>
       <table className="requests-table delegations-table">
         <thead>
           <tr>
@@ -234,7 +235,7 @@ export function DelegationsBoard({
         <tbody>
           {items.length === 0 ? (
             <tr>
-              <td colSpan={7}>Chưa có uỷ quyền nào.</td>
+              <td colSpan={7}><span className="table-empty">Chưa có uỷ quyền nào.</span></td>
             </tr>
           ) : null}
           {items.map((item) => {
@@ -272,6 +273,7 @@ export function DelegationsBoard({
           })}
         </tbody>
       </table>
+      </div>
     </main>
   );
 }

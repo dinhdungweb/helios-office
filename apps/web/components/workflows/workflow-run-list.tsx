@@ -67,7 +67,7 @@ export function WorkflowRunListBoard({ data, view, query, error, admin = false }
               <tr className={css.groupRow}><td colSpan={6}>{list[0].template.code ? `${list[0].template.code} - ` : ""}{list[0].template.name} ({list.length})</td></tr>
               {list.map(row)}
             </Fragment>) : items.map(row)}
-            {!items.length && <tr><td className={css.empty} colSpan={6}>Chưa có quy trình nào.</td></tr>}
+            {!items.length && <tr><td className={css.empty} colSpan={6}><span className="table-empty">Chưa có quy trình nào.</span></td></tr>}
           </tbody>
         </table>
       </div>

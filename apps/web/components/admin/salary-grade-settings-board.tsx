@@ -107,7 +107,7 @@ export function SalaryGradeSettingsBoard({ items, positions, error, query }: Pro
             <th>Dải lương (đ/tháng)</th><th>Trạng thái</th>
           </tr></thead>
           <tbody>
-            {!visible.length && <tr><td className={css.empty} colSpan={7}>Không tìm thấy kết quả nào</td></tr>}
+            {!visible.length && <tr><td className={css.empty} colSpan={7}><span className="table-empty">Không tìm thấy kết quả nào</span></td></tr>}
             {visible.map(item => {
               const applied = item.positionIds.map(id => byId.get(id)?.name || "Vị trí ngừng hoạt động").join(", ");
               return <tr key={item.id} aria-selected={checked.includes(item.id)}

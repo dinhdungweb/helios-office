@@ -66,7 +66,7 @@ export function WorkflowTemplateDetailBoard({ template }: { template: WorkflowTe
               <td className={css.center}>{run.templateVersion}</td>
               <td><span className={css.pill} data-status={run.status}>{RUN_STATUS_LABEL[run.status]}</span></td>
             </tr>)}
-            {!template.runs.length && <tr><td className={css.empty} colSpan={4}>Chưa có lần chạy nào.</td></tr>}
+            {!template.runs.length && <tr><td className={css.empty} colSpan={4}><span className="table-empty">Chưa có lần chạy nào.</span></td></tr>}
           </tbody>
         </table></div>
       </section>
@@ -90,7 +90,7 @@ export function WorkflowTemplateDetailBoard({ template }: { template: WorkflowTe
             <td>{WORKFLOW_PALETTE.find((item) => item.type === field.type || (field.type === "users" && item.type === "user"))?.label ?? field.type}</td>
             <td className={css.center}>{field.required ? "Có" : "--"}</td><td className={css.center}>{field.width}%</td>
           </tr>)}
-          {!fields.length && <tr><td className={css.empty} colSpan={5}>Chưa có form. Vào Cài đặt, bấm node công việc quy trình để tạo form.</td></tr>}
+          {!fields.length && <tr><td className={css.empty} colSpan={5}><span className="table-empty">Chưa có form. Vào Cài đặt, bấm node công việc quy trình để tạo form.</span></td></tr>}
         </tbody>
       </table></div>
     </section>}
