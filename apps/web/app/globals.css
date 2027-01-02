@@ -17823,11 +17823,11 @@ small {
 }
 
 /* 1Office shows the current item with the solid icon; lib/icons.tsx marks the parts. */
-:is(.user-rail-link, .user-rail-link-button).is-current [data-part="shape"] {
+:is(.is-current:is(.user-rail-link, .user-rail-link-button), aside[data-mobile-nav] a[aria-current="page"]) [data-part="shape"] {
   fill: currentColor;
 }
 
-:is(.user-rail-link, .user-rail-link-button).is-current [data-part="detail"] {
+:is(.is-current:is(.user-rail-link, .user-rail-link-button), aside[data-mobile-nav] a[aria-current="page"]) [data-part="detail"] {
   stroke: var(--color-surface-strong);
 }
 

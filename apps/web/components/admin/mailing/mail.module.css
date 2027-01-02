@@ -113,6 +113,12 @@
   color: var(--color-primary);
   background: var(--wash);
 }
+.rail > .fly > a [data-part="shape"] {
+  fill: currentColor;
+}
+.rail > .fly > a [data-part="detail"] {
+  stroke: var(--color-surface-strong);
+}
 .rail hr {
   margin: 1px;
   width: 39px;
