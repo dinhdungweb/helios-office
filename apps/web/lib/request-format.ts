@@ -1,3 +1,5 @@
+import type { ThreadFields } from "./discussion";
+
 // Types and labels of requests (Phase 3), shared by server loaders and client components.
 
 export type RequestStatus = "draft" | "pending" | "returned" | "approved" | "rejected" | "cancelled";
@@ -130,8 +132,8 @@ export type TimelineEntry =
       data: Record<string, unknown> | null;
       at: string;
     }
-  | { kind: "comment"; id: string; author: Person | null; body: string; bodyHtml?: string | null;
-      attachments?: RequestDetail["attachments"]; at: string };
+  | (ThreadFields & { kind: "comment"; id: string; author: Person | null; body: string; bodyHtml?: string | null;
+      attachments?: RequestDetail["attachments"]; at: string });
 
 export type LeaveType = {
   id: string;

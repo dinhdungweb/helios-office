@@ -185,8 +185,9 @@ export async function finalRequestDecisionAction(id: string, action: "approve" |
   return result;
 }
 
-export async function commentRequestAction(id: string, body: string, bodyHtml?: string, uploads?: FormData): Promise<ActionResult> {
-  const result = await sendDiscussion("requests", id, body, bodyHtml, uploads);
+export async function commentRequestAction(id: string, body: string, bodyHtml?: string, uploads?: FormData, parentId?: string): Promise<ActionResult> {
+  const result = await sendDiscussion("requests", id, body, bodyHtml, uploads,
+    parentId === undefined ? undefined : { type: "reply", parentId });
   if (result.ok) refresh(id);
   return result;
 }

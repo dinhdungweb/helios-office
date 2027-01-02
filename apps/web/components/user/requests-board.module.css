@@ -467,7 +467,8 @@
     z-index: 130;
     inset-block: 0;
     inset-inline-end: 0;
-    max-height: none;
+    align-self: stretch;
+    max-height: 100dvh;
     width: min(100vw, 650px);
     box-shadow: var(--shadow-card);
   }

@@ -1,6 +1,6 @@
 .composer { min-width: 0; max-width: 100%; }
 .composer[aria-busy="true"] { opacity: 0.7; cursor: progress; }
-.comments, .files {
+.files {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -15,7 +15,6 @@
   gap: var(--space-5);
   overflow-wrap: anywhere;
 }
-.comments > li > div { min-width: 0; overflow-wrap: anywhere; }
 .empty {
   min-height: 68px;
   display: flex;
@@ -26,13 +25,6 @@
   color: var(--color-text-secondary);
 }
 .empty svg { color: var(--color-text-secondary); opacity: 0.6; }
-.comments > li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-6);
-}
-.comments time { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
-.comments strong { font-weight: var(--font-weight-strong); }
 .message {
   margin-top: var(--space-3);
   overflow: auto;

@@ -769,10 +769,10 @@ modules:
         note: "31/12 Hai mục đặt lại của bộ lọc có dấu × và chữ trên một dòng như Trial. Trên điện thoại có thể cuộn tới mục cuối phía trên thanh điều hướng. 21/12 Tra tên theo mã danh mục cho hợp đồng cũ chưa gắn loại, giữ mã gốc khi xuất Excel. 21/12 Cột lương theo danh mục, tổng lương và phụ cấp, bước chờ duyệt theo yêu cầu thật. Đo hai cột trên hợp đồng thử Trial 7320. 21/12 Kiểm tra ba thẻ trên production và chỉnh chiều cao tiêu đề còn 44,5 px theo Trial. 36 cột, tìm và đổi thứ tự, menu ba nhóm, xem nhanh, xóa có kiểm tra quyền, phiên bản, ràng buộc và ghi nhật ký. Còn cột động theo công ty. 21/12 Sửa chồng nút đóng và đổi thẻ nhanh. Mặc định, Trượt qua và Chia đôi mở đúng hợp đồng từ hàng hoặc mã. 21/12 Ba bộ cột, tìm kiếm, chia màn hình, nhóm, sắp xếp, chuột phải và nhớ cột. Phase 4 task 5: lọc theo phạm vi dữ liệu (trước đó trả mọi hợp đồng), tab Tất cả / Hết hiệu lực như 1Office, bỏ nút Xoá chỉ xoá trên giao diện"
       - id: CT-02
         title: Chi tiết hợp đồng
-        api: ["GET /contracts/:id", "POST /contracts/:id/comments", "GET /contracts/directory/statistics", "POST /contracts/directory/statistics"]
+        api: ["GET /contracts/:id", "POST /contracts/:id/comments", "PATCH /contracts/:id/comments/:commentId", "DELETE /contracts/:id/comments/:commentId", "GET /contracts/directory/statistics", "POST /contracts/directory/statistics"]
         ui: /apps/personnel-contract-contract/view
         status: partial
-        note: "31/12 Hợp đồng dùng chung ô thảo luận với đơn từ, giữ bản nháp khi đổi tab hoặc gửi lỗi. Tệp bình luận theo quyền xem hợp đồng, tách khỏi bản scan. 30/12 Căn giữa nội dung thảo luận và nút Gửi trong khung 48 px, tự giãn theo nội dung trên Chrome. 30/12 Menu Thao tác khác neo theo thanh chi tiết, giữ cuộn ngang và đóng bằng Escape hoặc nhấp ngoài. 21/12 Biểu đồ loại hợp đồng và chi tiết dùng cùng tên danh mục với danh sách. 21/12 Sáu bố cục ghép và 14 lựa chọn thống kê có nguồn nội bộ, nhóm điều kiện, lọc theo người tạo và bộ lọc menu. Chưa có dữ liệu ký số, chưa đối chiếu số dương IVAN. 21/12 Thử năm kiểu chia cột, tùy chỉnh tác vụ, lịch sử tạo sửa, chặn tài khoản thường. Chưa đồng bộ tùy chỉnh giữa thiết bị. 21/12 Dùng chung chi tiết toàn trang và ngăn xem, gửi thảo luận bằng Enter. 21/12 Thảo luận, lịch sử và bảng lương theo khoản, ký số chưa kết nối. 20/12 Chi tiết kỳ lương hiển thị mã và bậc tại lúc lập hợp đồng theo quyền xem lương. Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
+        note: "02/01/2027 Có trả lời, sửa, xóa và nhật ký theo từng hợp đồng. Chỉ tác giả còn quyền xem và trong hạn mới sửa hoặc xóa được. 31/12 Hợp đồng dùng chung ô thảo luận với đơn từ, giữ bản nháp khi đổi tab hoặc gửi lỗi. Tệp bình luận theo quyền xem hợp đồng, tách khỏi bản scan. 30/12 Căn giữa nội dung thảo luận và nút Gửi trong khung 48 px, tự giãn theo nội dung trên Chrome. 30/12 Menu Thao tác khác neo theo thanh chi tiết, giữ cuộn ngang và đóng bằng Escape hoặc nhấp ngoài. 21/12 Biểu đồ loại hợp đồng và chi tiết dùng cùng tên danh mục với danh sách. 21/12 Sáu bố cục ghép và 14 lựa chọn thống kê có nguồn nội bộ, nhóm điều kiện, lọc theo người tạo và bộ lọc menu. Chưa có dữ liệu ký số, chưa đối chiếu số dương IVAN. 21/12 Thử năm kiểu chia cột, tùy chỉnh tác vụ, lịch sử tạo sửa, chặn tài khoản thường. Chưa đồng bộ tùy chỉnh giữa thiết bị. 21/12 Dùng chung chi tiết toàn trang và ngăn xem, gửi thảo luận bằng Enter. 21/12 Thảo luận, lịch sử và bảng lương theo khoản, ký số chưa kết nối. 20/12 Chi tiết kỳ lương hiển thị mã và bậc tại lúc lập hợp đồng theo quyền xem lương. Phase 4 task 5: GET /contracts/:id — thông tin chung, lương ghi trên hợp đồng + dòng hồ sơ lương của hợp đồng / phụ lục (chỉ người có quyền xem lương), phụ lục, bản scan, gia hạn từ / được thay bằng. Trạng thái đọc theo ngày: Chưa hiệu lực / Đang hiệu lực / Hết hiệu lực / Đã gia hạn / Đã thanh lý"
       - id: CT-03
         title: Tạo hợp đồng
         api: ["POST /contracts", "GET /contracts/employee/:employeeId/salary-grades", "GET /contracts/form/draft", "POST /contracts/form/draft", "DELETE /contracts/form/draft/:id"]
@@ -798,10 +798,10 @@ modules:
         note: "Phase 4 task 5: Thanh lý (ngày + lý do: thôi việc / ký hợp đồng mới / quyết định chấm dứt HĐLĐ + ghi chú); hợp đồng áp dụng tới hết ngày thanh lý. Luồng nghỉ việc chung nối ở task 8"
       - id: CT-07
         title: Phụ lục hợp đồng
-        api: ["GET /contracts/:id/appendices", "POST /contracts/:id/appendices", "PATCH /contract-appendices/:id", "DELETE /contract-appendices/:id", "GET /contract-appendices/:id/activity", "POST /contract-appendices/:id/comments", "POST /contract-appendices/:id/files", "GET /contract-appendices/:id/reasons", "POST /contract-appendices/:id/terminate", "POST /contract-appendices/:id/render"]
+        api: ["GET /contracts/:id/appendices", "POST /contracts/:id/appendices", "PATCH /contract-appendices/:id", "DELETE /contract-appendices/:id", "GET /contract-appendices/:id/activity", "POST /contract-appendices/:id/comments", "PATCH /contract-appendices/:id/comments/:commentId", "DELETE /contract-appendices/:id/comments/:commentId", "POST /contract-appendices/:id/files", "GET /contract-appendices/:id/reasons", "POST /contract-appendices/:id/terminate", "POST /contract-appendices/:id/render"]
         ui: ["/apps/personnel-contract-contract/view", "/apps/personnel-contract-appendix/view", "/apps/personnel-contract-appendix/add"]
         status: done
-        note: "31/12 Phụ lục dùng ô thảo luận chung trên desktop và mobile. Nội dung, tệp và nhật ký thuộc đúng phụ lục, độc lập với hợp đồng mẹ. CT-07: mẫu A4 mặc định có bảng tiền và vùng ký, Word/PDF che sáu dấu sao khi thiếu quyền xem lương, bảng phụ lục che riêng lương và phụ cấp, hiển thị đơn vị theo danh mục cho người được xem, thanh lý riêng, mô tả có định dạng, biểu mẫu Word/PDF theo quyền, danh sách, tạo, sửa, nhân bản, chi tiết, lịch sử, thảo luận và tệp riêng. Nhiều kỳ lương, che số tiền theo phạm vi. Phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
+        note: "02/01/2027 Thảo luận theo luồng, sửa và xóa theo tác giả, thời hạn và quyền xem phụ lục. Thu hồi quyền tải tệp khi gỡ tệp hoặc ẩn bình luận gốc. 31/12 Phụ lục dùng ô thảo luận chung trên desktop và mobile. Nội dung, tệp và nhật ký thuộc đúng phụ lục, độc lập với hợp đồng mẹ. CT-07: mẫu A4 mặc định có bảng tiền và vùng ký, Word/PDF che sáu dấu sao khi thiếu quyền xem lương, bảng phụ lục che riêng lương và phụ cấp, hiển thị đơn vị theo danh mục cho người được xem, thanh lý riêng, mô tả có định dạng, biểu mẫu Word/PDF theo quyền, danh sách, tạo, sửa, nhân bản, chi tiết, lịch sử, thảo luận và tệp riêng. Nhiều kỳ lương, che số tiền theo phạm vi. Phụ lục (mã <HĐ>_PL01…), đổi điều khoản làm việc và / hoặc lương từ ngày hiệu lực (dòng hồ sơ lương nguồn appendix, cần permission.salary.manage); phụ lục đã đổi lương không xoá / không đổi ngày được. Áp điều khoản vào hồ sơ + quá trình công tác: task 7 (HR-18)"
       - id: CT-08
         title: Danh mục loại hợp đồng
         api: ["GET /contract-types", "POST /contract-types", "PATCH /contract-types/:id", "DELETE /contract-types/:id"]
@@ -1407,7 +1407,7 @@ modules:
         api: ["GET /requests/:id"]
         ui: /user/requests/detail
         status: done
-        note: "Trang chi tiết có thông tin, các ngày nghỉ, sơ đồ theo phiên bản gắn với đơn, chi tiết người duyệt và các lần gửi trước, lịch sử và thao tác theo quyền. Safari đã thử đổi chế độ sơ đồ, mở chi tiết bước và quay về đúng hộp từ Mặc định, Trượt qua hoặc Chia đôi."
+        note: "02/01/2027 Chế độ Chia đôi trên mobile cuộn được tới cuối thảo luận. Trang chi tiết có thông tin, các ngày nghỉ, sơ đồ theo phiên bản gắn với đơn, chi tiết người duyệt và các lần gửi trước, lịch sử và thao tác theo quyền. Safari đã thử đổi chế độ sơ đồ, mở chi tiết bước và quay về đúng hộp từ Mặc định, Trượt qua hoặc Chia đôi."
       - id: LV-05
         title: Sửa đơn nháp, đơn bị trả lại hoặc đơn chấm công chưa ai xử lý
         api: ["PATCH /requests/:id"]
@@ -1420,9 +1420,9 @@ modules:
         note: "21/12 Duyệt và hủy 7 loại đơn, kiểm tra kỳ đã chốt, sai quyền, trả lại, từ chối và rút đơn. Thử trình duyệt rút đơn khi chưa ai xử lý (về nháp, nhả quỹ phép), huỷ đơn bị trả lại có lý do. 31/12/2026 kiểm tra cả vòng duyệt hiện tại trước khi cho nhân viên rút hoặc huỷ tám loại đơn chấm công. Quyền xử lý của quản lý giữ nguyên."
       - id: LV-07
         title: Bình luận trên đơn
-        api: ["GET /requests/:id/comments", "POST /requests/:id/comments"]
+        api: ["GET /requests/:id/comments", "POST /requests/:id/comments", "PATCH /requests/:id/comments/:commentId", "DELETE /requests/:id/comments/:commentId"]
         status: done
-        note: "31/12 Dùng chung ô soạn, danh sách, xử lý tệp và định dạng với hợp đồng, phụ lục và bảng tin. Giữ nguyên quyền và quy định khóa bình luận của đơn. Thảo luận trên trang chi tiết và khung xem đơn, tách khỏi lịch sử hoạt động. Giữ nội dung và tệp đang soạn khi sửa người theo dõi, đổi tab hoặc gửi lỗi. Có định dạng, emoji và tệp theo quyền xem đơn. Đã thử trên Chrome desktop và khung điện thoại."
+        note: "02/01/2027 Thêm trả lời, sửa, xóa và nhãn Đã sửa. Kiểm tra quyền và thiết lập cho phép thảo luận sau duyệt cả lúc lưu. Từ chối ghi đè khi bản cũ đã thay đổi. 31/12 Dùng chung ô soạn, danh sách, xử lý tệp và định dạng với hợp đồng, phụ lục và bảng tin. Giữ nguyên quyền và quy định khóa bình luận của đơn. Thảo luận trên trang chi tiết và khung xem đơn, tách khỏi lịch sử hoạt động. Giữ nội dung và tệp đang soạn khi sửa người theo dõi, đổi tab hoặc gửi lỗi. Có định dạng, emoji và tệp theo quyền xem đơn. Đã thử trên Chrome desktop và khung điện thoại."
       - id: LV-08
         title: Đính kèm file vào đơn
         api: ["POST /requests/:id/attachments"]
@@ -1987,7 +1987,7 @@ modules:
         ui: /social
         api: ["GET /posts/:id/comments", "POST /posts/:id/comments", "PATCH /comments/:id", "DELETE /comments/:id"]
         status: done
-        note: "01/01/2027 Đã thử sửa và xóa trên Trial. Phản hồi cùng cấp dưới bình luận gốc. Xóa gốc ẩn cả luồng và quyền tải tệp, xóa phản hồi chỉ ẩn dòng đó. Số đếm và danh sách trên desktop và mobile cùng dùng kết quả đã lưu, tính cả phản hồi còn hiển thị. Nội dung và nhãn Đã sửa cập nhật cùng lúc khi máy chủ xác nhận lưu. Chỉ tác giả được sửa và xóa trong thời hạn ST-03, mặc định 24 giờ tính từ khi gửi. Đã kiểm tra desktop, mobile, tệp, phiên bản và nhật ký. Xem progress-changelog.md."
+        note: "02/01/2027 Bảng tin, đơn từ, hợp đồng và phụ lục dùng chung phần hiển thị luồng, thao tác và thời hạn. Bộ đếm bài viết tính cả phản hồi đang hiển thị. 01/01/2027 Đã thử sửa và xóa trên Trial. Phản hồi cùng cấp dưới bình luận gốc. Xóa gốc ẩn cả luồng và quyền tải tệp, xóa phản hồi chỉ ẩn dòng đó. Số đếm và danh sách trên desktop và mobile cùng dùng kết quả đã lưu, tính cả phản hồi còn hiển thị. Nội dung và nhãn Đã sửa cập nhật cùng lúc khi máy chủ xác nhận lưu. Chỉ tác giả được sửa và xóa trong thời hạn ST-03, mặc định 24 giờ tính từ khi gửi. Đã kiểm tra desktop, mobile, tệp, phiên bản và nhật ký. Xem progress-changelog.md."
       - id: WP-07
         title: "@mention trong bài viết và bình luận"
         status: todo
@@ -2577,7 +2577,7 @@ modules:
         api: ["GET /admin-settings/system", "GET /admin-settings/system/comments", "PATCH /admin-settings/system/comments", "GET /admin-settings/modules", "GET /admin-settings/operations"]
         ui: /admin/settings/system
         status: partial
-        note: "01/01/2027 Thời hạn sửa và xóa bình luận Bảng tin WP-06 lưu chung trong AdminSetting, cần quyền system.accounts.manage và có nhật ký. Các tùy chọn khác trên trang vẫn theo tài khoản, một phần cấu hình còn dùng dữ liệu mẫu."
+        note: "02/01/2027 Thời hạn sửa và xóa áp dụng cho Bảng tin, Đơn từ, Hợp đồng và Phụ lục. Mặc định 24 giờ, đặt 0 để không giới hạn thời gian. Quyền theo tác giả và hồ sơ vẫn áp dụng. 01/01/2027 Thời hạn sửa và xóa bình luận Bảng tin WP-06 lưu chung trong AdminSetting, cần quyền system.accounts.manage và có nhật ký. Các tùy chọn khác trên trang vẫn theo tài khoản, một phần cấu hình còn dùng dữ liệu mẫu."
       - id: ST-04
         title: Nhật ký sự kiện hệ thống
         api: ["GET /admin-settings/events"]

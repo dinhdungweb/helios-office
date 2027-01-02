@@ -1,3 +1,13 @@
+## 02/01/2027 · LV-07 / LV-04 / CT-02 / CT-07 / WP-06 / ST-03 · Trả lời, sửa và xóa bình luận
+
+- Chrome HELIOSOFFICIAL đã mở đơn vắng mặt 340, hợp đồng 351, phụ lục 7317 và bài 2680 trên 1Office Trial. Đã đối chiếu vị trí thảo luận, tab cạnh bên và ô soạn với HOFF local. Không ghi dữ liệu trên Trial trong đợt này. Thao tác trên bình luận của chính mình theo lần đối chiếu Bảng tin ngày 01/01.
+- Dùng chung danh sách thảo luận và menu tác vụ trên desktop và mobile. Trả lời một phản hồi vẫn nằm dưới bình luận gốc. Xóa gốc ẩn cả luồng và chặn tải tệp của luồng. Sửa chỉ cập nhật nội dung đã được máy chủ xác nhận. Bản cũ bị từ chối và giữ nội dung đang soạn.
+- PostgreSQL QA giữ nguyên 5 bình luận trên đơn, 3 trên hợp đồng và 2 trên phụ lục khi thêm quan hệ phản hồi và phiên bản. Kiểm tra lại phạm vi hồ sơ, tác giả, phiên bản và hạn sửa ở API. Nhật ký chỉ lưu mã bình luận và mã tệp liên quan.
+- Chrome local ở 1.440, 390 và 320 px đã thử trả lời, phản hồi tiếp, sửa, chuyển tab, tải lại, hủy xóa và xóa ở bốn loại thảo luận. Kiểm tra bộ đếm Bảng tin và cả ba chế độ xem Đơn từ. Khung Chia đôi trên điện thoại đã cuộn được đến nút gửi. Đã thử thay tệp, kiểm tra đường dẫn tệp sau khi xóa, sửa đồng thời từ hai tab và mô phỏng lệch giờ máy khách.
+- Thử chuyển đơn sang cấu hình khóa thảo luận sau duyệt trong khi đang soạn. Gửi bị từ chối, giữ bản nháp, mở lại chỉ còn quyền đọc. Thử giới hạn 1 giờ và 0 giờ trên hợp đồng, kiểm tra nút sửa và xóa tự ẩn đúng hạn trên tab đang mở.
+- Khung xem nhanh hợp đồng từng giữ danh sách cũ sau khi lưu. Đã thử lại hai kiểu xem nhanh và cửa sổ xem hợp đồng từ Cảnh báo. Mô phỏng lỗi tải sau khi lưu trên máy cục bộ, bấm **Tải lại** và đếm đúng một lần ghi. Tổng cộng 27 lượt thử cho 9 cách mở ở 3 chiều rộng bằng Chrome, gồm hai kích thước mô phỏng điện thoại.
+- Đạt 3.208 kiểm thử API, 291 kiểm thử giao diện, build API và web, kiểm tra kiểu dữ liệu và kiểm tra phạm vi chức năng. Lint có 83 cảnh báo, không có lỗi. Chưa triển khai production.
+
 ## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Quên cả hai chốt một ca đêm
 
 - Trên Chrome HELIOSOFFICIAL, tạo lịch Trial 1110, gửi một đơn 333 có hai dòng qua hai bước duyệt, xem chi tiết ngày và mục Phạt, tính lại, xuất Excel và hoàn duyệt. Trên HOFF QA cùng hồ sơ Chrome, thử sửa đơn, xem chi tiết, lưu nháp với dữ liệu mô phỏng, bỏ và thêm lại dòng Vào, chọn ngày Ra sai và sửa lại. Luồng gửi, duyệt và hủy được thử độc lập bằng dịch vụ thật và PostgreSQL tạm.

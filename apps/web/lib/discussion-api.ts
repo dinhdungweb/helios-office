@@ -1,21 +1,28 @@
 import "server-only";
 import { getApiBaseUrl } from "./api-base";
 import { getSessionAccessToken } from "./auth-session";
-import type { SavedPostEdit } from "./discussion";
+import type { RecordChannel, SavedDiscussionEdit, SavedPostEdit } from "./discussion";
 
-type Channel = "requests" | "contracts" | "contract-appendices" | "posts";
-type Reply = { ok: true; data: { id: string }; edit?: SavedPostEdit } | { ok: false; error: string };
+type Channel = RecordChannel | "posts";
+type Reply = { ok: true; data: { id: string }; edit?: SavedPostEdit; recordEdit?: SavedDiscussionEdit }
+  | { ok: false; error: string };
 type PostChange =
   | { type: "reply"; parentId: string }
-  | { type: "edit"; updatedAt: string; removeFileIds: string[] }
-  | { type: "delete"; updatedAt: string };
+  | { type: "edit"; recordId?: string; updatedAt: string; removeFileIds: string[] }
+  | { type: "delete"; recordId?: string; updatedAt: string };
 
-// The channel is selected by the module's server action, never a client-supplied URL.
+export function isRecordChannel(channel: unknown): channel is RecordChannel {
+  return channel === "contracts" || channel === "contract-appendices" || channel === "requests";
+}
+
+// An edit or deletion on a record must identify both the record and the comment.
 export async function sendDiscussion(
   channel: Channel, id: string, body: string, bodyHtml?: string, uploads?: FormData, change?: PostChange
 ): Promise<Reply> {
   if (typeof id !== "string" || !/^[\w-]+$/.test(id) || typeof body !== "string" ||
-      (change && channel !== "posts") ||
+      (channel !== "posts" && !isRecordChannel(channel)) ||
+      (change && change.type !== "reply" && channel !== "posts" &&
+        (typeof change.recordId !== "string" || !/^[\w-]+$/.test(change.recordId))) ||
       (change?.type === "reply" && (typeof change.parentId !== "string" || !/^[\w-]+$/.test(change.parentId))) ||
       (change && change.type !== "reply" && (typeof change.updatedAt !== "string" || !Number.isFinite(Date.parse(change.updatedAt)))) ||
       (change?.type === "edit" && (!Array.isArray(change.removeFileIds) || change.removeFileIds.length > 5 ||
@@ -29,7 +36,8 @@ export async function sendDiscussion(
   const existing = change?.type === "edit" || change?.type === "delete";
   if (!existing && !body.trim() && !bodyHtml && !files.length) return { ok: false, error: "Nhập nội dung hoặc đính kèm tệp." };
   const headers = new Headers({ Authorization: `Bearer ${token}` });
-  const path = existing ? `/comments/${encodeURIComponent(id)}` : `/${channel}/${encodeURIComponent(id)}/comments`;
+  const prefix = existing && channel !== "posts" ? `/${channel}/${encodeURIComponent(change.recordId!)}` : "";
+  const path = existing ? `${prefix}/comments/${encodeURIComponent(id)}` : `/${channel}/${encodeURIComponent(id)}/comments`;
   const method = change?.type === "delete" ? "DELETE" : change?.type === "edit" ? "PATCH" : "POST";
   const fields = {
     body: body || undefined, bodyHtml,
@@ -66,11 +74,13 @@ export async function sendDiscussion(
     if (response.ok && typeof result?.id === "string") {
       const data = { id: result.id };
       if (change?.type === "edit" && result.id === id) {
-        const { postId, body, bodyHtml, editedAt, updatedAt, attachments } = result;
-        if (typeof postId === "string" && typeof body === "string" && (bodyHtml === null || typeof bodyHtml === "string")
+        const { postId, recordId, body, bodyHtml, editedAt, updatedAt, attachments } = result;
+        if (typeof body === "string" && (bodyHtml === null || typeof bodyHtml === "string")
           && typeof editedAt === "string" && Number.isFinite(Date.parse(editedAt))
           && typeof updatedAt === "string" && Number.isFinite(Date.parse(updatedAt)) && Array.isArray(attachments)) {
-          return { ok: true, data, edit: { id, postId, body, bodyHtml, editedAt, updatedAt, attachments } };
+          const saved = { id, body, bodyHtml, editedAt, updatedAt, attachments };
+          if (channel === "posts" && typeof postId === "string") return { ok: true, data, edit: { ...saved, postId } };
+          if (channel !== "posts" && recordId === change.recordId) return { ok: true, data, recordEdit: saved };
         }
       }
       return { ok: true, data };

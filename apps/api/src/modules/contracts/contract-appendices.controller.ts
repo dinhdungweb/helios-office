@@ -1,3 +1,5 @@
+import { MAX_COMMENT_FILES } from "../../common/discussion/comment-content";
+import { EditRecordCommentDto, RequiredVersionDto } from "../../common/discussion/thread.dto";
 import { CommentUploads } from "../../common/discussion/comment.dto";
 import { ContractTemplatesService } from "./contract-templates.service";
 import { RenderAppendixDto, TerminateAppendixDto } from "./contracts.dto";
@@ -15,6 +17,7 @@ import {
   Delete,
   Param,
   Patch,
+  Query,
   UseGuards
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
@@ -66,10 +69,23 @@ export class ContractAppendicesController {
   }
 
   @Post(":id/comments")
-  @CommentUploads()
+  @CommentUploads(1)
   comment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto,
     @UploadedFiles() files?: Express.Multer.File[]) {
-    return this.contracts.addAppendixComment(user, id, input.body ?? "", input.bodyHtml, files);
+    return this.contracts.addAppendixComment(user, id, input.body ?? "", input.bodyHtml, files, input.parentId);
+  }
+
+  @Patch(":id/comments/:commentId")
+  @CommentUploads(1 + MAX_COMMENT_FILES)
+  editComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Param("commentId") commentId: string,
+    @Body() dto: EditRecordCommentDto, @UploadedFiles() files?: Express.Multer.File[]) {
+    return this.contracts.changeComment(user, id, true, commentId, dto.updatedAt, dto, files);
+  }
+
+  @Delete(":id/comments/:commentId")
+  deleteComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Param("commentId") commentId: string,
+    @Query() dto: RequiredVersionDto) {
+    return this.contracts.changeComment(user, id, true, commentId, dto.updatedAt);
   }
 
   @Post(":id/files")

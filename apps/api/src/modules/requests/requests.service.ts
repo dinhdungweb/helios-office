@@ -1,3 +1,6 @@
+import { changeRecordComment, commentRights, replyRoot, visibleComment } from "../../common/discussion/comment-thread";
+import { readCommentSettings } from "../../common/discussion/comment-settings";
+import type { EditRecordCommentDto } from "../../common/discussion/thread.dto";
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Injectable, NotFoundException } from "@nestjs/common";
 import { Prisma, type Request } from "@prisma/client";
 import { ObjectStorageService } from "../../common/files/object-storage.service";
@@ -641,12 +644,17 @@ export class RequestsService {
   // AP-19: steps, actions and comments in order.
   async timeline(user: AuthenticatedUser, id: string) {
     const request = await this.find(id);
-    if (!(await this.access(user, request)).canView) throw new NotFoundException("Không tìm thấy đơn.");
+    const access = await this.access(user, request);
+    if (!access.canView) throw new NotFoundException("Không tìm thấy đơn.");
     const [actions, comments] = await Promise.all([
       this.prisma.approvalAction.findMany({ where: { requestId: id }, include: { step: { select: { id: true, name: true, round: true } } }, orderBy: { createdAt: "asc" } }),
-      this.prisma.requestComment.findMany({ where: { requestId: id }, orderBy: { createdAt: "asc" } })
+      this.prisma.requestComment.findMany({ where: { requestId: id, ...visibleComment }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })
     ]);
-    const files = await commentAttachments(this.prisma, comments.map(item => item.id), COMMENT_FILE);
+    const [files, { commentEditLimitHours }] = await Promise.all([
+      commentAttachments(this.prisma, comments.map(item => item.id), COMMENT_FILE),
+      comments.length ? readCommentSettings(this.prisma) : { commentEditLimitHours: 0 }
+    ]);
+    const writer = access.canComment ? user.account?.employeeId ?? null : null;
     const people = await this.prisma.employee.findMany({
       where: { id: { in: [...new Set([...actions.map((item) => item.actorId), ...comments.map((item) => item.authorId)].filter((value): value is string => Boolean(value)))] } },
       select: { id: true, fullName: true, avatarUrl: true }
@@ -666,6 +674,8 @@ export class RequestsService {
         at: action.createdAt
       })),
       ...comments.map((comment) => ({ kind: "comment" as const, id: comment.id, author: byId.get(comment.authorId) ?? null,
+        parentId: comment.parentId, updatedAt: comment.updatedAt, editedAt: comment.editedAt,
+        ...commentRights(comment, writer, commentEditLimitHours),
         body: comment.body, bodyHtml: comment.bodyHtml, attachments: files.get(comment.id) ?? [], at: comment.createdAt }))
     ].sort((left, right) => left.at.getTime() - right.at.getTime());
   }
@@ -673,39 +683,68 @@ export class RequestsService {
   // LV-07.
   async comments(user: AuthenticatedUser, id: string) {
     const request = await this.find(id);
-    if (!(await this.access(user, request)).canView) throw new NotFoundException("Không tìm thấy đơn.");
-    const comments = await this.prisma.requestComment.findMany({ where: { requestId: id }, orderBy: { createdAt: "asc" } });
+    const access = await this.access(user, request);
+    if (!access.canView) throw new NotFoundException("Không tìm thấy đơn.");
+    const comments = await this.prisma.requestComment.findMany({ where: { requestId: id, ...visibleComment }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
     const people = await this.prisma.employee.findMany({ where: { id: { in: comments.map((item) => item.authorId) } }, select: { id: true, fullName: true, avatarUrl: true } });
     const byId = new Map(people.map((person) => [person.id, person]));
-    const files = await commentAttachments(this.prisma, comments.map(item => item.id), COMMENT_FILE);
-    return comments.map((comment) => ({ ...comment, attachments: files.get(comment.id) ?? [], author: byId.get(comment.authorId) ?? null }));
+    const [files, { commentEditLimitHours }] = await Promise.all([
+      commentAttachments(this.prisma, comments.map(item => item.id), COMMENT_FILE),
+      comments.length ? readCommentSettings(this.prisma) : { commentEditLimitHours: 0 }
+    ]);
+    const writer = access.canComment ? user.account?.employeeId ?? null : null;
+    return comments.map((comment) => ({ ...comment, ...commentRights(comment, writer, commentEditLimitHours), attachments: files.get(comment.id) ?? [], author: byId.get(comment.authorId) ?? null }));
   }
 
   async canReadComment(user: AuthenticatedUser, commentId: string) {
-    const comment = await this.prisma.requestComment.findUnique({ where: { id: commentId }, select: { request: true } });
+    const comment = await this.prisma.requestComment.findUnique({ where: { id: commentId, ...visibleComment }, select: { request: true } });
     return Boolean(comment && (await this.access(user, comment.request)).canView);
   }
 
-  async addComment(user: AuthenticatedUser, id: string, body: string, html?: string, uploads: Express.Multer.File[] = []) {
+  // Approval and follower changes lock this row too. Re-evaluate the workflow and
+  // audience after staging any uploads, while the request cannot change state.
+  private async writableDiscussion(user: AuthenticatedUser, id: string, tx?: Tx) {
+    if (tx) await tx.$queryRaw`SELECT "id" FROM "Request" WHERE "id" = ${id} FOR UPDATE`;
+    const request = await this.find(id, tx);
+    const access = await this.access(user, request);
+    if (!access.canView) throw new NotFoundException("Không tìm thấy đơn.");
+    if (!access.canComment) throw new ForbiddenException("Đơn này không cho phép thảo luận thêm.");
+    return request;
+  }
+
+  async addComment(user: AuthenticatedUser, id: string, body: string, html?: string,
+    uploads: Express.Multer.File[] = [], parentId?: string) {
     const actor = this.actor(user);
     const accountId = actor.accountId;
     if (!accountId) throw new ForbiddenException();
-    const checkPermission = async () => {
-      const request = await this.find(id);
-      const access = await this.access(user, request);
-      if (!access.canView) throw new NotFoundException("Không tìm thấy đơn.");
-      if (!access.canComment) throw new ForbiddenException("Đơn này không cho phép thảo luận thêm.");
-      return request;
-    };
-    let request = await checkPermission();
+    const record = { kind: "request", id } as const;
+    await this.writableDiscussion(user, id);
+    await replyRoot(this.prisma, record, parentId);
     const draft = await prepareComment(this.prisma, this.storage, COMMENT_FILE, body, html, uploads);
-    if (draft.fileIds.length) request = await checkPermission();
-    return this.prisma.$transaction(async (tx) => {
-      const created = await tx.requestComment.create({ data: { ...draft.data, requestId: id, authorId: actor.employeeId } });
+    return this.prisma.$transaction(async tx => {
+      const request = await this.writableDiscussion(user, id, tx);
+      const root = await replyRoot(tx, record, parentId);
+      const created = await tx.requestComment.create({
+        data: { ...draft.data, requestId: id, authorId: actor.employeeId, ...(root ? { parentId: root } : {}) }
+      });
       await draft.publish(tx, accountId);
-      await this.writeAudit(tx, "request.comment", request, actor, { commentId: created.id, fileIds: draft.fileIds });
+      await this.writeAudit(tx, root ? "request.comment.reply" : "request.comment", request, actor, {
+        commentId: created.id, fileIds: draft.fileIds, ...(root ? { parentId: root, repliedToId: parentId } : {})
+      });
       return created;
     });
+  }
+
+  async changeComment(user: AuthenticatedUser, id: string, commentId: string, version: string,
+    edit?: EditRecordCommentDto, uploads: Express.Multer.File[] = []) {
+    const actor = this.actor(user);
+    if (!actor.accountId) throw new ForbiddenException();
+    let request = await this.writableDiscussion(user, id);
+    return changeRecordComment(this.prisma, this.storage, { kind: "request", id }, actor.employeeId,
+      actor.accountId, commentId, version, edit, uploads,
+      async tx => { request = await this.writableDiscussion(user, id, tx); },
+      (tx, details) => this.writeAudit(tx, edit ? "request.comment.edit" : "request.comment.delete", request, actor, details)
+    );
   }
 
   private async access(user: AuthenticatedUser, request: Request & { workflowVersion?: { settings: Prisma.JsonValue } | null }) {
@@ -824,8 +863,8 @@ export class RequestsService {
     return request;
   }
 
-  private async find(id: string) {
-    const request = await this.prisma.request.findUnique({ where: { id }, include: { workflowVersion: { select: { settings: true } } } });
+  private async find(id: string, db: Tx = this.prisma) {
+    const request = await db.request.findUnique({ where: { id }, include: { workflowVersion: { select: { settings: true } } } });
     if (!request) throw new NotFoundException("Không tìm thấy đơn.");
     return request;
   }

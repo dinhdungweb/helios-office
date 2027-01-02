@@ -4,7 +4,23 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 require("ts-node").register({ transpileOnly: true, skipProject: true, compilerOptions: { module: "CommonJS", moduleResolution: "node" } });
-const { postThreads, postDiscussion, applyDiscussionChange, commentAge } = require("./post-threads.ts");
+const { postThreads, postDiscussion, recordDiscussion, applyDiscussionChange, commentAge } = require("./post-threads.ts");
+
+test("record threads retain permissions, hide a removed thread and never overwrite a newer edit", () => {
+  const root = { id: "r", body: "old", canEdit: false, updatedAt: "2027-01-02T00:00:00Z" };
+  const child = { id: "c", parentId: "r" };
+  const edit = { id: "r", body: "new", canEdit: true, updatedAt: "2027-01-02T00:00:01Z" };
+  const changes = new Map([["r", edit]]);
+  const result = recordDiscussion([root, child], changes);
+  assert.equal(result.count, 2);
+  assert.equal(result.threads[0].root.body, "new");
+  assert.equal(result.threads[0].root.canEdit, false);
+  const newer = { ...root, body: "latest", updatedAt: "2027-01-02T00:00:02Z" };
+  assert.equal(recordDiscussion([newer, child], changes).threads[0].root, newer);
+  assert.equal(recordDiscussion([child], changes).count, 0);
+  assert.equal(recordDiscussion([root, child], new Map([["c", null]])).count, 1);
+  assert.deepEqual(recordDiscussion([root, child], new Map([["r", null]])).comments, []);
+});
 
 test("a saved edit updates the body, files and timestamp together without moving or recounting the row", () => {
   const original = "2027-01-01T00:00:00Z";

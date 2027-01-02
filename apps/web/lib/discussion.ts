@@ -10,8 +10,24 @@ export type DiscussionMessage = DiscussionContent & {
   author: { fullName: string; avatarUrl?: string | null } | null;
 };
 
-export type SavedPostEdit = Required<DiscussionContent> & {
-  postId: string;
+export type RecordChannel = "contracts" | "contract-appendices" | "requests";
+
+export type ThreadFields = {
+  parentId: string | null;
+  updatedAt?: string;
+  editedAt?: string | null;
+  editableUntil?: string | null;
+  canEdit: boolean;
+  canDelete: boolean;
+};
+
+export type ThreadMessage = DiscussionMessage & ThreadFields & {
+  author: (NonNullable<DiscussionMessage["author"]> & { department?: string }) | null;
+};
+
+export type SavedDiscussionEdit = Required<DiscussionContent> & {
   updatedAt: string;
   editedAt: string;
 };
+
+export type SavedPostEdit = SavedDiscussionEdit & { postId: string };

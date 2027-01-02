@@ -1,3 +1,9 @@
+## 02/01/2027 · LV-07 / LV-04 / CT-02 / CT-07 / WP-06 / ST-03 · Thảo luận
+
+Đơn từ, Hợp đồng và Phụ lục dùng cùng giao diện trả lời, sửa, xóa và nhãn **Đã sửa** với Bảng tin. Thời hạn lấy từ cài đặt hệ thống, mặc định 24 giờ, đặt 0 để bỏ giới hạn thời gian. Việc sửa và xóa vẫn cần đúng tác giả, quyền trên hồ sơ và phiên bản hiện tại. Quy trình có thể khóa thảo luận sau khi duyệt.
+
+Đã kiểm tra trên bản sao PostgreSQL local. Khi triển khai cần chạy migration `20270102010000_lv07_ct02_ct07_discussion_threads` trước khi chuyển sang API và web mới. Migration giữ bình luận cũ và lấy ngày tạo làm phiên bản đầu tiên. Chưa áp dụng trên production. Đối chiếu Trial trong phiên này chỉ đọc, hành vi sửa và xóa dựa trên lượt thử WP-06 ngày 01/01. Chưa kiểm thử trên điện thoại vật lý.
+
 ## 01/01/2027 · AT-22 / LV-20 / AT-27 / AT-18 · Một đơn bổ sung cả hai chốt ca đêm
 
 Đã đối chiếu lịch 1110 và đơn 333 trên Trial. HOFF lấy OFF_TIME từ thời gian vắng không lương đã duyệt, giữ ngày nghỉ không lý do khi chưa có chốt. Biểu mẫu giữ ngày Vào và hiển thị ngày Ra thực tế. Không có migration hoặc thay đổi công thức phạt. Không tính lại dữ liệu production. [Kết quả 6 mốc](test-reports/2027-01-01-at22-both-overnight.md).

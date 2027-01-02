@@ -1,4 +1,4 @@
-import type { DiscussionContent } from "./discussion";
+import type { DiscussionContent, ThreadFields } from "./discussion";
 // CT-01 → CT-12 (Phase 4 task 5): contracts as the API returns them, shared by loaders and boards.
 import type { SalaryProfile } from "@/lib/salary-profiles";
 
@@ -67,7 +67,7 @@ export type ContractDetail = ContractSummary & {
   authorizationNumber?: string | null;
   currencyCode?: string | null;
   exchangeRate?: string | null;
-  comments?: (DiscussionContent & { createdAt: string; authorName: string })[];
+  comments?: (DiscussionContent & ThreadFields & { createdAt: string; authorName: string })[];
   history?: { id: string; action: string; createdAt: string; authorName: string }[];
   permissions: { canManage: boolean; canViewSalary: boolean; canViewContractSalary?: boolean; canManageSalary: boolean };
   salary: { basicSalary: number | null; insuranceSalary: number | null; allowances: { componentId: string; name: string; amount: number }[] } | null;

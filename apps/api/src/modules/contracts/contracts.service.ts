@@ -1,3 +1,6 @@
+import { changeRecordComment, commentRights, replyRoot, visibleComment, type RecordThread } from "../../common/discussion/comment-thread";
+import { readCommentSettings } from "../../common/discussion/comment-settings";
+import type { EditRecordCommentDto } from "../../common/discussion/thread.dto";
 import { prepareComment, withCommentFiles } from "../../common/discussion/comment-content";
 import { ObjectStorageService } from "../../common/files/object-storage.service";
 import { applicableReasons, appendixDescription, appendixMeta, type AppendixTermination } from "./appendix-content";
@@ -77,6 +80,23 @@ type ContractChange = { employeeId: string; departmentId: string } & (
 type ContractDraft = { change: ContractChange; actorId: string; version?: string };
 type NumberPolicy = Awaited<ReturnType<typeof readContractSettings>>;
 const draftField = { table: "ContractApprovalDraft", column: "dataCipher" };
+
+const discussionFields = {
+  id: true, parentId: true, body: true, bodyHtml: true, authorName: true, authorId: true,
+  createdAt: true, updatedAt: true, editedAt: true
+} as const;
+
+async function contractMessages(prisma: PrismaService, user: AuthenticatedUser,
+  comments: Prisma.ContractCommentGetPayload<{ select: typeof discussionFields }>[],
+  purpose: "contract_comment_attachment" | "appendix_comment_attachment") {
+  if (!comments.length) return [];
+  const [messages, settings] = await Promise.all([
+    withCommentFiles(prisma, comments, purpose), readCommentSettings(prisma)
+  ]);
+  return messages.map(({ authorId, ...message }) => ({
+    ...message, ...commentRights({ authorId, createdAt: message.createdAt }, user.account?.id ?? null, settings.commentEditLimitHours)
+  }));
+}
 
 @Injectable()
 export class ContractsService {
@@ -749,8 +769,8 @@ export class ContractsService {
         where: { id: { in: [...allowanceIds] }, unit: { not: null } },
         select: { id: true, unit: true }
       }) : [],
-      this.prisma.contractComment.findMany({ where: { contractId: id }, orderBy: { createdAt: "asc" },
-        select: { id: true, body: true, bodyHtml: true, authorName: true, createdAt: true } }),
+      this.prisma.contractComment.findMany({ where: { contractId: id, ...visibleComment }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: discussionFields }),
       this.prisma.auditLog.findMany({ where: { entityType: "Contract", entityId: id, source: "domain" },
         orderBy: { createdAt: "desc" }, select: { id: true, action: true, createdAt: true,
           actorAccount: { select: { displayName: true } }, employee: { select: { fullName: true } } } })
@@ -760,7 +780,7 @@ export class ContractsService {
       employeeStatus: row.employee.status,
       updatedAt: row.updatedAt,
       authorizationNumber: row.authorizationNumber, currencyCode: row.currencyCode, exchangeRate: row.exchangeRate,
-      comments: await withCommentFiles(this.prisma, comments, "contract_comment_attachment"),
+      comments: await contractMessages(this.prisma, user, comments, "contract_comment_attachment"),
       history: history.map(item => ({ id: item.id, action: item.action, createdAt: item.createdAt,
         authorName: item.employee?.fullName || item.actorAccount?.displayName || "Hệ thống" })),
       // Contract-party visibility does not authorize generating salary files.
@@ -817,34 +837,55 @@ export class ContractsService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
-  async addComment(user: AuthenticatedUser, id: string, body: string, html?: string, files: Express.Multer.File[] = []) {
-    return this.writeComment(user, id, false, body, html, files);
+  async addComment(user: AuthenticatedUser, id: string, body: string, html?: string,
+    files: Express.Multer.File[] = [], parentId?: string) {
+    return this.writeComment(user, id, false, body, html, files, parentId);
   }
 
-  private async writeComment(
-    user: AuthenticatedUser, id: string, appendix: boolean, body: string, html: string | undefined, files: Express.Multer.File[]
-  ) {
+  private async writeComment(user: AuthenticatedUser, id: string, appendix: boolean,
+    body: string, html: string | undefined, files: Express.Multer.File[], parentId?: string) {
     const account = user.account;
     if (!account) throw new ForbiddenException();
+    const record: RecordThread = { kind: appendix ? "appendix" : "contract", id };
     const parent = () => appendix ? this.appendixParent(user, id, "view") : this.load(user, id, "view");
-    let contract = await parent();
+    const contract = await parent();
+    await replyRoot(this.prisma, record, parentId);
     const purpose = appendix ? "appendix_comment_attachment" : "contract_comment_attachment";
     const draft = await prepareComment(this.prisma, this.storage, purpose, body, html, files);
-    if (draft.fileIds.length) contract = await parent();
     return this.prisma.$transaction(async tx => {
       await lockContractEmployees(tx, [contract.employeeId]);
-      const data = { ...draft.data, authorName: account.displayName, authorId: account.id };
+      if (draft.fileIds.length || parentId) await parent();
+      const root = await replyRoot(tx, record, parentId);
+      const data = { ...draft.data, authorName: account.displayName, authorId: account.id, ...(root ? { parentId: root } : {}) };
       const comment = appendix
         ? await tx.contractAppendixComment.create({ data: { ...data, appendixId: id }, select: { id: true } })
         : await tx.contractComment.create({ data: { ...data, contractId: id }, select: { id: true } });
       await draft.publish(tx, account.id);
       await tx.auditLog.create({ data: {
         ...this.audit.contextFields(), entityType: appendix ? "ContractAppendix" : "Contract", entityId: id,
-        action: appendix ? "contract_appendix.comment" : "contract.comment", actorId: account.employeeId,
-        afterValue: { commentId: comment.id, fileIds: draft.fileIds }
+        action: (appendix ? "contract_appendix.comment" : "contract.comment") + (root ? ".reply" : ""), actorId: account.employeeId,
+        afterValue: { commentId: comment.id, fileIds: draft.fileIds, ...(root ? { parentId: root, repliedToId: parentId } : {}) }
       } });
       return comment;
     });
+  }
+
+  async changeComment(user: AuthenticatedUser, id: string, appendix: boolean, commentId: string, version: string,
+    edit?: EditRecordCommentDto, uploads: Express.Multer.File[] = []) {
+    const account = user.account;
+    if (!account) throw new ForbiddenException();
+    const parent = () => appendix ? this.appendixParent(user, id, "view") : this.load(user, id, "view");
+    const contract = await parent();
+    return changeRecordComment(this.prisma, this.storage, { kind: appendix ? "appendix" : "contract", id },
+      account.id, account.id, commentId, version, edit, uploads, async tx => {
+        await lockContractEmployees(tx, [contract.employeeId]);
+        await parent();
+      }, (tx, details) => tx.auditLog.create({ data: {
+        ...this.audit.contextFields(), entityType: appendix ? "ContractAppendix" : "Contract", entityId: id,
+        action: (appendix ? "contract_appendix.comment" : "contract.comment") + (edit ? ".edit" : ".delete"),
+        actorId: account.employeeId, afterValue: details
+      } })
+    );
   }
 
   // Existing staff can also be in salary scope by employee id (e.g. direct
@@ -1470,8 +1511,8 @@ export class ContractsService {
     await this.appendixParent(user, id, "view");
     const [comments, files, events] = await Promise.all([
       this.prisma.contractAppendixComment.findMany({
-        where: { appendixId: id }, orderBy: { createdAt: "asc" },
-        select: { id: true, body: true, bodyHtml: true, authorName: true, createdAt: true }
+        where: { appendixId: id, ...visibleComment }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: discussionFields
       }),
       this.prisma.storedFile.findMany({
         where: { ownerId: "appendix:" + id, purpose: "contract_scan", status: "ready" },
@@ -1483,14 +1524,15 @@ export class ContractsService {
         select: { id: true, action: true, createdAt: true, actorAccount: { select: { displayName: true } }, employee: { select: { fullName: true } } }
       })
     ]);
-    return { comments: await withCommentFiles(this.prisma, comments, "appendix_comment_attachment"), files, history: events.map(event => ({
+    return { comments: await contractMessages(this.prisma, user, comments, "appendix_comment_attachment"), files, history: events.map(event => ({
       id: event.id, action: event.action, createdAt: event.createdAt,
       authorName: event.employee?.fullName || event.actorAccount?.displayName || "Hệ thống"
     })) };
   }
 
-  async addAppendixComment(user: AuthenticatedUser, id: string, body: string, html?: string, files: Express.Multer.File[] = []) {
-    return this.writeComment(user, id, true, body, html, files);
+  async addAppendixComment(user: AuthenticatedUser, id: string, body: string, html?: string,
+    files: Express.Multer.File[] = [], parentId?: string) {
+    return this.writeComment(user, id, true, body, html, files, parentId);
   }
 
   // --- for the scan file policy (CT-12) -------------------------------------------------------------

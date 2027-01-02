@@ -1,3 +1,4 @@
+import { visibleComment } from "../../common/discussion/comment-thread";
 import { Injectable, type OnModuleInit } from "@nestjs/common";
 import { commentPolicy } from "../../common/discussion/comment-policy";
 import { FilesService } from "../../common/files/files.service";
@@ -10,11 +11,11 @@ export class ContractCommentPolicies implements OnModuleInit {
 
   onModuleInit() {
     this.files.registerPolicy(commentPolicy("contract_comment_attachment", async (user, id) => {
-      const row = await this.prisma.contractComment.findUnique({ where: { id }, select: { contractId: true } });
+      const row = await this.prisma.contractComment.findUnique({ where: { id, ...visibleComment }, select: { contractId: true } });
       return !!row && (await this.contracts.fileAccess(user, row.contractId)).read;
     }));
     this.files.registerPolicy(commentPolicy("appendix_comment_attachment", async (user, id) => {
-      const row = await this.prisma.contractAppendixComment.findUnique({ where: { id }, select: { appendixId: true } });
+      const row = await this.prisma.contractAppendixComment.findUnique({ where: { id, ...visibleComment }, select: { appendixId: true } });
       return !!row && (await this.contracts.fileAccess(user, "appendix:" + row.appendixId)).read;
     }));
   }

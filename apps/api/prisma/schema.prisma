@@ -1955,7 +1955,15 @@ model RequestComment {
   body      String
   bodyHtml  String?
   createdAt DateTime @default(now())
+  parentId  String?
+  parent    RequestComment? @relation("RequestCommentReplies", fields: [requestId, parentId], references: [requestId, id], onDelete: NoAction, onUpdate: NoAction)
+  replies   RequestComment[] @relation("RequestCommentReplies")
+  updatedAt DateTime @default(now()) @updatedAt
+  editedAt  DateTime?
+  deletedAt DateTime?
 
+  @@unique([requestId, id])
+  @@index([requestId, parentId])
   @@index([requestId, createdAt])
 }
 
@@ -2840,7 +2848,15 @@ model ContractAppendixComment {
   body       String
   bodyHtml   String?
   createdAt  DateTime @default(now())
+  parentId  String?
+  parent    ContractAppendixComment? @relation("ContractAppendixCommentReplies", fields: [appendixId, parentId], references: [appendixId, id], onDelete: NoAction, onUpdate: NoAction)
+  replies   ContractAppendixComment[] @relation("ContractAppendixCommentReplies")
+  updatedAt DateTime @default(now()) @updatedAt
+  editedAt  DateTime?
+  deletedAt DateTime?
 
+  @@unique([appendixId, id])
+  @@index([appendixId, parentId])
   @@index([appendixId, createdAt])
 }
 
@@ -3285,6 +3301,15 @@ model ContractComment {
   body String
   bodyHtml String?
   createdAt DateTime @default(now())
+  parentId  String?
+  parent    ContractComment? @relation("ContractCommentReplies", fields: [contractId, parentId], references: [contractId, id], onDelete: NoAction, onUpdate: NoAction)
+  replies   ContractComment[] @relation("ContractCommentReplies")
+  updatedAt DateTime @default(now()) @updatedAt
+  editedAt  DateTime?
+  deletedAt DateTime?
+
+  @@unique([contractId, id])
+  @@index([contractId, parentId])
   @@index([contractId, createdAt])
 }
 
