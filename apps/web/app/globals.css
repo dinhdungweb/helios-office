@@ -7223,49 +7223,11 @@
   font-weight: var(--font-weight-strong);
 }
 
-.admin-group-table {
-  min-width: 1380px;
-}
-
-.admin-group-table th,
-.admin-group-table td {
-  height: 54px;
-}
-
-.admin-group-table th:nth-child(2),
-.admin-group-table td:nth-child(2) {
-  width: 240px;
-}
-
-.admin-group-table th:nth-child(5),
-.admin-group-table td:nth-child(5),
-.admin-group-table th:nth-child(6),
-.admin-group-table td:nth-child(6) {
-  text-align: center;
-}
-
 .admin-group-name {
   display: inline-flex;
   align-items: center;
   color: var(--color-text-primary);
   font-size: var(--font-size-md);
-}
-
-.admin-group-audit-avatar {
-  display: inline-grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  overflow: hidden;
-  color: var(--color-text-inverse);
-  background:
-    radial-gradient(circle at 72% 25%, rgb(255 255 255 / 36%) 0 12%, transparent 13%),
-    linear-gradient(135deg, var(--color-accent-primary), #ff8a4c);
-  border: 1px solid color-mix(in srgb, var(--color-accent-primary) 25%, var(--color-border-subtle));
-  border-radius: 999px;
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-strong);
-  line-height: 1;
 }
 
 .department-canvas-page {
@@ -25533,32 +25495,8 @@ small {
   transform: scale(1);
 }
 
-.admin-group-activity-panel {
-  min-height: 0;
-}
-
-.admin-group-activity-list {
-  max-height: none;
-}
-
-.admin-group-activity-list::before {
-  bottom: var(--space-8);
-}
-
 .admin-account-activity-marker.is-orange {
   background: #ffac2f;
-}
-
-.admin-group-activity-item section {
-  background: var(--color-surface-strong);
-}
-
-.admin-group-activity-avatar {
-  color: var(--color-text-inverse);
-  background:
-    radial-gradient(circle at 72% 25%, rgb(255 255 255 / 36%) 0 12%, transparent 13%),
-    linear-gradient(135deg, var(--color-accent-primary), #ff8a4c);
-  border-color: color-mix(in srgb, var(--color-accent-primary) 25%, var(--color-border-subtle));
 }
 
 @media (max-width: 1180px) {

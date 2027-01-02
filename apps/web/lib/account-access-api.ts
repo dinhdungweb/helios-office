@@ -29,12 +29,25 @@ export type AccountPermission = {
   sortOrder?: number;
 };
 
+export type LicensePlan = "standard" | "professional" | "enterprise";
+export type GroupPerson = { accountId: string | null; name: string; avatarUrl: string | null };
+
 export type PermissionGroup = {
+  /** At most one group; offered first when an account is activated. */
+  isDefault: boolean;
+  activeAccounts: number;
+  lockedAccounts: number;
+  deletable: boolean;
+  /** Null for the groups that came with the system. */
+  createdBy: GroupPerson | null;
+  updatedBy: GroupPerson | null;
+  createdAt: string | null;
+  updatedAt: string | null;
   id: string;
   name: string;
   summary: string;
   role: AccountRole;
-  licensePlan?: "standard" | "professional" | "enterprise";
+  licensePlan?: LicensePlan;
   status: PermissionGroupStatus;
   archivedAt?: string | null;
   memberCount: number;
@@ -82,6 +95,7 @@ export type ManagedUserAccount = {
   inviteEmailRequested: boolean;
   temporaryPasswordIssuedAt?: string | null;
   inviteSentAt?: string | null;
+  createdAt?: string | null;
   activatedAt?: string | null;
   closedAt?: string | null;
 };
@@ -120,6 +134,8 @@ export type PermissionGroupMutationPayload = {
   roleScope?: AccountRole;
   permissionKeys?: string[];
   permissionScopes?: Record<string, DataScopeLevel>;
+  licensePlan?: LicensePlan;
+  isDefault?: boolean;
 };
 
 type ApiPermission = {
@@ -132,7 +148,8 @@ type ApiPermission = {
   sortOrder?: number;
 };
 
-type ApiPermissionGroup = {
+type ApiPermissionGroup = Partial<Pick<PermissionGroup,
+  "isDefault" | "activeAccounts" | "lockedAccounts" | "deletable" | "createdBy" | "updatedBy" | "createdAt" | "updatedAt">> & {
   id: string;
   name: string;
   description?: string;
@@ -165,6 +182,7 @@ type ApiAccount = {
   inviteEmailRequested?: boolean;
   temporaryPasswordIssuedAt?: string | null;
   inviteSentAt?: string | null;
+  createdAt?: string | null;
   activatedAt?: string | null;
   closedAt?: string | null;
   employee?: {
@@ -265,6 +283,14 @@ function formatDate(value: string | null | undefined) {
 
 function normalizeGroup(group: ApiPermissionGroup): PermissionGroup {
   return {
+    isDefault: group.isDefault ?? false,
+    activeAccounts: group.activeAccounts ?? 0,
+    lockedAccounts: group.lockedAccounts ?? 0,
+    deletable: group.deletable ?? false,
+    createdBy: group.createdBy ?? null,
+    updatedBy: group.updatedBy ?? null,
+    createdAt: group.createdAt ?? null,
+    updatedAt: group.updatedAt ?? null,
     id: group.id,
     name: group.name,
     summary: group.description ?? "Chua co mo ta.",
@@ -311,6 +337,7 @@ function normalizeAccount(account: ApiAccount): ManagedUserAccount {
     inviteEmailRequested: Boolean(account.inviteEmailRequested),
     temporaryPasswordIssuedAt: formatDate(account.temporaryPasswordIssuedAt),
     inviteSentAt: formatDate(account.inviteSentAt),
+    createdAt: formatDate(account.createdAt),
     activatedAt: formatDate(account.activatedAt),
     closedAt: formatDate(account.closedAt)
   };
@@ -455,6 +482,20 @@ export async function deletePermissionGroup(groupId: string) {
   return requestJson<unknown>(`/account-access/groups/${groupId}`, {
     method: "DELETE"
   });
+}
+
+export type PermissionGroupSnapshot = { name: string; licensePlan: string; isDefault: boolean; permissionKeys: string[]; permissionScopes: Record<string, string> };
+export type PermissionGroupHistory = {
+  entries: { id: string; action: string; createdAt: string; actor: GroupPerson | null; before: PermissionGroupSnapshot | null; after: PermissionGroupSnapshot | null }[];
+  nextPage: number | null;
+};
+
+export async function getPermissionGroupHistory(groupId: string, query: Record<string, string>) {
+  const [history, permissions] = await Promise.all([
+    requestJson<PermissionGroupHistory>(`/account-access/groups/${encodeURIComponent(groupId)}/history?${new URLSearchParams(query)}`),
+    fetchJson<ApiPermission[]>("/account-access/permissions")
+  ]);
+  return { history, permissions };
 }
 
 // AU-11: permissions an account gets on top of its group ("grant", optionally re-scoped) or loses

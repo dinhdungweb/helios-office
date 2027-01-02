@@ -1,56 +1,21 @@
 import { notFound } from "next/navigation";
 import { UserGroupDetailBoard } from "@/components/admin/user-group-detail-board";
+import { UserGroupSearch } from "@/components/admin/user-group-search";
 import { UserFrame } from "@/components/user/user-frame";
-import { getAccountAccessData, type PermissionGroup } from "@/lib/account-access-api";
+import { getAccountAccessData } from "@/lib/account-access-api";
+import { loadPermissionGroupHistory } from "@/lib/permission-group-history";
 
-type UserGroupDetailPageProps = {
-  params: Promise<{
-    groupId: string;
-  }>;
-};
-
-const hiddenPermissionGroupIds = new Set(["grp-system-admin"]);
-
-function normalizeText(value: string) {
-  return value
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-function findGroup(groups: PermissionGroup[], rawGroupId: string) {
-  const decodedGroupId = decodeURIComponent(rawGroupId);
-  const numericIndex = Number(decodedGroupId);
-  const visibleGroups = groups.filter((group) => !hiddenPermissionGroupIds.has(group.id));
-
-  if (Number.isInteger(numericIndex) && numericIndex > 0) {
-    return visibleGroups[numericIndex - 1];
-  }
-
-  const normalizedGroupId = normalizeText(decodedGroupId);
-
-  return visibleGroups.find(
-    (group) =>
-      group.id === decodedGroupId ||
-      normalizeText(group.id) === normalizedGroupId ||
-      normalizeText(group.name) === normalizedGroupId
-  );
-}
-
-export default async function UserGroupDetailPage({ params }: UserGroupDetailPageProps) {
-  const { groupId } = await params;
-  const accountAccessData = await getAccountAccessData();
-  const group = findGroup(accountAccessData.groups, groupId);
-
-  if (!group) {
-    notFound();
-  }
+export default async function UserGroupDetailPage({ params }: { params: Promise<{ groupId: string }> }) {
+  const groupId = decodeURIComponent((await params).groupId);
+  const { accounts, groups, permissions } = await getAccountAccessData();
+  const group = groups.find(({ id }) => id === groupId);
+  if (!group) notFound();
+  const history = await loadPermissionGroupHistory(group.id);
 
   return (
-    <UserFrame activeModule="admin" showSearch title={group.name}>
-      <UserGroupDetailBoard data={accountAccessData} group={group} />
+    <UserFrame activeModule="admin" search={<UserGroupSearch />} title={group.name}>
+      <UserGroupDetailBoard key={group.id} accounts={accounts.filter((account) => account.groupId === group.id)} group={group}
+        history={history.ok ? history.data : null} permissions={permissions} />
     </UserFrame>
   );
 }

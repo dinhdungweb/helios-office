@@ -6,6 +6,8 @@ export type CategoryHistory = {
   entries: {
     id: string; action: string; createdAt: string; actor: string | null; changedFields: string[];
     details?: SettingDifference[];
+    // Where a page words an entry itself or lists values under it.
+    verb?: string; lines?: string[]; actorAvatarUrl?: string | null;
   }[];
   nextPage: number | null;
 };

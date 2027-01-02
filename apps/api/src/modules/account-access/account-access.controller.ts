@@ -22,6 +22,7 @@ import { ResetAccountPasswordDto } from "./account-password.dto";
 import { AccountPasswordService } from "./account-password.service";
 import { AccountActivityService } from "./account-activity.service";
 import { AccountActivityQueryDto, LoginHistoryQueryDto } from "./login-activity.dto";
+import { PermissionGroupHistoryQueryDto, PermissionGroupsService } from "./permission-groups.service";
 import { LoginActivityService } from "./login-activity.service";
 import { TwoFactorService } from "../two-factor/two-factor.service";
 
@@ -38,7 +39,8 @@ export class AccountAccessController {
     private readonly loginActivity: LoginActivityService,
     private readonly twoFactor: TwoFactorService,
     private readonly activity: AccountActivityService,
-    private readonly imports: AccountImportService
+    private readonly imports: AccountImportService,
+    private readonly groups: PermissionGroupsService
   ) {}
 
   @Get("summary")
@@ -171,7 +173,13 @@ export class AccountAccessController {
   @Get("groups")
   @ApiOkResponse({ description: "Permission groups and their assigned permissions." })
   findGroups() {
-    return this.accountAccessService.findGroups();
+    return this.groups.list();
+  }
+
+  @Get("groups/:id/history")
+  @ApiOkResponse({ description: "What was changed in one permission group, newest first." })
+  findGroupHistory(@Param("id") id: string, @Query() query: PermissionGroupHistoryQueryDto) {
+    return this.groups.history(id, query);
   }
 
   @Post("groups")
@@ -199,7 +207,7 @@ export class AccountAccessController {
   }
 
   @Delete("groups/:id")
-  @ApiOkResponse({ description: "Permanently delete an archived, unused custom permission group." })
+  @ApiOkResponse({ description: "Permanently delete an unused custom permission group." })
   deleteGroup(@Param("id") id: string, @CurrentUser() user: AuthenticatedUser) {
     return this.accountAccessService.deleteGroup(id, user.account?.employeeId ?? undefined);
   }

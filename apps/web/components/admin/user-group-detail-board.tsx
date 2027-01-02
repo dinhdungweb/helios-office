@@ -1,470 +1,192 @@
-import { Fragment, type ReactNode } from "react";
+"use client";
+
+import { Fragment, useCallback, useState, useTransition, type ComponentType } from "react";
+import type { Route } from "next";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChangedFieldsDetail } from "@/components/admin/contract-history-detail";
+import { DepartmentConfirmDialog } from "@/components/admin/department-catalog-dialog";
+import { PersonnelCategoryHistoryDialog } from "@/components/admin/personnel-category-history";
+import { ResponsiveToolbarActionMenu, type ResponsiveToolbarAction } from "@/components/admin/responsive-toolbar-action-menu";
+import { RequestPersonAvatar } from "@/components/user/request-person-avatar";
+import { Badge } from "@/components/ui/badge";
 import { FormCheckbox } from "@/components/ui/form-controls";
-import {
-  ArrowSquareOut,
-  Clock,
-  FileClock,
-  FileText,
-  MagicWand,
-  PencilSimple,
-  SlidersHorizontal,
-  WarningCircle
-} from "@/lib/icons";
-import type {
-  AccountAccessData,
-  ManagedUserAccount,
-  PermissionGroup
-} from "@/lib/account-access-api";
-import {
-  filterGroupPermissionSectionsByCatalog,
-  groupPermissionModuleSections,
-  hasGroupPermissionAction,
-  hasGroupSystemPermissions,
-  type GroupPermissionItem
-} from "@/lib/user-group-permission-model";
+import { PageToasts, type PageNotice } from "@/components/ui/page-toasts";
+import { RowActionConfiguration } from "@/components/ui/row-action-configuration";
+import { useActionGroups } from "@/components/ui/use-action-groups";
+import { deletePermissionGroupsAction, getPermissionGroupHistoryAction } from "@/lib/account-access-actions";
+import type { AccountLifecycleStatus, AccountPermission, ManagedUserAccount, PermissionGroup } from "@/lib/account-access-api";
+import { ArrowSquareOut, Clock, Copy, MagicWand, PencilSimple, Plus, Trash } from "@/lib/icons";
+import { groupPermissionCell } from "@/lib/permission-scope-options";
+import type { CategoryHistory, CategoryHistoryQuery } from "@/lib/personnel-category-types";
+import { filterGroupPermissionSectionsByCatalog, groupPermissionModuleSections, hasGroupSystemPermissions } from "@/lib/user-group-permission-model";
+import css from "@/components/admin/user-group.module.css";
 
-type DetailField = {
-  label: string;
-  value: ReactNode;
+const LIST = "/admin/settings/accounts/groups";
+type Action = "edit" | "delete" | "copy" | "history";
+const definitions: Record<Action, { label: string; Icon: ComponentType<{ size?: number; "aria-hidden"?: "true" }> }> = {
+  edit: { label: "Sửa", Icon: PencilSimple }, delete: { label: "Xóa", Icon: Trash }, copy: { label: "Nhân bản", Icon: Copy }, history: { label: "Lịch sử hoạt động", Icon: Clock }
 };
+const defaults: Action[][] = [["edit", "delete", "copy", "history"]];
+const yes = (value: boolean) => value ? "Có" : "Không";
 
-type PermissionItem = {
-  create?: string;
-  label: string;
-  manage?: string;
-  view?: string;
-};
-
-type PermissionSection = {
-  category: string;
-  items: PermissionItem[];
-};
-
-type ActivityItem = {
-  action: string;
-  details: string[];
-  id: string;
-  tone: "orange" | "green";
-  time: string;
-};
-
-const permissionSections: PermissionSection[] = [
-  {
-    category: "NHÂN SỰ",
-    items: [
-      { label: "Hồ sơ nhân sự", manage: "Quản lý tất cả", view: "Xem tất cả", create: "Tạo mới" },
-      { label: "Hợp đồng", manage: "Quản lý tất cả", view: "Xem tất cả", create: "Tạo mới" },
-      { label: "Quyết định", manage: "Quản lý tất cả", view: "Xem tất cả", create: "Tạo mới" }
-    ]
-  },
-  {
-    category: "TUYỂN DỤNG",
-    items: [
-      { label: "Đề xuất tuyển", manage: "Quản lý tất cả", view: "Xem tất cả", create: "Tạo mới" },
-      { label: "Tuyển dụng", manage: "Quản lý tất cả", view: "Xem tất cả", create: "Tạo mới" },
-      { label: "Chăm sóc", manage: "Quản lý tất cả", view: "Xem tất cả", create: "Tạo mới" }
-    ]
-  },
-  {
-    category: "CHẤM CÔNG",
-    items: [
-      { label: "Chấm công", manage: "Quản lý tất cả", view: "Xem tất cả", create: "Tạo mới" },
-      { label: "Bảng chấm công", create: "Không tạo mới" }
-    ]
-  },
-  {
-    category: "BẢNG LƯƠNG",
-    items: [
-      { label: "Bảng lương" },
-      { label: "Loại bảng lương", create: "Không tạo mới" }
-    ]
-  },
-  {
-    category: "ĐƠN TỪ",
-    items: [{ label: "Đơn từ", create: "Không tạo mới" }]
-  },
-  {
-    category: "TÀI SẢN",
-    items: [{ label: "Tài sản", create: "Không tạo mới" }]
-  },
-  {
-    category: "BẢO HIỂM",
-    items: [{ label: "IVAN", create: "Không tạo mới" }]
-  },
-  {
-    category: "LỊCH BIỂU",
-    items: [{ label: "Sự kiện", create: "Không tạo mới" }]
-  },
-  {
-    category: "TÀI LIỆU",
-    items: [
-      { label: "Tài liệu công ty" },
-      { label: "Tài liệu cá nhân", create: "Không tạo mới" }
-    ]
-  },
-  {
-    category: "KPI",
-    items: [
-      { label: "Đánh giá KPI", create: "Không tạo mới" },
-      { label: "Quản lý mục tiêu", create: "Không tạo mới" }
-    ]
-  },
-  {
-    category: "CÔNG VIỆC",
-    items: [
-      { label: "Công việc", create: "Không tạo mới" },
-      { label: "Timesheet", create: "Không tạo mới" }
-    ]
-  },
-  {
-    category: "ĐÁNH GIÁ",
-    items: [{ label: "Đánh giá", create: "Không tạo mới" }]
-  },
-  {
-    category: "KÝ SỐ",
-    items: [
-      { label: "Chữ ký số", create: "Không tạo mới" },
-      { label: "Hồ sơ ký số", create: "Không tạo mới" }
-    ]
-  },
-  {
-    category: "BÁO CÁO",
-    items: [
-      { label: "Báo cáo", create: "Không tạo mới" },
-      { label: "Dashboard", create: "Không tạo mới" }
-    ]
-  },
-  {
-    category: "KẾT NỐI",
-    items: [
-      { label: "Nhóm", create: "Không tạo mới" },
-      { label: "Bài viết", create: "Không tạo mới" },
-      { label: "Tường công ty" }
-    ]
-  },
-  {
-    category: "HỖ TRỢ",
-    items: [{ label: "Ticket", create: "Không tạo mới" }]
-  },
-  {
-    category: "ĐÀO TẠO",
-    items: [{ label: "Đào tạo", create: "Không tạo mới" }]
-  },
-  {
-    category: "TỰ ĐỘNG",
-    items: [
-      { label: "Tự động", create: "Không tạo mới" },
-      { label: "Cảnh báo", create: "Không tạo mới" },
-      { label: "Quy trình duyệt", create: "Không tạo mới" }
-    ]
-  },
-  {
-    category: "1ASSISTANT",
-    items: [{ label: "Tri thức", create: "Không tạo mới" }]
-  }
-];
-
-function ApiStatusBanner({ data }: { data: AccountAccessData }) {
-  if (data.source === "api") {
-    return null;
-  }
-
-  return (
-    <section className="account-api-banner admin-user-api-banner" role="status">
-      <strong>Chưa kết nối được Account API</strong>
-      <span>{data.error ?? "Hãy bật API server rồi tải lại trang."}</span>
-    </section>
-  );
-}
-
-function isAccountInGroup(account: ManagedUserAccount, group: PermissionGroup) {
-  return account.groupId === group.id;
-}
-
-function initialsFromName(name: string) {
-  return name
-    .split(" ")
-    .filter(Boolean)
-    .slice(-2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase() || "A";
-}
-
-function adminAvatar(accounts: ManagedUserAccount[]) {
-  const admin = accounts.find((account) => account.role === "system_admin") ?? accounts[0];
-
-  return admin ? initialsFromName(admin.name) : "A";
-}
-
-function activeAccountCount(group: PermissionGroup, accounts: ManagedUserAccount[]) {
-  const activeAccounts = accounts
-    .filter((account) => isAccountInGroup(account, group))
-    .filter((account) => account.status === "active").length;
-
-  return activeAccounts || group.memberCount;
-}
-
-function DetailPanel({
-  children,
-  className,
-  title
-}: {
-  children: ReactNode;
-  className?: string;
-  title: string;
+// AU-08: page of one group.
+export function UserGroupDetailBoard({ group, accounts, permissions, history }: {
+  group: PermissionGroup;
+  accounts: ManagedUserAccount[];
+  permissions: AccountPermission[];
+  history: CategoryHistory | null;
 }) {
-  const titleId = `group-detail-${title
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9_-]/g, "") || "panel"}`;
+  const router = useRouter();
+  const tab = useSearchParams().get("tab") === "accounts" ? "accounts" : "detail";
+  const [open, setOpen] = useState<"delete" | "history" | null>(null);
+  const [notice, setNotice] = useState<PageNotice | null>(null);
+  const [deleting, remove] = useTransition();
+  const { groups, ready, setGroups, configuring, setConfiguring, endpoint } = useActionGroups("admin.user-groups.detail-actions", defaults);
+  const loadHistory = useCallback((query: CategoryHistoryQuery) => getPermissionGroupHistoryAction(group.id, query), [group.id]);
+  const href = `${LIST}/${encodeURIComponent(group.id)}`;
+  const run: Record<Action, () => void> = {
+    edit: () => router.push(`${href}/edit` as Route),
+    delete: () => setOpen("delete"),
+    copy: () => router.push(`${LIST}/new?copy=${encodeURIComponent(group.id)}` as Route),
+    history: () => setOpen("history")
+  };
+  const actions: ResponsiveToolbarAction[] = [
+    ...groups.flat().filter((key) => key !== "delete" || group.deletable).map((key) => {
+      const { label, Icon } = definitions[key];
+      return { key, icon: <Icon size={16} aria-hidden="true" />, label: key === "history" ? "Lịch sử" : label, onClick: run[key] };
+    }),
+    { key: "customize", icon: <MagicWand size={16} aria-hidden="true" />, label: "Tùy chỉnh", disabled: !ready, onClick: () => setConfiguring(true) }
+  ];
+  const fields = [
+    ["Tên nhóm", group.name], ["Nhóm người dùng", (group.licensePlan ?? "--").toUpperCase()], ["Quản trị hệ thống", yes(hasGroupSystemPermissions(group.permissionKeys))],
+    ["Nhóm mặc định", yes(group.isDefault)], ["Tài khoản hoạt động", group.activeAccounts]
+  ];
 
-  return (
-    <section className={className ? `admin-account-detail-panel ${className}` : "admin-account-detail-panel"} aria-labelledby={titleId}>
-      <header className="admin-account-detail-panel-header">
-        <h2 id={titleId}>{title}</h2>
-      </header>
-      {children}
+  return <main className="admin-group-detail-page" aria-label={`Chi tiết nhóm ${group.name}`}>
+    <PageToasts items={notice ? [notice] : []} />
+    <section className={`admin-user-toolbar has-responsive-actions ${css.bar}`} aria-label="Thao tác nhóm">
+      <nav className={css.tabs} aria-label="Nội dung nhóm">
+        <Link href={href as Route} replace aria-current={tab === "detail" ? "page" : undefined}>Chi tiết</Link>
+        <Link href={`${href}?tab=accounts` as Route} replace aria-current={tab === "accounts" ? "page" : undefined}>Danh sách tài khoản ({accounts.length})</Link>
+      </nav>
+      <ResponsiveToolbarActionMenu ariaLabel="Mở menu thao tác" actions={actions} />
     </section>
-  );
+
+    {tab === "accounts" ? <AccountTable accounts={accounts} plan={(group.licensePlan ?? "--").toUpperCase()} /> : <div className="admin-group-detail-layout">
+      <div className="admin-group-detail-main">
+        <section className="admin-account-detail-panel" aria-labelledby="group-info">
+          <header className="admin-account-detail-panel-header"><h2 id="group-info">Thông tin chung</h2></header>
+          <dl className="admin-account-field-grid admin-group-detail-field-grid">
+            {fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+        </section>
+        <section className="admin-account-detail-panel admin-group-detail-permission-panel" aria-labelledby="group-permissions">
+          <header className="admin-account-detail-panel-header"><h2 id="group-permissions">Chi tiết quyền</h2></header>
+          <PermissionTable group={group} permissions={permissions} />
+        </section>
+      </div>
+      <aside className="admin-group-detail-side">
+        <section className="admin-account-detail-panel admin-account-activity-panel" aria-labelledby="group-history">
+          <header className="admin-account-detail-panel-header"><h2 id="group-history">Lịch sử hoạt động</h2></header>
+          <HistoryPanel key={history?.entries[0]?.id ?? "none"} first={history} load={loadHistory} />
+        </section>
+      </aside>
+    </div>}
+
+    {open === "delete" ? <DepartmentConfirmDialog pending={deleting} onClose={() => setOpen(null)} onConfirm={() => remove(async () => {
+      const { deleted, errors } = await deletePermissionGroupsAction([group.id]);
+      if (deleted) return router.replace(`${LIST}?deleted=1` as Route);
+      setOpen(null);
+      setNotice({ id: crypto.randomUUID(), tone: "error", text: errors.join(" ") });
+    })}>Bạn có chắc muốn xóa bản ghi này</DepartmentConfirmDialog> : null}
+    {open === "history" ? <PersonnelCategoryHistoryDialog item={group} loadHistory={loadHistory} changesOnly onClose={() => setOpen(null)} /> : null}
+    {configuring ? <RowActionConfiguration title="Tùy chỉnh tác vụ chi tiết Nhóm người dùng" groups={groups} defaults={defaults} actions={definitions}
+      endpoint={endpoint} onDone={setGroups} onClose={() => setConfiguring(false)} /> : null}
+  </main>;
 }
 
-function FieldGrid({ fields }: { fields: DetailField[] }) {
-  return (
-    <dl className="admin-account-field-grid admin-group-detail-field-grid">
-      {fields.map((field) => (
-        <div key={field.label}>
-          <dt>{field.label}</dt>
-          <dd>{field.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-function PermissionCheckbox({ checked = true, label }: { checked?: boolean; label: string }) {
-  return (
-    <FormCheckbox
-      checked={checked}
-      className="admin-group-detail-permission-checkbox"
-      disabled
-      label={<span className="sr-only">{label}</span>}
-      readOnly
-    />
-  );
-}
-
-function isPermissionItemSelected(item: GroupPermissionItem, allowedPermissionKeys: Set<string>) {
-  return item.permissionKeys.some((permissionKey) => allowedPermissionKeys.has(permissionKey));
-}
-
-function PermissionTable({ data, group }: { data: AccountAccessData; group: PermissionGroup }) {
-  const allowedPermissionKeys = new Set(group.permissionKeys);
-  const permissionSections = filterGroupPermissionSectionsByCatalog(groupPermissionModuleSections, data.permissions)
-    .map((section) => ({
-      ...section,
-      items: section.items.filter((item) => isPermissionItemSelected(item, allowedPermissionKeys))
-    }))
-    .filter((section) => section.items.length > 0);
-
-  return (
-    <div className="admin-account-permission-shell admin-group-detail-permission-shell" tabIndex={0} aria-label="Bảng chi tiết quyền nhóm có thể cuộn ngang">
-      <table className="admin-account-permission-table admin-group-detail-permission-table">
-        <thead>
-          <tr>
-            <th scope="col">Đối tượng</th>
-            <th scope="col">Quản lý</th>
-            <th scope="col">Xem</th>
-            <th scope="col">Tạo mới</th>
+// Every module, ticked or not, so what the group lacks is visible too.
+function PermissionTable({ group, permissions }: { group: PermissionGroup; permissions: AccountPermission[] }) {
+  const scopable = new Set(permissions.filter((permission) => permission.scopable).map(({ key }) => key));
+  const held = (keys: string[]) => keys.some((key) => group.permissionKeys.includes(key));
+  const tick = (checked: boolean, label: string) => <FormCheckbox checked={checked} disabled readOnly className="admin-group-detail-permission-checkbox" label={<span className="sr-only">{label}</span>} />;
+  return <div className="admin-account-permission-shell" tabIndex={0} aria-label="Bảng chi tiết quyền nhóm có thể cuộn ngang">
+    <table className="admin-account-permission-table admin-group-detail-permission-table">
+      <thead><tr>{["Đối tượng", "Quản lý", "Xem", "Tạo mới"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+      <tbody>
+        {filterGroupPermissionSectionsByCatalog(groupPermissionModuleSections, permissions).map(({ category, items }) => <Fragment key={category}>
+          <tr className="is-category">
+            <th scope="row">{tick(items.some((item) => held(item.permissionKeys)), category)}<strong>{category}</strong></th><td>--</td><td>--</td><td>--</td>
           </tr>
-        </thead>
-        <tbody>
-          {permissionSections.length === 0 ? (
-            <tr>
-              <td className="admin-group-detail-empty-permissions" colSpan={4}>Ch&#432;a c&#7845;p quy&#7873;n module</td>
-            </tr>
-          ) : null}
-          {permissionSections.map((section) => (
-            <Fragment key={section.category}>
-              <tr className="is-category">
-                <th scope="row">
-                  <PermissionCheckbox checked={section.items.some((item) => isPermissionItemSelected(item, allowedPermissionKeys))} label={`Quyền ${section.category}`} />
-                  <strong>{section.category}</strong>
-                </th>
-                <td>--</td>
-                <td>--</td>
-                <td>--</td>
-              </tr>
-              {section.items.map((item) => {
-                const isChecked = isPermissionItemSelected(item, allowedPermissionKeys);
-                const hasManageAction = hasGroupPermissionAction(item, allowedPermissionKeys, "manage");
-                const hasViewAction = hasGroupPermissionAction(item, allowedPermissionKeys, "view");
-                const hasCreateAction = hasGroupPermissionAction(item, allowedPermissionKeys, "create");
+          {items.map((item) => <tr key={item.id}>
+            <th scope="row">{tick(held(item.permissionKeys), item.label)}<span>{item.label}</span></th>
+            {(["manage", "view", "create"] as const).map((column) => <td key={column}>{groupPermissionCell(item, column, group, scopable) ?? "--"}</td>)}
+          </tr>)}
+        </Fragment>)}
+      </tbody>
+    </table>
+  </div>;
+}
 
-                return (
-                  <tr key={`${section.category}-${item.label}`}>
-                    <th scope="row">
-                      <PermissionCheckbox checked={isChecked} label={item.label} />
-                      <span>{item.label}</span>
-                    </th>
-                    <td>{isChecked && hasManageAction ? item.manage ?? "--" : "--"}</td>
-                    <td>{isChecked && hasViewAction ? item.view ?? "--" : "--"}</td>
-                    <td>{isChecked && hasCreateAction ? item.create ?? "--" : "--"}</td>
-                  </tr>
-                );
-              })}
-            </Fragment>
-          ))}
+const verbs: Record<string, string> = { create: "đã tạo mới", status: "đã chuyển trạng thái" };
+const stamp = (value: string) => {
+  const date = new Date(value), timeZone = "Asia/Ho_Chi_Minh";
+  return `${date.toLocaleTimeString("en-GB", { timeZone, hour: "2-digit", minute: "2-digit" })} ng ${date.toLocaleDateString("en-GB", { timeZone })}`;
+};
+
+function HistoryPanel({ first, load }: { first: CategoryHistory | null; load: (query: CategoryHistoryQuery) => ReturnType<typeof getPermissionGroupHistoryAction> }) {
+  const [data, setData] = useState(first);
+  const [detail, setDetail] = useState<CategoryHistory["entries"][number] | null>(null);
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+  const fetchPage = (page: number) => start(async () => {
+    const result = await load({ page });
+    if (!result.ok) return setError(result.error);
+    setError("");
+    setData((shown) => ({ entries: [...(shown?.entries ?? []), ...result.data.entries], nextPage: result.data.nextPage }));
+  });
+  if (!data) return <p className="login-activity-empty" role="alert">{error || "Không tải được lịch sử hoạt động."} <button type="button" className="text-button" disabled={pending} onClick={() => fetchPage(1)}>Thử lại</button></p>;
+  if (!data.entries.length) return <p className="login-activity-empty">Không có lịch sử hoạt động nào</p>;
+  return <div className="admin-account-activity-list">
+    {data.entries.map((entry) => <article className="admin-account-activity-item" key={entry.id}>
+      <span className={`admin-account-activity-marker ${entry.action === "create" ? "is-green" : ""}`} aria-hidden="true">{entry.action === "create" ? <Plus size={12} /> : <PencilSimple size={12} />}</span>
+      <section>
+        <header>
+          <h3><strong>{entry.actor ?? "Hệ thống"}</strong> {entry.verb ?? verbs[entry.action] ?? "đã cập nhật"}
+            {entry.details?.length ? <button type="button" className={css.open} title="Chi tiết" aria-label="Chi tiết thay đổi" onClick={() => setDetail(entry)}><ArrowSquareOut size={14} aria-hidden="true" /></button> : null}</h3>
+          <RequestPersonAvatar person={{ fullName: entry.actor ?? "Hệ thống", avatarUrl: entry.actorAvatarUrl ?? null }} />
+        </header>
+        <p><Clock size={13} aria-hidden="true" /><time dateTime={entry.createdAt}>{stamp(entry.createdAt)}</time></p>
+        {entry.lines?.length ? <div>{entry.lines.map((line) => <span key={line}>{line}</span>)}</div> : null}
+      </section>
+    </article>)}
+    {error ? <p className="login-activity-empty" role="alert">{error}</p> : null}
+    {data.nextPage ? <button className="admin-account-activity-more" type="button" disabled={pending} onClick={() => fetchPage(data.nextPage!)}>{pending ? "Đang tải…" : "Xem thêm"}</button> : null}
+    {detail ? <ChangedFieldsDetail fields={detail.details ?? []} close={() => setDetail(null)} /> : null}
+  </div>;
+}
+
+const statuses: Record<AccountLifecycleStatus, { label: string; tone: "success" | "warning" | "danger" }> = {
+  active: { label: "Kích hoạt", tone: "success" }, pending_activation: { label: "Chờ kích hoạt", tone: "warning" }, closed: { label: "Đã khóa", tone: "danger" }
+};
+
+function AccountTable({ accounts, plan }: { accounts: ManagedUserAccount[]; plan: string }) {
+  return <div className={css.accounts}>
+    <p>Hiển thị {accounts.length ? 1 : 0} - {accounts.length} / {accounts.length} bản ghi</p>
+    <div className="admin-user-table-shell" tabIndex={0} aria-label="Danh sách tài khoản có thể cuộn ngang">
+      <table className={`admin-user-table ${css.table} ${css.members}`}>
+        <thead><tr>{["Tài khoản", "Mã NS", "Họ tên", "Phòng ban", "Trạng thái", "Ngày tạo", "Ngày kích hoạt", "Loại tài khoản"].map((label) => <th scope="col" key={label}>{label}</th>)}</tr></thead>
+        <tbody>
+          {accounts.map((account) => <tr key={account.id}>
+            <th scope="row"><Link href={`/admin/settings/accounts/${encodeURIComponent(account.id)}` as Route}>{account.username || account.email || "--"}</Link></th>
+            <td>{account.employeeCode ?? "--"}</td><td>{account.name}</td><td>{account.employeeCode ? account.department : "--"}</td>
+            <td><Badge tone={statuses[account.status].tone}>{statuses[account.status].label}</Badge></td>
+            <td>{account.createdAt ?? "--"}</td><td>{account.activatedAt ?? "--"}</td><td>{plan}</td>
+          </tr>)}
+          {accounts.length === 0 ? <tr><td colSpan={8}><span className="account-empty-state">Không tìm thấy kết quả nào</span></td></tr> : null}
         </tbody>
       </table>
     </div>
-  );
-}
-
-function buildActivities(groupName: string): ActivityItem[] {
-  return [
-    {
-      id: "group-edited-1",
-      action: "đã sửa nhóm người dùng",
-      time: "15:39 ngày 16/04/2026",
-      tone: "orange",
-      details: [`Tên nhóm: ${groupName}`, "Phân quyền: Chi tiết"]
-    },
-    {
-      id: "group-edited-2",
-      action: "đã sửa nhóm người dùng",
-      time: "17:27 ngày 20/10/2025",
-      tone: "orange",
-      details: [`Tên nhóm: ${groupName}`, "Phân quyền: Chi tiết"]
-    },
-    {
-      id: "group-edited-3",
-      action: "đã sửa nhóm người dùng",
-      time: "17:20 ngày 20/10/2025",
-      tone: "orange",
-      details: [`Tên nhóm: ${groupName}`, "Phân quyền: Chi tiết"]
-    },
-    {
-      id: "group-edited-4",
-      action: "đã sửa nhóm người dùng",
-      time: "09:52 ngày 24/02/2024",
-      tone: "orange",
-      details: [`Tên nhóm: ${groupName}`, "Phân quyền: Chi tiết"]
-    },
-    {
-      id: "group-created",
-      action: "đã tạo mới",
-      time: "09:20 ngày 23/02/2024",
-      tone: "green",
-      details: [`Tên nhóm: ${groupName}`, "Phân quyền: Chi tiết"]
-    }
-  ];
-}
-
-function ActivityTimeline({ activities, avatar }: { activities: ActivityItem[]; avatar: string }) {
-  return (
-    <div className="admin-account-activity-list admin-group-activity-list">
-      {activities.map((activity) => (
-        <article className="admin-account-activity-item admin-group-activity-item" key={activity.id}>
-          <span className={`admin-account-activity-marker is-${activity.tone}`} aria-hidden="true">
-            <MagicWand size={12} weight="duotone" />
-          </span>
-          <section>
-            <header>
-              <h3>
-                <strong>Admin</strong> {activity.action}
-                <ArrowSquareOut size={14} weight="duotone" aria-hidden="true" />
-              </h3>
-              <span className="admin-account-activity-avatar admin-group-activity-avatar" aria-hidden="true">
-                {avatar}
-              </span>
-            </header>
-            <p>
-              <Clock size={13} weight="duotone" aria-hidden="true" />
-              {activity.time}
-            </p>
-            <div>
-              {activity.details.map((detail) => (
-                <span key={detail}>{detail}</span>
-              ))}
-            </div>
-          </section>
-        </article>
-      ))}
-    </div>
-  );
-}
-
-export function UserGroupDetailBoard({
-  data,
-  group
-}: {
-  data: AccountAccessData;
-  group: PermissionGroup;
-}) {
-  const accountCount = activeAccountCount(group, data.accounts);
-  const avatar = adminAvatar(data.accounts);
-  const activities = buildActivities(group.name);
-  const generalFields: DetailField[] = [
-    { label: "Tên nhóm", value: group.name },
-    { label: "Quản trị hệ thống", value: hasGroupSystemPermissions(group.permissionKeys) ? "Có" : "Không" },
-    { label: "Nhóm mặc định", value: "Không" },
-    { label: "Tài khoản hoạt động", value: accountCount }
-  ];
-
-  return (
-    <main className="admin-group-detail-page" aria-label={`Chi tiết nhóm ${group.name}`}>
-      <ApiStatusBanner data={data} />
-
-      <section className="admin-group-detail-tabbar" aria-label="Điều hướng chi tiết nhóm">
-        <nav className="admin-group-detail-tabs" aria-label="Tab chi tiết nhóm">
-          <a className="is-active" href={`/admin/settings/accounts/groups/${encodeURIComponent(group.id)}`}>Chi tiết</a>
-          <a href={`/admin/settings/accounts/groups/${encodeURIComponent(group.id)}?tab=accounts`}>
-            Danh sách tài khoản ({accountCount})
-          </a>
-        </nav>
-
-        <div className="admin-group-detail-actions" aria-label="Tác vụ nhóm">
-          <a className="admin-account-action-button" href={`/admin/settings/accounts/groups/${encodeURIComponent(group.id)}/edit`}>
-            <PencilSimple size={15} weight="duotone" aria-hidden="true" />
-            Sửa
-          </a>
-          <button className="admin-account-action-button" type="button">
-            <FileText size={15} weight="duotone" aria-hidden="true" />
-            Nhân bản
-          </button>
-          <button className="admin-account-action-button" type="button">
-            <FileClock size={15} weight="duotone" aria-hidden="true" />
-            Lịch sử
-          </button>
-          <button className="admin-account-action-button is-disabled" type="button" disabled>
-            <WarningCircle size={15} weight="duotone" aria-hidden="true" />
-            HDSD
-          </button>
-          <button className="admin-account-action-button" type="button">
-            <SlidersHorizontal size={15} weight="duotone" aria-hidden="true" />
-            Tùy chỉnh
-          </button>
-        </div>
-      </section>
-
-      <div className="admin-group-detail-layout">
-        <div className="admin-group-detail-main">
-          <DetailPanel title="Thông tin chung">
-            <FieldGrid fields={generalFields} />
-          </DetailPanel>
-
-          <DetailPanel title="Chi tiết quyền" className="admin-group-detail-permission-panel">
-            <PermissionTable data={data} group={group} />
-          </DetailPanel>
-        </div>
-
-        <aside className="admin-group-detail-side" aria-label="Thông tin bổ sung nhóm">
-          <DetailPanel title="Lịch sử hoạt động" className="admin-account-activity-panel admin-group-activity-panel">
-            <ActivityTimeline activities={activities} avatar={avatar} />
-          </DetailPanel>
-        </aside>
-      </div>
-    </main>
-  );
+  </div>;
 }

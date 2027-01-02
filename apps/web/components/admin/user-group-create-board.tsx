@@ -17,6 +17,7 @@ import {
   scopedOptions,
   type ScopedPermissionColumn
 } from "@/lib/permission-scope-options";
+import css from "@/components/admin/user-group.module.css";
 import { CaretDown } from "@/lib/icons";
 import {
   filterGroupPermissionSectionsByCatalog,
@@ -33,7 +34,7 @@ import {
 
 const initialState: GroupFormState = { ok: false };
 
-type GroupCreateSectionKey = "info" | "permissions";
+const licensePlans: FormSelectOption[] = ["standard", "professional", "enterprise"].map((value) => ({ label: value.toUpperCase(), value }));
 
 type ScopedColumn = ScopedPermissionColumn;
 
@@ -99,10 +100,12 @@ function selectedPermissionItemIdsFromKeys(sections: GroupPermissionSection[], p
   );
 }
 
-export function UserGroupCreateBoard({ data, group }: { data: AccountAccessData; group?: PermissionGroup }) {
+// `copy`: the group comes from "Nhân bản", so its values start a new one.
+export function UserGroupCreateBoard({ data, group, copy = false }: { data: AccountAccessData; group?: PermissionGroup; copy?: boolean }) {
   const router = useRouter();
-  const isEditing = Boolean(group);
-  const action = group ? updatePermissionGroupAction : createPermissionGroupAction;
+  const edited = copy ? undefined : group;
+  const isEditing = Boolean(edited);
+  const action = edited ? updatePermissionGroupAction : createPermissionGroupAction;
   const [state, formAction, isPending] = useActionState(action, initialState);
   const [groupName, setGroupName] = useState(group?.name ?? "");
   const [isSystemPermissionsEnabled, setIsSystemPermissionsEnabled] = useState(() =>
@@ -117,7 +120,7 @@ export function UserGroupCreateBoard({ data, group }: { data: AccountAccessData;
     selectedPermissionItemIdsFromKeys(permissionSections, group?.permissionKeys ?? [])
   );
   const [permissionActionOverrides, setPermissionActionOverrides] = useState<Record<string, string>>({});
-  const [collapsedSections, setCollapsedSections] = useState<Set<GroupCreateSectionKey>>(() => new Set());
+  const [isInfoCollapsed, setIsInfoCollapsed] = useState(false);
   const knownPermissionKeys = useMemo(() => new Set(data.permissions.map((permission) => permission.key)), [data.permissions]);
   const scopablePermissionKeys = useMemo(
     () => new Set(data.permissions.filter((permission) => permission.scopable).map((permission) => permission.key)),
@@ -150,9 +153,9 @@ export function UserGroupCreateBoard({ data, group }: { data: AccountAccessData;
 
   useEffect(() => {
     if (state.ok) {
-      router.push(group ? (groupDetailHref(group.id) as Route) : "/admin/settings/accounts/groups");
+      router.push(edited ? (groupDetailHref(edited.id) as Route) : "/admin/settings/accounts/groups");
     }
-  }, [group, router, state.ok]);
+  }, [edited, router, state.ok]);
 
   function togglePermissionKeys(permissionKeys: string[], checked: boolean) {
     setSelectedPermissionKeys((current) => {
@@ -334,31 +337,10 @@ export function UserGroupCreateBoard({ data, group }: { data: AccountAccessData;
     });
   }
 
-  function isSectionCollapsed(section: GroupCreateSectionKey) {
-    return collapsedSections.has(section);
-  }
-
-  function toggleSection(section: GroupCreateSectionKey) {
-    setCollapsedSections((current) => {
-      const next = new Set(current);
-
-      if (next.has(section)) {
-        next.delete(section);
-      } else {
-        next.add(section);
-      }
-
-      return next;
-    });
-  }
-
-  const isInfoCollapsed = isSectionCollapsed("info");
-  const isPermissionsCollapsed = isSectionCollapsed("permissions");
-
   return (
-    <main className="group-create-page" aria-label={isEditing ? `Sửa nhóm ${group?.name}` : "Tạo mới nhóm"}>
+    <main className="group-create-page" aria-label={isEditing ? `Sửa nhóm ${edited?.name}` : "Tạo mới nhóm"}>
       <form action={formAction} className="group-create-form">
-        {group ? <input name="groupId" type="hidden" value={group.id} /> : null}
+        {edited ? <input name="groupId" type="hidden" value={edited.id} /> : null}
         <input name="description" type="hidden" value={groupName || group?.summary || "Nhóm người dùng"} />
         <input name="roleScope" type="hidden" value="user" />
         {selectedPermissionKeysToSubmit.map((permissionKey) => (
@@ -374,14 +356,14 @@ export function UserGroupCreateBoard({ data, group }: { data: AccountAccessData;
                 type="button"
                 aria-controls="group-create-info-body"
                 aria-expanded={!isInfoCollapsed}
-                onClick={() => toggleSection("info")}
+                onClick={() => setIsInfoCollapsed(!isInfoCollapsed)}
               >
                 <CaretDown size={16} weight="duotone" aria-hidden="true" />
                 <span>Thông tin nhóm</span>
               </button>
             </h2>
           </header>
-          <div className="group-create-info-row" id="group-create-info-body" hidden={isInfoCollapsed}>
+          <div className={`group-create-info-row ${css.fields}`} id="group-create-info-body" hidden={isInfoCollapsed}>
             <label className="group-create-name-field">
               <span className="sr-only">Tên nhóm</span>
               <input
@@ -394,40 +376,29 @@ export function UserGroupCreateBoard({ data, group }: { data: AccountAccessData;
                 autoComplete="off"
               />
             </label>
+            <FormSelect
+              ariaLabel="Nhóm người dùng thuộc loại tài khoản"
+              defaultValue={group?.licensePlan ?? "standard"}
+              menuLabel="Nhóm người dùng thuộc loại tài khoản"
+              name="licensePlan"
+              options={licensePlans}
+              placeholder="Nhóm người dùng thuộc loại tài khoản *"
+              required
+            />
             <FormCheckbox
               checked={isSystemPermissionsEnabled}
               label="Cho phép quản trị hệ thống"
               onChange={(event) => setIsSystemPermissionsEnabled(event.currentTarget.checked)}
             />
-            <FormCheckbox label="Nhóm mặc định" name="isDefaultGroup" />
+            <FormCheckbox defaultChecked={edited?.isDefault} label="Nhóm mặc định" name="isDefaultGroup" />
           </div>
-        </section>
-
-        <section
-          className={isPermissionsCollapsed ? "group-create-section group-create-permissions is-collapsed" : "group-create-section group-create-permissions"}
-          aria-labelledby="group-create-permission-title"
-        >
-          <header className="group-create-section-header">
-            <h2 id="group-create-permission-title">
-              <button
-                className="group-create-section-toggle"
-                type="button"
-                aria-controls="group-create-permission-body"
-                aria-expanded={!isPermissionsCollapsed}
-                onClick={() => toggleSection("permissions")}
-              >
-                <CaretDown size={16} weight="duotone" aria-hidden="true" />
-                <span>Phân quyền</span>
-              </button>
-            </h2>
-          </header>
 
           <div
             className="admin-user-edit-permission-shell group-create-permission-shell"
             id="group-create-permission-body"
             tabIndex={0}
             aria-label="Bảng phân quyền nhóm có thể cuộn ngang"
-            hidden={isPermissionsCollapsed}
+            hidden={isInfoCollapsed}
           >
             <table className="admin-user-edit-permission-table group-create-permission-table">
               <thead>
@@ -514,7 +485,7 @@ export function UserGroupCreateBoard({ data, group }: { data: AccountAccessData;
           <button className="primary-button" disabled={isPending} type="submit">
             {isPending ? "ĐANG XỬ LÝ" : "CẬP NHẬT"}
           </button>
-          <a className="secondary-button" href={group ? groupDetailHref(group.id) : "/admin/settings/accounts/groups"}>
+          <a className="secondary-button" href={edited ? groupDetailHref(edited.id) : "/admin/settings/accounts/groups"}>
             HỦY BỎ
           </a>
         </footer>

@@ -242,6 +242,8 @@ model PermissionGroup {
   // Data scope per scopable permission key; see docs/design/data-scope.md
   permissionScopes Json                  @default("{}")
   status           PermissionGroupStatus @default(active)
+  // "Nhóm mặc định": offered first when an account is activated. At most one group holds it.
+  isDefault        Boolean               @default(false)
   archivedAt       DateTime?
   accounts         UserAccount[]
   positionSettings JobPositionSettings[]

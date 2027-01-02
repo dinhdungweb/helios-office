@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { AccountAdminRole, AccountLifecycleStatus } from "@prisma/client";
+import { AccountAdminRole, AccountLifecycleStatus, LicensePlan } from "@prisma/client";
 import { Type } from "class-transformer";
 import {
   ArrayMaxSize,
@@ -184,6 +184,16 @@ export class CreatePermissionGroupDto {
   @IsOptional()
   @IsObject()
   permissionScopes?: Record<string, string>;
+
+  @ApiPropertyOptional({ enum: LicensePlan, description: "Loại tài khoản of the accounts in this group." })
+  @IsOptional()
+  @IsEnum(LicensePlan)
+  licensePlan?: LicensePlan;
+
+  @ApiPropertyOptional({ description: "Offered first when an account is activated; the previous default group loses the mark." })
+  @IsOptional()
+  @IsBoolean()
+  isDefault?: boolean;
 }
 
 export class UpdatePermissionGroupDto {
@@ -218,6 +228,16 @@ export class UpdatePermissionGroupDto {
   @IsOptional()
   @IsObject()
   permissionScopes?: Record<string, string>;
+
+  @ApiPropertyOptional({ enum: LicensePlan, description: "Loại tài khoản of the accounts in this group." })
+  @IsOptional()
+  @IsEnum(LicensePlan)
+  licensePlan?: LicensePlan;
+
+  @ApiPropertyOptional({ description: "Offered first when an account is activated; the previous default group loses the mark." })
+  @IsOptional()
+  @IsBoolean()
+  isDefault?: boolean;
 }
 
 export class CreatePermissionDefinitionDto {

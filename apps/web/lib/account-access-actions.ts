@@ -18,10 +18,13 @@ import {
   type AccountLifecycleStatus,
   type AccountMutationPayload,
   type AccountRole,
+  type LicensePlan,
   type PermissionGroupMutationPayload,
   type PermissionOverride
 } from "@/lib/account-access-api";
 import { isDataScopeLevel } from "@/lib/data-scope";
+import { loadPermissionGroupHistory } from "@/lib/permission-group-history";
+import type { CategoryHistoryQuery } from "@/lib/personnel-category-types";
 
 export type AccountFormState = {
   ok: boolean;
@@ -159,7 +162,9 @@ function readGroupPayload(formData: FormData): PermissionGroupMutationPayload {
     description: readRequiredString(formData, "description"),
     roleScope: readRequiredString(formData, "roleScope") as AccountRole,
     permissionKeys: readPermissionKeys(formData),
-    permissionScopes: readPermissionScopes(formData)
+    permissionScopes: readPermissionScopes(formData),
+    isDefault: readBoolean(formData, "isDefaultGroup"),
+    licensePlan: readOptionalString(formData, "licensePlan") as LicensePlan | undefined
   };
 }
 
@@ -345,68 +350,24 @@ export async function restorePermissionGroupAction(formData: FormData) {
   revalidatePath("/admin/settings/accounts/groups");
 }
 
-async function mutatePermissionGroups(
-  groupIds: string[],
-  operation: "archive" | "delete"
-): Promise<GroupFormState> {
-  const results = await Promise.allSettled(
-    groupIds.map((groupId) =>
-      operation === "archive"
-        ? archivePermissionGroup(groupId)
-        : deletePermissionGroup(groupId)
-    )
-  );
-  const failed = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
-  const successCount = results.length - failed.length;
-
-  revalidatePath("/admin/settings/accounts");
-  revalidatePath("/admin/settings/accounts/groups");
-
-  if (failed.length > 0) {
-    const reasons = Array.from(
-      new Set(
-        failed.map((result) =>
-          result.reason instanceof Error ? result.reason.message : "Không thể xử lý nhóm đã chọn."
-        )
-      )
-    );
-
-    return {
-      ok: false,
-      error: `${successCount}/${results.length} nhóm đã xử lý. ${reasons.join(" ")}`
-    };
+export async function deletePermissionGroupsAction(groupIds: string[]) {
+  const errors = new Set<string>();
+  let deleted = 0;
+  for (const groupId of groupIds) {
+    try {
+      await deletePermissionGroup(groupId);
+      deleted += 1;
+    } catch (error) {
+      errors.add(error instanceof Error ? error.message : "Không thể xóa nhóm đã chọn.");
+    }
   }
-
-  return {
-    ok: true,
-    message: operation === "archive"
-      ? `Đã đóng ${successCount} nhóm.`
-      : `Đã xóa ${successCount} nhóm.`
-  };
+  if (deleted) {
+    revalidatePath("/admin/settings/accounts");
+    revalidatePath("/admin/settings/accounts/groups");
+  }
+  return { deleted, errors: [...errors] };
 }
 
-export async function bulkArchivePermissionGroupsAction(
-  _state: GroupFormState,
-  formData: FormData
-): Promise<GroupFormState> {
-  const groupIds = formData
-    .getAll("groupIds")
-    .filter((value): value is string => typeof value === "string" && value.length > 0);
-
-  return groupIds.length > 0
-    ? mutatePermissionGroups(groupIds, "archive")
-    : { ok: false, error: "Chưa chọn nhóm cần đóng." };
-}
-
-export async function bulkDeletePermissionGroupsAction(
-  _state: GroupFormState,
-  formData: FormData
-): Promise<GroupFormState> {
-  const groupIds = formData
-    .getAll("groupIds")
-    .filter((value): value is string => typeof value === "string" && value.length > 0);
-
-  return groupIds.length > 0
-    ? mutatePermissionGroups(groupIds, "delete")
-    : { ok: false, error: "Chưa chọn nhóm cần xóa." };
+export async function getPermissionGroupHistoryAction(groupId: string, query: CategoryHistoryQuery) {
+  return loadPermissionGroupHistory(groupId, query);
 }

@@ -25,9 +25,11 @@ export function matches(filters: Criteria, values: Record<string, string>, query
   return !checks.length || (filters.logic === "or" ? checks.some(Boolean) : checks.every(Boolean));
 }
 type Field = { key: string; title: string; options?: string[] };
-export function DaysOffSearch({ fields, q = "", storage }: { fields: Field[]; q?: string; storage: string }) {
+// `target`: the list to search, from a page that has none of its own.
+export function DaysOffSearch({ fields, q = "", storage, target }: { fields: Field[]; q?: string; storage: string; target?: string }) {
   const router = useRouter(),
-    path = usePathname(),
+    current = usePathname(),
+    path = target ?? current,
     params = useSearchParams();
   const [open, setOpen] = useState(false),
     [query, setQuery] = useState(q),
@@ -47,7 +49,7 @@ export function DaysOffSearch({ fields, q = "", storage }: { fields: Field[]; q?
     }
   }
   function apply(bookmark = false) {
-    const p = new URLSearchParams(params);
+    const p = new URLSearchParams(target ? undefined : params);
     p.delete("add");
     p.delete("filter");
     p.delete("q");
@@ -68,8 +70,8 @@ export function DaysOffSearch({ fields, q = "", storage }: { fields: Field[]; q?
   }
   return (
     <>
-      <form role="search" className={"user-top-search " + f.search}>
-        {["year", "month", "tab"].map(
+      <form role="search" action={target} className={"user-top-search " + f.search}>
+        {(target ? [] : ["year", "month", "tab"]).map(
           (k) => params.has(k) && <input key={k} type="hidden" name={k} value={params.get(k) ?? ""} />,
         )}
         <input key={q} type="search" aria-label="Tìm kiếm" placeholder="Tìm kiếm" name="q" defaultValue={q} />

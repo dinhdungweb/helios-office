@@ -70,7 +70,7 @@ type PermissionCatalogItem = {
 
 const internalPermissionGroupIds = new Set(["grp-system-admin"]);
 
-const protectedPermissionGroupIds = new Set(["grp-directors", "grp-employees", "grp-managers"]);
+export const protectedPermissionGroupIds = new Set(["grp-directors", "grp-employees", "grp-managers"]);
 
 @Injectable()
 export class AccountAccessService {
@@ -673,16 +673,21 @@ export class AccountAccessService {
       const id = buildPermissionGroupIdCandidate(baseId, attempt);
 
       try {
-        const group = await this.prisma.permissionGroup.create({
-          data: {
-            id,
-            name: dto.name,
-            description: dto.description,
-            roleScope: "user",
-            permissions: permissionKeys,
-            permissionScopes,
-            status: PermissionGroupStatus.active
-          }
+        const group = await this.prisma.$transaction(async (tx) => {
+          if (dto.isDefault) await this.clearDefaultGroup(tx, id, actorId);
+          return tx.permissionGroup.create({
+            data: {
+              id,
+              name: dto.name,
+              description: dto.description,
+              roleScope: "user",
+              licensePlan: dto.licensePlan,
+              isDefault: dto.isDefault ?? false,
+              permissions: permissionKeys,
+              permissionScopes,
+              status: PermissionGroupStatus.active
+            }
+          });
         });
 
         await this.prisma.auditLog.create({
@@ -703,7 +708,7 @@ export class AccountAccessService {
         }
 
         if (this.isUniqueConstraintOn(error, "name")) {
-          throw new ConflictException(`Permission group "${dto.name}" already exists`);
+          throw new ConflictException(`Tên nhóm "${dto.name}" đã tồn tại.`);
         }
 
         throw error;
@@ -723,7 +728,7 @@ export class AccountAccessService {
     }
 
     if (before.status === PermissionGroupStatus.archived) {
-      throw new ConflictException("Archived permission groups cannot be updated");
+      throw new ConflictException("Nhóm đã đóng, không thể sửa.");
     }
 
     const rawPermissionKeys = dto.permissionKeys;
@@ -739,22 +744,24 @@ export class AccountAccessService {
         )
       : undefined;
 
-    const group = await this.prisma.permissionGroup.update({
-      where: { id },
-      data: {
-        name: dto.name,
-        description: dto.description,
-        roleScope: "user",
-        permissions: permissionKeys,
-        permissionScopes
-      },
-      include: {
-        _count: {
-          select: {
-            accounts: true
-          }
-        }
-      }
+    const group = await this.prisma.$transaction(async (tx) => {
+      if (dto.isDefault) await this.clearDefaultGroup(tx, id, actorId);
+      return tx.permissionGroup.update({
+        where: { id },
+        data: {
+          name: dto.name,
+          description: dto.description,
+          roleScope: "user",
+          licensePlan: dto.licensePlan,
+          isDefault: dto.isDefault,
+          permissions: permissionKeys,
+          permissionScopes
+        },
+        include: { _count: { select: { accounts: true } } }
+      });
+    }).catch((error: unknown) => {
+      if (this.isUniqueConstraintOn(error, "name")) throw new ConflictException(`Tên nhóm "${dto.name}" đã tồn tại.`);
+      throw error;
     });
 
     await this.prisma.auditLog.create({
@@ -900,17 +907,15 @@ export class AccountAccessService {
       throw new ConflictException("Không thể xóa nhóm mặc định.");
     }
 
-    if (before.status !== PermissionGroupStatus.archived) {
-      throw new ConflictException("Hãy đóng nhóm trước khi xóa vĩnh viễn.");
-    }
-
     if (before._count.accounts > 0) {
       throw new ConflictException("Hãy chuyển toàn bộ tài khoản sang nhóm khác trước khi xóa nhóm này.");
     }
 
-    await this.prisma.permissionGroup.delete({
-      where: { id }
-    });
+    // Checked again by the delete itself: an account added meanwhile would silently lose its group.
+    const { count } = await this.prisma.permissionGroup.deleteMany({ where: { id, accounts: { none: {} } } });
+    if (!count) {
+      throw new ConflictException("Hãy chuyển toàn bộ tài khoản sang nhóm khác trước khi xóa nhóm này.");
+    }
 
     await this.prisma.auditLog.create({
       data: {
@@ -924,6 +929,24 @@ export class AccountAccessService {
     });
 
     return { id, deleted: true };
+  }
+
+  // Only one group is "Nhóm mặc định", as on 1Office.
+  private async clearDefaultGroup(tx: Prisma.TransactionClient, exceptId: string, actorId?: string) {
+    for (const before of await tx.permissionGroup.findMany({ where: { isDefault: true, id: { not: exceptId } } })) {
+      const after = await tx.permissionGroup.update({ where: { id: before.id }, data: { isDefault: false } });
+      await tx.auditLog.create({
+        data: {
+          ...this.audit.contextFields(),
+          actorId,
+          action: "permission_group.update",
+          entityType: "PermissionGroup",
+          entityId: before.id,
+          beforeValue: this.toAuditJson(before),
+          afterValue: this.toAuditJson(after)
+        }
+      });
+    }
   }
 
   private resolveAccount(account: AccountWithRelations, permissionCatalog: PermissionCatalogItem[]) {
@@ -1165,10 +1188,12 @@ export class AccountAccessService {
       return false;
     }
 
-    const target = error.meta?.target;
+    // The pg driver adapter reports the columns under meta.driverAdapterError instead of meta.target.
+    const adapter = error.meta?.driverAdapterError as { cause?: { constraint?: { fields?: string[] } } } | undefined;
+    const target = error.meta?.target ?? adapter?.cause?.constraint?.fields;
 
     if (Array.isArray(target)) {
-      return target.includes(field);
+      return target.some((column) => String(column).replaceAll('"', "") === field);
     }
 
     return typeof target === "string" && target.includes(field);

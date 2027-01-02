@@ -1,4 +1,5 @@
-import { dataScopeLevels, type DataScopeLevel } from "@/lib/data-scope";
+import { dataScopeLevels, isDataScopeLevel, type DataScopeLevel } from "@/lib/data-scope";
+import { getGroupPermissionActionKeys, type GroupPermissionActionColumn, type GroupPermissionItem } from "@/lib/user-group-permission-model";
 
 // "Quản lý" / "Xem" dropdown values for scopable permissions in the permission matrices (group and
 // per-account overrides): `${column}_${level}`, e.g. "view_department_tree" (docs/design/data-scope.md).
@@ -44,4 +45,19 @@ export function scopeFromActionValue(column: ScopedPermissionColumn, value: stri
   }
 
   return (dataScopeLevels as readonly string[]).includes(level) ? (level as DataScopeLevel) : null;
+}
+
+const plainLabels: Record<ScopedPermissionColumn, string> = { manage: "Được quản lý", view: "Được xem" };
+type Grants = { permissionKeys: string[]; permissionScopes: Record<string, string> };
+
+// What a group holds in one cell of "Chi tiết quyền", or null when nothing.
+export function groupPermissionCell(item: GroupPermissionItem, column: GroupPermissionActionColumn, grants: Grants, scopable: ReadonlySet<string>) {
+  const keys = getGroupPermissionActionKeys(item, column);
+  const held = keys.filter((key) => grants.permissionKeys.includes(key));
+  if (column === "create") return held.length ? "Tạo mới" : keys.length ? "Không tạo mới" : null;
+  if (!held.length) return null;
+  const scoped = held.filter((key) => scopable.has(key));
+  if (!scoped.length) return plainLabels[column];
+  const stored = scoped.map((key) => grants.permissionScopes[key]).find(isDataScopeLevel);
+  return scopeOptionLabels[column][stored ?? defaultGrantScope];
 }

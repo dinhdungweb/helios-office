@@ -44,12 +44,13 @@ export function PersonnelCategoryHistoryDialog({kind,item,onClose,loadHistory,ch
      {entry.action==="create"?<Plus size={14}/>:entry.action==="delete"?<Trash size={14}/>:<PencilSimple size={14}/>}
     </span>
     <div>
-     <p><strong>{entry.actor??"Hệ thống"}</strong> {verbs[entry.action]??"đã cập nhật"}
+     <p><strong>{entry.actor??"Hệ thống"}</strong> {entry.verb??verbs[entry.action]??"đã cập nhật"}
       {loadHistory && !!entry.details?.length && <button type="button" title="Chi tiết" aria-label="Chi tiết"
        className={detailCss.open} onClick={()=>{setFiltersOpen(false);setDetail(entry);}}><ArrowSquareOut size={14}/></button>}
      </p>
      <time dateTime={entry.createdAt}><Clock size={12}/>{timestamp.format(new Date(entry.createdAt))}</time>
      {entry.changedFields.length>0&&<p className={css.changedFields}>Đổi: {entry.changedFields.join(", ")}</p>}
+     {entry.lines?.map(line=><p key={line} className={css.changedFields}>{line}</p>)}
      {loadHistory && <span className={detailCss.avatar} aria-hidden>{entry.actor?.trim().split(/\s+/).at(-1)?.[0]?.toLocaleUpperCase("vi") || "H"}</span>}
     </div>
    </li>)}</ol>}

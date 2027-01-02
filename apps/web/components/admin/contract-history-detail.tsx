@@ -28,7 +28,7 @@ export function ChangedFieldsDetail({ fields, close }: { fields: SettingDifferen
     return () => element?.close();
   }, []);
   const rows = fields.filter(({ changed }) => changed);
-  return createPortal(<ModalDialog ref={dialog} className={css.detail} data-changes title="Chi tiết thay đổi" onCloseRequest={close} onCancel={event => {
+  return createPortal(<ModalDialog ref={dialog} className={css.detail} data-changes={rows.some(({ before, after }) => `${before}${after}`.includes("\n")) ? "wide" : ""} title="Chi tiết thay đổi" onCloseRequest={close} onCancel={event => {
     event.preventDefault();
     event.stopPropagation();
     close();

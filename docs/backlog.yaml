@@ -241,8 +241,10 @@ modules:
           - "POST /account-access/groups/:id/archive"
           - "POST /account-access/groups/:id/restore"
           - "DELETE /account-access/groups/:id"
+          - "GET /account-access/groups/:id/history"
         ui: /admin/settings/accounts/groups
         status: done
+        note: Danh sách, chi tiết và form theo 1Office Trial (02/01/2027). Chỉ một nhóm giữ dấu Nhóm mặc định; nhóm còn tài khoản và 3 nhóm hệ thống không xóa được; Người tạo, Người sửa và lịch sử đọc từ nhật ký. Không có Đơn giá, Chữ ký số, cột Chi tiết quyền và tab tự tạo như Trial. Trang không còn nút lưu trữ, API archive/restore vẫn giữ
       - id: AU-09
         title: Danh mục quyền CRUD
         api:

@@ -2,18 +2,18 @@
 
 import { useMemo, useState, useTransition, type ReactNode } from "react";
 import type { Route } from "next";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminListFilter, nextSort, type ListSort } from "@/components/admin/admin-list-filter";
 import { ConfigurableRowMenu, type RowMenuConfig } from "@/components/admin/configurable-row-menu";
 import { DepartmentCatalogDialog, DepartmentConfirmDialog } from "@/components/admin/department-catalog-dialog";
 import { ResponsiveToolbarActionMenu, type ResponsiveToolbarAction } from "@/components/admin/responsive-toolbar-action-menu";
 import { usePayrollRowMenu } from "@/components/payroll/payroll-row-menu";
+import { DetailLinks } from "@/components/admin/detail-links";
 import { PersonPicture } from "@/components/admin/person-picture";
 import { Badge } from "@/components/ui/badge";
 import { FormCheckbox } from "@/components/ui/form-controls";
 import type { PageNotice } from "@/components/ui/page-toasts";
-import { ArrowSquareOut, Copy, Export, GearSix, LinkSimple, PencilSimple, Trash } from "@/lib/icons";
+import { ArrowSquareOut, Copy, Export, GearSix, PencilSimple, Trash } from "@/lib/icons";
 import { deleteDepartmentCatalogsAction } from "@/lib/department-tools-actions";
 import type { CatalogKind, DepartmentCatalogItem } from "@/lib/org-chart-api";
 import filterCss from "@/components/admin/admin-list-filter.module.css";
@@ -170,17 +170,5 @@ export function DepartmentCatalogPanel({ kind, items, searching, tabs, say, onEx
     {deleting ? <DepartmentConfirmDialog pending={pending} onClose={() => setDeleting(null)} onConfirm={() => remove(deleting)}>
       {deleting.length > 1 ? `Bạn có chắc muốn xóa ${deleting.length} bản ghi này` : "Bạn có chắc muốn xóa bản ghi này"}
     </DepartmentConfirmDialog> : null}
-  </>;
-}
-
-function DetailLinks({ href, close, say }: { href: Route; close: () => void; say: (tone: PageNotice["tone"], text: string) => void }) {
-  return <>
-    <Link className="org-directory-edit" href={href} onClick={close}><ArrowSquareOut size={16} aria-hidden="true" />Xem chi tiết</Link>
-    <button className="org-directory-edit" type="button" onClick={() => {
-      close();
-      void navigator.clipboard.writeText(new URL(href, window.location.origin).href)
-        .then(() => say("success", "Sao chép đường dẫn thành công."), () => say("error", "Trình duyệt không cho sao chép đường dẫn."));
-    }}><LinkSimple size={16} aria-hidden="true" />Sao chép đường dẫn</button>
-    <a className="org-directory-edit" href={href} target="_blank" rel="noreferrer" onClick={close}><Copy size={16} aria-hidden="true" />Mở tab mới</a>
   </>;
 }

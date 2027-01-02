@@ -2,7 +2,6 @@ import type { Route } from "next";
 import type { ExportSource } from "@/components/user/contract-export-menu";
 
 // HR-09: the fields and history pages of every export of the Phòng ban page.
-const exportsHref = "/admin/settings/org-chart/exports";
 const exportFields = [
   ["code", "Mã", "char"], ["name", "Tiêu đề", "char"], ["management", "Đơn vị quản lý", "enum"], ["createdAt", "Ngày tạo", "date"],
   ["parent", "Phòng ban cha", "department"], ["businessUnit", "Khối nghiệp vụ", "option"], ["departmentType", "Loại phòng ban", "option"],
@@ -14,7 +13,7 @@ const unitExportFields = [
 const typeExportFields = [
   ["name", "Tiêu đề", "char"], ["status", "Trạng thái", "enum"], ["createdBy", "Người tạo", "char"], ["createdAt", "Ngày tạo", "date"], ["updatedBy", "Người sửa", "char"], ["updatedAt", "Ngày sửa", "date"]
 ].map(([key, header, kind]) => ({ key, header, kind }));
-const exportSource = (type: string, title: string, fields: typeof exportFields): ExportSource => ({
+export const exportSource = (type: string, title: string, fields: typeof exportFields, exportsHref = "/admin/settings/org-chart/exports"): ExportSource => ({
   type, label: title.toLocaleLowerCase("vi"), historyLabel: `Lịch sử export ${title}`, historyHref: `${exportsHref}?type=${type}` as Route,
   progressHref: (job) => `${exportsHref}?type=${type}&ids=${encodeURIComponent(job)}` as Route,
   preference: `/api/user-preferences/${type}.export-fields`, allParams: {}, needsIds: false,

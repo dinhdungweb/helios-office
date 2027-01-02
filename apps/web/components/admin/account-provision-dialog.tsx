@@ -24,7 +24,7 @@ function suggestUsername(employee?: AccountProvisionEmployee) {
 }
 
 export function defaultAccountGroupId(groups: PermissionGroup[]) {
-  return groups.find((group) => group.id === "grp-employees")?.id ?? groups.find((group) => group.role === "user")?.id ?? "";
+  return groups.find((group) => group.isDefault)?.id ?? groups.find((group) => group.id === "grp-employees")?.id ?? groups.find((group) => group.role === "user")?.id ?? "";
 }
 
 function DialogForm({ employees, groups, permissions = [], onClose, onSuccess }: AccountProvisionDialogProps & {
