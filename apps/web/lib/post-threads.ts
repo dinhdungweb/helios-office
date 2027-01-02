@@ -1,10 +1,9 @@
-import type { PostComment } from "./post-actions";
-import type { SavedPostEdit } from "./discussion";
+import type { SavedDiscussionEdit, ThreadMessage } from "./discussion";
 
 // The API returns rows oldest first. Only the top-level list runs newest first.
-export function postThreads(comments: PostComment[]) {
+export function postThreads(comments: ThreadMessage[]) {
   const threads = comments.filter(comment => !comment.parentId)
-    .map(root => ({ root, replies: [] as PostComment[] }));
+    .map(root => ({ root, replies: [] as ThreadMessage[] }));
   const roots = new Map(threads.map(thread => [thread.root.id, thread]));
   for (const comment of comments) {
     if (comment.parentId) roots.get(comment.parentId)?.replies.push(comment);
@@ -12,27 +11,42 @@ export function postThreads(comments: PostComment[]) {
   return threads.reverse();
 }
 
-export function postDiscussion(comments: PostComment[]) {
+export function postDiscussion(comments: ThreadMessage[]) {
   const threads = postThreads(comments);
   const count = threads.reduce((total, thread) => total + 1 + thread.replies.length, 0);
   return { comments, threads, count };
 }
 
 export type PostDiscussion = ReturnType<typeof postDiscussion>;
-export type PostDiscussionChange = PostComment[] | SavedPostEdit | null;
+export type PostDiscussionChange = ThreadMessage[] | SavedDiscussionEdit | null;
 
-// Apply only the fields confirmed by the write. Never restore a deleted row
-// or replace a newer edit with an older response.
+// A write response may update content but never the author, permissions or thread.
+function withSavedEdit(row: ThreadMessage, change: SavedDiscussionEdit) {
+  if (row.id !== change.id || (row.updatedAt && Date.parse(row.updatedAt) >= Date.parse(change.updatedAt))) return row;
+  const { body, bodyHtml, attachments, updatedAt, editedAt } = change;
+  return { ...row, body, bodyHtml, attachments, updatedAt, editedAt };
+}
+
+export function recordDiscussion(rows: ThreadMessage[], changes: ReadonlyMap<string, SavedDiscussionEdit | null>) {
+  if (!changes.size) return postDiscussion(rows);
+  const visible = rows.filter(row => changes.get(row.id) !== null && (!row.parentId || changes.get(row.parentId) !== null));
+  return postDiscussion(visible.map(row => {
+    const edit = changes.get(row.id);
+    return edit ? withSavedEdit(row, edit) : row;
+  }));
+}
+
 export function applyDiscussionChange(current: PostDiscussion | undefined, change: PostDiscussionChange) {
   if (!change) return current;
   if (Array.isArray(change)) return postDiscussion(change);
   if (!current) return current;
   const index = current.comments.findIndex(row => row.id === change.id);
   const previous = current.comments[index];
-  if (!previous || (previous.updatedAt && Date.parse(previous.updatedAt) >= Date.parse(change.updatedAt))) return current;
-  const { body, bodyHtml, attachments, updatedAt, editedAt } = change;
+  if (!previous) return current;
+  const saved = withSavedEdit(previous, change);
+  if (saved === previous) return current;
   const comments = current.comments.slice();
-  comments[index] = { ...previous, body, bodyHtml, attachments, updatedAt, editedAt };
+  comments[index] = saved;
   return postDiscussion(comments);
 }
 

@@ -3,13 +3,13 @@
 import {useLayout,LayoutEditor,ConfirmContractDelete} from "./contract-preferences";
 import { Fragment, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
-import { DiscussionComposer, DiscussionList } from "@/components/discussion/discussion";
+import { RecordDiscussion } from "@/components/discussion/record-discussion";
 import { formatDateTime } from "@/lib/request-format";
 import { useRouter } from "next/navigation";
 import { FormDatePicker, FormSelect } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import css from "./contracts.module.css";
-import { commentOnContract, deleteContractScanAction, terminateContractAction, uploadContractScanAction } from "@/lib/contract-actions";
+import { commentOnContract, deleteContractScanAction, readContractDiscussion, terminateContractAction, uploadContractScanAction } from "@/lib/contract-actions";
 import { AppendixTemplates } from "./appendix-templates";
 import type { ContractTemplate } from "@/lib/contract-templates-api";
 import type { ContractFormOptions } from "@/lib/contract-form-options";
@@ -292,14 +292,36 @@ const eventNames:Record<string,string>={
   "contract_appendix.create":"Tạo phụ lục hợp đồng", "contract_appendix.update":"Sửa phụ lục hợp đồng",
   "contract_appendix.terminate":"Thanh lý phụ lục hợp đồng", "contract_appendix.render":"Xuất biểu mẫu phụ lục",
   "contract_appendix.comment":"Thảo luận",
+  "contract_appendix.comment.reply":"Trả lời bình luận", "contract.comment.reply":"Trả lời bình luận",
+  "contract_appendix.comment.edit":"Sửa bình luận", "contract.comment.edit":"Sửa bình luận",
+  "contract_appendix.comment.delete":"Xóa bình luận", "contract.comment.delete":"Xóa bình luận",
   "contract.create":"Tạo hợp đồng", "contract.update":"Sửa hợp đồng", "contract.renew":"Gia hạn hợp đồng",
   "contract.import":"Import hợp đồng","contract.terminate":"Thanh lý hợp đồng","contract.comment":"Thảo luận"
 };
 
 export function ContractDiscussion({
-  id, code, employee, comments = [], history = [], appendix = false
+  id, code, employee, comments, history, appendix = false
 }: Pick<ContractDetail, "id" | "code" | "employee" | "comments" | "history"> & { appendix?: boolean }) {
   const [tab, setTab] = useState("comments");
+  type Activity = Awaited<ReturnType<typeof readContractDiscussion>>;
+  const [snapshot, setSnapshot] = useState<{ source: typeof comments; activity: NonNullable<Activity> } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const sequence = useRef(0);
+  const current = snapshot && snapshot.source === comments ? snapshot.activity : { comments: comments ?? [], history: history ?? [] };
+  function apply(request: number, activity: Activity) {
+    if (request !== sequence.current) return;
+    setFailed(!activity);
+    if (activity) setSnapshot({ source: comments, activity });
+  }
+  function reload() {
+    const request = ++sequence.current;
+    void readContractDiscussion(id, appendix).then(result => apply(request, result)).catch(() => apply(request, null));
+  }
+  async function send(html?: string, files?: FormData, parentId?: string) {
+    const result = await commentOnContract(id, "", appendix, html, files, parentId);
+    if (result.ok) apply(++sequence.current, result.activity);
+    return result;
+  }
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     const show = (event: Event) => {
@@ -310,7 +332,7 @@ export function ContractDiscussion({
     window.addEventListener("contract-history", show);
     return () => window.removeEventListener("contract-history", show);
   }, [id]);
-  const messages = comments.map(({ authorName, createdAt, ...entry }) => ({
+  const messages = current.comments.map(({ authorName, createdAt, ...entry }) => ({
     ...entry, at: createdAt, author: { fullName: authorName }
   }));
   return (
@@ -320,16 +342,17 @@ export function ContractDiscussion({
           <Tabs.Trigger value="comments">Thảo luận</Tabs.Trigger>
           <Tabs.Trigger value="history">Lịch sử hoạt động</Tabs.Trigger>
         </Tabs.List>
+        {failed && <p role="alert">Đã lưu thay đổi. Chưa tải được thảo luận mới.{" "}
+          <button type="button" onClick={reload}>Tải lại</button>
+        </p>}
         <Tabs.Content forceMount value="comments" className={css.discussionBody}>
-          <div className={css.discussionLog} aria-live="polite">
-            <DiscussionList comments={messages} />
-          </div>
-          <DiscussionComposer key={id} keywords={{ [appendix ? "Mã phụ lục" : "Mã HĐ"]: code ?? "", "Tên nhân sự": employee.fullName }}
-            onSend={(html, uploads) => commentOnContract(id, "", appendix, html, uploads)} />
+          <RecordDiscussion key={id} channel={appendix ? "contract-appendices" : "contracts"}
+            recordId={id} comments={messages} canComment logClassName={css.discussionLog} onSend={send} onChange={reload}
+            keywords={{ [appendix ? "Mã phụ lục" : "Mã HĐ"]: code ?? "", "Tên nhân sự": employee.fullName }} />
         </Tabs.Content>
         <Tabs.Content value="history" className={css.discussionLog}>
-          {!history.length && <p>Chưa có hoạt động</p>}
-          {history.map(row => (
+          {!current.history.length && <p>Chưa có hoạt động</p>}
+          {current.history.map(row => (
             <article key={row.id}>
               <strong>{row.authorName}</strong> <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time>
               <div>{eventNames[row.action] ?? "Cập nhật hợp đồng"}</div>

@@ -1,11 +1,13 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Patch, Post, Put, Query, UseGuards, UploadedFile, UploadedFiles, UseInterceptors } from "@nestjs/common";
+import { MAX_COMMENT_FILES } from "../../common/discussion/comment-content";
+import { EditRecordCommentDto, RequiredVersionDto, ThreadCommentDto } from "../../common/discussion/thread.dto";
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, Put, Query, UseGuards, UploadedFile, UploadedFiles, UseInterceptors } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import { RequestAttachmentPolicy } from "./request-attachment.policy";
 import { ApiConsumes, ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import type { AuthenticatedUser } from "../auth/auth.types";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
-import { CommentDto, CommentUploads } from "../../common/discussion/comment.dto";
+import { CommentUploads } from "../../common/discussion/comment.dto";
 import { CreateOnBehalfDto, CreateRequestDto, FinalRequestDecisionDto, ReasonDto, RequestFollowersDto, RequestLabelsDto, RequestListQueryDto, SubmitOnBehalfDto, UpdateRequestDto } from "./requests.dto";
 import { RequestsService } from "./requests.service";
 
@@ -126,9 +128,22 @@ export class RequestsController {
   }
 
   @Post(":id/comments")
-  @CommentUploads()
+  @CommentUploads(1)
   @ApiOkResponse({ description: "Comment on a request (LV-07)." })
-  addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: CommentDto, @UploadedFiles() files?: Express.Multer.File[]) {
-    return this.requests.addComment(user, id, dto.body ?? "", dto.bodyHtml, files);
+  addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: ThreadCommentDto, @UploadedFiles() files?: Express.Multer.File[]) {
+    return this.requests.addComment(user, id, dto.body ?? "", dto.bodyHtml, files, dto.parentId);
+  }
+
+  @Patch(":id/comments/:commentId")
+  @CommentUploads(1 + MAX_COMMENT_FILES)
+  editComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Param("commentId") commentId: string,
+    @Body() dto: EditRecordCommentDto, @UploadedFiles() files?: Express.Multer.File[]) {
+    return this.requests.changeComment(user, id, commentId, dto.updatedAt, dto, files);
+  }
+
+  @Delete(":id/comments/:commentId")
+  deleteComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Param("commentId") commentId: string,
+    @Query() dto: RequiredVersionDto) {
+    return this.requests.changeComment(user, id, commentId, dto.updatedAt);
   }
 }

@@ -49,7 +49,11 @@ function setup(options: { grants?: string[]; request?: Record<string, unknown> }
       updateMany: jest.fn().mockResolvedValue({ count: 1 })
     },
     requestFollower: { createMany: jest.fn(), deleteMany: jest.fn() },
-    requestComment: { create: jest.fn(({ data }) => data), findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
+    requestComment: {
+      create: jest.fn(({ data }) => ({ ...data, createdAt: new Date(), updatedAt: new Date() })),
+      findUnique: jest.fn(), findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 })
+    },
     storedFile: { create: jest.fn(), update: jest.fn(), updateMany: jest.fn().mockResolvedValue({ count: 1 }), findMany: jest.fn().mockResolvedValue([]) },
     employee: { count: jest.fn(async ({ where }) => where.id.in.length), findMany: jest.fn().mockResolvedValue([]) },
     approvalAction: { create: jest.fn(), count: jest.fn().mockResolvedValue(0) },
@@ -474,6 +478,65 @@ describe("LV-38 general request settings", () => {
 });
 
 describe("LV-07 · request discussion", () => {
+  it("keeps replies on the same request and resolves a reply to the original thread", async () => {
+    const { service, tx } = setup({ request: { status: "pending" } });
+    tx.requestComment.findFirst.mockResolvedValue({ id: "child", parentId: "root" });
+    const saved = await service.addComment(user("staff"), "req-1", "Đồng ý", undefined, [], "child");
+    expect(saved).toMatchObject({ parentId: "root", authorId: "staff", requestId: "req-1" });
+    expect(tx.requestComment.findFirst).toHaveBeenCalledTimes(2);
+    expect(tx.requestComment.findFirst.mock.calls[1][0].where).toMatchObject({ id: "child", requestId: "req-1", deletedAt: null });
+    expect(tx.auditLog.create.mock.calls[0][0].data).toMatchObject({
+      action: "request.comment.reply", afterValue: { parentId: "root", repliedToId: "child" }
+    });
+    tx.requestComment.findFirst.mockResolvedValue(null);
+    await expect(service.addComment(user("staff"), "req-1", "reply", undefined, [], "foreign")).rejects.toThrow(NotFoundException);
+    expect(tx.requestComment.create).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([-1, 0, 1])("enforces the configured deadline on reads and writes at offset %i ms", async offset => {
+    const { service, tx } = setup({ request: { status: "pending" } });
+    const at = new Date("2027-01-02T00:00:00.000Z");
+    const row = { id: "mine", authorId: "staff", createdAt: at, updatedAt: at };
+    tx.requestComment.findFirst.mockResolvedValue(row);
+    tx.requestComment.findMany.mockResolvedValue([row]);
+    tx.adminSetting.findUnique.mockResolvedValue({ payload: { commentEditLimitHours: 2 } });
+    const clock = jest.spyOn(Date, "now").mockReturnValue(at.getTime() + 7200000 + offset);
+    try {
+      const [comment] = await service.comments(user("staff"), "req-1");
+      expect(comment).toMatchObject({ canEdit: offset < 0, canDelete: offset < 0 });
+      const updatedAt = at.toISOString();
+      const write = service.changeComment(user("staff"), "req-1", "mine", updatedAt,
+        { updatedAt, bodyHtml: "<i>Mới</i><script>bad()</script>" });
+      if (offset < 0) {
+        await expect(write).resolves.toMatchObject({ id: "mine", recordId: "req-1", bodyHtml: "<i>Mới</i>", editedAt: expect.any(Date) });
+        expect(tx.auditLog.create.mock.calls[0][0].data.action).toBe("request.comment.edit");
+      } else {
+        await expect(write).rejects.toThrow(ForbiddenException);
+        expect(tx.requestComment.updateMany).not.toHaveBeenCalled();
+      }
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("refuses a different author, a stale version and an approval that closes discussion while writing", async () => {
+    const { service, tx } = setup({ request: { status: "pending" } });
+    const at = new Date();
+    const version = at.toISOString();
+    const row = { id: "comment", authorId: "staff", createdAt: at, updatedAt: at };
+    tx.requestComment.findFirst.mockResolvedValueOnce({ ...row, authorId: "other" }).mockResolvedValue(row);
+    await expect(service.changeComment(user("staff"), "req-1", row.id, version)).rejects.toThrow(ForbiddenException);
+    await expect(service.changeComment(user("staff"), "req-1", row.id, new Date(0).toISOString())).rejects.toThrow(ConflictException);
+    tx.request.findUnique.mockResolvedValueOnce(stored({ status: "pending" })).mockResolvedValue(stored({
+      status: "approved", workflowVersion: { settings: { allowDiscussionAfterApproved: false } }
+    }));
+    await expect(service.changeComment(user("staff"), "req-1", row.id, version)).rejects.toThrow(ForbiddenException);
+    await expect(service.changeComment(user("staff"), "req-1", row.id, version,
+      { updatedAt: version, body: "blocked" })).rejects.toThrow(ForbiddenException);
+    expect(tx.requestComment.updateMany).not.toHaveBeenCalled();
+    expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+
   const upload = { originalname: "ảnh.png", size: 3, mimetype: "image/png", buffer: Buffer.from("png") } as Express.Multer.File;
 
   it("keeps legacy comments literal and derives text from safe, formatted markup", async () => {

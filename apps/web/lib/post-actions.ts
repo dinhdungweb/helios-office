@@ -2,7 +2,7 @@
 
 import { getApiBaseUrl } from "./api-base";
 import { getSessionAccessToken } from "./auth-session";
-import type { DiscussionMessage } from "./discussion";
+import type { ThreadMessage } from "./discussion";
 import { sendDiscussion } from "./discussion-api";
 
 export type CompanyPost = {
@@ -15,15 +15,7 @@ export type CompanyPost = {
   comments: number;
 };
 
-export type PostComment = DiscussionMessage & {
-  parentId: string | null;
-  author: (NonNullable<DiscussionMessage["author"]> & { department?: string }) | null;
-  updatedAt?: string;
-  editedAt?: string | null;
-  editableUntil?: string | null;
-  canEdit: boolean;
-  canDelete: boolean;
-};
+export type PostComment = ThreadMessage;
 
 async function read<T>(path: string): Promise<T[] | null> {
   const token = await getSessionAccessToken();

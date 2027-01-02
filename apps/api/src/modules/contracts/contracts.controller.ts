@@ -1,3 +1,5 @@
+import { MAX_COMMENT_FILES } from "../../common/discussion/comment-content";
+import { EditRecordCommentDto, RequiredVersionDto } from "../../common/discussion/thread.dto";
 import { CommentUploads } from "../../common/discussion/comment.dto";
 import { WidgetQuery, InsuranceEntry } from "./contract-statistics";
 import { EMPLOYEE_MANAGE_KEYS } from "../employees/employee-permissions";
@@ -140,10 +142,23 @@ export class ContractsController {
   }
 
   @Post(":id/comments")
-  @CommentUploads()
+  @CommentUploads(1)
   addComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() input: ContractCommentDto,
     @UploadedFiles() files?: Express.Multer.File[]) {
-    return this.contracts.addComment(user, id, input.body ?? "", input.bodyHtml, files);
+    return this.contracts.addComment(user, id, input.body ?? "", input.bodyHtml, files, input.parentId);
+  }
+
+  @Patch(":id/comments/:commentId")
+  @CommentUploads(1 + MAX_COMMENT_FILES)
+  editComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Param("commentId") commentId: string,
+    @Body() dto: EditRecordCommentDto, @UploadedFiles() files?: Express.Multer.File[]) {
+    return this.contracts.changeComment(user, id, false, commentId, dto.updatedAt, dto, files);
+  }
+
+  @Delete(":id/comments/:commentId")
+  deleteComment(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Param("commentId") commentId: string,
+    @Query() dto: RequiredVersionDto) {
+    return this.contracts.changeComment(user, id, false, commentId, dto.updatedAt);
   }
 
   @Delete(":id")

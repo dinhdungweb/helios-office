@@ -329,10 +329,10 @@
   border-bottom: 2px solid currentColor;
 }
 .discussionBody[data-state="inactive"] { display: none; }
-.discussionLog {
+.discussionLog { padding-block: var(--space-8); }
+.discussionLog[role="tabpanel"] {
   max-height: min(390px, 52dvh);
   overflow: auto;
-  padding-block: var(--space-8);
 }
 .discussionLog > p {
   margin: 0;

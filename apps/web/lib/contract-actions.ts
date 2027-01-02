@@ -2,6 +2,7 @@
 
 import { sendDiscussion } from "@/lib/discussion-api";
 import { revalidatePath } from "next/cache";
+import { getAppendixActivity, getPersonnelContractDetailData } from "@/lib/personnel-contract-directory-api";
 import { getApiBaseUrl } from "@/lib/api-base";
 import { getSessionAccessToken } from "@/lib/auth-session";
 import type { TerminationReason } from "@/lib/contracts";
@@ -193,10 +194,25 @@ export async function deleteContractTypesAction(ids: string[]): Promise<Result> 
   return { ok: true };
 }
 
-export async function commentOnContract(id: string, body: string, appendix = false, html?: string, uploads?: FormData) {
-  const result = await sendDiscussion(appendix ? "contract-appendices" : "contracts", id, body, html, uploads);
-  if (result.ok) revalidatePath(appendix ? "/apps/personnel-contract-appendix/view" : "/apps/personnel-contract-contract/view");
-  return result;
+export async function commentOnContract(id: string, body: string, appendix = false, html?: string, uploads?: FormData, parentId?: string) {
+  const result = await sendDiscussion(appendix ? "contract-appendices" : "contracts", id, body, html, uploads,
+    parentId === undefined ? undefined : { type: "reply", parentId });
+  if (!result.ok) return result;
+  // The preview can be nested in a directory or warning page. Only return its
+  // authorized discussion and history, never the rest of the contract.
+  const activity = await readContractDiscussion(id, appendix);
+  return { ...result, activity };
+}
+
+export async function readContractDiscussion(id: string, appendix: boolean) {
+  if (typeof id !== "string" || !ID.test(id) || typeof appendix !== "boolean") return null;
+  try {
+    const data = appendix ? await getAppendixActivity(id) : (await getPersonnelContractDetailData(id)).contract;
+    if (data) return { comments: data.comments ?? [], history: data.history ?? [] };
+  } catch {
+    // A failed read must not trigger a second submission of the saved comment.
+  }
+  return null;
 }
 
 export async function deleteContractAction(id: string, updatedAt: string): Promise<Result> {

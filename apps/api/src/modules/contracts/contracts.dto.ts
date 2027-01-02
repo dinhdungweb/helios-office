@@ -59,6 +59,7 @@ class ContractSalaryProfileDto extends OmitType(CreateSalaryProfileDto, ["lines"
 }
 
 export class ContractCommentDto {
+  @ApiPropertyOptional() @IsOptional() @IsString() @Matches(/^[\w-]+$/) @MaxLength(128) parentId?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @Matches(/\S/) @MaxLength(4000) body?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(50000) bodyHtml?: string;
 }

@@ -3,10 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChatCircleText, Paperclip, PaperPlaneTilt, Smiley, X } from "@/lib/icons";
-import { formatDateTime } from "@/lib/request-format";
-import type { DiscussionContent, DiscussionMessage } from "@/lib/discussion";
+import type { DiscussionContent } from "@/lib/discussion";
 import { ContractDescriptionEditor } from "@/components/user/appendix-description";
-import { RequestPersonAvatar } from "@/components/user/request-person-avatar";
 import css from "./discussion.module.css";
 
 const emojiGroups = [
@@ -193,21 +191,9 @@ export function DiscussionBody({ message: { body, bodyHtml, attachments } }: { m
   </>;
 }
 
-export function DiscussionList({ comments }: { comments: DiscussionMessage[] }) {
-  if (!comments.length) return (
+export function DiscussionList({ children, className }: { children: React.ReactNode[]; className: string }) {
+  if (!children.length) return (
     <div className={css.empty}><ChatCircleText size={32} aria-hidden="true" />Không có thảo luận nào</div>
   );
-  return (
-    <ol className={css.comments} aria-label="Danh sách thảo luận">
-      {comments.map(comment => (
-        <li key={comment.id}>
-          <RequestPersonAvatar person={comment.author} />
-          <div>
-            <strong>{comment.author?.fullName ?? "Nhân viên"}</strong> <time dateTime={comment.at}>{formatDateTime(comment.at)}</time>
-            <DiscussionBody message={comment} />
-          </div>
-        </li>
-      ))}
-    </ol>
-  );
+  return <ol className={className} aria-label="Danh sách thảo luận">{children}</ol>;
 }

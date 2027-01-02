@@ -3,7 +3,7 @@
 import * as Tabs from "@radix-ui/react-tabs";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { DiscussionComposer, DiscussionList } from "@/components/discussion/discussion";
+import { RecordDiscussion } from "@/components/discussion/record-discussion";
 import { commentRequestAction, readRequestRelationsAction } from "@/lib/request-actions";
 import type { RequestDetail, RequestRelatedItem, TimelineEntry } from "@/lib/request-format";
 import { CollapseButton } from "./collapse-button";
@@ -46,13 +46,13 @@ export function RequestDiscussion({ request, timeline }: { request: RequestDetai
           <CollapseButton label="Thảo luận" />
         </header>
         <Tabs.Content value="comments" forceMount className={css.content}>
-          <DiscussionList comments={comments} />
-          {request.permissions.canComment && (
-            <DiscussionComposer key={request.id}
-              keywords={{ "Mã đơn": request.code, "Người làm đơn": request.requester.fullName }}
-              onSend={(html, uploads) => commentRequestAction(request.id, "", html, uploads)}
-            />
-          )}
+          <RecordDiscussion key={request.id} channel="requests" recordId={request.id}
+            comments={comments.map(({ author, ...entry }) => ({
+              ...entry, author: author && { ...author, department: author.department?.name }
+            }))}
+            canComment={request.permissions.canComment}
+            onSend={(html, files, parentId) => commentRequestAction(request.id, "", html, files, parentId)}
+            keywords={{ "Mã đơn": request.code, "Người làm đơn": request.requester.fullName }} />
         </Tabs.Content>
         <Tabs.Content value="related" className={css.content}>
           <RelatedRequests ids={ids} />
