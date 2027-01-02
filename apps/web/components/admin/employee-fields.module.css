@@ -6,7 +6,7 @@
 .nav a{padding:var(--space-6) var(--space-8);color:var(--color-text-primary);text-decoration:none;border-radius:var(--radius-xs)}
 .nav a svg{display:none}
 .nav a[aria-current=page]{color:var(--color-accent-primary);background:var(--color-primary-soft)}
-.catalog{background:var(--color-surface-muted);min-height:calc(100vh - 62px)}
+.catalog{background:var(--color-surface-muted);min-height:calc(100vh - 62px - var(--mobile-nav-offset, 0px))}
 .tableScroll{max-width:100%;overflow:auto;overscroll-behavior-x:contain}
 .fieldsTable{border-collapse:collapse;width:100%;min-width:1000px}
 .fieldsTable th,.fieldsTable td{padding:var(--space-7) var(--space-8);text-align:left;white-space:nowrap;border-bottom:1px solid var(--color-border-subtle);font-size:var(--font-size-md);font-weight:400}
@@ -75,7 +75,7 @@
 @media(max-width:760px){.body{padding-right:var(--space-8)}.profileGrid{grid-template-columns:minmax(0,1fr)}.optionHead{display:none}.optionRow{grid-template-columns:1fr 1fr 34px}.optionRow input:nth-child(3){grid-column:1/3;grid-row:2}.optionRow button{grid-column:3;grid-row:1}.checkRow{grid-template-columns:1fr}}
 
 /* Trial customizer: centered 1176px catalog below the 60px app header. */
-.catalog{background:var(--color-app-background);padding:16px max(16px,calc((100% - 1176px)/2));min-height:calc(100dvh - 60px)}
+.catalog{background:var(--color-app-background);padding:16px max(16px,calc((100% - 1176px)/2));min-height:calc(100dvh - 60px - var(--mobile-nav-offset, 0px))}
 .fieldsTable{min-width:1176px;background:var(--color-surface-muted)}
 .fieldsTable th{height:44px;background:var(--color-surface-muted);font-size:12px}
 .fieldsTable td{height:54px;padding-block:12px}

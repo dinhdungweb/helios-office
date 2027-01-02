@@ -1,7 +1,7 @@
 .page {
   color: var(--color-text-primary);
   background: var(--color-app-background);
-  min-height: calc(100dvh - 62px);
+  min-height: calc(100dvh - 62px - var(--mobile-nav-offset, 0px));
   min-width: 0;
 }
 .toolbar {
@@ -584,7 +584,7 @@
   outline-offset: 2px;
 }
 .importShell {
-  min-height: calc(100dvh - 62px);
+  min-height: calc(100dvh - 62px - var(--mobile-nav-offset, 0px));
   background: var(--color-app-background);
   display: flex;
   flex-direction: column;

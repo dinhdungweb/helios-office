@@ -1,5 +1,5 @@
 .page { padding: 16px; min-width: 0; background: var(--color-app-background); }
-.form { min-height: calc(100dvh - 110px); background: var(--color-surface-muted); padding: 24px 16px 80px; }
+.form { min-height: calc(100dvh - 110px - var(--mobile-nav-offset, 0px)); background: var(--color-surface-muted); padding: 24px 16px 80px; }
 .section { margin-bottom: 28px; }
 .section > summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; color: var(--color-accent-primary); font-size: 14px; font-weight: 600; margin-bottom: 16px; }
 .section > summary::-webkit-details-marker { display: none; }

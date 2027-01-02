@@ -1,5 +1,5 @@
 .page {
-  min-height: calc(100dvh - 64px);
+  min-height: calc(100dvh - 64px - var(--mobile-nav-offset, 0px));
   background: var(--color-surface-muted);
 }
 
@@ -85,7 +85,7 @@
 .fieldImportBody {
   display: grid;
   gap: var(--space-6);
-  min-height: calc(100dvh - 195px);
+  min-height: calc(100dvh - 195px - var(--mobile-nav-offset, 0px));
   align-content: start;
   justify-items: start;
   padding: var(--space-8);

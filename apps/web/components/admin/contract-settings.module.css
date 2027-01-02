@@ -7,7 +7,7 @@
 
 /* Keep the title aligned with the 1000px panel. On narrow screens its
    leading space and text yield to the search and quick actions first. */
-:global(.personnel-settings-main):has(> .contract) { min-height: calc(100dvh - 60px); }
+:global(.personnel-settings-main):has(> .contract) { min-height: calc(100dvh - 60px - var(--mobile-nav-offset, 0px)); }
 :global(.personnel-settings-workspace):has(.contract) :global(.personnel-settings-topbar) {
   display: flex;
   min-height: 60px;

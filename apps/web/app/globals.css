@@ -97,7 +97,7 @@
 .approval-workflow-card,
 .approval-workflow-create-card {
   min-width: 0;
-  min-height: calc(100dvh - 184px);
+  min-height: calc(100dvh - 184px - var(--mobile-nav-offset, 0px));
   overflow: hidden;
   background: var(--color-surface-muted);
   border-radius: var(--radius-md);
@@ -270,7 +270,7 @@
 .approval-workflow-form {
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 184px);
+  min-height: calc(100dvh - 184px - var(--mobile-nav-offset, 0px));
 }
 
 .approval-workflow-form-tabs {
@@ -2226,7 +2226,7 @@
   .approval-workflow-card,
   .approval-workflow-create-card,
   .approval-workflow-form {
-    min-height: calc(100dvh - 144px);
+    min-height: calc(100dvh - 144px - var(--mobile-nav-offset, 0px));
     border-radius: 0;
   }
 
@@ -2518,7 +2518,7 @@
 }
 
 .system-settings-main {
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   padding: var(--space-8) var(--space-8) 0;
 }
 
@@ -2534,7 +2534,7 @@
 }
 
 .system-settings-form.is-short {
-  min-height: calc(100vh - 78px);
+  min-height: calc(100vh - 78px - var(--mobile-nav-offset, 0px));
   grid-template-rows: auto 1fr auto;
 }
 
@@ -2800,7 +2800,7 @@
   }
 
   .system-settings-form.is-short {
-    min-height: calc(100dvh - 74px);
+    min-height: calc(100dvh - 74px - var(--mobile-nav-offset, 0px));
   }
 
   .system-settings-row {
@@ -3151,7 +3151,7 @@
 }
 
 .personnel-settings-main {
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   padding: var(--space-8);
   background: var(--color-app-background);
 }
@@ -3197,7 +3197,7 @@
 }
 
 .personnel-title-catalog-panel {
-  min-height: calc(100vh - 94px);
+  min-height: calc(100vh - 94px - var(--mobile-nav-offset, 0px));
 }
 
 .personnel-title-catalog-header {
@@ -3839,7 +3839,7 @@
     box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    min-height: calc(100dvh - 62px);
+    min-height: calc(100dvh - 62px - var(--mobile-nav-offset, 0px));
     padding: var(--space-7);
   }
 
@@ -3987,7 +3987,7 @@
 }
 
 .admin-settings-center-page {
-  min-height: calc(100vh - 57px);
+  min-height: calc(100vh - 57px - var(--mobile-nav-offset, 0px));
   padding: 56px 24px 96px;
   background: var(--color-app-background);
 }
@@ -5266,7 +5266,7 @@
   }
 
   .admin-user-list-page {
-    min-height: calc(100vh - 62px);
+    min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
     padding: 0 0 142px;
   }
 
@@ -5421,7 +5421,7 @@
   gap: 0;
   box-sizing: border-box;
   width: 100%;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -6806,7 +6806,7 @@
 }
 
 .personnel-contract-detail-page {
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   background: var(--color-app-background);
 }
 
@@ -7626,7 +7626,7 @@
 
 .admin-account-detail-page {
   box-sizing: border-box;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   background: var(--color-app-background);
 }
 
@@ -8918,7 +8918,7 @@
 
 .admin-user-edit-page {
   box-sizing: border-box;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   padding: 20px var(--space-8) 74px;
   background: var(--color-app-background);
 }
@@ -9273,7 +9273,7 @@
 
 .group-create-page {
   box-sizing: border-box;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   padding: 20px var(--space-8) 74px;
   background: var(--color-app-background);
 }
@@ -9558,7 +9558,7 @@
 
 .currency-create-page {
   box-sizing: border-box;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   padding: 24px var(--space-8) 76px;
   background: var(--color-app-background);
 }
@@ -9574,7 +9574,7 @@
   align-content: start;
   gap: 30px;
   width: 100%;
-  min-height: calc(100vh - 162px);
+  min-height: calc(100vh - 162px - var(--mobile-nav-offset, 0px));
   padding: var(--space-8);
   background: var(--color-surface-muted);
 }
@@ -12189,7 +12189,7 @@
 .personnel-profile-create-page {
   display: grid;
   align-content: start;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   padding: 0 var(--space-8) 74px;
   overflow: auto;
   background: var(--color-app-background);
@@ -18725,7 +18725,7 @@ small {
 .leave-create-page {
   --request-page-inset: var(--space-8);
   --request-action-height: 58px;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   padding: var(--request-page-inset) var(--request-page-inset) var(--request-action-height);
   background: var(--color-info-soft);
 }
@@ -18735,7 +18735,7 @@ small {
   gap: var(--space-8);
   align-content: start;
   width: 100%;
-  min-height: calc(100dvh - 62px - var(--request-page-inset) - var(--request-action-height));
+  min-height: calc(100dvh - 62px - var(--request-page-inset) - var(--request-action-height) - var(--mobile-nav-offset, 0px));
   padding: var(--space-8);
   background: var(--color-surface-muted);
 }
@@ -20579,7 +20579,7 @@ small {
 }
 
 .requests-board-page {
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   background: var(--color-info-soft);
 }
 
@@ -20779,7 +20779,7 @@ small {
 }
 
 .request-detail-page {
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   background: var(--color-info-soft);
 }
 
@@ -21107,7 +21107,7 @@ small {
 }
 
 .request-workflow {
-  min-height: calc(100vh - 166px);
+  min-height: calc(100vh - 166px - var(--mobile-nav-offset, 0px));
   margin: var(--space-8);
   overflow: hidden;
   background: var(--color-surface-muted);
@@ -21516,7 +21516,7 @@ small {
 }
 
 .employee-profile-page {
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   background: var(--color-app-background);
 }
 
@@ -24884,7 +24884,7 @@ small {
   }
 
   .leave-create-form {
-    min-height: calc(100vh - 216px);
+    min-height: calc(100vh - 216px - var(--mobile-nav-offset, 0px));
     padding: var(--space-7);
   }
 
@@ -25304,7 +25304,7 @@ small {
 
 .admin-group-detail-page {
   box-sizing: border-box;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100vh - 62px - var(--mobile-nav-offset, 0px));
   background: var(--color-app-background);
 }
 

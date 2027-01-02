@@ -3,7 +3,7 @@
 :global(.user-shell):has(.sidebar){grid-template-columns:88px minmax(0,1fr)}
 .sidebar a{display:grid;justify-items:center;gap:var(--space-3);width:72px;padding:var(--space-5) 0;border-radius:var(--radius-sm);color:var(--color-text-secondary);text-decoration:none;font-size:var(--font-size-xs)}
 .sidebar a[aria-current=page]{color:var(--color-accent-primary);background:var(--color-primary-soft)}
-.page{background:var(--color-surface-strong);min-height:calc(100vh - 62px);display:flex;flex-direction:column}
+.page{background:var(--color-surface-strong);min-height:calc(100vh - 62px - var(--mobile-nav-offset, 0px));display:flex;flex-direction:column}
 .tabs{display:flex;align-items:center;gap:var(--space-8);padding:0 var(--space-8);height:48px;background:var(--color-surface-muted);border-bottom:1px solid var(--color-border-subtle)}
 .tabs a,.tabs button{height:48px;display:flex;align-items:center;border:0;border-bottom:2px solid transparent;background:none;color:var(--color-text-primary);text-decoration:none;font:inherit;cursor:pointer;padding:0}
 .tabs [aria-current=page],.tabs [aria-selected=true]{color:var(--color-accent-primary);border-bottom-color:var(--color-accent-primary);font-weight:var(--font-weight-strong)}

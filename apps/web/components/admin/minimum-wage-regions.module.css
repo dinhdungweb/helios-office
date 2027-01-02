@@ -1,9 +1,9 @@
-.panel{width:min(1000px,100%);margin:0 auto;min-height:calc(100dvh - 92px);background:var(--color-surface-muted,#fff);border-radius:var(--radius-xs)}
+.panel{width:min(1000px,100%);margin:0 auto;min-height:calc(100dvh - 92px - var(--mobile-nav-offset, 0px));background:var(--color-surface-muted,#fff);border-radius:var(--radius-xs)}
 :global(.personnel-settings-shell):has(.panel){grid-template-columns:230px minmax(0,1fr)}
 :global(.personnel-settings-shell):has(.panel) :global(.personnel-settings-sidebar){width:230px;grid-template-rows:60px minmax(0,1fr)}
 :global(.personnel-settings-shell):has(.panel) :global(.personnel-settings-topbar){min-height:60px}
 :global(.personnel-settings-shell):has(.panel) :global(.personnel-settings-topbar h1){margin-left:max(0px,calc((100vw - 1230px)/2 - 16px))}
-:global(.personnel-settings-shell):has(.panel) :global(.personnel-settings-main){min-height:calc(100dvh - 60px)}
+:global(.personnel-settings-shell):has(.panel) :global(.personnel-settings-main){min-height:calc(100dvh - 60px - var(--mobile-nav-offset, 0px))}
 .toolbar{min-height:50px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--color-border-subtle)}
 .toolbar>button{display:inline-flex;align-items:center;gap:6px;color:var(--color-text-secondary);font-size:12px}
 .tab{padding:16px 0 13px;color:var(--color-accent-primary);border-bottom:2px solid var(--color-accent-primary);font-size:14px;font-weight:500}

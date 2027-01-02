@@ -458,7 +458,7 @@
 @media (max-width: 960px) {
   .workspace {
     height: auto;
-    min-height: calc(100dvh - var(--request-topbar-height));
+    min-height: calc(100dvh - var(--request-topbar-height) - var(--mobile-nav-offset, 0px));
   }
   .workspace[data-split] { display: block; }
   .slideDetail,
