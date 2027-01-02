@@ -12,7 +12,7 @@ import { describeRequestAccess } from "@/lib/request-api";
 
 export type SidebarGroup = "attendance" | "requests" | "personnel" | "payroll";
 export type SidebarIcon = "dashboard" | "requests" | "warning" | "attendance" | "calendar" | "device"
-  | "leave" | "reports" | "people" | "contracts" | "decisions" | "payroll" | "templates" | "tax" | "products" | "chart";
+  | "leave" | "reports" | "people" | "contracts" | "decisions" | "payroll" | "templates" | "tax" | "products" | "chart" | "mail" | "sms" | "link";
 
 export type SidebarItem = { key: string; label: string; icon: SidebarIcon; href?: Route; children?: readonly { label: string; href: Route }[] };
 

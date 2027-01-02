@@ -26,8 +26,7 @@
 }
 .main,
 .dialog,
-.add,
-.rail {
+.add {
   font-size: 14px;
   color: var(--ink);
   line-height: 21px;
@@ -35,13 +34,12 @@
 .main {
   display: flex;
   flex-direction: column;
-  height: calc(100dvh - 60px);
+  height: calc(100dvh - 60px - var(--mobile-nav-offset, 0px));
   background: var(--color-app-background);
   min-width: 0;
 }
 .main :where(button, a, input, select),
-.add :where(a, button),
-.rail :where(a, button) {
+.add :where(a, button) {
   font: inherit;
   color: inherit;
   text-decoration: none;
@@ -62,8 +60,7 @@
   color: var(--color-primary);
 }
 .main :where(button, a, input, summary, select):focus-visible,
-.add :focus-visible,
-.rail a:focus-visible {
+.add :focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 1px;
 }
@@ -71,66 +68,8 @@
   opacity: 0.55;
   cursor: default;
 }
-.rail {
-  position: fixed;
-  inset: 0 auto 0 0;
-  width: 70px;
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 12px;
-  z-index: 155;
-  border-right: 1px solid var(--edge);
-  background: var(--paper);
-}
-.rail > :first-child {
-  height: 60px;
-  min-height: 60px;
-  display: grid;
-  place-items: center;
-}
-.rail > .fly > a,
-.rail > a,
-.rail > span {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  width: 56px;
-  min-height: 56px;
-  font-size: 10px;
-  line-height: 15px;
-  font-weight: 500;
-  color: var(--muted);
-  border-radius: 6px;
-}
-.rail > span {
-  opacity: 0.72;
-}
-.rail > .fly > a,
-.rail > a:hover {
-  color: var(--color-primary);
-  background: var(--wash);
-}
-.rail > .fly > a [data-part="shape"] {
-  fill: currentColor;
-}
-.rail > .fly > a [data-part="detail"] {
-  stroke: var(--color-surface-strong);
-}
-.rail hr {
-  margin: 1px;
-  width: 39px;
-  border: 0;
-  border-top: 1px solid var(--edge);
-}
-.fly,
 .add {
   position: relative;
-}
-.fly {
-  margin-top: 4px;
 }
 .add > button {
   display: grid;
@@ -203,20 +142,6 @@
   border: none;
   border-top: 1px solid var(--edge);
   margin: 8px -12px;
-}
-.fly .menu {
-  display: none;
-  top: -5px;
-  left: 55px;
-  width: 214px;
-  gap: 3px;
-}
-.fly:hover .menu,
-.fly:focus-within .menu {
-  display: flex;
-}
-.fly .menu a {
-  min-height: 41px;
 }
 .add .menu {
   top: 43px;
@@ -933,11 +858,8 @@ tr:hover .more,
   }
 }
 @media (max-width: 720px) {
-  .rail {
-    display: none;
-  }
   .main {
-    height: calc(100dvh - 60px);
+    height: calc(100dvh - 60px - var(--mobile-nav-offset, 0px));
   }
   .sheet {
     padding-inline: 10px;
@@ -2827,21 +2749,19 @@ tr:hover .more,
  .grid[data-split=true]{margin-right:0}
 }
 
-/* Keep the mail rail and list in separate columns, including on narrow screens. */
-:global(.user-shell):has(.main[data-history="true"]) {
-  grid-template-columns:70px minmax(0,1fr);
-  padding-bottom:0;
-  min-height:100dvh;
-  overflow-x:clip;
+@media (min-width: 821px) {
+  :global(.user-shell):has(.main[data-history="true"]) {
+    grid-template-columns:70px minmax(0,1fr);
+    padding-bottom:0;
+    min-height:100dvh;
+    overflow-x:clip;
+  }
+  :global(.user-workspace):has(.main[data-history="true"]) {grid-column:2;overflow:visible}
+  :global(.user-shell):has(.main[data-history="true"]) :global(.user-topbar) {padding:0 16px;gap:15px}
+  :global(.user-shell):has(.main[data-history="true"]) :global(.user-top-actions) {width:253px;gap:0;justify-content:space-between}
+  :global(.user-shell):has(.main[data-history="true"]) :global(.user-title-cluster) {min-width:22px}
+  :global(.user-shell):has(.main[data-history="true"]) :global(.desktop-only-action) {display:inline-flex}
 }
-:global(.user-workspace):has(.main[data-history="true"]) {grid-column:2;overflow:visible}
-:global(.user-shell):has(.main[data-history="true"]) {--mobile-nav-offset:0px}
-:global(.user-shell):has(.main[data-history="true"]) .rail {display:flex}
-:global(.user-shell):has(.main[data-history="true"]) :is(:global(.user-mobile-launcher),:global(.user-mobile-nav)) {display:none}
-:global(.user-shell):has(.main[data-history="true"]) :global(.user-topbar) {padding:0 16px;gap:15px}
-:global(.user-shell):has(.main[data-history="true"]) :global(.user-top-actions) {width:253px;gap:0;justify-content:space-between}
-:global(.user-shell):has(.main[data-history="true"]) :global(.user-title-cluster) {min-width:22px}
-:global(.user-shell):has(.main[data-history="true"]) :global(.desktop-only-action) {display:inline-flex}
 .historySearch:global(.user-top-search) {display:flex;width:260px;flex:0 0 260px;height:38px}
 .historySearch .datePair :global(.form-date-button) {display:flex;justify-content:space-between;height:48px;border:1px solid var(--mail-line);padding:0 12px;color:var(--muted)}
 .datePair :global(.form-date-button) svg:first-child {order:1}
@@ -2865,17 +2785,14 @@ tr:hover .more,
 .main[data-history="true"] .tools > span {white-space:normal;line-height:18px}
 .main[data-history="true"] .resendLink {height:32px;flex:none;position:relative;top:.5px;width:73.84375px}
 @media(max-width:685px){
-  :global(.user-shell):has(.main[data-history="true"]) :global(.user-title-cluster h1) {display:none}
-  :global(.user-shell):has(.main[data-history="true"]) :global(.user-top-actions) {flex:1;min-width:0;justify-content:flex-start;gap:10px}
-  :global(.user-shell):has(.main[data-history="true"]) :global(.user-title-cluster) {flex:0 0 38px}
   .main[data-history="true"] .tools {overflow-x:auto;scrollbar-width:none}
   .main[data-history="true"] .tools:has(:global(.list-pagination-picker)) > span {flex:none;max-width:120px}
   .main[data-history="true"] .tools > span:has(+ i + .resendLink) {min-width:120px}
   .main[data-history="true"] .tools > span + i:has(+ .resendLink) {min-width:var(--space-7)}
   .main[data-history="true"] .tools :global(.icon-button) {flex:none}
-  .historyControls > .menu {position:fixed;top:156px;left:min(86px,100vw - 244px)}
-  .historyControls > .menu:has(>span) {left:min(130px,100vw - 244px)}
-  .main[data-history="true"] :global(.list-pagination-menu) {position:fixed;top:156px;left:min(304px,100vw - 126px)}
+  .historyControls > .menu {position:fixed;top:156px;left:16px}
+  .historyControls > .menu:has(>span) {left:min(60px,100vw - 244px)}
+  .main[data-history="true"] :global(.list-pagination-menu) {position:fixed;top:156px;left:min(234px,100vw - 126px)}
 }
 :global(.user-topbar):has(.advanced) {z-index:200}
 .main[data-history="true"] .historyControls > button:first-child svg,

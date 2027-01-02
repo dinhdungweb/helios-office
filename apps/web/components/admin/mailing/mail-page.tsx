@@ -2,7 +2,8 @@ import { HistorySearch } from "./history-search";
 import { UserFrame } from "@/components/user/user-frame";
 import { mailAccounts, mailTemplates, mailHistory } from "./mail-actions";
 import { type Area, type Mode, titles } from "./mail-types";
-import { MailBoard, MailRail, AddMenu } from "./mail-board";
+import { MailBoard, AddMenu } from "./mail-board";
+import { MailRail } from "./mail-rail";
 import css from "./mail.module.css";
 
 export type MailParams = {
@@ -44,7 +45,7 @@ export async function MailPage({ area, mode, params }: { area: Area; mode: Mode;
           />
         ) : undefined
       }
-      moduleNavigation={<MailRail area={area} admin={admin} />}
+      moduleNavigation={<MailRail admin={admin} oauth={area === "mail" && mode === "add" && filter === "microsoft"} />}
       quickCreateAction={admin ? <AddMenu /> : false}
     >
       {history instanceof Error ? (

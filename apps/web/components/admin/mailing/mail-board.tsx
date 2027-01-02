@@ -1,11 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AppLauncher } from "@/components/dashboard/app-launcher";
 import {
   CaretLeft,
   CaretRight,
-  ChatCircle,
   Copy,
   DotsThree,
   EnvelopeSimple,
@@ -13,9 +11,7 @@ import {
   FileDownload,
   FileText,
   GearSix,
-  Key,
   LinkSimple,
-  MagicWand,
   PencilSimple,
   Plus,
   SlidersHorizontal,
@@ -29,7 +25,6 @@ import { mailAction } from "./mail-actions";
 import {
   paths,
   resendPath,
-  links,
   stamp,
   type Accounts,
   type Area,
@@ -46,52 +41,6 @@ import { ListPagination } from "@/components/ui/list-pagination";
 import css from "./mail.module.css";
 import { ToolbarMenu } from "@/components/ui/toolbar-menu";
 
-function Navigation({ area }: { area: Area }) {
-  return (
-    <div className={css.menu}>
-      {(Object.keys(links) as Area[]).map((k) => (
-        <a href={paths[k]} key={k} aria-current={area === k ? "page" : undefined}>
-          {links[k]}
-        </a>
-      ))}
-    </div>
-  );
-}
-export function MailRail({ area, admin }: { area: Area; admin: boolean }) {
-  return (
-    <aside className={css.rail} aria-label="Email, SMS">
-      <AppLauncher />
-      <div className={css.fly}>
-        <a href={paths.mail}>
-          <EnvelopeSimple size={18} />
-          Email
-        </a>
-        {admin && <Navigation area={area} />}
-      </div>
-      {admin && (
-        <>
-          <span title="Chưa kết nối SMS/Zalo">
-            <ChatCircle size={18} />
-            Sms/Zalo
-          </span>
-          <a href={paths.mail_template}>
-            <FileText size={18} />
-            Biểu mẫu
-          </a>
-          <a href={paths.mail + "/add?filter=microsoft"}>
-            <Key size={18} />
-            OAuth
-          </a>
-          <hr />
-          <a href="/admin/settings">
-            <MagicWand size={18} />
-            Tùy chỉnh
-          </a>
-        </>
-      )}
-    </aside>
-  );
-}
 export function AddMenu() {
   const [open, set] = useState(false);
   return (

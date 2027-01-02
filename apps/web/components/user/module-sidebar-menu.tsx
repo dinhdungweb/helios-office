@@ -8,8 +8,8 @@ import { FormSwitch } from "@/components/ui/form-controls";
 import { ModalDialog } from "@/components/ui/primitives";
 import type { LauncherDestinations } from "@/lib/app-launcher";
 import {
-  CalendarBlank, CalendarCheck, ChartLineSquare, ClipboardText, Clock, CurrencyDollar, FileText,
-  IdentificationBadge, ListBullets, MagicWand, PayrollSheet, Phone, PieChart, ProductBox, UserCircle, Users, WarningCircle
+  CalendarBlank, CalendarCheck, ChartLineSquare, ChatCircle, ClipboardText, Clock, CurrencyDollar, EnvelopeSimple, FileText,
+  IdentificationBadge, LinkSimple, ListBullets, MagicWand, PayrollSheet, Phone, PieChart, ProductBox, UserCircle, Users, WarningCircle
 } from "@/lib/icons";
 import type { ModuleSidebarConfig, ModuleSidebarPreference, SidebarIcon, SidebarItem } from "@/lib/module-sidebar";
 import styles from "./module-sidebar.module.css";
@@ -18,7 +18,7 @@ const icons = {
   dashboard: ChartLineSquare, requests: ClipboardText, warning: WarningCircle, attendance: Clock,
   calendar: CalendarBlank, device: Phone, leave: CalendarCheck, reports: ListBullets, people: Users,
   contracts: FileText, decisions: IdentificationBadge, payroll: CurrencyDollar, templates: PayrollSheet, products: ProductBox,
-  chart: PieChart
+  chart: PieChart, mail: EnvelopeSimple, sms: ChatCircle, link: LinkSimple
 };
 
 function ItemIcon({ icon, size = 18 }: { icon: SidebarIcon; size?: number }) {
@@ -43,13 +43,14 @@ function SidebarSubmenu({ item, selected, mobile, className, content }: { item: 
   const pathname = usePathname();
   const trigger = useRef<HTMLButtonElement>(null);
   const entry = useRef<HTMLAnchorElement>(null);
-  const daysOff = item.key === "leave" && !mobile;
+  // These open their own page when clicked; the list shows on hover.
+  const linked = (item.key === "leave" || item.key === "email") && !mobile;
   return <div className={styles.submenuGroup}
     onPointerEnter={event => { if (!mobile && event.pointerType === "mouse") setOpen(true); }}
-    onPointerLeave={event => { if (!mobile && event.pointerType === "mouse" && (!event.currentTarget.contains(document.activeElement) || (daysOff && !document.activeElement?.matches(":focus-visible")))) setOpen(false); }}
+    onPointerLeave={event => { if (!mobile && event.pointerType === "mouse" && (!event.currentTarget.contains(document.activeElement) || (linked && !document.activeElement?.matches(":focus-visible")))) setOpen(false); }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}
     onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); (entry.current ?? trigger.current)?.focus(); } }}>
-    {daysOff && item.href ? (
+    {linked && item.href ? (
       <Link href={item.href} ref={entry} className={className} aria-expanded={open}
         aria-current={selected ? "true" : undefined}
         onClick={event => {
@@ -68,7 +69,7 @@ function SidebarSubmenu({ item, selected, mobile, className, content }: { item: 
     ) : <button ref={trigger} type="button" className={`${className} ${mobile ? "user-mobile-nav-button" : "user-rail-link-button"}`} aria-expanded={open} aria-current={selected ? "true" : undefined}
       onClick={event => setOpen(value => !mobile && event.detail > 0 ? true : !value)}>{content}</button>}
     {open ? <div className={`${styles.submenu} ${mobile ? styles.mobileSubmenu : ""}`} aria-label={`Các mục ${item.label}`}>
-      {item.children?.map(child => <Link key={child.href} href={child.href} aria-current={(item.key==="alerts" && window.location.pathname+window.location.search.split("&")[0]===child.href) || pathname === child.href || (item.key === "leave" && pathname.startsWith(child.href + "/")) ? "page" : undefined}
+      {item.children?.map(child => <Link key={child.href} href={child.href} aria-current={(item.key==="alerts" && window.location.pathname+window.location.search.split("&")[0]===child.href) || pathname === child.href || ((item.key === "leave" || (item.key === "email" && selected)) && pathname.startsWith(child.href + "/")) ? "page" : undefined}
         onClick={() => setOpen(false)}>{child.label}</Link>)}
     </div> : null}
   </div>;
