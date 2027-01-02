@@ -17822,15 +17822,13 @@ small {
   color: var(--color-accent-primary);
 }
 
-/* 1Office tô đặc icon mục đang chọn: hình kín tô cam, nét chi tiết bên trong chuyển trắng. */
-.user-rail-link.is-current svg > :is(circle, rect, ellipse, path[d$="Z"], path[d$="z"]),
-.user-rail-link-button.is-current svg > :is(circle, rect, ellipse, path[d$="Z"], path[d$="z"]) {
+/* 1Office shows the current item with the solid icon; lib/icons.tsx marks the parts. */
+:is(.user-rail-link, .user-rail-link-button).is-current [data-part="shape"] {
   fill: currentColor;
 }
 
-.user-rail-link.is-current svg:has(> :is(circle, rect, ellipse, path[d$="Z"], path[d$="z"])) > path:not([d$="Z"], [d$="z"]):not(:first-child),
-.user-rail-link-button.is-current svg:has(> :is(circle, rect, ellipse, path[d$="Z"], path[d$="z"])) > path:not([d$="Z"], [d$="z"]):not(:first-child) {
-  stroke: var(--color-surface-muted);
+:is(.user-rail-link, .user-rail-link-button).is-current [data-part="detail"] {
+  stroke: var(--color-surface-strong);
 }
 
 .user-ai-link {
