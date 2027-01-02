@@ -1319,6 +1319,9 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                                   else if (e.detail === 0) {
                                     select(r.id);
                                     anchor("row", e.currentTarget);
+                                  } else if (matchMedia("(max-width: 820px), (hover: none)").matches) {
+                                    // Double-clicking a row has no reliable touch equivalent.
+                                    router.push((base + "?ID=" + r.id) as Route);
                                   }
                                 }}
                               >
@@ -1369,7 +1372,7 @@ export function ContractTemplateCatalog({ data, types, query, initialId, initial
                 {!visible.length && (
                   <tr>
                     <td className={css.empty} colSpan={1 + shown.length}>
-                      Không có dữ liệu
+                      <span>Không có dữ liệu</span>
                     </td>
                   </tr>
                 )}

@@ -1226,6 +1226,19 @@
   .grid {
     margin: 12px 0 0 12px;
   }
+  /* Centre the empty message on the screen, not on the wider table. */
+  .grid td.empty {
+    padding: 0;
+    overflow: visible;
+    text-align: left;
+  }
+  .grid td.empty > span {
+    position: sticky;
+    left: 0;
+    display: inline-block;
+    width: calc(100vw - 12px);
+    text-align: center;
+  }
 }
 @media (max-width: 520px) {
   .root > .tabs {
